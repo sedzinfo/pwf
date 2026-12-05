@@ -356,7 +356,11 @@ def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), nc
         constant_leverage = False
 
     def top(column):  # dplyr::arrange(desc(abs(x))) keeps ties in order; head(3)
-        return data.iloc[np.argsort(-np.abs(data[column].to_numpy()), kind="stable")[:3]]
+        size = np.abs(data[column].to_numpy(dtype=float))
+        # identical rows tie, but on some machines their values come out one bit apart: rounded first,
+        # such ties keep their order, as in R
+        scale = np.nanmax(size) if np.any(size > 0) else 1.0
+        return data.iloc[np.argsort(-np.round(size / scale, 12), kind="stable")[:3]]
 
     r_data, cd_data = top(".resid"), top(".cooksd")
     fitted_label = "Predicted values" if is_glm else "Fitted values"
