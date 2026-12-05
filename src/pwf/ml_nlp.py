@@ -175,7 +175,7 @@ def clear_stopwords(text, stopwords=None):
     """
     Remove stopwords and one-letter words, then clean the text with
     clear_text (port of rwf::clear_stopwords). Matching is case sensitive,
-    as in rwf, so capitalised stopwords stay.
+    as in rwf, so capitalized stopwords stay.
 
     Parameters:
     text (str or list of str): Text.

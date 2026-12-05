@@ -205,7 +205,7 @@ def plot_duplicate_y_axis(p1, p2=None):
     style = source.get_yticklabels()[0] if source.get_yticklabels() else None
     if style is not None:
         second.tick_params(axis="y", labelsize=style.get_fontsize(), labelcolor=style.get_color())
-    # plotnine draws the axis titles as figure texts: p2's y title, with the size and colour it has there
+    # plotnine draws the axis titles as figure texts: p2's y title, with the size and color it has there
     second.set_ylabel(title, **({} if title_text is None else {"fontsize": title_text.get_fontsize(),
                                                                "color": title_text.get_color()}))
     plt.close(reference)

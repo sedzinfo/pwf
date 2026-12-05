@@ -122,7 +122,7 @@ def short_check(df):
                          'NOT_NULLS':[not_nulls]})
     return result
 ##########################################################################################
-# CHECK DATAFRAME (OPTIMISED)
+# CHECK DATAFRAME (OPTIMIZED)
 ##########################################################################################
 def _r_column_kind(s):
     """Classify a pandas column as the R vector type it corresponds to."""
@@ -270,7 +270,7 @@ def cdff(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
     nuniques (int, optional): If > 0, adds UNIQUES (the distinct values, or
         "N Uniques" when there are more than nuniques) and, when any column is
         a factor, LEVELS. Defaults to 0.
-    parralel (bool, optional): Summarise columns in parallel threads.
+    parralel (bool, optional): Summarize columns in parallel threads.
         Defaults to False. (Spelling as in rwf.)
     file (str, optional): Excel filename without extension; writes sheets
         "variables" and "summary". Defaults to None.
@@ -387,7 +387,7 @@ def cdf(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
         pandas' display width (R: a third of getOption("width")).
     digits (int, optional): Decimals for MEAN, MEDIAN and SD. Defaults to 2.
     nuniques (int, optional): If > 0, adds UNIQUES and, when any column is a factor, LEVELS. Defaults to 0.
-    parralel (bool, optional): Summarise columns in parallel threads. Defaults to False. (Spelling as in rwf.)
+    parralel (bool, optional): Summarize columns in parallel threads. Defaults to False. (Spelling as in rwf.)
     file (str, optional): Excel filename without extension; writes sheets "variables" and "summary".
         Defaults to None.
 

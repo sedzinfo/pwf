@@ -56,7 +56,7 @@ def test_symmetric_matrix_matches_rwf(reference):
                              reference("matrix_symmetric_lower"))
     assert_matches_reference(_frame(fx.symmetric_matrix(matrix=m_upper, duplicate="upper", diagonal=np.nan)),
                              reference("matrix_symmetric_upper"))
-    # a labelled matrix: R sets the row names to the column names
+    # a labeled matrix: R sets the row names to the column names
     assert_matches_reference(_frame(fx.symmetric_matrix(DF, duplicate="upper")), reference("matrix_symmetric_frame"))
 
 

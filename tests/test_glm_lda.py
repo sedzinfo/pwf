@@ -23,8 +23,8 @@ def test_report_lda_matches_rwf(case, reference):
     result = glm_lda.report_lda(model)
     assert_matches_reference(result["prior_counts"].rename_axis("class").reset_index(),
                              reference(f"report_lda_{case}_prior_counts", dtype={"class": str}), rtol=1e-10)
-    assert_matches_reference(result["coeficients"].rename_axis("variable").reset_index(),
-                             reference(f"report_lda_{case}_coeficients"), rtol=1e-8, atol=1e-12)
+    assert_matches_reference(result["coefficients"].rename_axis("variable").reset_index(),
+                             reference(f"report_lda_{case}_coefficients"), rtol=1e-8, atol=1e-12)
     assert_matches_reference(result["model_description"], reference(f"report_lda_{case}_model_description"),
                              rtol=1e-8)
     expected = reference(f"report_lda_{case}_cmatrix", dtype=str, keep_default_na=False)

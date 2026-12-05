@@ -151,7 +151,7 @@ def plot_confusion(observed, predicted, base_size=10, title=""):
     title (str, optional): Added after "Confusion Matrix" in the title. Defaults to "".
 
     Returns:
-    plotnine.ggplot: The plot. The tiles have rwf's colours, from ggplot2's
+    plotnine.ggplot: The plot. The tiles have rwf's colors, from ggplot2's
     scale_fill_continuous(low = "#fafaff") (high "#56B1F7", interpolated in
     Lab as ggplot2 does; plotnine would interpolate in RGB), given in a
     "fill" column. Unlike rwf, the observed classes are at the bottom:
@@ -546,7 +546,7 @@ def proportion_accurate(observed, predicted):
 def confusion(observed, predicted):
     """
     Confusion matrix, as rwf::confusion: counts of every predicted (rows)
-    by observed (columns) class, over the classes of both, labelled and
+    by observed (columns) class, over the classes of both, labeled and
     ordered as gtools::mixedsort of their R labels.
 
     Parameters:
@@ -628,7 +628,7 @@ def plot_confusion_extended(observed, predicted, positive=None, base_size=10, ti
 
     plotnine cannot put the x axis on top, so the "Observed" labels sit
     below the grid (above it in rwf). The plot's data (p.data) holds the
-    same cells, labels and colours as rwf's.
+    same cells, labels and colors as rwf's.
 
     Parameters:
     observed (array-like): True class labels, 2 distinct values.

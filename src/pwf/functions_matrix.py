@@ -192,7 +192,7 @@ def symmetric_matrix(matrix, duplicate="lower", diagonal=_UNSET):
 def off_diagonal_index(length):
     """
     Row and column indices around the diagonal of a square matrix: for each
-    diagonal position i, the diagonal cell and its two neighbours in the
+    diagonal position i, the diagonal cell and its two neighbors in the
     same row (column i + 1 to the right, column i - 1 to the left).
 
     Parameters:

@@ -112,14 +112,14 @@ def test_merge_rows_follow_r():
 
 
 def _hex(colour):
-    """An R or plotnine colour as "#RRGGBB" (R gives missing values the name grey50)."""
+    """An R or plotnine color as "#RRGGBB" (R gives missing values the name grey50)."""
     from pwf._rcompat import _r_rgb
     return "#{:02X}{:02X}{:02X}".format(*_r_rgb(colour))
 
 
 def test_r_scale_fill_gradient2_matches_ggplot2(reference):
-    """ggplot2's colours, interpolated in Lab, values outside the limits censored before the mid-point
-    rescaling (grey50, as missing values), and R's colour names (green, gray and purple are X11's)."""
+    """ggplot2's colors, interpolated in Lab, values outside the limits censored before the mid-point
+    rescaling (grey50, as missing values), and R's color names (green, gray and purple are X11's)."""
     import matplotlib
     matplotlib.use("Agg")
     import pandas as pd

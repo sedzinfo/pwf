@@ -37,7 +37,7 @@ def results():
 @pytest.mark.parametrize("case", list(CASES))
 def test_report_regression_matches_rwf(results, reference, case):
     result = results[case]
-    for part in ["r", "coeficients", "deviance", "call"]:
+    for part in ["r", "coefficients", "deviance", "call"]:
         assert_frame_matches(result[part], reference(f"report_regression_{case}_{part}"), part)
     anova = result["anova"].rename_axis("term").reset_index()
     assert_frame_matches(anova, reference(f"report_regression_{case}_anova"), "anova")
@@ -89,7 +89,7 @@ def test_report_regression_more_models_match_rwf(reference, case):
         data.loc[[6, 69], "children"] = np.nan
     result = glm_linear_regression.report_regression(smf.ols(MORE_CASES[case], data=data).fit(),
                                                      plot_diagnostics=False)
-    for part in ["r", "coeficients", "deviance"]:
+    for part in ["r", "coefficients", "deviance"]:
         assert_frame_matches(result[part], reference(f"report_regression_{case}_{part}"), part)
     anova = result["anova"].rename_axis("term").reset_index()
     assert_frame_matches(anova, reference(f"report_regression_{case}_anova"), "anova")

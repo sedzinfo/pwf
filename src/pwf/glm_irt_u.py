@@ -8,7 +8,7 @@ any fitted mirt model. Companion to glm_irt.py, which wraps mirt itself.
 compute_unidimensional_theta is the 4PL response function
 g + (i - g) / (1 + exp(-a * d * (theta - b))): the inattentiveness `i` is the
 upper asymptote (i = 1 gives the 3PL, i = 1 and g = 0 the 2PL), as in rwf.
-All functions are vectorised like their R versions: numbers give a float,
+All functions are vectorized like their R versions: numbers give a float,
 vectors give a numpy array. Outputs are checked against R reference output in
 tests/test_glm_irt_u.py.
 

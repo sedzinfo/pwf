@@ -177,7 +177,7 @@ def plot_acf(df, lag_max=None, base_size=10, title=""):
 # SMOOTHING
 ##########################################################################################
 def _r_filter(x, k):
-    """R's filter(x, rep(1 / k, k)) with sides = 2: centred running mean, missing where incomplete."""
+    """R's filter(x, rep(1 / k, k)) with sides = 2: centered running mean, missing where incomplete."""
     n = len(x)
     offset = k // 2
     result = np.full(n, np.nan)
@@ -264,7 +264,7 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
 ##########################################################################################
 def compute_moving_average(df, w):
     """
-    Centred moving average of every column, as
+    Centered moving average of every column, as
     rwf::compute_moving_average: each row becomes the mean of the rows
     from w before to w after it (fewer near the ends).
 

@@ -217,7 +217,7 @@ def compute_aggregate(df, iv, file=None):
     Missing values in a grouping variable form their own group, last.
 
     Parameters:
-    df (pandas.DataFrame): Input data; every numeric column not in iv is summarised.
+    df (pandas.DataFrame): Input data; every numeric column not in iv is summarized.
     iv (str, int or list): Grouping variables, as names or 1-based positions.
     file (str, optional): Excel filename without extension.
 

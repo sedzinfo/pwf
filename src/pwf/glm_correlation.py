@@ -5,7 +5,7 @@ Python port of R rwf::GLM_CORRELATION.R.
 tetrachoric, polychoric, polyserial and biserial are native ports of
 the psych functions of the same names (tests/test_glm_correlation.py
 compares them with psych); the bivariate normal probabilities use Genz's
-algorithm (as mnormt::sadmvn) and the likelihood is maximised with a port
+algorithm (as mnormt::sadmvn) and the likelihood is maximized with a port
 of R's optimize() (_rcompat.r_optimize), as psych does, so values agree
 with psych to about 1e-11.
 report_choric_serial matches rwf, including its default type
@@ -84,7 +84,7 @@ def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
 
     p = (ggplot(melted, aes(x='Var2', y='Var1', fill='value'))
          + geom_tile(color='white')
-         # ggplot2's colours (interpolated in Lab), not plotnine's
+         # ggplot2's colors (interpolated in Lab), not plotnine's
          + r_scale_fill_gradient2(midpoint=fill_limits[1], limits=(fill_limits[0], fill_limits[2]))
          + geom_text(aes(x='Var2', y='Var1', label='label'), color='black', size=gg_text_size(base_size / 4))
          + theme_bw(base_size=base_size)
@@ -543,7 +543,7 @@ def _cell_probabilities(rho, row_cuts, column_cuts):
 
 def _ml_correlation(table, row_cuts, column_cuts):
     """
-    Correlation maximising the bivariate normal likelihood of a contingency
+    Correlation maximizing the bivariate normal likelihood of a contingency
     table with fixed thresholds (psych's polyF/tetraF: cells of probability
     zero are left out of the likelihood).
     """
@@ -588,7 +588,7 @@ def tetrachoric(x, correct=0.5, smooth=True):
     tau = -qnorm(mean), the proportion of the higher value taken over the
     item's non-missing cases (psych's global = TRUE). For each pair the
     2 x 2 table of complete cases is built, empty cells are replaced by
-    correct (when the table holds more than one case) and rho maximises
+    correct (when the table holds more than one case) and rho maximizes
     the bivariate normal likelihood of the table. A pair whose complete
     cases do not show both values of both items gets NaN, as in psych.
     The matrix is smoothed (psych::cor.smooth) when it is not positive
@@ -648,7 +648,7 @@ def polychoric(x, smooth=True, global_=True, correct=0.5, max_cat=8):
     The items are shifted so the smallest value over all items is 1. Each
     item's thresholds are qnorm of its cumulative category proportions
     (over its non-missing cases). For each pair the table of complete
-    cases is built over all categories and rho maximises the bivariate
+    cases is built over all categories and rho maximizes the bivariate
     normal likelihood of the table with the items' own thresholds
     (global = TRUE; cells of probability zero are left out, and correct
     is not used). When the items do not have the same number of response

@@ -253,7 +253,7 @@ def simulate_correlation_from_sample(cordata, nrows=10):
     """
     Simulate data that preserves the correlation structure of an input
     data frame, by drawing from a multivariate normal distribution
-    parameterised by its sample covariance and column means.
+    parameterized by its sample covariance and column means.
 
     Parameters:
     cordata (pandas.DataFrame or array-like): Source numeric data.

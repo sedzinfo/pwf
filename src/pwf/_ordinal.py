@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Ordinal (categorical) structural equation modelling as lavaan's WLSMV:
+Ordinal (categorical) structural equation modeling as lavaan's WLSMV:
 sample statistics of ordered indicators and diagonally weighted least
 squares estimation of factor models.
 
@@ -448,7 +448,7 @@ class OrdinalSEM:
         return table
 
     def _constraints(self, constraints):
-        """Free parameters (labels shared) and the reparameterisation slots = p0 + K theta of the constraints."""
+        """Free parameters (labels shared) and the reparameterization slots = p0 + K theta of the constraints."""
         slots, keys = [], {}
         for k, row in enumerate(self.table):
             if not row["free"]:

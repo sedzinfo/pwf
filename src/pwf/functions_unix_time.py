@@ -109,7 +109,7 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
         fractional, R's julian()), WEEKDAY (weekday name) and DAY_PERIOD
         are put in front. Defaults to False.
     breaks (sequence, optional): Hour-of-day breaks (intervals closed on the
-        right, as R's cut()) labelling DAY_PERIOD "Night", "Morning",
+        right, as R's cut()) labeling DAY_PERIOD "Night", "Morning",
         "Noon", "Afternoon", "Evening". Defaults to (-1, 5, 13, 16, 20, 23).
         As in rwf, DAY_PERIOD is missing for date-only input.
 

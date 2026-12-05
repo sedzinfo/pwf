@@ -346,7 +346,7 @@ def report_ttests(df, dv, iv, file=None, alternative="two.sided", mu=0, var_equa
         1-based positions. Levels are compared in sorted order.
     file (str, optional): Excel output filename without extension.
     alternative (str, optional): "two.sided" (default), "less" or "greater".
-    mu (float, optional): Hypothesised mean difference. Defaults to 0.
+    mu (float, optional): Hypothesized mean difference. Defaults to 0.
     var_equal (bool, optional): Pooled-variance t-test if True; Welch's
         test (default) if False. R's var.equal.
     conf_level (float, optional): Confidence level of the interval. R's conf.level.

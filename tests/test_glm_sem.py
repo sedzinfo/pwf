@@ -64,7 +64,7 @@ _CFA_GEOMS = {"geom_segment": "GeomSegment", "geom_label": "GeomLabel", "geom_re
 
 
 def _assert_cfa_layers_match(p, expected):
-    """plot_cfa_gg's layers as make_reference.R's plots_layer_rows(): rectangles by their centres, arcs by their ends."""
+    """plot_cfa_gg's layers as make_reference.R's plots_layer_rows(): rectangles by their centers, arcs by their ends."""
     p.draw()
     assert [_CFA_GEOMS[type(layer.geom).__name__] for layer in p.layers] == \
         expected.drop_duplicates("layer")["geom"].tolist()
@@ -178,7 +178,7 @@ def test_report_cfa_parameters_of_a_labelled_model_match_rwf(reference, capsys):
 
 @pytest.mark.parametrize("layout", ["tree", "circle"])
 def test_plot_cfa_gg_eq_matches_rwf(reference, layout):
-    """The "eq" diagram of a labelled model: the labels (a, b, l5; c on the covariance arc) and the estimates
+    """The "eq" diagram of a labeled model: the labels (a, b, l5; c on the covariance arc) and the estimates
     of the other parameters, formatC'd."""
     model = glm_sem.sem(DIAGRAM_MODEL, _load_reference("lavaan_data"))
     expected = reference(f"labels_plot_cfa_gg_{layout}_eq", keep_default_na=False, na_values=["NA"])

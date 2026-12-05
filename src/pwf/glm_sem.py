@@ -87,7 +87,7 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
     """
     Path diagram of a fitted CFA/SEM model, drawn with plotnine (port of
     rwf::plot_cfa_gg). Loadings are arrows from each latent variable to its
-    indicators, labelled with their estimates; covariances between latent
+    indicators, labeled with their estimates; covariances between latent
     variables are dashed arcs. Sizes are ggplot2's (text in mm, line widths
     in ggplot2's unit), converted for plotnine.
 

@@ -148,7 +148,7 @@ def test_k_sample_matches_rwf(reference, capsys):
 
 
 def test_plot_confusion_matches_rwf(reference):
-    """rwf's tiles, counts, class order (numbers by value, text by R's collation) and caption, and its colours:
+    """rwf's tiles, counts, class order (numbers by value, text by R's collation) and caption, and its colors:
     ggplot2's scale_fill_continuous(low = "#fafaff") interpolated in Lab."""
     cases = {"numbers": dict(observed=[1, 2, 3, 1, 2, 3, 10, 2], predicted=[1, 2, 3, 1, 1, 3, 10, 2]),
              "text": dict(observed=["male"] * 10 + ["female"] * 10 + ["male", "male"],

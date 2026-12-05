@@ -190,7 +190,7 @@ def test_plot_corrplot_labels_match_rwf(load_data):
 
 
 def test_plot_corrplot_fills_match_rwf(load_data, reference):
-    """ggplot2's scale_fill_gradient2 colours, interpolated in Lab (plotnine's would be in RGB)."""
+    """ggplot2's scale_fill_gradient2 colors, interpolated in Lab (plotnine's would be in RGB)."""
     data = load_data("insurance")[["age", "bmi", "children", "charges"]]
     p = glm_correlation.plot_corrplot(data.corr(), title="T")
     p.draw()

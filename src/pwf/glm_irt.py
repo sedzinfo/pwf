@@ -48,7 +48,7 @@ Deviations/quirks, by design:
     item's contribution too. Reproduced here with R's own grep() for
     parity, not fixed. Its series keep rwf's factor levels (information,
     expected_score, then the items in column order), which set the
-    colours and the legend order.
+    colors and the legend order.
   - report_irt's model_coefficients_oblimin replicates a specific,
     concrete R mechanism (rwf::flatten_list applied to
     coef(model, rotate="oblimin", simplify=TRUE)'s items/means/cov list)

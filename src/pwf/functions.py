@@ -81,7 +81,7 @@ def _r_character(col):
 
 
 def _r_factor(col):
-    """R's as.factor() of a column: levels in R's sort order, labelled as R's as.character() labels them."""
+    """R's as.factor() of a column: levels in R's sort order, labeled as R's as.character() labels them."""
     if isinstance(col.dtype, pd.CategoricalDtype):
         return col
     labels = [np.nan if pd.isna(v) else r_label(v) for v in col]
@@ -449,7 +449,7 @@ def dotnames(*args, **kwargs):
     arguments give their value expression, as R drops argument names.
 
     R captures unevaluated arguments; Python cannot, so the expressions are
-    read back from the caller's source code and normalised with
+    read back from the caller's source code and normalized with
     ast.unparse (spacing as R's deparse: b+c -> "b + c"). Where no source is
     available (plain interactive interpreter), it falls back to each
     argument's .name attribute (e.g. a pandas Series) or its repr.

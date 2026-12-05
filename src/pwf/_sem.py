@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-A small structural equation modelling engine that reproduces lavaan for the
+A small structural equation modeling engine that reproduces lavaan for the
 models rwf fits: confirmatory factor analysis and structural models with
 latent and observed variables, estimated by maximum likelihood.
 
@@ -9,7 +9,7 @@ as 0.8*x or y ~ 0*1, NA*x to free a parameter, start(1)*x, ";" or new lines
 between statements, # comments) and adds lavaan's automatic parameters: the first loading of each
 factor fixed to 1 (or the factor variances fixed to 1 with std_lv=True),
 residual variances of every observed and latent variable, and covariances
-among exogenous latent variables. Estimates minimise lavaan's ML discrepancy
+among exogenous latent variables. Estimates minimize lavaan's ML discrepancy
 with the sample covariance computed with divisor N; standard errors come
 from the expected information, as lavaan's defaults.
 
@@ -448,7 +448,7 @@ class SEMFit:
         """
         The free parameters as functions of the parameters the optimizer moves, values = offset + jac @ theta:
         parameters sharing a label share one value, and the linear equality constraints restrict those values
-        to an affine subspace of which theta are the coordinates (lavaan's reparameterisation of linear
+        to an affine subspace of which theta are the coordinates (lavaan's reparameterization of linear
         equality constraints). Without labels and constraints theta are the free parameters themselves.
         """
         keys, slot_of = {}, []

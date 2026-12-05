@@ -92,7 +92,7 @@ def plot_histogram(df, bins=30, title="", base_size=10, xlims=None, fill="gray25
 
     Returns:
     dict: {column: plotnine.ggplot}. As rwf, a single numeric column is
-    keyed and labelled "".
+    keyed and labeled "".
 
     Examples:
     >>> plot_histogram(df_insurance[["age", "bmi"]])
@@ -316,8 +316,8 @@ def _row_ids(df):
 
 def plot_outlier(df, method="mean", title="", base_size=10, pb=False):
     """
-    Dot plot of each numeric column with outliers coloured and labelled by
-    row id, plus dashed lines at the centre and the outlier bounds (port of
+    Dot plot of each numeric column with outliers colored and labeled by
+    row id, plus dashed lines at the center and the outlier bounds (port of
     rwf::plot_outlier). Unlike rwf, the plots are returned without being drawn.
 
     Methods:
@@ -657,7 +657,7 @@ _NORMALITY_INSTRUCTIONS = {
 
 def report_normality_tests(df, file=None):
     """
-    Eight normality tests on each numeric column, after z-standardising it
+    Eight normality tests on each numeric column, after z-standardizing it
     (port of rwf::report_normality_tests): Shapiro-Wilk, Anderson-Darling,
     Cramer-von Mises, Shapiro-Francia, robust Jarque-Bera, Lilliefors,
     Kolmogorov-Smirnov and Pearson chi-square. Columns with fewer than 8 or

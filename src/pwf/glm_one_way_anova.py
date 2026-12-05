@@ -426,7 +426,7 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
     """
     One-way ANOVA report for every dv x iv combination (port of
     rwf::report_oneway): Fisher's and Welch's F tests, Kruskal-Wallis,
-    Levene's (mean-centred) and Bartlett's tests, and Tukey and Games-Howell
+    Levene's (mean-centered) and Bartlett's tests, and Tukey and Games-Howell
     post hoc comparisons, with a Bonferroni adjustment for the number of
     combinations. Levels with a single observation are dropped first.
 
@@ -707,7 +707,7 @@ def _mlm_univariate_tests(design, white_adjust):
 
 
 def _levene_between(design):
-    """ez's Levene test (car::leveneTest, median-centred): one-way ANOVA of |y - cell median|."""
+    """ez's Levene test (car::leveneTest, median-centered): one-way ANOVA of |y - cell median|."""
     y = design.y[:, 0]
     cells = pd.Series(list(zip(*[design.between_codes[f] for f in design.between])))
     medians = pd.Series(y).groupby(cells).transform("median")
@@ -913,7 +913,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
 
     Parameters:
     df (pandas.DataFrame): Long data, one row per observation.
-    dv (str or list): Dependent variables, each analysed separately.
+    dv (str or list): Dependent variables, each analyzed separately.
     wid (str): Participant id column.
     within, within_full, between (list, optional): Factor columns.
     observed (list, optional): Factors that are observed rather than

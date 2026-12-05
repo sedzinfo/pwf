@@ -14,7 +14,7 @@ EXCEL_DF = pd.DataFrame({"id": range(1, 7), "score": [1.25, 2.5, np.nan, 4.75, 5
 
 
 def test_excel_helpers_match_rwf(tmp_path):
-    """rwf's styles, comments, colours (R's gray, purple and green), conditional rules and red diagonal."""
+    """rwf's styles, comments, colors (R's gray, purple and green), conditional rules and red diagonal."""
     insurance = _load_data("insurance")
     observed = [1, 1, 2, 2, 3, 3, 1, 2, 3, 1, 2, 3]
     predicted = [1, 2, 2, 2, 3, 1, 1, 2, 3, 3, 2, 3]

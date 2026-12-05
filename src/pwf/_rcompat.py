@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Private helpers that reproduce R behaviour the rwf ports depend on: column
+Private helpers that reproduce R behavior the rwf ports depend on: column
 selection by name or 1-based position, R's as.character() for numbers and
-labels, make.names(), factor levels, and grDevices colour ramps.
+labels, make.names(), factor levels, and grDevices color ramps.
 """
 import collections
 import re
@@ -148,7 +148,7 @@ def _lab_to_hex(lab):
 def r_colour_ramp(colours):
     """
     scales::colour_ramp(colours), the palette of ggplot2's gradient scales (seq_gradient_pal and
-    div_gradient_pal): the colours interpolated linearly in CIE Lab at x in [0, 1], as farver converts them.
+    div_gradient_pal): the colors interpolated linearly in CIE Lab at x in [0, 1], as farver converts them.
     plotnine interpolates in RGB, so its midpoint of #FAFAFF and #56B1F7 is #A8D5FB where ggplot2's is #B3D5FB.
 
     Returns:
@@ -163,14 +163,14 @@ def r_colour_ramp(colours):
     return ramp
 
 
-# R's colour names are X11's; these four differ from the CSS colours matplotlib knows by the same names
+# R's color names are X11's; these four differ from the CSS colors matplotlib knows by the same names
 _X11_CLASHES = {"gray": "#BEBEBE", "grey": "#BEBEBE", "green": "#00FF00", "maroon": "#B03060", "purple": "#A020F0"}
 
 
 def _r_rgb(colour):
     """
-    An R colour as 0-255 RGB: "#RRGGBB" (or "#RRGGBBFF"), or one of R's names, read as R reads them: gray0 to
-    gray100 from R's table, gray, green, maroon and purple as X11's, the other names as the CSS colours
+    An R color as 0-255 RGB: "#RRGGBB" (or "#RRGGBBFF"), or one of R's names, read as R reads them: gray0 to
+    gray100 from R's table, gray, green, maroon and purple as X11's, the other names as the CSS colors
     matplotlib knows (the same as X11's); R's numbered names such as "steelblue3" are not known here.
     """
     text = r_color(str(colour).strip())
@@ -191,10 +191,10 @@ def _r_rgb(colour):
 def r_scale_fill_gradient2(low="#832424", mid="#FFFFFF", high="#3A3A98", midpoint=0, **kwargs):
     """
     ggplot2's scale_fill_gradient2: plotnine's scale (the same mid-point rescaling, limits, legend and grey50
-    for missing values) with ggplot2's palette, the colours interpolated in CIE Lab (r_colour_ramp) where
+    for missing values) with ggplot2's palette, the colors interpolated in CIE Lab (r_colour_ramp) where
     plotnine interpolates in RGB, and ggplot2's censoring: values outside the limits are missing before they
     are rescaled (plotnine censors after, so with limits that aren't symmetric about the mid point it would
-    colour values that ggplot2 greys).
+    color values that ggplot2 grays).
 
     The defaults are ggplot2's: low muted("red"), mid "white", high muted("blue"). kwargs go to plotnine's
     scale_fill_gradient2 (name, limits, ...).
@@ -202,7 +202,7 @@ def r_scale_fill_gradient2(low="#832424", mid="#FFFFFF", high="#3A3A98", midpoin
     from mizani.bounds import rescale_mid
     from plotnine import scale_fill_gradient2
 
-    palette = r_colour_ramp([low, mid, high])  # reads R's colour names, which plotnine may not know
+    palette = r_colour_ramp([low, mid, high])  # reads R's color names, which plotnine may not know
     low, mid, high = ("#{:02X}{:02X}{:02X}".format(*_r_rgb(c)) for c in (low, mid, high))
     scale = scale_fill_gradient2(low=low, mid=mid, high=high, midpoint=midpoint, **kwargs)
     scale.palette = palette
@@ -526,7 +526,7 @@ _R_GRAY = (
 
 
 def r_color(name):
-    """An R colour name for matplotlib/plotnine: R's "gray25"/"grey25" become R's hex, others pass through."""
+    """An R color name for matplotlib/plotnine: R's "gray25"/"grey25" become R's hex, others pass through."""
     match = re.fullmatch(r"gr[ae]y(\d{1,3})", str(name))
     if match and int(match.group(1)) <= 100:
         return "#{0:02X}{0:02X}{0:02X}".format(_R_GRAY[int(match.group(1))])
@@ -749,7 +749,7 @@ def r_density(x, bw="nrd0", adjust=1, n=512, from_=None, to=None, cut=3, ext=4):
     from_ = x.min() - cut * bw if from_ is None else from_
     to = x.max() + cut * bw if to is None else to
     lo, up = from_ - ext * bw, to + ext * bw
-    # BinDist (massdist.c): each point's weight split between its two grid neighbours, added in data order
+    # BinDist (massdist.c): each point's weight split between its two grid neighbors, added in data order
     delta = (up - lo) / (n - 1)
     position = (x - lo) / delta
     ix = np.floor(position).astype(int)
@@ -764,7 +764,7 @@ def r_density(x, bw="nrd0", adjust=1, n=512, from_=None, to=None, cut=3, ext=4):
     kords = np.linspace(0, (2 * n - 1) / (n - 1) * (up - lo), 2 * n)
     kords[n + 1:] = -kords[n - 1:0:-1]
     kords = _r_dnorm(kords, bw)
-    # R's fft(z, inverse = TRUE) / length(y) is numpy's normalised ifft
+    # R's fft(z, inverse = TRUE) / length(y) is numpy's normalized ifft
     kords = np.maximum(0, np.fft.ifft(np.fft.fft(y) * np.conj(np.fft.fft(kords))).real[:n])
     xords = np.linspace(lo, up, n)
     grid = np.linspace(from_, to, n_user)
@@ -1027,7 +1027,7 @@ def r_layout_as_tree(n, edges, roots, flip_y=True):
     0, ..., n - 1 and edges (from, to): a port of the Reingold-Tilford layout in cigraph's
     layout/reingold_tilford.c (igraph 2.x). With several roots a virtual root above them is added (and removed
     from the result); vertices it cannot reach get an edge from it; children are taken in vertex order, each
-    subtree is placed one unit from its left neighbour's contour and parents are centred on the mean of their
+    subtree is placed one unit from its left neighbor's contour and parents are centered on the mean of their
     children. Returns an (n, 2) array of x, y.
     """
     edges = [(int(a), int(b)) for a, b in edges]
@@ -1040,7 +1040,7 @@ def r_layout_as_tree(n, edges, roots, flip_y=True):
         total += 1
         edges = edges + [(real_root, r) for r in roots]
 
-    def adjacency(edge_list):  # igraph_adjlist_init(mode = OUT, no loops, no multiple edges): sorted neighbours
+    def adjacency(edge_list):  # igraph_adjlist_init(mode = OUT, no loops, no multiple edges): sorted neighbors
         neighbours = [set() for _ in range(total)]
         for a, b in edge_list:
             if a != b:
@@ -1160,7 +1160,7 @@ def r_layout_as_tree(n, edges, roots, flip_y=True):
 
 
 def _r_curve_origin(x1, y1, x2, y2, origin):
-    """grid's calcOrigin(): the centre of the arc's rotation in the 'square' region."""
+    """grid's calcOrigin(): the center of the arc's rotation in the 'square' region."""
     xm, ym = (x1 + x2) / 2, (y1 + y2) / 2
     slope = (y2 - y1) / (x2 - x1)
     oslope = -1 / slope
@@ -1523,6 +1523,6 @@ def r_merge_rows(x_keys, y_keys):
 
 
 def theme_bw(base_size=11, base_family=None):
-    """plotnine's theme_bw with ggplot2's left-aligned plot title (plotnine centres titles by default)."""
+    """plotnine's theme_bw with ggplot2's left-aligned plot title (plotnine centers titles by default)."""
     from plotnine import element_text, theme, theme_bw as plotnine_theme_bw
     return plotnine_theme_bw(base_size=base_size, base_family=base_family) + theme(plot_title=element_text(ha="left"))

@@ -22,7 +22,7 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   and of observed variables, `fixed.x` (and `fixed_x=False`), lavaan's dummy latent variables, `auto.cov.y`.
   - Still refused: `simulate_data` with observed regressions, and higher-order factors.
 - [x] **SEM mean structure with complete data** (done 23/11): `meanstructure = TRUE` with complete data, and
-  intercepts in the syntax (`y ~ 1`, `y ~ 0*1`, a free latent mean `F ~ 1`, labelled intercepts).
+  intercepts in the syntax (`y ~ 1`, `y ~ 0*1`, a free latent mean `F ~ 1`, labeled intercepts).
 - [ ] **Multi-group SEM** (`group =`, and the equality constraints across groups that measurement
   invariance uses).
 - [ ] **Inequality and non-linear constraints** (`a > 0`, `a == b*c`). Labels, linear `==` constraints and

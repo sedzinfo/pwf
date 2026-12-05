@@ -111,7 +111,7 @@ def test_plot_loadings_matches_rwf(reference, sort):
 
 
 def test_plot_loadings_fills_match_rwf(reference, monkeypatch):
-    """ggplot2's scale_fill_gradient2 colours (Lab) on the correlation tiles and the loading bars; the tiles
+    """ggplot2's scale_fill_gradient2 colors (Lab) on the correlation tiles and the loading bars; the tiles
     are taken on their way to plot_multiplot, as rwf's are read from ggarrange's grob, with their labels."""
     from collections import Counter
 

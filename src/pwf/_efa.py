@@ -513,7 +513,7 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     orthogonal rotation), residual, model, communality, uniquenesses, RMSEA
     (Series: RMSEA, lower, upper, confidence), rms, CFI, TLI, STATISTIC, dof,
     objective, null_chisq, null_dof, n_obs. Factors are ordered by the
-    variance they explain, as in psych, and labelled by method (ML1, MR1,
+    variance they explain, as in psych, and labeled by method (ML1, MR1,
     PA1, ...; X1, X2, ... for "ols", whose columns psych leaves unnamed, as
     rwf's tables show them) in that order. psych's labels of the same columns depend on R's random
     number state (after set.seed(1) they are pwf's; set.seed(2) gives ML1,

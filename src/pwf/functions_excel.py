@@ -5,7 +5,7 @@ engine), with rwf's argument names: excel_generic_format, excel_matrix,
 excel_critical_value and excel_confusion_matrix take (df, workbook, sheet,
 title, comment, numFmt, ...), write row names as rwf (1..n for a default
 index) and format as rwf (frozen header and row names, Liberation Sans 10,
-grey borders, "#0" for whole-number columns, comments from title and
+gray borders, "#0" for whole-number columns, comments from title and
 comment); report_dataframe(df, file, type, ...) writes one sheet.
 
 The old pwf keyword names (writer, sheetname, comments, decimals) still
@@ -26,7 +26,7 @@ try:
 except ImportError:
     from _rcompat import r_colon
 
-# R's colours of the names rwf gives openxlsx (xlsxwriter's "gray", "purple" and "green" are other colours)
+# R's colors of the names rwf gives openxlsx (xlsxwriter's "gray", "purple" and "green" are other colors)
 _R_GRAY, _R_PURPLE, _R_GREEN = "#BEBEBE", "#A020F0", "#00FF00"
 _FONT = {"font_name": "Liberation Sans", "font_size": 10}
 ##########################################################################################
@@ -114,7 +114,7 @@ def _column_style(column):
 def excel_generic_format(df, workbook, sheet="output", title=None, comment=None, numFmt="#0.00", **kwargs):
     """
     Format a worksheet holding df, as rwf::excel_generic_format: frozen
-    header row and row-name column, Liberation Sans 10, thin grey cell
+    header row and row-name column, Liberation Sans 10, thin gray cell
     borders, numFmt for numeric columns with decimals and "#0" for
     whole-number columns, black borders on the header and row names,
     automatic column widths, title as a comment on A1 and comment's texts
@@ -177,7 +177,7 @@ def excel_matrix(df, workbook, sheet="output", title=None, comment=None, numFmt=
     """
     Write a matrix to a new worksheet, as rwf::excel_matrix: the data with
     its row names, formatted by excel_generic_format, optionally with a
-    red-yellow-green colour scale over the values and a red diagonal.
+    red-yellow-green color scale over the values and a red diagonal.
 
     Parameters:
     df (pandas.DataFrame): The matrix.
@@ -186,7 +186,7 @@ def excel_matrix(df, workbook, sheet="output", title=None, comment=None, numFmt=
     title (str, optional): Comment on cell A1. Defaults to None.
     comment (dict, optional): Column name -> header comment. Defaults to None.
     numFmt (str, optional): Excel number format. Defaults to "#0.00".
-    conditional_formatting (bool, optional): Colour scale red - yellow - green. Defaults to False.
+    conditional_formatting (bool, optional): Color scale red - yellow - green. Defaults to False.
     diagonal (bool, optional): Fill the diagonal of a square matrix red: as rwf
         (openxlsx's addStyle(stack = FALSE)), the red fill replaces the cells'
         style, so they lose their border and number format. Defaults to False.
@@ -296,7 +296,7 @@ def excel_confusion_matrix(df, workbook, title="Rows: Expected Collumns: Observe
     """
     Write a confusion matrix of confusion_matrix_percent (counts with "sum"
     and "p" margins) to the worksheet "Confusion Matrix", as
-    rwf::excel_confusion_matrix: whole-number format, a white-green colour
+    rwf::excel_confusion_matrix: whole-number format, a white-green color
     scale over the counts, the "sum" margins in yellow with whole numbers
     and the "p" margins in yellow with 2 decimals, and title as a comment
     on A1.

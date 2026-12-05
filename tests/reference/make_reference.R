@@ -523,7 +523,7 @@ for (case in names(regression_cases)) {
   model <- eval(bquote(lm(.(regression_cases[[case]]), data = df_insurance)))
   set.seed(1)
   result <- report_regression(model, plot_diagnostics = FALSE)
-  for (part in c("r", "coeficients", "deviance", "durbin_watson", "vif", "call")) {
+  for (part in c("r", "coefficients", "deviance", "durbin_watson", "vif", "call")) {
     ref(paste0("report_regression_", case, "_", part), result[[part]])
   }
   ref(paste0("report_regression_", case, "_anova"), data.frame(term = rownames(result$anova), result$anova,
@@ -632,8 +632,8 @@ for (case in names(lda_models)) {
   result <- report_lda(lda_models[[case]])
   ref(paste0("report_lda_", case, "_prior_counts"), data.frame(class = rownames(result$prior_counts),
                                                                result$prior_counts, check.names = FALSE))
-  ref(paste0("report_lda_", case, "_coeficients"), data.frame(variable = rownames(result$coeficients),
-                                                              result$coeficients, check.names = FALSE))
+  ref(paste0("report_lda_", case, "_coefficients"), data.frame(variable = rownames(result$coefficients),
+                                                              result$coefficients, check.names = FALSE))
   ref(paste0("report_lda_", case, "_model_description"), result$model_description)
   ref(paste0("report_lda_", case, "_cmatrix"), data.frame(row = rownames(result$cmatrix), result$cmatrix,
                                                           check.names = FALSE))
@@ -1157,7 +1157,7 @@ for (case in names(regression_more)) {
   set.seed(1)
   invisible(capture.output(result <- suppressWarnings(report_regression(regression_more[[case]],
                                                                          plot_diagnostics = FALSE))))
-  for (part in c("r", "coeficients", "deviance", "vif")) {
+  for (part in c("r", "coefficients", "deviance", "vif")) {
     ref(paste0("report_regression_", case, "_", part), result[[part]])
   }
   ref(paste0("report_regression_", case, "_anova"), data.frame(term = rownames(result$anova), result$anova,
@@ -1398,7 +1398,7 @@ plot <- ggfortify:::autoplot.lm(model) +
   ggplot2::labs(title = "T", caption = paste0(deparse(model$terms), "\nobservations=", nrow(model$model))) +
   ggplot2::theme_bw(base_size = 10)
 autoplot_rows(plot, "report_logistic_diagnostics")
-# rwf::plot_irt_onefactor (mirt): factor levels of the series (their colours) and the curves; responses saved
+# rwf::plot_irt_onefactor (mirt): factor levels of the series (their colors) and the curves; responses saved
 set.seed(53)
 irt_items <- as.data.frame(psych::sim.rasch(nvar = 11, n = 1000, low = -3, high = 3, d = NULL, a = 1, mu = 0, sd = 1)$items)
 ref("plot_irt_onefactor_items", irt_items)
@@ -1594,7 +1594,7 @@ ref("environment_options_print", data.frame(x = environment_numbers, printed = v
   sub("^\\[1\\] ", "", utils::capture.output(print(x))), character(1))))
 options(environment_old)
 ##########################################################################################
-# K FOLD, K SAMPLE AND PLOT CONFUSION (fold sizes and printed lines; tiles, colours and caption)
+# K FOLD, K SAMPLE AND PLOT CONFUSION (fold sizes and printed lines; tiles, colors and caption)
 ##########################################################################################
 # self-contained, so the section can be generated alone. The folds are random, their sizes are not: the
 # printed lines of k_fold and of k_sample's halving into train, test and validation are compared
@@ -1702,7 +1702,7 @@ for (part in c("model_coefficients", "model_coefficients_oblimin", "model_option
 }
 ref("report_irt_model_call", data.frame(call = irt_report$model_call))
 ##########################################################################################
-# GRADIENT FILLS (ggplot2's scale_fill_gradient2: colours interpolated in Lab, censored before rescaling)
+# GRADIENT FILLS (ggplot2's scale_fill_gradient2: colors interpolated in Lab, censored before rescaling)
 ##########################################################################################
 # self-contained, so the section can be generated alone
 gradient_cases <- list(
@@ -1788,7 +1788,7 @@ labels_report <- lavaan::parameterEstimates(labels_fit, se = TRUE, zstat = TRUE,
                                             remove.def = FALSE, rsquare = TRUE, add.attributes = TRUE)
 ref("labels_combined_report_parameters", data.frame(row = row.names(labels_report), labels_report,
                                                     check.names = FALSE))
-# rwf's "eq" diagrams, which need labels: a labelled covariance arc and a constraint; plot_cfa's keys
+# rwf's "eq" diagrams, which need labels: a labeled covariance arc and a constraint; plot_cfa's keys
 labels_layer_rows <- function(p) {  # as plots_layer_rows() above
   b <- ggplot2::ggplot_build(p)
   do.call(rbind, lapply(seq_along(b$data), function(i) {

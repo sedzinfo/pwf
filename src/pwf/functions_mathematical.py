@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Python port of R rwf::FUNCTIONS_MATHEMATICAL.R. Like R, both functions are
-vectorised: a number gives a float, a list or array gives a numpy array.
+vectorized: a number gives a float, a list or array gives a numpy array.
 """
 ##########################################################################################
 # LOAD SYSTEM

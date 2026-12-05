@@ -103,7 +103,7 @@ def _lme_fit(y, x, z, groups):
     """
     ML fit of the linear mixed model y = x beta + z b + e, with random effects b ~ N(0, Psi) per group.
 
-    Minimises lme4's profiled deviance over theta, the lower-triangular
+    Minimizes lme4's profiled deviance over theta, the lower-triangular
     Cholesky factor of Psi relative to the residual variance. It needs no
     inverse of Psi, so a singular Psi is reached at a finite theta.
     - The Psi whose theta has a last diagonal element of 0 are exactly the

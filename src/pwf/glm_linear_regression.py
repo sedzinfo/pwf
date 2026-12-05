@@ -436,15 +436,15 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     plot_diagnostics (bool, optional): Draw the diagnostic plot. Defaults to True.
 
     Returns:
-    dict: r, coeficients, anova, deviance, variance_covariance,
-    outlier_test, durbin_watson, vif, call and diagnostics (DataFrames;
-    rwf's names, including "coeficients").
+    dict: r, coefficients, anova, deviance, variance_covariance,
+    outlier_test, durbin_watson, vif, call and diagnostics (DataFrames,
+    with rwf's names).
 
     Examples:
     >>> import statsmodels.formula.api as smf
     >>> model = smf.ols("charges ~ age * bmi + smoker + region", data=df_insurance).fit()
     >>> result = report_regression(model, plot_diagnostics=False)
-    >>> result["coeficients"]
+    >>> result["coefficients"]
     """
     instruction_coefficients = [
         "Unstandardized coefficients (b's) indicate the change in the outcome resulting from a unit change in the predictor",
@@ -528,7 +528,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
 
     result = {
         "r": pd.DataFrame({"r_squared": [fit.rsquared], "adjusted_r_squared": [fit.rsquared_adj]}),
-        "coeficients": model_coefficients,
+        "coefficients": model_coefficients,
         "anova": _anova_lm(lm),
         "deviance": pd.DataFrame({"deviance": [fit.ssr]}),
         "variance_covariance": fit.cov_params(),
@@ -542,7 +542,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     log_buffer = io.StringIO()
     with contextlib.redirect_stdout(log_buffer):
         output_separator("Summary", output=fit.summary())
-        output_separator("Coefficients", output=result["coeficients"], instruction=instruction_coefficients)
+        output_separator("Coefficients", output=result["coefficients"], instruction=instruction_coefficients)
         output_separator("ANOVA", output=result["anova"], instruction=instruction_anova)
         output_separator("Deviance", output=result["deviance"])
         output_separator("Outliers", output=result["outlier_test"])
@@ -563,7 +563,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
         with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
             excel_critical_value(result["r"], writer, sheet="r")
             excel_critical_value(
-                result["coeficients"], writer, sheet="Coefficients",
+                result["coefficients"], writer, sheet="Coefficients",
                 comment={"Estimate": instruction_coefficients[0], "standardized": instruction_coefficients[1],
                           "t value": instruction_coefficients[2], "Pr(>|t|)": instruction_coefficients[3],
                           "Std. Error": "Standard Error of Estimates",
@@ -626,5 +626,5 @@ if __name__ == "__main__":
     import statsmodels.formula.api as smf
     model = smf.ols("charges ~ age * bmi + smoker + region", data=df_insurance).fit()
     res = report_regression(model=model, plot_diagnostics=False)
-    for key in ["r", "coeficients", "anova", "durbin_watson", "vif", "call"]:
+    for key in ["r", "coefficients", "anova", "durbin_watson", "vif", "call"]:
         print(f"\n{key}:\n", res[key])

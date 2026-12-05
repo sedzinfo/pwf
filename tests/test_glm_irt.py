@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(glm_irt._R_ERROR is not None, reason="needs R wi
 
 
 def test_plot_irt_onefactor_matches_rwf(reference):
-    """rwf's series levels (information, expected_score, then the items, which set the colours), grep()'s item
+    """rwf's series levels (information, expected_score, then the items, which set the colors), grep()'s item
     selection (V1 also takes V10 and V11) and the curves on R's seq(-6, 6, .1)."""
     model = glm_irt.fit_irt(_load_reference("plot_irt_onefactor_items"), n_factors=1, verbose=False)
     p = glm_irt.plot_irt_onefactor(model, title="T")

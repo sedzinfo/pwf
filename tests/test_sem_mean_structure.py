@@ -1,7 +1,7 @@
 """
 SEM with a mean structure against lavaan 0.7.3 (make_reference.R, "LAVAAN MEAN STRUCTURES"): meanstructure = TRUE
 with complete data (the mean term of the ML discrepancy and of the expected information), intercepts in the
-syntax (y ~ 1, y ~ 0*1, a free latent mean F ~ 1, labelled intercepts), which imply a mean structure, the fit
+syntax (y ~ 1, y ~ 0*1, a free latent mean F ~ 1, labeled intercepts), which imply a mean structure, the fit
 measures of a non-saturated mean structure and of a saturated model (df = 0), and rwf::report_cfa of such a model.
 """
 import warnings

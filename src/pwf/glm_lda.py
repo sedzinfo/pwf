@@ -189,7 +189,7 @@ def report_lda(model, file=None):
     file (str, optional): Excel filename without extension. Defaults to None.
 
     Returns:
-    dict: prior_counts, means, coeficients (rwf's spelling), terms,
+    dict: prior_counts, means, coefficients, terms,
     model_description, cmatrix (rwf's text confusion table) and call.
 
     Examples:
@@ -206,7 +206,7 @@ def report_lda(model, file=None):
     codes = {str(code + 1) for code in predicted.codes}
     counts = _confusion_counts(model.grouping, np.asarray(predicted), extra_levels=codes)
     cmatrix = _percent_table(counts)
-    result = {"prior_counts": prior_counts, "means": model.means, "coeficients": model.scaling,
+    result = {"prior_counts": prior_counts, "means": model.means, "coefficients": model.scaling,
               "terms": model.terms, "model_description": model_description, "cmatrix": cmatrix, "call": call}
     if file is not None:
         try:
@@ -233,6 +233,6 @@ if __name__ == "__main__":
     iris = load_dataset("iris")
     infert = load_dataset("infert")
     result = report_lda(lda("Species ~ .", data=iris))
-    for key in ["prior_counts", "coeficients", "model_description", "cmatrix", "call"]:
+    for key in ["prior_counts", "coefficients", "model_description", "cmatrix", "call"]:
         print(f"\n{key}:\n", result[key])
-    print(report_lda(lda("case ~ .", data=infert))["coeficients"])
+    print(report_lda(lda("case ~ .", data=infert))["coefficients"])
