@@ -7,4 +7,5 @@ build/
 dist/
 .pytest_cache/
 Rplots.pdf
+.RData
 .Rhistory
