@@ -262,7 +262,7 @@ def plot_mtmm(df, key, method, subject, title=""):
             + geom_tile(aes(x="trait_x", y="trait_y", fill="type"), size=5)
             + geom_text(aes(x="trait_x", y="trait_y", label="label"))
             + facet_grid("method_y~method_x")
-            + labs(x="", y="", title=f"Mulitrait Multimethod Matrix {title}")
+            + labs(x="", y="", title=f"Multitrait Multimethod Matrix {title}")
             + theme_bw(base_size=10)
             + theme(panel_background=element_rect(colour=None), panel_grid_minor=element_blank(),
                     axis_line=element_line(), strip_background=element_blank(), panel_grid=element_blank(),
@@ -347,9 +347,9 @@ def _r_to_string(parts):
 # rwf's comments on report_alpha's column headers
 _ALPHA_COMMENT = {
     "raw_alpha": _r_to_string([
-        "Crombach's alpha", "\n\nalpha based on covariances",
+        "Cronbach's alpha", "\n\nalpha based on covariances",
         "\n\nLambda 3=(n)/(n-1)(1-tr(Vx)/(Vx) = (n)/(n-1)(Vx-tr(Vx)/Vx=alpha",
-        "\n\n0.91-1.00 Excellent (however check for multicolinearity problems)", "\n\n0.81-0.90 Good",
+        "\n\n0.91-1.00 Excellent (however check for multicollinearity problems)", "\n\n0.81-0.90 Good",
         "\n\n0.71-0.80 Good and Acceptable", "\n\n0.61-0.70 Acceptable", "\n\n0.56-0.60 Marginally Acceptable",
         "\n\n0.01-0.55 Unacceptable"]),
     "std_alpha": "standardized alpha based on correlations",

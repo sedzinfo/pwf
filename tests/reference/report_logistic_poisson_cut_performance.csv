@@ -1,4 +1,4 @@
-"cut_point","Overall","Collumn_Observed.1","Collumn_Observed.2","Collumn_Observed.3","Row_Predicted.1","Row_Predicted.2","Row_Predicted.3","Mean_proportion"
+"cut_point","Overall","Column_Observed.1","Column_Observed.2","Column_Observed.3","Row_Predicted.1","Row_Predicted.2","Row_Predicted.3","Mean_proportion"
 0.273799294978203,0.29,0.67,0.29,0,0.01,0.99,0,0.326666666666667
 0.283799294978203,0.29,0.67,0.29,0,0.01,0.99,0,0.326666666666667
 0.293799294978203,0.31,0.89,0.29,0,0.06,0.99,0,0.371666666666667

@@ -101,6 +101,18 @@ def test_report_choric_serial_writes_files(datasets, tmp_path):
     assert (tmp_path / "polychoric_polychoric.pdf").exists()
 
 
+@pytest.mark.parametrize("type", ["polyserial", "biserial"])
+def test_report_choric_serial_serial_writes_files(reference, tmp_path, type):
+    data = reference("polyserial_data")
+    y = data[["N1", "N2", "N3"]]
+    if type == "biserial":
+        y = y.gt(3).astype(int)
+    file = str(tmp_path / type)
+    run_quietly(glm_correlation.report_choric_serial, data[["E", "A"]], y, file=file, type=type)
+    assert list(pd.read_excel(f"{file}.xlsx", sheet_name=None)) == [type]
+    assert (tmp_path / f"{type}_{type}.pdf").exists()
+
+
 CORRELATION_CASES = {
     "complete": dict(columns=["age", "bmi", "children", "charges"], y=None, use="pairwise", method="pearson",
                      adjust="holm"),

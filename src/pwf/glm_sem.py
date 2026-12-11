@@ -185,7 +185,7 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
         cov_df["mx"] = (cov_df["x_from"] + cov_df["x_to"]) / 2
         cov_df["my"] = (cov_df["y_from"] + cov_df["y_to"]) / 2
 
-    plot_title = {"std": "Standardised Estimates", "est": "Unstandardised Estimates",
+    plot_title = {"std": "Standardized Estimates", "est": "Unstandardized Estimates",
                   "eq": "Parameters with Equality Constraints"}[what]
     edge_font = gg_text_size(edge_label_size)
 
@@ -242,7 +242,7 @@ def plot_cfa(model, **kwargs):
 
     Returns:
     dict: {"<layout>_<mode>": plotnine.ggplot}, e.g. "circle_estimates",
-    "tree_standard_estimates", "spring_parameters_wih_equality_constraints"
+    "tree_standard_estimates", "spring_parameters_with_equality_constraints"
     (spelled as rwf spells it). Combinations that fail are skipped with a
     printed message.
 
@@ -251,7 +251,7 @@ def plot_cfa(model, **kwargs):
     """
     layouts = ["circle", "tree", "spring"]
     whats = ["est", "std", "eq"]
-    what_key = {"est": "estimates", "std": "standard_estimates", "eq": "parameters_wih_equality_constraints"}
+    what_key = {"est": "estimates", "std": "standard_estimates", "eq": "parameters_with_equality_constraints"}
     plots = {}
     for lay in layouts:
         for wh in whats:

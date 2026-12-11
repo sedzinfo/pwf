@@ -119,7 +119,6 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   - in a fold of one row j, `sample(j)` takes rows 1..j. pwf does not copy this one.
 - `report_irt`'s Q3 sheet shows #NUM! (Inf) for the last item's column minimum and maximum.
 - Not copied, because rwf's result is wrong:
-  - `plot_logistic_model` with an outcome not named "outcome";
   - `str_trim_df`, which turns numbers into text and NA into "NA", drops the columns of an all-numeric data
     frame, and garbles long text.
 

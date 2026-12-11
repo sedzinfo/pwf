@@ -111,11 +111,11 @@ def short_check(df):
     """
     dimensions=np.array(df.shape)
     rows=dimensions[0]
-    collumns=dimensions[1]
+    columns=dimensions[1]
     nulls=df.isnull().sum().sum()
     not_nulls=df.count().sum()
     empty_strings=(df=="").sum().sum()
-    result=pd.DataFrame({'COLUMNS':[collumns],
+    result=pd.DataFrame({'COLUMNS':[columns],
                          'ROWS':[rows],
                          'EMPTY_STRINGS':[empty_strings],
                          'NULLS':[nulls],
@@ -276,7 +276,7 @@ def cdff(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
         "variables" and "summary". Defaults to None.
 
     Returns:
-    dict: {"summary": one-row DataFrame with COLLUMNS, ROWS, TOTAL, EMPTY,
+    dict: {"summary": one-row DataFrame with COLUMNS, ROWS, TOTAL, EMPTY,
     null, NAN, na, INF, FIN, FACTOR; "check": one row per column with NAMES,
     EMPTY, null, na, NOT_NA, NAN, INF, FIN, RANGE, MEAN, MEDIAN, SD, MIN,
     MAX, MODE, TYPE, CLASS, FACTOR and optionally UNIQUES, LEVELS}.
@@ -305,7 +305,7 @@ def _check_dataframe(df, column_fn, name_length, digits, nuniques, parralel, fil
         check = check.drop(columns="LEVELS")
 
     summary = pd.DataFrame([{
-        "COLLUMNS": df.shape[1],
+        "COLUMNS": df.shape[1],
         "ROWS": df.shape[0],
         "TOTAL": df.shape[1] * df.shape[0],
         "EMPTY": int(check["EMPTY"].sum()) if len(check) else 0,

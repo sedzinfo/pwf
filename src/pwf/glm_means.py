@@ -35,7 +35,7 @@ except ImportError:
 ##########################################################################################
 # HELPERS
 ##########################################################################################
-_COHENS_D_COMMENT = ("measure of effect size\n\ncohen's d\n\nVery small\t0.01\t\tSawilowsky (2009)\n"
+_COHENS_D_COMMENT = ("measure of effect size\n\nCohen's d\n\nVery small\t0.01\t\tSawilowsky (2009)\n"
                      "Small\t\t0.20\t\tCohen (1988)\nMedium\t\t0.50\t\tCohen (1988)\n"
                      "Large\t\t0.80\t\tCohen (1988)\nVery large\t1.20\t\tSawilowsky (2009)\n"
                      "Huge\t\t12.0\t\tSawilowsky (2009)")

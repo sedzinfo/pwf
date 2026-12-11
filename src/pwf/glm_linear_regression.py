@@ -548,7 +548,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
         output_separator("Outliers", output=result["outlier_test"])
         output_separator("Durbin Watson", output=result["durbin_watson"], instruction=instruction_durbin)
         if len(vif) > 0:
-            output_separator("MULTICOLINEARITY", output=result["vif"], instruction=instruction_vif)
+            output_separator("MULTICOLLINEARITY", output=result["vif"], instruction=instruction_vif)
         output_separator("CALL", output=result["call"])
     write_txt(log_buffer.getvalue(), file=file)
 

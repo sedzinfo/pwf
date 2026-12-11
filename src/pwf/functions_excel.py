@@ -292,7 +292,7 @@ def excel_critical_value(df, workbook, sheet="output", title=None, comment=None,
 ##########################################################################################
 # DATAFRAME TO EXCEL CONFUSION MATRIX
 ##########################################################################################
-def excel_confusion_matrix(df, workbook, title="Rows: Expected Collumns: Observed"):
+def excel_confusion_matrix(df, workbook, title="Rows: Expected Columns: Observed"):
     """
     Write a confusion matrix of confusion_matrix_percent (counts with "sum"
     and "p" margins) to the worksheet "Confusion Matrix", as
@@ -304,7 +304,7 @@ def excel_confusion_matrix(df, workbook, title="Rows: Expected Collumns: Observe
     Parameters:
     df (pandas.DataFrame): The table of confusion_matrix_percent (text or numbers).
     workbook (pandas.ExcelWriter): Open writer with the xlsxwriter engine.
-    title (str, optional): Comment on cell A1. Defaults to "Rows: Expected Collumns: Observed" (rwf's text).
+    title (str, optional): Comment on cell A1. Defaults to "Rows: Expected Columns: Observed" (rwf's text).
 
     Returns:
     None

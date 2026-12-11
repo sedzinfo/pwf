@@ -11,8 +11,8 @@ residuals from the last IRLS iteration, not from the converged fit.
 car::vif, psych-style descriptives of the scores, rwf's confusion
 results and R's deparsed call are reproduced too.
 
-Differences from rwf: rwf's report_logistic returns nothing, this returns
-its result list; plot_logistic_model fits its curves with statsmodels. The
+Differences from rwf: report_logistic also returns the confusion results
+(cmatrix, confusion_performance); plot_logistic_model fits its curves with statsmodels. The
 diagnostic plot is ggfortify's autoplot of the glm (4 panels, ported in
 glm_anova_plot._autoplot_lm) from the values R's glm keeps.
 """
@@ -129,8 +129,7 @@ def output_compare_model_logistic(model1, model2):
         (typically nested — model2 with more predictors than model1).
 
     Returns:
-    pandas.DataFrame: One row with columns "X.2" (R's data.frame() turns
-    rwf's "X^2" into X.2), "df", "p".
+    pandas.DataFrame: One row with columns "X^2", "df", "p".
 
     Examples:
     >>> import statsmodels.api as sm
@@ -145,7 +144,7 @@ def output_compare_model_logistic(model1, model2):
     x2 = model1.deviance - model2.deviance
     x2df = int(round(model1.df_resid - model2.df_resid))  # R's df.residual is an integer
     x2p = 1 - scipy.stats.chi2.cdf(x2, x2df)
-    return pd.DataFrame({"X.2": [x2], "df": [x2df], "p": [x2p]})
+    return pd.DataFrame({"X^2": [x2], "df": [x2df], "p": [x2p]})
 ##########################################################################################
 # R glm() VIEW OF A STATSMODELS FORMULA GLM (internal)
 ##########################################################################################
@@ -349,11 +348,11 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     working weights, effects, iteration count and influence measures,
     which R takes from the last IRLS iteration, match R. VIF is computed
     (car::vif) when the model frame has more than two columns. As in rwf,
-    predictions for validation_data are on the link scale (R's predict()
-    default), not probabilities.
+    predictions for validation_data are on the response scale
+    (probabilities for a binomial model), like the fitted values.
 
-    Differences from rwf: rwf returns nothing; this returns the result
-    list (and the confusion results).
+    Differences from rwf: this also returns the confusion results
+    (cmatrix and confusion_performance).
 
     Parameters:
     model (statsmodels GLMResultsWrapper): GLM fitted with statsmodels.formula.api.glm(...).fit()
@@ -454,7 +453,7 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
         predicted = fit["fitted"]
         observed = frame.iloc[:, 0].to_numpy(dtype=float)
     else:
-        predicted = np.asarray(model.predict(validation_data, which="linear"), dtype=float)
+        predicted = np.asarray(model.predict(validation_data, which="mean"), dtype=float)
         observed = validation_data[frame.columns[0]].to_numpy(dtype=float)
     caption = f"{_deparse_formula(model.model.formula)}\nobservations={n_obs}"
     # rwf: autoplot(model) (panels 1, 2, 3 and 5 of a glm, 2 columns) + labs(title = title, caption = ...) +

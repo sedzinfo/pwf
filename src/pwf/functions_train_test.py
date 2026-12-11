@@ -237,7 +237,7 @@ def result_confusion_performance(observed, predicted, step=.1, base_size=10, tit
     smallest to the largest prediction in steps of step (R's seq), the
     predictions above it are classed 1 and confusion_matrix_percent gives
     the overall accuracy, the precision of each predicted class
-    (Collumn_Observed.k) and the recall of each observed class
+    (Column_Observed.k) and the recall of each observed class
     (Row_Predicted.k), all rounded to 2 decimals as rwf's table. The best
     cut points are those with the largest mean of the precisions and
     recalls (Mean_proportion).
@@ -266,7 +266,7 @@ def result_confusion_performance(observed, predicted, step=.1, base_size=10, tit
         precision = values[:-2, -1]
         recall = values[-1, :-2]
         row = {"cut_point": cut, "Overall": values[-1, -1]}
-        for name, part in [("Collumn_Observed", precision), ("Row_Predicted", recall)]:
+        for name, part in [("Column_Observed", precision), ("Row_Predicted", recall)]:
             for k, value in enumerate(part):
                 row[name if len(part) == 1 else f"{name}.{k + 1}"] = value
         rows.append(row)

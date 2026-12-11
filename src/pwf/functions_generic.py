@@ -73,13 +73,13 @@ def populate_dataframe(ncols=5,nrows=5,value=np.nan):
     2  empty  empty
     3  empty  empty
     """
-    collumn_names=range(1,ncols+1)
-    mydata=pd.DataFrame(columns=collumn_names)
+    column_names=range(1,ncols+1)
+    mydata=pd.DataFrame(columns=column_names)
     mydata=mydata.reindex(range(1,nrows+1))
     mydata[mydata.isnull()]=value
     return mydata
 ##########################################################################################
-# REMOVE ZERO VARIANCE COLLUMNS
+# REMOVE ZERO VARIANCE COLUMNS
 ##########################################################################################
 def remove_zero_variance_collumns(mydata):
     """
@@ -122,7 +122,7 @@ def remove_zero_variance_collumns(mydata):
     mydata=mydata.drop(mydata.std()[mydata.std()==0].index.values,axis=1)
     return mydata
 ##########################################################################################
-# REMOVE NA COLLUMNS
+# REMOVE NA COLUMNS
 ##########################################################################################
 def remove_na_collumns(mydata):
     """

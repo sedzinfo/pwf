@@ -819,10 +819,8 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
     or written to file.pdf and file.xlsx gets the sheets R, R Squared,
     Tau, Observations and Call. type "polyserial" and "biserial" return
     the DataFrame of psych::polyserial(x, y) / psych::biserial(x, y)
-    (one row per y variable); for "biserial" its corrplot and an Excel
-    sheet named "biserial" are written. As in rwf (whose condition reads
-    type=="biserial"||type=="biserial") nothing is plotted or written for
-    "polyserial".
+    (one row per y variable); its corrplot is shown or written to
+    file.pdf, and file.xlsx gets one sheet named after the type.
 
     Parameters:
     x (pandas.DataFrame): Items (tetrachoric, polychoric) or continuous variables (polyserial, biserial).
@@ -856,7 +854,7 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
     except ImportError:
         from functions_excel import excel_matrix, report_dataframe
 
-    if type == "biserial":
+    if type in ("polyserial", "biserial"):
         report_pdf(plot_corrplot(result, title=type), w=w, h=h, file=file, title=type, print_plot=(file is None))
         report_dataframe(result, sheet=type, file=file)
 
