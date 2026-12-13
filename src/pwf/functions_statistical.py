@@ -1,12 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Python port of R rwf::FUNCTIONS_STATISTICAL.R.
-
-Note: compute_confidence_inteval keeps R's misspelled name (missing an
-"r" in "interval") rather than correcting it, since the whole point of
-this port is 1:1 R-name parity for cross-referencing; a correctly
-spelled compute_confidence_interval alias is provided alongside it for
-convenience.
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -123,9 +117,9 @@ def compute_standard(vector, mean=0, sd=1, type="z", input="non_standard"):
         raise ValueError(f"Unknown type: {type!r}")
     return result
 ##########################################################################################
-# COMPUTE DISSATENUATION
+# COMPUTE DISATTENUATION
 ##########################################################################################
-def compute_dissatenuation(variable1, error1, variable2, error2):
+def compute_disattenuation(variable1, error1, variable2, error2):
     """
     Correct the observed correlation between two variables for
     attenuation due to measurement error in both.
@@ -142,7 +136,7 @@ def compute_dissatenuation(variable1, error1, variable2, error2):
     Examples:
     >>> import numpy as np
     >>> np.random.seed(1)
-    >>> compute_dissatenuation(np.random.normal(size=10), np.random.normal(size=10),
+    >>> compute_disattenuation(np.random.normal(size=10), np.random.normal(size=10),
     ...                        np.random.normal(size=10), np.random.normal(size=10))
     """
     variable1, error1 = np.asarray(variable1), np.asarray(error1)
@@ -231,7 +225,7 @@ def compute_standard_error(vector):
 ##########################################################################################
 # COMPUTE CONFIDENCE INTERVAL
 ##########################################################################################
-def compute_confidence_inteval(vector):
+def compute_confidence_interval(vector):
     """
     Compute the half-width of the 95% confidence interval of the mean
     (i.e. the margin of error: z * se). NaNs are removed before
@@ -246,15 +240,12 @@ def compute_confidence_inteval(vector):
     Examples:
     >>> import numpy as np
     >>> np.random.seed(1)
-    >>> compute_confidence_inteval(np.random.normal(size=1000))
+    >>> compute_confidence_interval(np.random.normal(size=1000))
     """
     x = pd.Series(vector).dropna().to_numpy()
     n = len(x)
     s = np.std(x, ddof=1)
     return scipy.stats.norm.ppf(0.975) * s / np.sqrt(n)
-
-
-compute_confidence_interval = compute_confidence_inteval
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################
@@ -271,8 +262,8 @@ if __name__ == "__main__":
     print()
     print(compute_standard(vector, type="all"))
 
-    print("\n" + "=" * 80, "\ncompute_dissatenuation\n", "=" * 80, sep="")
-    print(compute_dissatenuation(np.random.normal(size=10), np.random.normal(size=10),
+    print("\n" + "=" * 80, "\ncompute_disattenuation\n", "=" * 80, sep="")
+    print(compute_disattenuation(np.random.normal(size=10), np.random.normal(size=10),
                                   np.random.normal(size=10), np.random.normal(size=10)))
 
     print("\n" + "=" * 80, "\ncompute_skewness / compute_kurtosis (cross-check vs scipy)\n", "=" * 80, sep="")
@@ -283,5 +274,5 @@ if __name__ == "__main__":
     print("\n" + "=" * 80, "\ncompute_standard_error\n", "=" * 80, sep="")
     print(compute_standard_error(sample))
 
-    print("\n" + "=" * 80, "\ncompute_confidence_inteval\n", "=" * 80, sep="")
-    print(compute_confidence_inteval(sample))
+    print("\n" + "=" * 80, "\ncompute_confidence_interval\n", "=" * 80, sep="")
+    print(compute_confidence_interval(sample))

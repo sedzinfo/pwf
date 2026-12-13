@@ -204,24 +204,21 @@ def _default_correlation_matrix(n):
     return m
 
 
-def generate_correlation_matrix(correlation_martix=None, nrows=10, correlation_matrix=None):
+def generate_correlation_matrix(correlation_matrix=None, nrows=10):
     """
     Generate a data frame whose columns reproduce a target correlation
     structure, via Cholesky decomposition (data = t(chol(R)) %*% Z).
 
     Parameters:
-    correlation_martix (array-like or pandas.DataFrame, optional): Symmetric
-        positive-definite matrix of the desired correlations (rwf's spelling
-        of the argument). If None, rwf's default is used: an nrows x nrows
+    correlation_matrix (array-like or pandas.DataFrame, optional): Symmetric
+        positive-definite matrix of the desired correlations. If None, rwf's default is used: an nrows x nrows
         matrix with 0.1 off the diagonal and 1 on it (rwf builds it from
         generate_data(min = 0.1, max = 1, type = "uniform"), and R's 0.1:1
         is the single value 0.1).
     nrows (int, optional): Number of observations to generate. Defaults to 10.
-    correlation_matrix (array-like, optional): Correctly spelled alias of
-        correlation_martix, kept for existing pwf code.
 
     Returns:
-    pandas.DataFrame: nrows x ncol(correlation_martix), columns named after
+    pandas.DataFrame: nrows x ncol(correlation_matrix), columns named after
     the matrix's columns when it is a DataFrame (R keeps its colnames),
     "X1".."Xn" otherwise. Reproduced correlations approximate the target matrix,
     with accuracy improving as nrows increases.
@@ -231,12 +228,10 @@ def generate_correlation_matrix(correlation_martix=None, nrows=10, correlation_m
     >>> data = generate_correlation_matrix(df.to_numpy(), nrows=100)
     >>> data.corr()
     """
-    if correlation_martix is None:
-        correlation_martix = correlation_matrix
-    if correlation_martix is None:
-        correlation_martix = _default_correlation_matrix(nrows)
-    columns = list(correlation_martix.columns) if isinstance(correlation_martix, pd.DataFrame) else None
-    correlation_matrix = np.asarray(correlation_martix, dtype=float)
+    if correlation_matrix is None:
+        correlation_matrix = _default_correlation_matrix(nrows)
+    columns = list(correlation_matrix.columns) if isinstance(correlation_matrix, pd.DataFrame) else None
+    correlation_matrix = np.asarray(correlation_matrix, dtype=float)
 
     # numpy's cholesky returns lower-triangular L (L @ L.T = Sigma), the
     # transpose of R's chol() upper-triangular convention (t(U) %*% U = Sigma)

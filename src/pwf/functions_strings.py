@@ -148,11 +148,11 @@ def str_split_df(df, split="/", type="row", index=None, **kwargs):
     df (pandas.DataFrame)
     split (str, optional): Separator. Defaults to "/".
     type (str, optional): "row" splits the row names: R's, so pandas'
-        default 0, 1, ... index is split as "1", "2", ...; "collumn"
-        (rwf's spelling) splits the column at `index`, as R's
+        default 0, 1, ... index is split as "1", "2", ...; "column"
+        splits the column at `index`, as R's
         as.character() writes it (10.0 is "10"). Any other type fails,
         as in rwf. Defaults to "row".
-    index (int or str, optional): Column to split when type="collumn": a
+    index (int or str, optional): Column to split when type="column": a
         1-based position, as in R, or a name.
     **kwargs: Forwarded to str_split.
 
@@ -168,10 +168,10 @@ def str_split_df(df, split="/", type="row", index=None, **kwargs):
     """
     if type == "row":
         source = r_row_names(df.index)
-    elif type == "collumn":
+    elif type == "column":
         source = [value if pd.isna(value) else r_label(value) for value in df[resolve_columns(df, index)[0]]]
     else:  # rwf has no branch for it and fails on its undefined result
-        raise ValueError(f'type must be "row" or "collumn", not {type!r} (rwf: object \'result\' not found)')
+        raise ValueError(f'type must be "row" or "column", not {type!r} (rwf: object \'result\' not found)')
     split_df = str_split(source, split=split, **kwargs)
     if len(split_df) != len(df):
         raise ValueError(f"arguments imply differing number of rows: {len(split_df)}, {len(df)}")

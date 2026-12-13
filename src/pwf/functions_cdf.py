@@ -247,7 +247,7 @@ def _cdff_column(s, digits, nuniques):
     return result
 
 
-def cdff(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
+def cdff(df, name_length=None, digits=2, nuniques=0, parallel=False, file=None):
     """
     Column-by-column diagnostic summary of a data frame: missing, empty,
     NaN, infinite and finite counts, number of distinct values, mean,
@@ -270,8 +270,8 @@ def cdff(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
     nuniques (int, optional): If > 0, adds UNIQUES (the distinct values, or
         "N Uniques" when there are more than nuniques) and, when any column is
         a factor, LEVELS. Defaults to 0.
-    parralel (bool, optional): Summarize columns in parallel threads.
-        Defaults to False. (Spelling as in rwf.)
+    parallel (bool, optional): Summarize columns in parallel threads.
+        Defaults to False.
     file (str, optional): Excel filename without extension; writes sheets
         "variables" and "summary". Defaults to None.
 
@@ -285,16 +285,16 @@ def cdff(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
     >>> cdff(df_titanic)
     >>> cdff(df_titanic, nuniques=3)
     """
-    return _check_dataframe(df, _cdff_column, name_length, digits, nuniques, parralel, file)
+    return _check_dataframe(df, _cdff_column, name_length, digits, nuniques, parallel, file)
 
 
-def _check_dataframe(df, column_fn, name_length, digits, nuniques, parralel, file):
+def _check_dataframe(df, column_fn, name_length, digits, nuniques, parallel, file):
     """The common body of cdf and cdff: one row per column from column_fn, the summary row and the file."""
     if name_length is None:
         name_length = pd.get_option("display.width") / 3
     name_length = int(name_length)
     columns = [df.iloc[:, i] for i in range(df.shape[1])]
-    if parralel:
+    if parallel:
         with ThreadPoolExecutor() as pool:
             rows = list(pool.map(lambda s: column_fn(s, digits, nuniques), columns))
     else:
@@ -367,7 +367,7 @@ def _cdf_column(s, digits, nuniques):
     return result
 
 
-def cdf(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
+def cdf(df, name_length=None, digits=2, nuniques=0, parallel=False, file=None):
     """
     Column-by-column diagnostic summary of a data frame, as rwf::cdf (the
     original version of cdff): missing, empty, NaN, infinite and finite
@@ -387,7 +387,7 @@ def cdf(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
         pandas' display width (R: a third of getOption("width")).
     digits (int, optional): Decimals for MEAN, MEDIAN and SD. Defaults to 2.
     nuniques (int, optional): If > 0, adds UNIQUES and, when any column is a factor, LEVELS. Defaults to 0.
-    parralel (bool, optional): Summarize columns in parallel threads. Defaults to False. (Spelling as in rwf.)
+    parallel (bool, optional): Summarize columns in parallel threads. Defaults to False.
     file (str, optional): Excel filename without extension; writes sheets "variables" and "summary".
         Defaults to None.
 
@@ -398,7 +398,7 @@ def cdf(df, name_length=None, digits=2, nuniques=0, parralel=False, file=None):
     >>> cdf(df_titanic)
     >>> cdf(df_titanic, nuniques=3)
     """
-    return _check_dataframe(df, _cdf_column, name_length, digits, nuniques, parralel, file)
+    return _check_dataframe(df, _cdf_column, name_length, digits, nuniques, parallel, file)
 ##########################################################################################
 # CHECK DATAFRAME ROWS
 ##########################################################################################

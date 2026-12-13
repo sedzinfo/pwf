@@ -669,12 +669,12 @@ ref("compute_standard_types", data.frame(sapply(c("z", "uz", "sten", "t", "stani
 set.seed(3)
 noise <- data.frame(v1 = rnorm(50), e1 = rnorm(50, sd = 0.5), v2 = rnorm(50), e2 = rnorm(50, sd = 0.3))
 noise$v2 <- noise$v2 + noise$v1
-ref("dissatenuation_data", noise)
+ref("disattenuation_data", noise)
 ref("statistical_helpers", data.frame(
-  dissatenuation = compute_dissatenuation(noise$v1, noise$e1, noise$v2, noise$e2),
+  disattenuation = compute_disattenuation(noise$v1, noise$e1, noise$v2, noise$e2),
   skewness = compute_skewness(standard_vector), kurtosis = compute_kurtosis(standard_vector),
   standard_error = compute_standard_error(standard_vector),
-  confidence_interval = compute_confidence_inteval(standard_vector),
+  confidence_interval = compute_confidence_interval(standard_vector),
   sidak = compute_adjustment(0.05, 7)$sidak, bonferroni = compute_adjustment(0.05, 7)$bonferroni))
 ##########################################################################################
 # STRING HELPERS
@@ -1524,7 +1524,7 @@ ref("str_split_one_piece", str_split(c("a", "b"), include_original = TRUE))  # d
 string_df <- data.frame(X1 = c(10, 20), b = c("u", "v"), row.names = c("1/aa", "2/bb"))
 ref("str_split_df_row", data.frame(row = row.names(str_split_df(string_df)), str_split_df(string_df)))
 string_ids <- data.frame(id = c("x-1-p", "y-2-q"), v = 1:2)
-ref("str_split_df_collumn", str_split_df(string_ids, split = "-", type = "collumn", index = 1, include_original = TRUE))
+ref("str_split_df_column", str_split_df(string_ids, split = "-", type = "column", index = 1, include_original = TRUE))
 ref("str_split_df_automatic", str_split_df(data.frame(v = 1:3)))
 ref("str_trim_df", str_trim_df(data.frame(s = c("  a   b  ", " c", "x.  y", "p\tq", "end?  Yes"),
                                           t = c("u", " v ", "w  ", "z", ""))))
@@ -1540,8 +1540,8 @@ ref("call_to_string", data.frame(case = c("lm", "glm_long", "poisson", "Call", "
 ref("output_separator", data.frame(line = c(
   utils::capture.output(output_separator("TITLE", output = "OUT", instruction = "Read me", length = 25)),
   utils::capture.output(output_separator("TITLE2", length = 22.5)))))
-ref("string_conditions", data.frame(call = c("str_split(ragged)", "str_split_df(type = column)"), message = c(
-  string_ragged$warning, tryCatch(str_split_df(string_ids, type = "column", index = 1), error = conditionMessage))))
+ref("string_conditions", data.frame(call = c("str_split(ragged)", "str_split_df(type = cell)"), message = c(
+  string_ragged$warning, tryCatch(str_split_df(string_ids, type = "cell", index = 1), error = conditionMessage))))
 ##########################################################################################
 # EXCEL HELPERS (rwf's workbooks themselves: excel_helpers.xlsx and report_dataframe.xlsx)
 ##########################################################################################

@@ -49,9 +49,9 @@ def test_cdff_writes_excel(df_types, tmp_path):
     assert list(sheets) == ["variables", "summary"]
 
 
-def test_cdff_parralel_matches_serial(df_types):
+def test_cdff_parallel_matches_serial(df_types):
     serial = functions_cdf.cdff(df_types, nuniques=3)
-    parallel = functions_cdf.cdff(df_types, nuniques=3, parralel=True)
+    parallel = functions_cdf.cdff(df_types, nuniques=3, parallel=True)
     pd.testing.assert_frame_equal(serial["check"], parallel["check"])
 
 

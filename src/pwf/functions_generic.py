@@ -464,7 +464,7 @@ def generate_multiple_responce_vector(responces=range(4),responded=range(4),vect
 ##########################################################################################
 # GENERATE CORRELATION MATRIX
 ##########################################################################################
-def generate_correlation_matrix(correlation_martix,nrows=1000):
+def generate_correlation_matrix(correlation_matrix,nrows=1000):
     """
     Generate a DataFrame with correlated data based on a given correlation matrix.
 
@@ -497,7 +497,7 @@ def generate_correlation_matrix(correlation_martix,nrows=1000):
     3  0.03  0.68
     4  0.79  1.13
     """
-    mydata=pd.DataFrame(np.random.multivariate_normal(mean=np.repeat(0,len(correlation_martix)),cov=correlation_martix,size=nrows))
+    mydata=pd.DataFrame(np.random.multivariate_normal(mean=np.repeat(0,len(correlation_matrix)),cov=correlation_matrix,size=nrows))
     return mydata
 ##########################################################################################
 # SIMULATE CORRELATION FROM SAMPLE

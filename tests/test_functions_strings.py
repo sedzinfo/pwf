@@ -47,15 +47,15 @@ def test_str_split_df_matches_rwf(reference):
     assert list(result.index) == expected["row"].tolist()
     assert_matches_reference(result, expected.drop(columns="row"))
     ids = pd.DataFrame({"id": ["x-1-p", "y-2-q"], "v": [1, 2]})
-    assert_matches_reference(fs.str_split_df(ids, split="-", type="collumn", index=1, include_original=True),
-                             reference("str_split_df_collumn"))
-    assert_matches_reference(fs.str_split_df(ids, split="-", type="collumn", index="id", include_original=True),
-                             reference("str_split_df_collumn"))
+    assert_matches_reference(fs.str_split_df(ids, split="-", type="column", index=1, include_original=True),
+                             reference("str_split_df_column"))
+    assert_matches_reference(fs.str_split_df(ids, split="-", type="column", index="id", include_original=True),
+                             reference("str_split_df_column"))
     # pandas' default index 0, 1, 2 is R's automatic row names 1, 2, 3
     assert_matches_reference(fs.str_split_df(pd.DataFrame({"v": [1, 2, 3]})), reference("str_split_df_automatic"))
-    message = reference("string_conditions").set_index("call")["message"]["str_split_df(type = column)"]
+    message = reference("string_conditions").set_index("call")["message"]["str_split_df(type = cell)"]
     with pytest.raises(ValueError, match=re.escape(message)):
-        fs.str_split_df(ids, type="column", index=1)
+        fs.str_split_df(ids, type="cell", index=1)
 
 
 def test_str_trim_df_matches_rwf(reference):

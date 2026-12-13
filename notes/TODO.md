@@ -112,7 +112,6 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   - strings that split into different numbers of parts shift the rows, with only a warning;
   - a one-part split gets the column name
     "matrix.unlist.str_split...byrow...TRUE..ncol...length.str_split..1....".
-- `str_split_df(type = "column")` fails: only the misspelled "collumn" works.
 - `k_sample`:
   - folds of 1 or 2 rows fail;
   - the printed "Validation:" count is the test set's size;
