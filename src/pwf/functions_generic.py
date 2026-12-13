@@ -81,7 +81,7 @@ def populate_dataframe(ncols=5,nrows=5,value=np.nan):
 ##########################################################################################
 # REMOVE ZERO VARIANCE COLUMNS
 ##########################################################################################
-def remove_zero_variance_collumns(mydata):
+def remove_zero_variance_columns(mydata):
     """
     Remove columns with zero variance from the DataFrame.
 
@@ -124,7 +124,7 @@ def remove_zero_variance_collumns(mydata):
 ##########################################################################################
 # REMOVE NA COLUMNS
 ##########################################################################################
-def remove_na_collumns(mydata):
+def remove_na_columns(mydata):
     """
     Remove columns that contain only NA (missing) values from the DataFrame.
 
@@ -660,11 +660,11 @@ def list_to_number_string(value):
 if __name__ == "__main__":
     np.random.seed(0)
 
-    print("=" * 80, "\npopulate_dataframe / remove_zero_variance_collumns / remove_na_collumns\n",
+    print("=" * 80, "\npopulate_dataframe / remove_zero_variance_columns / remove_na_columns\n",
           "=" * 80, sep="")
     print(populate_dataframe(ncols=3, nrows=4, value=0))
-    print(remove_zero_variance_collumns(pd.DataFrame({'A': [1, 1, 1], 'B': [1, 2, 3], 'C': [4, 4, 4]})))
-    print(remove_na_collumns(pd.DataFrame({'A': [None, None, None], 'B': [1, 2, 3]})))
+    print(remove_zero_variance_columns(pd.DataFrame({'A': [1, 1, 1], 'B': [1, 2, 3], 'C': [4, 4, 4]})))
+    print(remove_na_columns(pd.DataFrame({'A': [None, None, None], 'B': [1, 2, 3]})))
 
     print("\n" + "=" * 80, "\ngenerate_missing / generate_missing_df\n", "=" * 80, sep="")
     print(generate_missing(np.array([1., 2., 3., 4., 5.]), c=2))

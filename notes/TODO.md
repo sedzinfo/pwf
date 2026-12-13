@@ -114,7 +114,6 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
     "matrix.unlist.str_split...byrow...TRUE..ncol...length.str_split..1....".
 - `k_sample`:
   - folds of 1 or 2 rows fail;
-  - the printed "Validation:" count is the test set's size;
   - in a fold of one row j, `sample(j)` takes rows 1..j. pwf does not copy this one.
 - `report_irt`'s Q3 sheet shows #NUM! (Inf) for the last item's column minimum and maximum.
 - Not copied, because rwf's result is wrong:

@@ -378,10 +378,9 @@ def k_sample(df, model_formula, k=1):
     train and the rest, and the rest halved into test and validation,
     with xgboost DMatrix objects for each.
 
-    As in rwf, xgb's yvalidation holds the test outcomes, the printed
-    "Validation:" count is the test set's, and a fold of fewer than 3 rows
-    fails (R's split() leaves no test or validation half). Not copied: in a
-    fold of one row j, rwf's sample(j) draws from the rows 1..j.
+    As in rwf, a fold of fewer than 3 rows fails (R's split() leaves no
+    test or validation half). Not copied: in a fold of one row j, rwf's
+    sample(j) draws from the rows 1..j.
 
     Parameters:
     df (pandas.DataFrame): Data.
@@ -429,8 +428,8 @@ def k_sample(df, model_formula, k=1):
         evals = {"train": xgb_train, "test": xgb_test}
         xgb[name] = {"train": xgb_train, "test": xgb_test, "validation": _dmatrix(validation, predictors, outcome),
                      "evals": evals, "watchlist": evals, "ytrain": train[outcome], "ytest": test[outcome],
-                     "yvalidation": test[outcome]}
-        print("Fold Cases:", i, "Train:", len(train), "Test:", len(test), "Validation:", len(test),
+                     "yvalidation": validation[outcome]}
+        print("Fold Cases:", i, "Train:", len(train), "Test:", len(test), "Validation:", len(validation),
               "Total:", len(train) + len(test) + len(validation), "Unique Train:", train.index.nunique(),
               "Unique Test:", test.index.nunique(), "Unique Validation:", validation.index.nunique(), "")
     return {"f": fold, "index": index, "model_formula": model_formula, "variables": variables,

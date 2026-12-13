@@ -133,8 +133,8 @@ def test_k_fold_matches_rwf(reference, load_data, capsys):
 
 
 def test_k_sample_matches_rwf(reference, capsys):
-    """k_sample's halving into train, test and validation (and its "Validation:" count, the test set's), and
-    R's failure on a fold too small to split."""
+    """k_sample's halving into train, test and validation (and its "Validation:" count), and R's failure on a
+    fold too small to split."""
     for _, row in reference("k_sample_printed").iterrows():
         n = int(row["n"])
         frame = pd.DataFrame({"y": range(1, n + 1), "x": [2 * v for v in range(1, n + 1)]})
@@ -143,8 +143,11 @@ def test_k_sample_matches_rwf(reference, capsys):
                 functions_train_test.k_sample(frame, "y ~ x", k=1)
             capsys.readouterr()
         else:
-            functions_train_test.k_sample(frame, "y ~ x", k=1)
+            result = functions_train_test.k_sample(frame, "y ~ x", k=1)
             assert capsys.readouterr().out == row["line"] + "\n", n
+            # rwf fixed in 5dd59f4: yvalidation holds the outcomes of the validation set, not of the test set
+            pd.testing.assert_series_equal(result["xgb"]["fold1"]["yvalidation"],
+                                           result["f"]["validation"]["fold1"]["y"])
 
 
 def test_plot_confusion_matches_rwf(reference):
