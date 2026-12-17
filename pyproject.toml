@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-authors = [{ name = "Dimitrios Zacharatos", email = "dimitrios.zacharatos@evalion.gr" }]
+authors = [{ name = "Dimitrios Zacharatos", email = "dzacharatos@hotmail.com" }]
 keywords = ["statistics", "psychometrics", "sem", "factor analysis", "irt", "lavaan", "psych", "rwf"]
 classifiers = [
     "Programming Language :: Python :: 3",
