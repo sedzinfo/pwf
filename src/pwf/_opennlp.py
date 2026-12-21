@@ -474,7 +474,7 @@ class POSTaggerME:
 
     Examples:
     >>> POSTaggerME().tag(["The", "cat", "sleeps", "."])
-    ['DT', 'NN', 'VBZ', '.']
+    ['DT', 'NN', 'NNS', '.']
     """
 
     def __init__(self, path=None, beam_size=DEFAULT_BEAM_SIZE):

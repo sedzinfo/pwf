@@ -13,9 +13,25 @@ Deviations from the R original, by design:
     real psych::alpha() output exactly (to full float precision) on a
     shared dataset generated in R and loaded into both languages.
     psych::responseFrequency()'s per-item response-category proportions
-    (_response_frequency) match psych's columns too. psych's
-    "Unidim"/"Goodfit" indices are not computed (both are diagnostics
-    returned by alpha.1() but never surfaced in rwf's report_alpha output).
+    (_response_frequency) match psych's columns too. The bootstrap table
+    also has psych's "Unidim" and "Goodfit" columns (alpha.1's two fit
+    indices; the point estimates' own copies are not in rwf's output).
+  - Edge cases follow psych and rwf, not what would be convenient: a 2-item
+    scale gets psych's hand-written alpha-if-dropped rows; an item without
+    variance is dropped with psych's warning but still counts in the
+    score; fewer than two usable items, NA in the correlations (principal's
+    stop), a bootstrap sample that empties psych::smc's correlation matrix
+    ("a dimension is zero") and NaN in the bootstrap alpha (quantile) are
+    errors, with R's messages (ValueError). R's warnings are RuntimeWarnings
+    with R's text and its messages go to stderr; psych's factor.stats
+    warnings are reproduced only for a non positive definite correlation
+    matrix, a singular model and a negative determinant (the other ones,
+    from its fit statistics, are not). The arithmetic follows R's (long
+    double sums and means, cov.c's pairwise formulas, dsyevr, svd) so exact
+    zeros stay zeros; where psych divides by an exact-zero quantity that R's
+    BLAS leaves at +-1e-16 (a singular correlation matrix's SMC, an
+    eigenvalue of exactly 1) the sign of that rounding noise differs and
+    so can the result, as it does between R builds.
   - The bootstrap CI for alpha (n_iter > 1) resamples rows with
     replacement and recomputes the same statistics each iteration,
     matching psych::alpha()'s own bootstrap procedure — including its
@@ -88,7 +104,8 @@ def compute_raw_alpha(df):
 
     Examples:
     >>> import numpy as np, pandas as pd
-    >>> np.random.seed(12345)
+    >>> import pwf
+    >>> pwf.set_seed(12345)   # generate_correlation_matrix draws R's numbers
     >>> from functions_generate_data import generate_correlation_matrix
     >>> corr = np.full((6, 6), .5)
     >>> np.fill_diagonal(corr, 1)
@@ -906,7 +923,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     >>> import numpy as np, pandas as pd
     >>> import pwf
     >>> from functions_generate_data import generate_correlation_matrix
-    >>> np.random.seed(12345)
+    >>> pwf.set_seed(12345)
     >>> corr = np.full((6, 6), .5)
     >>> np.fill_diagonal(corr, 1)
     >>> df = pd.DataFrame(np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5,
@@ -1207,7 +1224,8 @@ if __name__ == "__main__":
     except ImportError:
         from functions_generate_data import generate_correlation_matrix
 
-    np.random.seed(12345)
+    import pwf
+    pwf.set_seed(12345)  # R's generator: generate_correlation_matrix and the bootstrap draw from it
     corr = np.full((6, 6), .5)
     np.fill_diagonal(corr, 1)
     df_scale = pd.DataFrame(np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5,

@@ -65,7 +65,11 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
     earlier; start only if wanted.
   - Running these tests on Windows: install rpy2 into a separate folder with `pip install --target`, set
     `PYTHONPATH` to it, set `R_HOME`, set `RPY2_CFFI_MODE=ABI`, and put R's `bin/x64` on PATH.
-- [ ] `tag_pos`: uses NLTK's tagger, not OpenNLP. It gives the same Penn tags, and agrees on about 90% of words.
+- [x] `tag_pos` now runs a port of OpenNLP 1.5.3 (`_opennlp.py`) and matches rwf string for string (446 reference
+  texts, plus 846 paragraphs / 41,000 words checked once outside the tests). Open: text with a character above
+  U+FFFF (emoji) raises `ValueError`, because rwf itself errors or returns shifted words there (rJava/Java count
+  such a character as two, R as one). `ml_nlp._nltk()` and the `nltk` extra in pyproject.toml are now unused by
+  `tag_pos`; remove them if nothing else needs NLTK.
 
 ## 3. Graphics details not yet compared with ggplot2
 

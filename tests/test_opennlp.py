@@ -27,7 +27,7 @@ def _run(text):
 def test_reference_has_many_varied_texts(tag_pos_cases):
     assert len(tag_pos_cases) >= 300
     assert any(t == "" for t, _, _ in tag_pos_cases) and any(len(t.split()) == 1 for t, _, _ in tag_pos_cases)
-    assert sum(r.startswith("ERROR") for _, r, _ in tag_pos_cases) == 3  # "", " " and "\n \t": no words
+    assert sum(r.startswith("ERROR") for _, r, _ in tag_pos_cases) == 4  # "", " ", "\n \t" and a lone no-break space: no words
 
 
 def test_tag_pos_equals_rwf_for_every_text(tag_pos_cases):

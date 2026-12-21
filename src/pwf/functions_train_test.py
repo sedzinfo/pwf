@@ -34,6 +34,7 @@ functions_train_test_full is a deprecated alias of this module.
 # LOAD SYSTEM
 ##########################################################################################
 import re
+import unicodedata
 
 import numpy as np
 import pandas as pd
@@ -54,14 +55,67 @@ except ImportError:
     from _rcompat import theme_bw
 try:
     from ._rcompat import (gg_text_size, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
-                           r_label as _r_label, r_levels, r_mixedsort_key, r_number, r_rescale, r_round)
+                           r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
 except ImportError:
     from _rcompat import (gg_text_size, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
-                          r_label as _r_label, r_levels, r_mixedsort_key, r_number, r_rescale, r_round)
+                          r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
 ##########################################################################################
 # R HELPERS
 ##########################################################################################
 _mixedsort_key = r_mixedsort_key
+
+
+def _collate_key(text):
+    """Sort key of R's sort() on text in an English UTF-8 locale: letters ignoring case and accents first
+    (a < A < b, e < é < f), then the accents, then lower case before upper case."""
+    plain = "".join(c for c in unicodedata.normalize("NFD", str(text)) if not unicodedata.combining(c))
+    return (plain.casefold(), str(text).casefold(), str(text).swapcase())
+
+
+_MIXEDSORT_NUMBER = re.compile(r"([-+]?(?=[.]?[0-9])[0-9]*(?:[.][0-9]*)?(?:[eE][-+]?[0-9]+)?)")
+
+
+def _gtools_mixedorder(labels):
+    """
+    Positions that sort the texts as gtools::mixedorder (decimal numbers, na.last = TRUE, blank.last =
+    FALSE): each text is cut into numbers (a sign, decimals and an exponent count) and text, the n-th pieces
+    are ranked (numbers by value before text; text upper-cased and collated), and the ranks are compared
+    piece by piece. A text with fewer pieces sorts after the ones that continue (a2 before a), and ties keep
+    the input order. Blank texts come first.
+    """
+    labels = [str(v) for v in labels]
+    n = len(labels)
+    if n < 2:
+        return list(range(n))
+    pieces = []
+    for label in labels:
+        parts = [part for part in _MIXEDSORT_NUMBER.split(label) if part > ""]
+        pieces.append([(float(part), None) if _MIXEDSORT_NUMBER.fullmatch(part) else (np.nan, part.upper())
+                       for part in parts])
+    width = max(len(p) for p in pieces)
+    if width == 0:
+        return list(range(n))
+    rank_numeric = np.full((n, width), np.nan)
+    rank_text = np.full((n, width), np.nan)
+    for j in range(width):
+        numbers = pd.Series([p[j][0] if j < len(p) else np.nan for p in pieces])
+        rank_numeric[:, j] = numbers.rank(method="average").to_numpy()
+        texts = [p[j][1] if j < len(p) else None for p in pieces]
+        present = sorted({t for t in texts if t is not None}, key=_collate_key)
+        position = {t: i + 1 for i, t in enumerate(present)}
+        rank_text[:, j] = [position[t] if t is not None else np.nan for t in texts]
+    rank_numeric[~np.isnan(rank_text)] = 0
+    biggest = np.nanmax(rank_numeric) if not np.all(np.isnan(rank_numeric)) else -np.inf
+    overall = np.where(np.isnan(rank_text), rank_numeric, rank_text + biggest)
+    overall[[i for i, label in enumerate(labels) if label == ""], :] = -1e99
+    overall = np.where(np.isnan(overall), np.inf, overall)  # a missing piece sorts last
+    return sorted(range(n), key=lambda i: tuple(overall[i]))
+
+
+def _gtools_mixedsort(labels):
+    """gtools::mixedsort of texts (see _gtools_mixedorder)."""
+    labels = list(labels)
+    return [labels[i] for i in _gtools_mixedorder(labels)]
 
 
 def _r_seq(start, stop, by):

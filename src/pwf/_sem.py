@@ -2049,17 +2049,29 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     ordered (bool, str or list of str, optional): True (all the variables of the model) or the names of the
         ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
         ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
-        from the data give a warning, as lavaan's. Every indicator must be ordered; regressions are not
-        ported for it. Defaults to None (continuous data).
-    estimator (str, optional): None or "ML" (continuous data). With ordered: "WLSMV" (default) or "ULSMV".
-        Any other estimator raises NotImplementedError, and "WLSMV" without ordered raises ValueError, as
-        lavaan stops.
-    parameterization (str, optional): "delta" (default) or "theta"; only used with ordered, as in lavaan
-        (lavaan ignores it on continuous data).
+        from the data give a warning, as lavaan's; [] and "" mean no ordered variable. Every indicator must be
+        ordered; regressions are not ported for it. Without ordered, indicator columns that are ordered
+        pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
+        categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
+        and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
+    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV" (default) or
+        "ULSMV". A name lavaan does not know is a ValueError; WLSM, DWLS, WLS, ULS and ULSM with ordered, and
+        every estimator but ML on continuous data, are valid in lavaan but not ported (NotImplementedError);
+        ML, MLR, GLS and the like with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError
+        as lavaan stops.
+    parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
+        in lavaan (lavaan ignores it on continuous data).
 
-    With ordered, "listwise" is the only missing: rows with a missing indicator are dropped, "ml" and "fiml"
-    raise ValueError (lavaan stops), "pairwise" raises NotImplementedError; meanstructure and fixed_x change
-    nothing there (as lavaan, without regressions).
+    missing is lowercased: "default" is "listwise", "fiml" and "direct" are "ml". With ordered, "listwise" is the
+    only missing: rows with a missing indicator are dropped, "ml" and its aliases raise ValueError (lavaan
+    stops); "pairwise" and "available.cases" raise NotImplementedError (also on continuous data, as the
+    two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan, without regressions).
+
+    Not ported with ordered: mixed ordered/continuous indicators, regressions, missing="pairwise", factor
+    scores (predict, and so report_cfa's predict component) for a chain of three or more correlated
+    indicators (lavaan's GHK integration: predict raises NotImplementedError, report_cfa warns and returns the
+    data without scores), and the estimators above. Warnings lavaan gives for one or two indicators (no
+    standard errors) are not given.
 
     Returns:
     SEMFit: The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(),
@@ -2070,6 +2082,8 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     >>> fit.parameter_estimates()
     >>> sem("E =~ E1 + E2 + E3", df_with_missing_values, missing="ml")
     >>> sem("E =~ E1 + E2 + E3; E ~ age + gender", df_ocean)
+    >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean, ordered=True, parameterization="theta")
+    >>> fit.fit_measures()
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)
@@ -2101,21 +2115,32 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     lavaan::cfa: the same fit as sem() (the defaults are the same for these
     models); only the call text rwf reports says cfa.
 
-    Parameters: as sem():
+    Parameters:
     model, data, std_lv, missing, meanstructure, fixed_x: see sem().
     ordered (bool, str or list of str, optional): True (all the variables of the model) or the names of the
         ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
         ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
-        from the data give a warning, as lavaan's. Every indicator must be ordered; regressions are not
-        ported for it. Defaults to None (continuous data).
-    estimator (str, optional): None or "ML" (continuous data). With ordered: "WLSMV" (default) or "ULSMV".
-        Any other estimator raises NotImplementedError, and "WLSMV" without ordered raises ValueError, as
-        lavaan stops.
-    parameterization (str, optional): "delta" (default) or "theta"; only used with ordered, as in lavaan
-        (lavaan ignores it on continuous data).
+        from the data give a warning, as lavaan's; [] and "" mean no ordered variable. Every indicator must be
+        ordered; regressions are not ported for it. Without ordered, indicator columns that are ordered
+        pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
+        categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
+        and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
+    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV" (default) or
+        "ULSMV". A name lavaan does not know is a ValueError; WLSM, DWLS, WLS, ULS and ULSM with ordered, and
+        every estimator but ML on continuous data, are valid in lavaan but not ported (NotImplementedError);
+        ML, MLR, GLS and the like with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError
+        as lavaan stops.
+    parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
+        in lavaan (lavaan ignores it on continuous data).
 
     Returns:
-    SEMFit, or with ordered an OrdinalSEM (lavaan's WLSMV/ULSMV CFA); see sem() for what ordered allows.
+    SEMFit, or with ordered an OrdinalSEM (lavaan's WLSMV/ULSMV CFA); see sem() for what ordered allows and
+    what is not ported.
+
+    Examples:
+    >>> fit = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True)
+    >>> fit.parameter_estimates()
+    >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="ULSMV", parameterization="theta")
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)

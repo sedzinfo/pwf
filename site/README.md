@@ -64,6 +64,11 @@ the build: its page shows the error where the output would be.
 | `site/reference/`, `site/index.md`, `site/_sidebar.yml`, `site/objects.json` | no | generated from the docstrings and README.md at every build |
 | `site/_freeze/`, `site/.quarto/` | no | Quarto's caches, large and rebuilt on demand |
 
+## Note on `make docs`
+
+The older Makefile target `make docs` (pdoc) also writes into `docs/`. The two sites must not share the
+folder: run only `make site` for the GitHub Pages site.
+
 ## Failing examples and missing examples
 
 A docstring problem is not fixed here: the build lists it (function and error) and `src/` stays as it is.
