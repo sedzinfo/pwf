@@ -262,7 +262,8 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
     correlation_loadings = plot_multiplot(correlation_plot, stacked_loadings, cols=2)
     if print_plot:
         import matplotlib.pyplot as plt
-        plt.show()
+        if "agg" not in plt.get_backend().lower():
+            plt.show()
         print(plot_barplot)
     return {'correlation_loadings': correlation_loadings, 'plot_barplot': plot_barplot}
 ##########################################################################################

@@ -2169,6 +2169,14 @@ for (fm in c("pa", "ols", "wls")) {
 # the default cut: 340 cases give .35 in rwf (the largest tabled sample size reached is 250)
 model_340 <- psych::fa(efa_data$complete[1:340, ], nfactors = 2, rotate = "oblimin", fm = "minres")
 ref("model_loadings_340", model_loadings(model_340, matrix_type = "all"))
+# model_loadings of the ml models of the PSYCH FA section: NA instead of "" below the cut
+for (data_case in names(efa_data)) {
+  for (nfactors in 1:3) {
+    model <- psych::fa(efa_data[[data_case]], nfactors = nfactors, rotate = "oblimin", fm = "ml", residuals = TRUE)
+    ref(paste0("psych_fa_", data_case, "_", nfactors, "_model_loadings"),
+        model_loadings(model, matrix_type = "pattern", cut = 0.001, sort = TRUE))
+  }
+}
 ##########################################################################################
 # TS SMOOTHING SUPSMU SMOOTH.SPLINE
 ##########################################################################################
@@ -2248,11 +2256,119 @@ for (case in names(factorial_options_unbalanced_cases)) {
   ref(paste0("report_factorial_anova_options_", case, "_effect_size"), result$omnibus_effect_size)
   ref(paste0("report_factorial_anova_options_", case, "_post_hoc"), result$post_hoc)
 }
-# model_loadings of the ml models of the PSYCH FA section: NA instead of "" below the cut
-for (data_case in names(efa_data)) {
-  for (nfactors in 1:3) {
-    model <- psych::fa(efa_data[[data_case]], nfactors = nfactors, rotate = "oblimin", fm = "ml", residuals = TRUE)
-    ref(paste0("psych_fa_", data_case, "_", nfactors, "_model_loadings"),
-        model_loadings(model, matrix_type = "pattern", cut = 0.001, sort = TRUE))
-  }
+##########################################################################################
+# CFA ORDINAL LISTWISE (cfa(ordered) drops rows with a missing indicator)
+##########################################################################################
+cfa_ordinal_na_df <- read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))]
+cfa_ordinal_na_df$E1[1:20] <- NA
+cfa_ordinal_na_df$N3[100:105] <- NA
+ref("cfa_ordinal_na_data", cfa_ordinal_na_df)
+cfa_ordinal_na_fit <- lavaan::cfa("E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5", data = cfa_ordinal_na_df,
+                                  ordered = names(cfa_ordinal_na_df))
+ref("cfa_ordinal_na_parameters", lavaan::parameterEstimates(cfa_ordinal_na_fit, standardized = TRUE))
+ref("cfa_ordinal_na_nobs", data.frame(n = lavaan::nobs(cfa_ordinal_na_fit)))
+##########################################################################################
+# SEM INEQUALITY AND NON-LINEAR CONSTRAINTS (a > 0, a == b*b)
+##########################################################################################
+sem_constraints_data <- lavaan::HolzingerSwineford1939[, paste0("x", 1:6)]
+ref("sem_constraints_data", sem_constraints_data)
+sem_constraints_base <- "visual =~ x1 + a*x2 + b*x3; textual =~ x4 + c*x5 + e*x6"
+sem_constraints_cases <- list(
+  ineq_inactive = "a > 0.1",
+  ineq_active = "a > 0.8",
+  ineq_active_def = "a > 0.8; ab := a*b",
+  ineq_two = "a > 0.8; e < 0.9",
+  nonlin_eq = "a == b*b",
+  nonlin_eq_def = "a == b*b; ab := a*b",
+  nonlin_eq_offset = "c == b*b + 0.2"
+)
+for (case in names(sem_constraints_cases)) {
+  fit <- suppressWarnings(lavaan::cfa(paste(sem_constraints_base, sem_constraints_cases[[case]], sep = "; "),
+                                      data = sem_constraints_data))
+  ref(paste0("sem_constraints_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_constraints_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+##########################################################################################
+# R RANDOM (R's own random numbers: tests/test_r_random.py, src/pwf/_r_random.py)
+##########################################################################################
+# Values at 17 significant digits (write.csv's 15 would not show a one-bit difference).
+r_random_digits <- function(x) data.frame(value = format(x, digits = 17, scientific = FALSE, trim = TRUE))
+for (seed in c(1, 42, 2147483647, -7)) {
+  tag <- gsub("-", "m", as.character(seed))
+  set.seed(seed); ref(paste0("r_random_runif_", tag), r_random_digits(runif(2000)))
+  set.seed(seed); ref(paste0("r_random_runif_range_", tag), r_random_digits(runif(50, -3, 8)))
+  set.seed(seed); ref(paste0("r_random_rnorm_", tag), r_random_digits(rnorm(2000)))
+  set.seed(seed); ref(paste0("r_random_rnorm_params_", tag), r_random_digits(rnorm(50, 100, 15)))
+  set.seed(seed); ref(paste0("r_random_sample_int_", tag), data.frame(value = sample.int(1000, 300)))
+  set.seed(seed); ref(paste0("r_random_sample_replace_", tag), data.frame(value = sample.int(37, 300, replace = TRUE)))
+  set.seed(seed); ref(paste0("r_random_sample_large_", tag), data.frame(value = sample.int(100000, 200, replace = TRUE)))
+  set.seed(seed); ref(paste0("r_random_sample_hash_", tag), data.frame(value = sample.int(2e7, 20)))
+  set.seed(seed); ref(paste0("r_random_sample_vector_", tag), data.frame(value = sample(c(5, 10, 15, 20, 25, 30, 35), 5)))
+  # mixed calls on one stream: the state carries over between functions
+  set.seed(seed); mixed <- c(runif(3), rnorm(2), sample.int(10, 4), runif(1))
+  ref(paste0("r_random_mixed_", tag), r_random_digits(mixed))
+}
+# qnorm at the AS 241 branches (central, r <= 5, r > 5)
+r_random_p <- c(1e-300, 1e-100, 1e-20, 1e-12, 1e-8, 1e-5, 0.01, 0.05, 0.1, 0.3, 0.5, 0.7, 0.93, 0.99, 1 - 1e-5, 1 - 1e-12)
+ref("r_random_qnorm", data.frame(p = format(r_random_p, digits = 17, trim = TRUE), value = format(qnorm(r_random_p), digits = 17, trim = TRUE)))
+# L'Ecuyer-CMRG and the parallel streams
+RNGkind("L'Ecuyer-CMRG")
+for (seed in c(123, 1, -5)) {
+  tag <- gsub("-", "m", as.character(seed))
+  set.seed(seed)
+  ref(paste0("r_random_lecuyer_seed_", tag), data.frame(value = .Random.seed))
+  ref(paste0("r_random_lecuyer_runif_", tag), r_random_digits(runif(500)))
+  set.seed(seed); ref(paste0("r_random_lecuyer_rnorm_", tag), r_random_digits(rnorm(100)))
+  set.seed(seed); ref(paste0("r_random_lecuyer_sample_", tag), data.frame(value = sample.int(1000, 100)))
+  set.seed(seed)
+  s1 <- parallel::nextRNGStream(.Random.seed)
+  s2 <- parallel::nextRNGStream(s1)
+  sub1 <- parallel::nextRNGSubStream(.Random.seed)
+  sub2 <- parallel::nextRNGSubStream(sub1)
+  ref(paste0("r_random_lecuyer_streams_", tag),
+      data.frame(stream1 = s1, stream2 = s2, substream1 = sub1, substream2 = sub2))
+  .Random.seed <- s1
+  ref(paste0("r_random_lecuyer_stream1_runif_", tag), r_random_digits(runif(20)))
+}
+RNGkind("Mersenne-Twister")
+# RNGkind() with a seeded old generator: the new seed is one draw of the old one
+set.seed(99); RNGkind("L'Ecuyer-CMRG")
+ref("r_random_rngkind_switch", data.frame(seed = .Random.seed, value = c(format(runif(1), digits = 17), rep(NA, 6))))
+RNGkind("Mersenne-Twister")
+# sample(prob =): ProbSampleReplace, ProbSampleNoReplace (with ties in prob) and Walker's alias method (> 200 probabilities)
+r_random_prob_small <- c(0.1, 0.3, 0.05, 0.3, 0.25)
+r_random_prob_tied <- c(1, 2, 2, 3, 3, 3, 1, 5)
+set.seed(11); r_random_prob_big <- runif(500)
+ref("r_random_prob_big_weights", r_random_digits(r_random_prob_big))
+for (seed in c(1, 42)) {
+  set.seed(seed); ref(paste0("r_random_prob_replace_", seed), data.frame(value = sample.int(5, 200, replace = TRUE, prob = r_random_prob_small)))
+  set.seed(seed); ref(paste0("r_random_prob_noreplace_", seed), data.frame(value = sample.int(5, 5, prob = r_random_prob_small)))
+  set.seed(seed); ref(paste0("r_random_prob_tied_replace_", seed), data.frame(value = sample.int(8, 100, replace = TRUE, prob = r_random_prob_tied)))
+  set.seed(seed); ref(paste0("r_random_prob_tied_noreplace_", seed), data.frame(value = sample.int(8, 8, prob = r_random_prob_tied)))
+  set.seed(seed); ref(paste0("r_random_prob_walker_", seed), data.frame(value = sample.int(500, 400, replace = TRUE, prob = r_random_prob_big)))
+  set.seed(seed); ref(paste0("r_random_prob_big_noreplace_", seed), data.frame(value = sample.int(500, 100, prob = r_random_prob_big)))
+}
+##########################################################################################
+# CFA ORDINAL VARIANTS (just-identified model, theta, ULSMV, std.lv)
+##########################################################################################
+cfa_variant_items <- c(paste0("E", 1:5), paste0("N", 1:5))
+cfa_variant_df <- read.csv(file.path(out_dir, "lavaan_data.csv"))[, cfa_variant_items]
+cfa_variant_model <- "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5"
+cfa_variant_cases <- list(
+  identified = list(model = "A =~ E1 + E2 + E3", args = list()),
+  theta = list(model = cfa_variant_model, args = list(parameterization = "theta")),
+  ulsmv = list(model = cfa_variant_model, args = list(estimator = "ULSMV")),
+  ulsmv_theta = list(model = cfa_variant_model, args = list(estimator = "ULSMV", parameterization = "theta")),
+  std_lv = list(model = cfa_variant_model, args = list(std.lv = TRUE)),
+  std_lv_theta = list(model = cfa_variant_model, args = list(std.lv = TRUE, parameterization = "theta")))
+for (case in names(cfa_variant_cases)) {
+  spec <- cfa_variant_cases[[case]]
+  fit <- do.call(lavaan::cfa, c(list(spec$model, data = cfa_variant_df, ordered = TRUE), spec$args))
+  prefix <- paste0("cfa_variant_", case)
+  ref(paste0(prefix, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0(prefix, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+  std <- lavaan::inspect(fit, "std")
+  ref(paste0(prefix, "_std_delta"), data.frame(item = rownames(std$delta), delta = as.numeric(std$delta)))
 }

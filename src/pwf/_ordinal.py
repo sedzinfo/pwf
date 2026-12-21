@@ -12,12 +12,18 @@ matrix Gamma of thresholds and correlations from the case-wise scores of
 the univariate and bivariate likelihoods (lavaan's muthen1984).
 """
 import re
+import warnings
 
 import numpy as np
 import pandas as pd
 import scipy.optimize
 import scipy.special
 import scipy.stats
+
+try:
+    from ._rcompat import r_optim_bfgs
+except ImportError:
+    from _rcompat import r_optim_bfgs
 
 _SQRT_2PI = np.sqrt(2 * np.pi)
 _INF = np.inf
@@ -744,11 +750,161 @@ class OrdinalSEM:
         """lavaan's model@SampleStats@cov: the polychoric correlation matrix."""
         return self.stats.cor
 
-    def modification_indices(self, *args, **kwargs):
-        raise NotImplementedError("modification indices of a categorical (WLSMV) fit are not ported yet")
+    def modification_indices(self, delta=0.1, alpha=0.05, high_power=0.75, power=True, sort=True,
+                             minimum_value=0.0, na_remove=True):
+        """
+        lavaan's modificationIndices(fit, standardized = TRUE, cov.std = TRUE, power = TRUE) of a WLSMV fit
+        (delta parameterization, std.all power scale): for each candidate parameter (the loadings of a factor on
+        an indicator the model does not give it, and the residual covariances) the score and expected
+        information of the least squares fit give mi = N g^2 / V, V = I11 - I12 I22^-1 I21 (lavaan's score is
+        (N - 1) / N times the gradient of the DWLS function); mi.scaled divides by u' W Gamma W u, with
+        u = delta_c - Delta I22^-1 Delta' W delta_c (lavaan's lav_test_meat); epc = mi / (N g); sepc.all
+        and the power columns with delta as the tested change.
+
+        Differences from lavaan: lavaan also lists the rows of the model's own free parameters (thresholds,
+        loadings, factor variances and covariances), whose mi is numerical zero (1e-11) and whose mi.scaled
+        is NA; they are left out here. Only the delta parameterization without std_lv is ported.
+
+        Returns:
+        pandas.DataFrame: lhs, op, rhs, mi, mi.scaled, epc, sepc.all, delta, ncp, power and decision, sorted
+        by mi.
+        """
+        if self.parameterization != "delta" or self.std_lv:
+            raise NotImplementedError("modification indices of a categorical fit are ported for the delta "
+                                      "parameterization without std_lv only")
+        self._derived_values()
+        lam, psi, resid, tau, scale = self._matrices()
+        n, p, nth = self.n, self.p, len(self.stats.th)
+        weights, gamma = self.weights, self.stats.nacov
+        pairs = self.stats.pairs
+        sigma = self.implied()
+        residual = self.stats.vector - sigma
+        jac = self._jac
+        i22 = jac.T @ (weights[:, None] * jac)
+        in_model = {(r["lhs"], r["op"], r["rhs"]) for r in self.table}
+        zero = np.zeros((p, p))
+
+        def correlations(loadings, off):
+            r = loadings @ psi @ loadings.T + off
+            np.fill_diagonal(r, 1.0)
+            return np.array([r[i, j] for i, j in pairs])
+
+        def derivative(function):
+            h = 1e-6
+            return np.concatenate([np.zeros(nth), (function(h) - function(-h)) / (2 * h)])
+
+        sd_lv = np.sqrt(np.diag(psi))
+        sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+        candidates = []
+        for k, factor in enumerate(self.latent):
+            for i, name in enumerate(self.observed):
+                if (factor, "=~", name) in in_model:
+                    continue
+
+                def function(x, i=i, k=k):
+                    loadings = lam.copy()
+                    loadings[i, k] = x
+                    return correlations(loadings, zero)
+                candidates.append((factor, "=~", name, derivative(function), sd_lv[k] / sd_ov[i]))
+        for i in range(p):
+            for j in range(i + 1, p):
+                a, b = self.observed[i], self.observed[j]
+                if (a, "~~", b) in in_model or (b, "~~", a) in in_model:
+                    continue
+
+                def function(x, i=i, j=j):
+                    off = zero.copy()
+                    off[i, j] = off[j, i] = x
+                    return correlations(lam, off)
+                candidates.append((a, "~~", b, derivative(function), 1 / np.sqrt(resid[i, i] * resid[j, j])))
+        rows = []
+        for lhs, op, rhs, c, factor in candidates:
+            g = (c @ (weights * residual)) * (n - 1) / n
+            cross = c @ (weights[:, None] * jac)
+            v = c @ (weights * c) - cross @ np.linalg.solve(i22, cross)
+            u = c - jac @ np.linalg.solve(i22, jac.T @ (weights * c))
+            denom = (u * weights) @ gamma @ (weights * u)
+            mi = n * g * g / v if v >= np.finfo(float).eps ** (1 / 3) else np.nan
+            mi_scaled = n * g * g / denom if denom >= np.finfo(float).eps ** (1 / 3) else np.nan
+            epc = mi / (n * g) if abs(n * g) >= 1e-15 else mi
+            rows.append({"lhs": lhs, "op": op, "rhs": rhs, "mi": mi, "mi.scaled": mi_scaled, "epc": epc,
+                         "sepc.all": np.sign(epc) * abs(epc) * factor, "_fac": factor})
+        table = pd.DataFrame(rows)
+        if power:
+            table = table.drop(columns="_fac")
+            delta_raw = delta  # lavaan's delta.std "none" here: the parameter change tested is delta itself
+            table["delta"] = delta
+            table["ncp"] = (table["mi"] / (table["epc"] ** 2)) * delta_raw ** 2
+            table["power"] = 1 - scipy.stats.ncx2.cdf(scipy.stats.chi2.ppf(1 - alpha, 1), 1, table["ncp"])
+            significant = scipy.stats.chi2.sf(table["mi.scaled"], 1) < alpha
+            strong = table["power"] > high_power
+            large = table["epc"].abs() > delta_raw
+            decision = np.select([~significant & ~strong, significant & ~strong, ~significant & strong,
+                                  significant & strong & ~large, significant & strong & large],
+                                 ["(i)", "**(m)**", "(nm)", "epc:nm", "*epc:m*"], default="")
+            table["decision"] = np.where(table["mi.scaled"].isna(), "", decision)
+        else:
+            table = table.drop(columns="_fac")
+        if sort:
+            table = table.sort_values("mi", ascending=False, kind="stable")
+        if minimum_value > 0:
+            table = table[table["mi"].notna() & (table["mi"] > minimum_value)]
+        if na_remove:
+            table = table[table["mi"].notna()]
+        return table.reset_index(drop=True)
 
     def predict(self):
-        raise NotImplementedError("factor scores of a categorical (WLSMV) fit (lavaan's EBM) are not ported yet")
+        """
+        lavaan's lavPredict(fit) of a categorical fit (method "EBM", the empirical Bayes modal scores): for each
+        case the factor scores that minimise 0.5 eta' Psi^-1 eta minus the log probability of the observed
+        categories given eta (lav_predict_eta_ebm_ml: BFGS with reltol 1e-8 and numerical gradient from zero,
+        ported as R's optim, so the scores stop where lavaan's do). Cases without any answer give NaN, which only happens when
+        OrdinalSEM is built directly: cfa()/sem() delete such cases (missing = "listwise") before the fit.
+        One column per factor.
+        """
+        self._derived_values()
+        lam, psi, resid, tau, scale = self._matrices()
+        theta_sd = np.sqrt(np.diag(resid))
+        psi_inv = np.linalg.inv(psi)
+        cuts = []
+        for v in self.stats.variables:
+            values = [tau[(v.name, f"t{k + 1}")] for k in range(v.n_thresholds)]
+            cuts.append(np.concatenate([[-np.inf], values, [np.inf]]))
+        codes = np.column_stack([v.codes for v in self.stats.variables])
+        scores = np.full((self.n, self.m), np.nan)
+        cache = {}
+        for i in range(self.n):
+            row = codes[i]
+            seen = ~np.isnan(row)
+            if not seen.any():
+                continue
+            key = row.tobytes()
+            if key not in cache:
+                k = row[seen].astype(int)
+                variables = np.flatnonzero(seen)
+                upper = np.array([cuts[j][kk + 1] for j, kk in zip(variables, k)])
+                lower = np.array([cuts[j][kk] for j, kk in zip(variables, k)])
+                load, sd = lam[variables], theta_sd[variables]
+
+                def objective(eta):
+                    mean = load @ eta
+                    prob = scipy.special.ndtr((upper - mean) / sd) - scipy.special.ndtr((lower - mean) / sd)
+                    prob = np.maximum(prob, np.finfo(float).eps)
+                    return 0.5 * eta @ psi_inv @ eta - np.sum(np.log(prob))
+
+                # R's optim(method = "BFGS", control = list(reltol = 1e-8, fnscale = 1.1)) with its numerical
+                # gradient (central differences, ndeps = 1e-3), so the scores stop where lavaan's do
+                def scaled(eta):
+                    return objective(eta) / 1.1
+
+                def gradient(eta):
+                    step = 1e-3
+                    return np.array([(scaled(eta + step * e) - scaled(eta - step * e)) / (2 * step)
+                                     for e in np.eye(self.m)])
+
+                cache[key] = r_optim_bfgs(scaled, gradient, np.zeros(self.m), reltol=1e-8, maxit=100)["par"]
+            scores[i] = cache[key]
+        return pd.DataFrame(scores, columns=self.latent)
 
     def inspect(self, what="est"):
         """lavaan's lavInspect(fit, "est"): lambda, theta, psi, tau (thresholds), nu and delta (scales)."""
@@ -767,7 +923,7 @@ class OrdinalSEM:
             psi = psi / np.outer(sd_lv, sd_lv)
             owner = np.array([self._ov[name.split("|")[0]] for name in names])
             thresholds = thresholds / sd_ov[owner]
-            scale = scale * sd_ov
+            scale = np.ones(self.p)  # lavaan: the standardized scales are all 1, in both parameterizations
         return {"lambda": pd.DataFrame(lam, index=self.observed, columns=self.latent),
                 "theta": pd.DataFrame(resid, index=self.observed, columns=self.observed),
                 "psi": pd.DataFrame(psi, index=self.latent, columns=self.latent),
@@ -791,8 +947,11 @@ class OrdinalSEM:
         npar = self.npar
         df = nstat - npar
         chisq = (n - 1) * self.fdwls
-        a, b = self._scaled_shifted(self._jac, w, gamma, df)
-        chisq_scaled = a * chisq + b
+        if df > 0:
+            a, b = self._scaled_shifted(self._jac, w, gamma, df)
+            chisq_scaled = a * chisq + b
+        else:  # lavaan: just identified, the scaled statistic is the statistic and the factor is NA
+            a, b, chisq_scaled = np.nan, 0.0, chisq
 
         nth = len(self.stats.th)
         cor_index = np.arange(nth, nstat)
@@ -807,7 +966,7 @@ class OrdinalSEM:
         # lavaan reports no p value for the unscaled DWLS statistic
         out = {"npar": npar, "fmin": self.fmin, "chisq": chisq, "df": df, "pvalue": np.nan,
                "chisq.scaled": chisq_scaled, "df.scaled": df,
-               "pvalue.scaled": scipy.stats.chi2.sf(chisq_scaled, df),
+               "pvalue.scaled": scipy.stats.chi2.sf(chisq_scaled, df) if df > 0 else np.nan,
                "chisq.scaling.factor": 1 / a,
                "baseline.chisq": base_chisq, "baseline.df": base_df, "baseline.pvalue": np.nan,
                "baseline.chisq.scaled": base_chisq_scaled, "baseline.df.scaled": base_df,
@@ -847,6 +1006,11 @@ class OrdinalSEM:
         r = self.stats.cor
         if np.linalg.eigvalsh(r).min() < np.sqrt(np.finfo(float).eps):
             return dict.fromkeys(names, np.nan)
+        if df == 0:  # lavaan, just identified: perfect fit, the p values are NA
+            return {"cfi.robust": 1.0, "tli.robust": 1.0, "nnfi.robust": 1.0, "rni.robust": 1.0, "rmsea.robust": 0.0,
+                    "rmsea.ci.lower.robust": 0.0, "rmsea.ci.upper.robust": 0.0, "rmsea.pvalue.robust": np.nan,
+                    "rmsea.notclose.pvalue.robust": np.nan, "gfi.robust": 1.0, "gfi.ci.lower.robust": 1.0,
+                    "gfi.ci.upper.robust": 1.0}
         n, p = self.n, self.p
         sigma = self._model_correlation()
         inverse = np.linalg.inv(sigma)
@@ -897,6 +1061,9 @@ class OrdinalSEM:
                                          0, max(10 * chisq, 100))
         s, w = self.stats.vector, self.weights
         gfi_lisrel = 1 - self.fdwls / np.sum(w * s * s)
+        if df == 0:  # lavaan, just identified: perfect fit, no critical N
+            return {"gfi": 1.0, "gfi.ci.lower": 1.0, "gfi.ci.upper": 1.0, "gfi.ci.level": 0.90, "cn_05": np.nan,
+                    "cn_01": np.nan, "gfi_lisrel": gfi_lisrel, "agfi_lisrel": 1.0, "pgfi": 0.0}
         return {"gfi": min(np_ / (np_ + 2 * chisq - 2 * df), 1.0),
                 "gfi.ci.lower": min(np_ / (np_ + 2 * ncp(0.05)), 1.0),
                 "gfi.ci.upper": min(np_ / (np_ + 2 * ncp(0.95)), 1.0), "gfi.ci.level": 0.90,
@@ -917,6 +1084,21 @@ def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="W
     return OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv, auto=True)
 
 
+def check_continuous_estimator(estimator, ordered):
+    """
+    The estimator check of cfa() and sem() without ordered variables: None or "ML" only. lavaan stops with
+    a WLS-family estimator on data it does not know to be ordered (it asks for ordered = FALSE); the other
+    estimators (MLR, MLM, MLMV, GLS, WLS, ...) exist in lavaan but are not ported.
+    """
+    if estimator is None or str(estimator).upper() == "ML":
+        return
+    name = str(estimator).upper()
+    if ordered is None and name in ("WLSMV", "ULSMV", "WLSM", "ULSM", "WLS", "DWLS", "ULS"):
+        raise ValueError(f'estimator "{name}" is typically used with categorical data only: give ordered = True '
+                         "(or the names of the ordered indicators); lavaan stops the same way")
+    raise NotImplementedError(f'estimator "{estimator}" is not ported for continuous data: only "ML"')
+
+
 def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", missing="listwise",
                     frame=None):
     """
@@ -925,7 +1107,7 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
     indicators raise NotImplementedError.
     """
-    if missing == "ml":
+    if missing in ("ml", "fiml"):  # lavaan reads "fiml" as "ml"
         raise ValueError('missing = "ml" is not available in the categorical setting (lavaan stops the same way)')
     if missing != "listwise":
         raise NotImplementedError('with ordered variables only missing = "listwise" is ported (lavaan also has "pairwise")')
@@ -937,11 +1119,28 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     statements, _ = parse_lavaan(model)
     indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
     if ordered is not True:
-        names = [ordered] if isinstance(ordered, str) else list(ordered)
-        if set(names) != set(indicators):
+        if isinstance(ordered, str):
+            names = [ordered]
+        elif isinstance(ordered, (list, tuple, set, pd.Index, np.ndarray)) and all(isinstance(n, str) for n in ordered):
+            names = list(ordered)
+        else:
+            raise TypeError("ordered must be True, the name of a variable or a list of names "
+                            "(lavaan: 'ordered argument must be a character vector')")
+        absent = [n for n in names if n not in pd.DataFrame(data).columns]
+        if absent:
+            warnings.warn("ordered variable(s): " + ", ".join(absent) + " could not be found in the data and will "
+                          "be ignored")
+        # names that are no indicator of the model are ignored, as lavaan does
+        if not set(indicators) <= set(names):
             raise NotImplementedError("ordered must cover every indicator of the model: mixing ordered and "
                                       "continuous indicators is not ported")
-    fit = OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv,
+    data_used = pd.DataFrame(data)
+    many = [n for n in indicators if n in data_used.columns and data_used[n].nunique() > 12]
+    if many:
+        warnings.warn("some ordered categorical variable(s) have more than 12 levels: "
+                      + ", ".join(f'"{n}"' for n in many))
+    data_used = data_used.dropna(subset=indicators)  # lavaan's missing = "listwise"
+    fit = OrdinalSEM(model, data_used, estimator=estimator, parameterization=parameterization, std_lv=std_lv,
                      auto=True)
     from ._rcompat import r_deparse_call
 
@@ -975,6 +1174,9 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
 def _incremental(t, df, tb, dfb):
     """lavaan's incremental fit indices from a model and a baseline test statistic."""
     cfi_den = max(tb - dfb, t - df, 0)
+    if df == 0:  # lavaan: TLI, NNFI and RFI are 1 for a just identified model
+        return {"cfi": 1 - max(t - df, 0) / cfi_den if cfi_den > 0 else 1.0, "tli": 1.0, "nnfi": 1.0, "rfi": 1.0,
+                "nfi": (tb - t) / tb, "pnfi": 0.0, "ifi": (tb - t) / (tb - df), "rni": 1 - (t - df) / (tb - dfb)}
     return {"cfi": 1 - max(t - df, 0) / cfi_den if cfi_den > 0 else 1.0,
             "tli": ((tb / dfb) - (t / df)) / ((tb / dfb) - 1),
             "nnfi": ((tb / dfb) - (t / df)) / ((tb / dfb) - 1),
@@ -987,6 +1189,13 @@ def _incremental(t, df, tb, dfb):
 
 def _rmsea(t, df, n, suffix):
     """RMSEA with its 90% interval and close-fit tests (lavaan, sample size N)."""
+    if df == 0:  # lavaan: RMSEA and its interval are 0, the p values NA
+        out = {f"rmsea{suffix}": 0.0, f"rmsea.ci.lower{suffix}": 0.0, f"rmsea.ci.upper{suffix}": 0.0,
+               f"rmsea.pvalue{suffix}": np.nan, f"rmsea.notclose.pvalue{suffix}": np.nan}
+        if not suffix:
+            out.update({"rmsea.ci.level": 0.90, "rmsea.close.h0": 0.05, "rmsea.notclose.h0": 0.08})
+        return out
+
     def ncp_bound(probability):
         if scipy.stats.chi2.cdf(t, df) < probability:
             return 0.0

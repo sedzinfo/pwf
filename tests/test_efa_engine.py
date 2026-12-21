@@ -45,7 +45,20 @@ def test_model_loadings_matches_rwf(datasets, reference, case, nfactors):
     result = _efa.model_loadings(_efa.fa(datasets[case], nfactors=nfactors, fm="ml"), cut=0.001)
     expected = reference(f"psych_fa_{case}_{nfactors}_model_loadings", keep_default_na=False, dtype=str)
     assert result.iloc[:, :2].astype(str).values.tolist() == expected.iloc[:, :2].values.tolist()
-    assert result.iloc[:, 2:].astype(str).values.tolist() == expected.iloc[:, 2:].values.tolist()
+    # rwf leaves the loadings below the cut NA (they were "" before 21/12)
+    got = result.iloc[:, 2:].astype(object).where(result.iloc[:, 2:].notna(), "NA").astype(str)
+    assert got.values.tolist() == expected.iloc[:, 2:].values.tolist()
+
+
+def test_default_cut_is_the_critical_loading_of_the_sample_size(datasets):
+    model = _efa.fa(datasets["complete"].iloc[:340], nfactors=2)
+    assert _efa.critical_loading(340)[0] == .35
+    default = _efa.model_loadings(model)
+    explicit = _efa.model_loadings(model, cut=.35)
+    assert default.equals(explicit)
+    model.n_obs = np.nan
+    with pytest.raises(ValueError, match="no number of observations"):
+        _efa.model_loadings(model)
 
 
 def test_gpf_oblique_returns_unit_factor_variances(datasets):

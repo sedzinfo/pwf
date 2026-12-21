@@ -85,5 +85,142 @@ def test_unported_options_raise(df, fit):
         cfa(MODEL, df, ordered=["E1", "E2"])
     with pytest.raises(NotImplementedError):
         cfa(MODEL, df, ordered=True, estimator="ML")
-    with pytest.raises(NotImplementedError, match="modification indices"):
-        report_cfa(fit)
+    with pytest.raises(NotImplementedError, match="delta"):
+        cfa(MODEL, df, ordered=True, parameterization="theta").modification_indices()
+
+
+def test_listwise_deletion_equals_lavaan(reference):
+    data = reference("cfa_ordinal_na_data")
+    fit = cfa(MODEL, data, ordered=True)
+    assert fit.n == reference("cfa_ordinal_na_nobs")["n"][0]
+    expected = reference("cfa_ordinal_na_parameters")
+    mine = fit.parameter_estimates()
+    np.testing.assert_allclose(mine["est"].to_numpy(float), expected["est"].to_numpy(float), atol=1e-5)
+    np.testing.assert_allclose(mine["se"].to_numpy(float), expected["se"].to_numpy(float), atol=1e-5)
+
+
+def test_missing_arguments_with_ordered(df):
+    with pytest.raises(ValueError, match="not available in the categorical"):
+        cfa(MODEL, df, ordered=True, missing="ml")
+    with pytest.raises(NotImplementedError, match="listwise"):
+        cfa(MODEL, df, ordered=True, missing="pairwise")
+
+
+def test_meanstructure_and_fixed_x_change_nothing(df, fit):
+    # lavaan 0.6: the same estimates and rows without regressions
+    other = cfa(MODEL, df, ordered=True, meanstructure=True, fixed_x=False)
+    pd.testing.assert_frame_equal(other.parameter_estimates(), fit.parameter_estimates())
+
+
+def test_factor_scores_equal_lavaans_ebm_predict(fit, reference):
+    expected = reference("cfa_ordinal_predict")[["E", "N"]]
+    mine = fit.predict()
+    assert mine.columns.tolist() == ["E", "N"]
+    np.testing.assert_allclose(mine.to_numpy(), expected.to_numpy(), atol=1e-5)
+
+
+def test_factor_scores_without_answers_are_nan(df):
+    data = df.copy()
+    data.iloc[5, :] = np.nan
+    # a case with no answer is dropped by listwise deletion, as lavaan's
+    assert len(cfa(MODEL, data, ordered=True).predict()) == len(df) - 1
+
+
+# ---------------------------------------------------------------- just identified, estimators, variants
+def _fit_vs_reference(fit, reference, case, rtol=1e-5, atol=1e-6):
+    expected = reference(f"cfa_variant_{case}_fit")
+    mine = fit.fit_measures()
+    for name, value in zip(expected["measure"], expected["value"]):
+        got = mine.get(name, np.nan)
+        if np.isnan(value):
+            assert np.isnan(got), name
+        elif name not in {"cn_05", "cn_01"} or np.isfinite(got):
+            assert abs(got - value) <= atol + rtol * abs(value), (name, got, value)
+
+
+def test_just_identified_model_equals_lavaan(df, reference):
+    fit = cfa("A =~ E1 + E2 + E3", df, ordered=True)
+    # chisq, fmin, srmr and wrmr are numerical zeros (1e-12 to 1e-7)
+    _fit_vs_reference(fit, reference, "identified", rtol=1e-5, atol=1e-6)
+    mine = fit.fit_measures()
+    assert mine["df"] == 0 and np.isnan(mine["pvalue.scaled"]) and mine["tli"] == 1 and mine["rmsea"] == 0
+
+
+VARIANTS = {"theta": dict(parameterization="theta"), "ulsmv": dict(estimator="ULSMV"),
+            "ulsmv_theta": dict(estimator="ULSMV", parameterization="theta"), "std_lv": dict(std_lv=True),
+            "std_lv_theta": dict(std_lv=True, parameterization="theta")}
+
+
+@pytest.mark.parametrize("case", list(VARIANTS))
+def test_variants_equal_lavaan(df, reference, case):
+    fit = cfa(MODEL, df, ordered=True, **VARIANTS[case])
+    expected = reference(f"cfa_variant_{case}_parameters")
+    mine = fit.parameter_estimates()
+    for column in ["est", "se", "std.lv", "std.all"]:
+        # measured: 2e-5 (theta), 1e-5 (std_lv), 2e-6 (ULSMV) relative; the engine converges to 1e-12, so the gap is
+        # lavaan's own nlminb stopping early (not closable here); 1e-4 leaves room
+        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float), rtol=1e-4,
+                                   atol=1e-5, equal_nan=True, err_msg=column)
+    _fit_vs_reference(fit, reference, case, rtol=1e-3, atol=1e-4)
+    delta = reference(f"cfa_variant_{case}_std_delta")
+    np.testing.assert_allclose(fit.inspect("std")["delta"]["scales"].to_numpy(), delta["delta"], atol=1e-12)
+    assert (delta["delta"] == 1).all()  # lavaan: the standardized scales are all 1, also under theta
+
+
+def test_estimator_without_ordered(df):
+    with pytest.raises(NotImplementedError, match="MLR"):
+        cfa(MODEL, df, estimator="MLR")
+    with pytest.raises(ValueError, match="categorical data only"):
+        cfa(MODEL, df, estimator="WLSMV")
+    with pytest.raises(NotImplementedError):
+        cfa(MODEL, df, ordered=False, estimator="WLSMV")
+    # lavaan ignores parameterization on continuous data (checked in R): an ML fit
+    pd.testing.assert_frame_equal(cfa(MODEL, df, parameterization="theta").parameter_estimates(),
+                                  cfa(MODEL, df).parameter_estimates())
+    assert cfa(MODEL, df, estimator="ml").parameter_estimates().shape == cfa(MODEL, df).parameter_estimates().shape
+
+
+def test_missing_fiml_is_ml_for_lavaan(df):
+    with pytest.raises(ValueError, match="not available in the categorical"):
+        cfa(MODEL, df, ordered=True, missing="fiml")
+
+
+def test_ordered_names(df, fit):
+    with pytest.warns(UserWarning, match="ZZ could not be found"):
+        other = cfa("A =~ E1 + E2 + E3", df, ordered=ITEMS + ["ZZ"])  # extra names are ignored, as lavaan
+    assert other.observed == ["E1", "E2", "E3"]
+    with pytest.raises(TypeError, match="character vector"):
+        cfa(MODEL, df, ordered=1)
+    with pytest.raises(NotImplementedError, match="mixing"):
+        cfa(MODEL, df, ordered=["E1", "E2", "E3"])
+
+
+def test_more_than_12_levels_warns(df):
+    data = df.copy()
+    data["E1"] = np.random.default_rng(1).integers(0, 14, len(df))
+    with pytest.warns(UserWarning, match='more than 12 levels: "E1"'):
+        cfa("A =~ E1 + E2 + E3", data, ordered=True)
+
+
+def test_modification_indices_equal_lavaans(fit, reference):
+    expected = reference("cfa_ordinal_modification_indices")
+    # lavaan also lists the model's own free parameters (mi ~ 1e-11, mi.scaled NA): not reproduced
+    expected = expected[expected["mi"] > 1e-6].reset_index(drop=True)
+    mine = fit.modification_indices()
+    assert list(mine.columns) == list(expected.columns)
+    assert mine[["lhs", "op", "rhs"]].equals(expected[["lhs", "op", "rhs"]])
+    for column in ["mi", "mi.scaled", "epc", "sepc.all", "delta", "ncp", "power"]:
+        np.testing.assert_allclose(mine[column], expected[column], rtol=1e-5, atol=1e-5, err_msg=column)
+    assert mine["decision"].tolist() == expected["decision"].tolist()
+
+
+def test_report_cfa_on_a_categorical_fit(fit, reference, tmp_path):
+    result = report_cfa(fit, file=str(tmp_path / "ordinal"))
+    assert set(result) == {"r_squared", "fit_indices", "parameters", "modification_indices", "sample_covariance",
+                           "unstandardized_estimates", "standardized_estimates", "group", "predict", "call"}
+    expected = reference("cfa_ordinal_predict")
+    assert result["predict"].columns.tolist() == expected.columns.tolist()
+    np.testing.assert_allclose(result["predict"].to_numpy(float), expected.to_numpy(float), atol=1e-5)
+    assert len(result["parameters"]) == len(reference("cfa_ordinal_parameters"))
+    assert result["fit_indices"].shape[0] == len(reference("cfa_ordinal_fit_indices"))
+    assert (tmp_path / "ordinal.xlsx").exists()

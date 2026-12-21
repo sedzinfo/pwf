@@ -1656,9 +1656,24 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         variances, covariances (and means) of observed predictors at their
         sample values, as lavaan; with missing="ml" cases without a
         predictor are then dropped. False estimates them.
+    ordered (bool, str or list of str, optional): True (all the variables of the model) or the names of the
+        ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
+        ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
+        from the data give a warning, as lavaan's. Every indicator must be ordered; regressions are not
+        ported for it. Defaults to None (continuous data).
+    estimator (str, optional): None or "ML" (continuous data). With ordered: "WLSMV" (default) or "ULSMV".
+        Any other estimator raises NotImplementedError, and "WLSMV" without ordered raises ValueError, as
+        lavaan stops.
+    parameterization (str, optional): "delta" (default) or "theta"; only used with ordered, as in lavaan
+        (lavaan ignores it on continuous data).
+
+    With ordered, "listwise" is the only missing: rows with a missing indicator are dropped, "ml" and "fiml"
+    raise ValueError (lavaan stops), "pairwise" raises NotImplementedError; meanstructure and fixed_x change
+    nothing there (as lavaan, without regressions).
 
     Returns:
-    SEMFit: The fitted model.
+    SEMFit: The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(),
+    rsquare(), predict()), which plot_cfa and plot_cfa_gg accept.
 
     Examples:
     >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean)
@@ -1670,6 +1685,8 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         from ._ordinal import categorical_fit
         return categorical_fit("sem", model, data, ordered, std_lv=std_lv, estimator=estimator,
                                parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back)
+    from ._ordinal import check_continuous_estimator
+    check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("sem", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)
@@ -1682,15 +1699,28 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     lavaan::cfa: the same fit as sem() (the defaults are the same for these
     models); only the call text rwf reports says cfa.
 
-    ordered (True, or the names of the ordered indicators) fits lavaan's categorical CFA: estimator "WLSMV"
-    (default) or "ULSMV", parameterization "delta" (default) or "theta", through the ordinal engine
-    (pwf._ordinal.OrdinalSEM). Every indicator must be ordered; regressions and missing data are not ported
-    for it.
+    Parameters: as sem():
+    model, data, std_lv, missing, meanstructure, fixed_x: see sem().
+    ordered (bool, str or list of str, optional): True (all the variables of the model) or the names of the
+        ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
+        ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
+        from the data give a warning, as lavaan's. Every indicator must be ordered; regressions are not
+        ported for it. Defaults to None (continuous data).
+    estimator (str, optional): None or "ML" (continuous data). With ordered: "WLSMV" (default) or "ULSMV".
+        Any other estimator raises NotImplementedError, and "WLSMV" without ordered raises ValueError, as
+        lavaan stops.
+    parameterization (str, optional): "delta" (default) or "theta"; only used with ordered, as in lavaan
+        (lavaan ignores it on continuous data).
+
+    Returns:
+    SEMFit, or with ordered an OrdinalSEM (lavaan's WLSMV/ULSMV CFA); see sem() for what ordered allows.
     """
     if ordered is not None and ordered is not False:
         from ._ordinal import categorical_fit
         return categorical_fit("cfa", model, data, ordered, std_lv=std_lv, estimator=estimator,
                                parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back)
+    from ._ordinal import check_continuous_estimator
+    check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("cfa", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)
