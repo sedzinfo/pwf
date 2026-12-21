@@ -1,5 +1,7 @@
 # pwf
 
+# Please do not use this package it it is still in development and results may be wrong
+
 ## What it does
 
 Python working functions: statistics, psychometrics and machine-learning reports. pwf is a port of

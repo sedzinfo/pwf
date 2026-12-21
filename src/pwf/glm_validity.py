@@ -127,9 +127,17 @@ def _cfa_tables(dimension, temp_df, n_rows):
     model = f"{latent} =~ " + " + ".join(items)
     model_ri = model + "\nRI =~ " + " + ".join(f"1*{v}" for v in items) + f"\nRI ~ 0*{latent}"
     fit = cfa(model, temp_df, missing="ml")
-    fit_ri = cfa(model_ri, temp_df, missing="ml")
-    if not (fit.converged and fit_ri.converged):
+    if not fit.converged:
         raise RuntimeError("the CFA did not converge")
+    # Model 5 is fitted on its own, as in rwf: if it fails or does not converge, only its columns are NA and Model 4
+    # is kept (when all the items of a dimension are scored the same way, Model 5 often does not converge)
+    try:
+        fit_ri = cfa(model_ri, temp_df, missing="ml")
+        if not fit_ri.converged:
+            raise RuntimeError("it did not converge")
+    except Exception as error:  # noqa: BLE001 - rwf's tryCatch() around Model 5
+        print(f"Model 5 (random intercept) of {dimension} is left out: {' '.join(str(error).split())}")
+        fit_ri = None
     score = pd.Series(np.nan, index=range(n_rows))
     score.iloc[np.flatnonzero(temp_df.notna().any(axis=1).to_numpy())] = fit.predict().iloc[:, 0].to_numpy()
 
@@ -142,35 +150,39 @@ def _cfa_tables(dimension, temp_df, n_rows):
         modification = pd.DataFrame({"dimension": [dimension], **{c: [np.nan] for c in mi.columns}})
 
     est, std = fit.inspect("est"), fit.inspect("std")
-    est_ri, std_ri = fit_ri.inspect("est"), fit_ri.inspect("std")
     coef = pd.DataFrame({"q": items, "lambda": est["lambda"].iloc[:, 0].to_numpy(),
                          "theta": np.diag(est["theta"]), "intercept": est["nu"]["intercept"].to_numpy()})
     coef_std = pd.DataFrame({"q": items, "lambda_std": std["lambda"].iloc[:, 0].to_numpy(),
                              "theta_std": np.diag(std["theta"]), "intercept_std": std["nu"]["intercept"].to_numpy()})
+    # merge(by = "q") sorts by q, then the rows are ordered by the loading
+    coefficients = coef_std.merge(coef, on="q").sort_values("q")
+    coefficients = coefficients.sort_values("lambda", kind="stable")
+    coefficients.insert(0, "dimension", dimension)
+    loadings = pd.DataFrame({"variable": items, "unstandardized": est["lambda"].iloc[:, 0].to_numpy(),
+                             "standardized": std["lambda"].iloc[:, 0].to_numpy()})
+    fit_measures = fit.fit_measures()
+    order = ["rmsea", "rmsea.ci.lower", "rmsea.ci.upper", "srmr", "cfi", "tli"]
+    fit_table = pd.DataFrame({"index_cfa": [o.upper() for o in order], "fit_CFA": [fit_measures[o] for o in order],
+                              "fit_CFA_RI": np.nan})
+
+    if fit_ri is None:  # without Model 5 its columns are NA (compute_efa_cfa adds the ones no dimension has)
+        return score, modification, coefficients, pd.DataFrame(), loadings, fit_table
+    est_ri, std_ri = fit_ri.inspect("est"), fit_ri.inspect("std")
     coef_ri = pd.DataFrame({"q": items, "lambda": est_ri["lambda"].iloc[:, 0].to_numpy(),
                             "ri": est_ri["lambda"].iloc[:, 1].to_numpy(), "theta": np.diag(est_ri["theta"]),
                             "intercept": est_ri["nu"]["intercept"].to_numpy()})
     coef_std_ri = pd.DataFrame({"q": items, "lambda_std": std_ri["lambda"].iloc[:, 0].to_numpy(),
                                 "ri": std_ri["lambda"].iloc[:, 1].to_numpy(), "theta_std": np.diag(std_ri["theta"]),
                                 "intercept_std": std_ri["nu"]["intercept"].to_numpy()})
-    # merge(by = "q") sorts by q, then the rows are ordered by the loading
-    coefficients = coef_std.merge(coef, on="q").sort_values("q")
-    coefficients = coefficients.sort_values("lambda", kind="stable")
-    coefficients.insert(0, "dimension", dimension)
     coefficients_ri = coef_ri.merge(coef_std_ri, on="q", suffixes=(".x", ".y")).sort_values("q")
     coefficients_ri = coefficients_ri.sort_values("lambda", kind="stable")
     coefficients_ri.insert(0, "dimension", dimension)
-
-    loadings = pd.DataFrame({"variable": items, "unstandardized": est["lambda"].iloc[:, 0].to_numpy(),
-                             "standardized": std["lambda"].iloc[:, 0].to_numpy(),
-                             "unstandardized_RI": est_ri["lambda"].iloc[:, 0].to_numpy(),
-                             "RI_u": est_ri["lambda"].iloc[:, 1].to_numpy(),
-                             "standardized_RI": std_ri["lambda"].iloc[:, 0].to_numpy(),
-                             "RI_s": std_ri["lambda"].iloc[:, 1].to_numpy()})
-    fit_measures, fit_measures_ri = fit.fit_measures(), fit_ri.fit_measures()
-    order = ["rmsea", "rmsea.ci.lower", "rmsea.ci.upper", "srmr", "cfi", "tli"]
-    fit_table = pd.DataFrame({"index_cfa": [o.upper() for o in order], "fit_CFA": [fit_measures[o] for o in order],
-                              "fit_CFA_RI": [fit_measures_ri[o] for o in order]})
+    loadings = loadings.assign(unstandardized_RI=est_ri["lambda"].iloc[:, 0].to_numpy(),
+                               RI_u=est_ri["lambda"].iloc[:, 1].to_numpy(),
+                               standardized_RI=std_ri["lambda"].iloc[:, 0].to_numpy(),
+                               RI_s=std_ri["lambda"].iloc[:, 1].to_numpy())
+    fit_measures_ri = fit_ri.fit_measures()
+    fit_table["fit_CFA_RI"] = [fit_measures_ri[o] for o in order]
     return score, modification, coefficients, coefficients_ri.reset_index(drop=True), loadings, fit_table
 ##########################################################################################
 # EFA AND CFA
@@ -277,7 +289,8 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
                 cfa_scores[dimension] = score.to_numpy()
                 modification.append(mi)
                 coefficients_all.append(coefficients)
-                coefficients_all_ri.append(coefficients_ri)
+                if len(coefficients_ri):  # empty without Model 5
+                    coefficients_all_ri.append(coefficients_ri)
             except Exception as error:  # noqa: BLE001 - rwf skips the CFA of a dimension that fails
                 print(f"Skipping the CFA of {dimension} due to an error: {error}")
         temp = temp.copy()

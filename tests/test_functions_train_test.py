@@ -123,7 +123,7 @@ def test_k_fold_matches_rwf(reference, load_data, capsys):
     """The folds are random, their sizes are not: the printed lines are rwf's."""
     import numpy as np
     import pwf
-    pwf.set_seed(1)  # the draws are R's, from the session generator, which must be seeded
+    pwf.set_seed(1)  # as set.seed(1) before rwf's run: the draws are R's, from the session generator
     result = functions_train_test.k_fold(load_data("insurance"), "charges ~ age + bmi + smoker", k=7)
     assert capsys.readouterr().out.splitlines() == reference("k_fold_printed")["line"].tolist()
     parts = reference("k_fold_parts").iloc[0]
@@ -138,7 +138,7 @@ def test_k_sample_matches_rwf(reference, capsys):
     """k_sample's halving into train, test and validation (and its "Validation:" count), and R's failure on a
     fold too small to split."""
     import pwf
-    pwf.set_seed(1)  # the draws are R's, from the session generator, which must be seeded
+    pwf.set_seed(1)  # as set.seed(1) before rwf's run: the draws are R's, from the session generator
     for _, row in reference("k_sample_printed").iterrows():
         n = int(row["n"])
         frame = pd.DataFrame({"y": range(1, n + 1), "x": [2 * v for v in range(1, n + 1)]})

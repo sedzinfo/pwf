@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from conftest import assert_matches_reference
+from conftest import _load_reference, assert_matches_reference
 from pwf import _sem
 
 # Same models as lavaan_cases in tests/reference/make_reference.R
@@ -189,3 +189,93 @@ def test_definitions_and_constraints_hold(label_fits):
     estimates = fit.parameter_estimates().set_index("lhs")
     assert estimates.loc["ind", "est"] == pytest.approx(values["r"] * values["s"], rel=1e-12)
     assert fit.npar == len(fit.free) - 3  # two shared labels and one constraint
+
+
+# ---------------------------------------------------------------- a Sigma that is not positive definite
+# make_reference.R, "SEM NOT POSITIVE DEFINITE"
+PD_DATA = {"listwise": "lavaan_data", "ml": "lavaan_fiml_data"}
+PD_START_MODEL = "F =~ E1 + E2 + E3 + E4; E1 ~~ start(-5)*E1; E2 ~~ start(-5)*E2"
+
+
+def _without_r2(table):
+    return table[table["op"] != "r2"].reset_index(drop=True)
+
+
+def _same_rows(result, expected):
+    return (result[["lhs", "op", "rhs"]].to_numpy().tolist()
+            == expected[["lhs", "op", "rhs"]].fillna("").to_numpy().tolist())
+
+
+def test_positive_definite_is_a_cholesky_test():
+    """A positive determinant is not enough (two negative eigenvalues), and numpy's Cholesky can return a NaN
+    factor instead of an error, so a NaN or infinite Sigma must fail too."""
+    two_negative = np.diag([-1.0, -2.0, 3.0])
+    assert np.linalg.det(two_negative) > 0
+    assert not _sem._positive_definite(two_negative)
+    assert not _sem._positive_definite(np.full((2, 2), np.nan))
+    assert not _sem._positive_definite(np.array([[np.inf, 0.0], [0.0, 1.0]]))
+    assert _sem._positive_definite(np.array([[2.0, 0.5], [0.5, 1.0]]))
+
+
+@pytest.mark.parametrize("missing", ["listwise", "ml"])
+def test_objective_is_infinite_where_sigma_is_not_positive_definite(lavaan_data, missing):
+    """lavaan's objective is Inf where Sigma is not positive definite (lav_model_objective), for ML and FIML. Two
+    residual variances of -5 give two negative eigenvalues and so a positive determinant, which a determinant
+    test lets through: on complete data FIML has one pattern, the whole Sigma."""
+    fit = _sem.cfa("F =~ E1 + E2 + E3 + E4", lavaan_data, missing=missing)
+    theta = np.array([prm.value for prm in fit.free])
+    for i, prm in enumerate(fit.free):
+        if prm.op == "~~" and prm.lhs == prm.rhs and prm.lhs in ("E1", "E2"):
+            theta[i] = -5.0
+    sigma = fit.implied(theta)
+    assert np.sum(np.linalg.eigvalsh(sigma) < 0) == 2 and np.linalg.det(sigma) > 0
+    objective = fit._fiml_objective if missing == "ml" else fit._discrepancy
+    assert objective(theta) == np.inf
+
+
+@pytest.mark.parametrize("missing", PD_DATA)
+def test_starting_values_that_are_not_positive_definite_are_not_estimated(missing):
+    """lav_model_est() warns, keeps the starting values, reports converged FALSE with missing standard errors,
+    and fitMeasures() stops. lavaan's default optim.attempts = 4 then reports another attempt's starting values;
+    pwf makes one attempt, so its estimates are lavaan's with optim.attempts = 1."""
+    status = _load_reference("sem_pd_start_status").set_index(["missing", "attempts"]).loc[(missing, 1)]
+    with pytest.warns(UserWarning, match=r"initial model-implied matrix \(Sigma\) is not positive definite") as record:
+        fit = _sem.cfa(PD_START_MODEL, _load_reference(PD_DATA[missing]), missing=missing)
+    assert sum("not positive definite" in str(w.message) for w in record) == status["not_pd_warnings"]
+    assert fit.converged == status["converged"]
+    with pytest.raises(RuntimeError, match=status["fit_error"]):
+        fit.fit_measures()
+    expected = _load_reference(f"sem_pd_start_{missing}_parameters")
+    result = _without_r2(fit.parameter_estimates())
+    assert _same_rows(result, expected)
+    np.testing.assert_allclose(result["est"].to_numpy(float), expected["est"].to_numpy(float), rtol=1e-10,
+                               atol=1e-12)
+    np.testing.assert_array_equal(result["se"].to_numpy(float), expected["se"].to_numpy(float))
+
+
+PD_LATENT_MEANS = ("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; "
+                   "x1 ~ 0*1; x4 ~ 0*1; x7 ~ 0*1; visual ~ 1; textual ~ 1; speed ~ 1")
+PD_FIML_CASES = {
+    "latmean": (PD_LATENT_MEANS, "sem_pd_fiml_hs_data", 0),
+    "latmean_far": (PD_LATENT_MEANS, "sem_pd_fiml_hs_data", 20),
+    "heywood": ("F =~ a1 + a2 + a3; G =~ b1 + b2 + b3; G ~ F", "sem_pd_fiml_heywood_data", 0),
+}
+
+
+@pytest.mark.parametrize("case", PD_FIML_CASES)
+def test_fiml_optimum_next_to_a_singular_sigma_matches_lavaan(case):
+    """Without the positive-definite test in the FIML objective these ended at chisq -1e15, -7e12 and -1e14: the
+    optimizer reached a Sigma that is not positive definite, where every missing-data pattern's part still had a
+    positive determinant."""
+    model, data, shift = PD_FIML_CASES[case]
+    fit = _sem.sem(model, _load_reference(data) + shift, missing="ml")
+    expected = _load_reference(f"sem_pd_fiml_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    for measure in ["chisq", "df", "logl", "cfi", "tli", "rmsea", "srmr", "aic", "bic"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-6), measure
+    reference = _load_reference(f"sem_pd_fiml_{case}_parameters")
+    parameters = _without_r2(fit.parameter_estimates())
+    assert _same_rows(parameters, reference)
+    for column in ["est", "se", "std.all"]:
+        np.testing.assert_allclose(parameters[column].to_numpy(float), reference[column].to_numpy(float),
+                                   rtol=1e-4, atol=1e-5, err_msg=column)

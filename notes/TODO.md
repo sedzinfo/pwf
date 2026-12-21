@@ -15,12 +15,23 @@ On 21/12 the work machine ran many agents in parallel; at about 16:00 they were 
 ran out. What each one did and returned is in `notes/handoff_2026-12-21.md` (agent by agent: reports, verifier
 findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be partial).
 
-1. First: pull, make a fresh venv (`pip install -e ".[full]" pytest`, plus rpy2 for the IRT tests) and run the
-   whole suite. At commit 49af6ae it gave 706 passed and 29 skipped on Linux; many tests were added on 21/12. All
-   54 modules import. Fix what fails before anything else: stopped agents may have left half-done edits.
+1. The whole suite passes on Linux (21/12 evening: 2402 passed, 5 skipped, 2 xfailed, about 95 s with
+   `-n 8 --dist loadfile`). At home: pull, make a fresh venv (`pip install -e ".[full]" pytest`, plus rpy2 for
+   the IRT tests) and run it on Windows.
 2. SEM (`_sem.py`, `glm_sem.py`):
-   - the verification of the last constraint/optimizer round finished, but its findings were never fixed
-     (handoff file, `semfix:verify-*`);
+   - still open from the optimizer verifier (handoff file, `semfix:verify-optimizer`): ordinary fits are 3-6x
+     slower since the candidate search; start it only when the first BFGS optimum looks like a Heywood case or
+     did not converge. Its minor findings need lavaan's nlminb or its `rescale_data` of badly scaled data;
+   - the constraint verifier's findings (`semfix:verify-constraints`: `<=` and `>=`, a constraint on a `:=`
+     parameter, npar and df next to simple bounds, active bounds on shared labels, NA p values on active bounds,
+     modification indices of constrained models) and the FIML verifier's two minor ones are not fixed;
+   - lavaan's `optim.attempts = 4` is not ported. When the first attempt fails, lavaan tries again with
+     `optim.parscale = "standardized"` and `start = "simple"`; for starting values whose Sigma is not positive
+     definite it then reports the last attempt's values, while pwf keeps the user's (lavaan with
+     `optim.attempts = 1`, which the test compares with);
+   - lavaan starting values not ported: a path model without latent variables starts from OLS regressions
+     (pwf: 0), and a latent predictor with one indicator from that indicator's variance (pwf: 0.05). They only
+     decide which optimum is reached, and what a fit that is not estimated reports;
    - `simulate_data` with R's random numbers and lavaan's defaults (unspecified loadings 1, observed
      regressions) and `simulate_cfa_fit` against rwf: implemented, not verified;
    - higher-order factors: implemented, one fix round, the second verification was stopped;
@@ -36,9 +47,7 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 4. Categorical CFA: three verifiers finished (handoff file); the fix round was stopped.
 5. Graphics: point sizes, line widths and the `plot_cfa_gg` margin done and verified twice (section 3 can go
    once the suite is green). Excel error cells (#NUM!, ""): implemented, verified once, fix round stopped.
-6. R random numbers, follow-up: `rnorm(sd = 0)` and `runif(min == max)` must not draw, an unseeded session
-   should seed from the time as R does (it raises RuntimeError now), `qnorm` on 2-D input, Durbin-Watson edge
-   cases: fix round stopped. `report_alpha` (2-item scale crash, unidim and goodfit columns): verification
+6. R random numbers, follow-up: `report_alpha` (2-item scale crash, unidim and goodfit columns): verification
    stopped. igraph's `layout_with_fr` port (`_igraph_layout.py`): the hook into `plot_cfa_gg(layout =
    "spring")` is not applied.
 7. `tag_pos`: port of OpenNLP 1.5.3 (`_opennlp.py`, models from R's openNLPdata or downloaded once into

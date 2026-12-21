@@ -327,6 +327,25 @@ def _vmmin(fn, gr, start, maxit=10000, reltol=1e-12, abstol=-np.inf):
     return b, fmin, iteration
 
 
+def _positive_definite(sigma):
+    """
+    lavaan's test of the implied Sigma (lav_model_sigma_extra with its default check.sigma.pd = "chol"): R's chol()
+    succeeds. numpy (OpenBLAS) returns a NaN factor for NaN or Inf in Sigma instead of an error, so the factor
+    must be finite too. A determinant with the right sign is not enough: two negative eigenvalues pass that.
+
+    Examples:
+    >>> _positive_definite(np.array([[1.0, 0.5], [0.5, 1.0]]))
+    True
+    >>> _positive_definite(np.diag([-1.0, -2.0, 3.0]))
+    False
+    """
+    try:
+        factor = np.linalg.cholesky(sigma)
+    except np.linalg.LinAlgError:
+        return False
+    return bool(np.all(np.isfinite(factor)))
+
+
 def _nfi(x2, df, x2_null, df_null):
     """lavaan's lav_fit_nfi."""
     if df > df_null or np.isclose(x2_null, 0):
@@ -484,9 +503,13 @@ class SEMFit:
             self.sample_mean = x.mean(axis=0)
             centred = x - self.sample_mean
             self.sample_cov = centred.T @ centred / self.n
+            self._start_cov = self.sample_cov
         else:
             self._patterns = _missing_patterns(x)
             self.sample_mean, self.sample_cov = _em_saturated(x, self._patterns)
+            # lavaan's lavsamplestats@cov, which the residual variances start from: the pairwise covariances
+            # (R's cov(use = "pairwise")) times (N - 1) / N, not the EM estimate the loadings start from
+            self._start_cov = values.cov().to_numpy() * (self.n - 1) / self.n
         ov = self._index["ov"]
         for prm in table:  # fixed.x: the predictors' sample (co)variances and means, divisor N
             if prm.exo and prm.op == "~~":
@@ -967,7 +990,9 @@ class SEMFit:
     def _start(self):
         """
         Simple starting values: residual variances half the observed (a random predictor's its whole variance),
-        latent variances 0.05, covariances among random predictors the sample's.
+        latent variances 0.05, covariances among random predictors the sample's. With missing = "ml" (lav_start)
+        the residual variances use the pairwise variances, and a random predictor's (co)variances the EM
+        estimate times (N - 1) / N.
         """
         s = self.sample_cov
         ov = self._index["ov"]
@@ -991,10 +1016,10 @@ class SEMFit:
                     prm.value = np.sqrt(np.mean(np.diag(s))) * 0.7
             elif prm.op == "~~" and prm.lhs in ov and prm.rhs in ov:
                 i, j = ov[prm.lhs], ov[prm.rhs]
-                if prm.lhs in predictors and prm.rhs in predictors:
-                    prm.value = s[i, j]  # a random predictor's (co)variance: the sample's
+                if prm.lhs in predictors and prm.rhs in predictors:  # a random predictor's (co)variance
+                    prm.value = s[i, j] * ((self.n - 1) / self.n if self.missing == "ml" else 1.0)
                 else:
-                    prm.value = 0.5 * s[i, i] if i == j else 0.0
+                    prm.value = 0.5 * self._start_cov[i, i] if i == j else 0.0
             elif prm.op == "~~" and prm.lhs == prm.rhs:
                 prm.value = 0.05
             elif prm.op == "~1":
@@ -1006,8 +1031,12 @@ class SEMFit:
 
     # ------------------------------------------------------------------ FIML
     def _fiml_logl(self, theta=None):
-        """Casewise normal log-likelihood summed over the missing-data patterns."""
+        """Casewise normal log-likelihood summed over the missing-data patterns; -Inf when the whole Sigma is not
+        positive definite, as lavaan's objective is Inf then (lav_model_objective checks Sigma before the
+        patterns; a pattern's part can be positive definite when the whole is not)."""
         sigma, mu = self.implied(theta), self.implied_mean()
+        if not _positive_definite(sigma):
+            return -np.inf
         total = 0.0
         for observed, n_k, mean_k, cov_k in self._patterns:
             sub = sigma[np.ix_(observed, observed)]
@@ -1055,9 +1084,7 @@ class SEMFit:
     def _discrepancy(self, theta):
         """lavaan's ML discrepancy, with a mean structure + (ybar - mu)' Sigma^-1 (ybar - mu)."""
         sigma = self.implied(theta)
-        try:  # not positive definite (also by rounding, as with huge variances of opposite signs): infinite
-            np.linalg.cholesky(sigma)
-        except np.linalg.LinAlgError:
+        if not _positive_definite(sigma):  # also by rounding, as with huge variances of opposite signs: infinite
             return np.inf
         sign, logdet = np.linalg.slogdet(sigma)
         if sign <= 0:
@@ -1146,6 +1173,21 @@ class SEMFit:
         else:
             objective, gradient = row_objective, row_gradient
         theta0 = self._theta(np.array([p.value for p in self.free]))
+        if not _positive_definite(self.implied(self._rows(theta0))):
+            # lav_model_est: starting values whose Sigma is not positive definite are not estimated. lavaan warns
+            # (once per attempt), keeps them, reports converged FALSE after 0 iterations and missing standard
+            # errors, and fitMeasures() stops. Starting the optimizer from there instead can end at any point
+            # where the objective first becomes finite.
+            warnings.warn("initial model-implied matrix (Sigma) is not positive definite; check your model and/or "
+                          "starting parameters.")
+            self._matrices(self._rows(theta0))
+            self.converged = False
+            self.sigma = self.implied()
+            self.fmin = self.logl = np.nan
+            self.vcov = np.full((len(self.free), len(self.free)), np.nan)
+            for prm in self.free:
+                prm.se = np.nan
+            return
         if self._nonlinear_eq or self._inequalities:
             fit = polish = self._constrained_optimum(objective, gradient, theta0)
             theta = fit.x
@@ -1406,7 +1448,10 @@ class SEMFit:
         return rows
 
     def fit_measures(self):
-        """lavaan::fitMeasures(fit) for ML on complete data, in lavaan's order and names."""
+        """lavaan::fitMeasures(fit) for ML on complete data, in lavaan's order and names. A fit that did not
+        converge has none: RuntimeError, as lavaan's lav_fit() stops."""
+        if not self.converged:
+            raise RuntimeError("fit measures not available if model did not converge")
         n, p = self.n, self.p
         s, sigma = self.sample_cov, self.sigma
         npar = self.npar  # the free parameters less the equality constraints, as lavaan's fitMeasures

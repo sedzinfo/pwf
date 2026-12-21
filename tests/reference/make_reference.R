@@ -3904,7 +3904,14 @@ rd_cases <- list(
   "sample(3,2,prob=c(1,NA,1))" = quote(sample(3, 2, prob = c(1, NA, 1))),
   "sample(3,2,prob=c(1,1))" = quote(sample(3, 2, prob = c(1, 1))),
   "sample(3,3,TRUE,prob=c(0,0,0))" = quote(sample(3, 3, TRUE, prob = c(0, 0, 0))),
-  "sample.int(1e10,2)" = quote(sample.int(1e10, 2)), "sample.int(5e15,2)" = quote(sample.int(5e15, 2))
+  "sample.int(1e10,2)" = quote(sample.int(1e10, 2)), "sample.int(5e15,2)" = quote(sample.int(5e15, 2)),
+  # sample.int's useHash path (do_sample2) coerces size with asInteger(), which warns out of the integer range;
+  # do_sample uses asVecSize(); prob goes through asInteger() of n and size
+  "sample.int(Inf,2)" = quote(sample.int(Inf, 2)), "sample.int(1e10,3e9)" = quote(sample.int(1e10, 3e9)),
+  "sample.int(NaN,2,TRUE)" = quote(sample.int(NaN, 2, TRUE)), "sample.int(Inf,2,prob=1)" = quote(sample.int(Inf, 2, prob = 1)),
+  "sample.int(5,TRUE)" = quote(sample.int(5, TRUE)), "sample.int(1e8,TRUE)" = quote(sample.int(1e8, TRUE)),
+  "sample.int(1,1,prob=1)" = quote(sample.int(1, 1, prob = 1)), "sample.int(1,3,TRUE,prob=1)" = quote(sample.int(1, 3, TRUE, prob = 1)),
+  "sample(NULL)" = quote(sample(NULL))
 )
 rd_rows <- list()
 for (nm in names(rd_cases)) {
@@ -4130,3 +4137,106 @@ for (nm in names(rng_alphaedge_cases)) {
 }
 for (part in names(rng_alphaedge_out)) ref(paste0("rng_alphaedge_", part), do.call(rbind, rng_alphaedge_out[[part]]))
 options(rng_alphaedge_op)
+##########################################################################################
+# SEM NOT POSITIVE DEFINITE (starting values lavaan does not estimate, FIML optima next to a singular Sigma)
+##########################################################################################
+# Starting values whose implied Sigma is not positive definite: lav_model_est() warns, does not estimate, keeps
+# them, reports converged FALSE, and fitMeasures() stops. With its default optim.attempts = 4 lavaan retries with
+# other starting values (start = "simple", optim.parscale = "standardized") and reports the last attempt's; pwf
+# makes one attempt, so the estimates come from optim.attempts = 1.
+sem_pd_model <- "F =~ E1 + E2 + E3 + E4; E1 ~~ start(-5)*E1; E2 ~~ start(-5)*E2"
+sem_pd_data <- list(listwise = utils::read.csv(file.path(out_dir, "lavaan_data.csv")),
+                    ml = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+sem_pd_status <- list()
+for (miss in names(sem_pd_data)) {
+  for (attempts in c(1L, 4L)) {
+    warns <- character()
+    fit <- withCallingHandlers(
+      lavaan::cfa(sem_pd_model, data = sem_pd_data[[miss]], missing = miss, optim.attempts = attempts),
+      warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") })
+    fit_error <- tryCatch({ lavaan::fitMeasures(fit); NA_character_ },
+                          error = function(e) gsub("\\s+", " ", sub("^lavaan->[^:]*:\\s*", "", conditionMessage(e))))
+    sem_pd_status[[paste(miss, attempts)]] <- data.frame(
+      missing = miss, attempts = attempts, converged = lavaan::lavInspect(fit, "converged"),
+      iterations = lavaan::lavInspect(fit, "iterations"), not_pd_warnings = sum(grepl("not positive definite", warns)),
+      fit_error = fit_error)
+    if (attempts == 1L) ref(paste0("sem_pd_start_", miss, "_parameters"), lavaan::parameterEstimates(fit))
+  }
+}
+ref("sem_pd_start_status", do.call(rbind, sem_pd_status))
+# FIML once accepted points where Sigma is not positive definite (lavaan's objective is Inf there) and ended at
+# chisq -8e15: Holzinger-Swineford with 60 cells missing, three free latent means (also with the data 20 higher),
+# and a small simulated two-factor model with a Heywood case.
+set.seed(1)
+sem_pd_hs <- as.matrix(lavaan::HolzingerSwineford1939[, paste0("x", 1:9)])
+sem_pd_hs[cbind(sample(301, 60, TRUE), sample(9, 60, TRUE))] <- NA
+sem_pd_hs <- as.data.frame(sem_pd_hs)
+ref("sem_pd_fiml_hs_data", sem_pd_hs)
+set.seed(117)
+sem_pd_f <- rnorm(60)
+sem_pd_g <- 0.95 * sem_pd_f + sqrt(1 - 0.95^2) * rnorm(60)
+sem_pd_heywood <- data.frame(
+  a1 = sem_pd_f + rnorm(60, sd = 0.05), a2 = 0.8 * sem_pd_f + rnorm(60, sd = 0.6),
+  a3 = 0.7 * sem_pd_f + rnorm(60, sd = 0.7), b1 = sem_pd_g + rnorm(60, sd = 0.1),
+  b2 = 0.8 * sem_pd_g + rnorm(60, sd = 0.6), b3 = 0.6 * sem_pd_g + rnorm(60, sd = 0.8))
+for (j in 1:6) sem_pd_heywood[sample(60, 6), j] <- NA
+ref("sem_pd_fiml_heywood_data", sem_pd_heywood)
+sem_pd_latmean <- paste("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9;",
+                        "x1 ~ 0*1; x4 ~ 0*1; x7 ~ 0*1; visual ~ 1; textual ~ 1; speed ~ 1")
+sem_pd_fiml_cases <- list(
+  latmean = list(model = sem_pd_latmean, data = sem_pd_hs),
+  latmean_far = list(model = sem_pd_latmean, data = sem_pd_hs + 20),
+  heywood = list(model = "F =~ a1 + a2 + a3; G =~ b1 + b2 + b3; G ~ F", data = sem_pd_heywood)
+)
+for (case in names(sem_pd_fiml_cases)) {
+  spec <- sem_pd_fiml_cases[[case]]
+  fit <- lavaan::sem(spec$model, data = spec$data, missing = "ml")
+  ref(paste0("sem_pd_fiml_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_pd_fiml_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+##########################################################################################
+# PLOT_CFA_GG SPRING LAYOUT (rwf::plot_cfa_gg(layout = "spring") and rwf::plot_cfa after set.seed())
+##########################################################################################
+# The spring layout is igraph::layout_with_fr(g, niter = 1000), which starts from random positions: after
+# set.seed() the plot's layer data and the next runif() are fixed. what = "eq" on a model without labels fails
+# after the layout has drawn its numbers, and plot_cfa() draws the spring plots of est, std and eq in turn.
+spring_data <- utils::read.csv(file.path(out_dir, "lavaan_data.csv"))
+spring_models <- list(
+  one = "f1 =~ E1 + E2 + E3",
+  sem = "E =~ E1 + E2 + 0.8*E3 + E4; N =~ N1 + N2 + N3 + N4; A =~ A1 + A2 + A3; A ~ E + N; E1 ~~ E2",
+  labels = "E =~ E1 + E2 + a*E3 + a*E4; N =~ N1 + N2 + b*N3 + b*N4",
+  residuals = "E =~ E1 + E2 + E3 + E4; N =~ N1 + N2 + N3 + N4; E1 ~~ N1; E2 ~~ E3")
+spring_layer_rows <- function(p) {  # as plots_layer_rows() of the PATH DIAGRAMS section
+  b <- ggplot2::ggplot_build(p)
+  do.call(rbind, lapply(seq_along(b$data), function(i) {
+    d <- b$data[[i]]
+    data.frame(layer = i, geom = class(p$layers[[i]]$geom)[1],
+               x = if (is.null(d$x)) (d$xmin + d$xmax) / 2 else d$x, y = if (is.null(d$y)) (d$ymin + d$ymax) / 2 else d$y,
+               xend = if (is.null(d$xend)) NA else d$xend, yend = if (is.null(d$yend)) NA else d$yend,
+               label = if (is.null(d$label)) NA else as.character(d$label))
+  }))
+}
+spring_rows <- list()
+spring_next <- list()
+for (model in names(spring_models)) {
+  fit <- if (model == "sem") lavaan::sem(spring_models[[model]], data = spring_data) else
+    lavaan::cfa(spring_models[[model]], data = spring_data)
+  for (seed in c(1, 99)) {
+    for (what in c("std", "est", "eq")) {
+      set.seed(seed)
+      p <- tryCatch(rwf::plot_cfa_gg(fit, what = what, layout = "spring"), error = function(e) NULL)
+      spring_next[[length(spring_next) + 1]] <- data.frame(model = model, seed = seed, call = what,
+                                                           failed = is.null(p), u = sprintf("%.17g", runif(1)))
+      if (!is.null(p))
+        spring_rows[[length(spring_rows) + 1]] <- data.frame(model = model, seed = seed, what = what,
+                                                             title = p$labels$title, spring_layer_rows(p))
+    }
+    set.seed(seed)
+    invisible(suppressMessages(rwf::plot_cfa(fit)))
+    spring_next[[length(spring_next) + 1]] <- data.frame(model = model, seed = seed, call = "plot_cfa", failed = NA,
+                                                         u = sprintf("%.17g", runif(1)))
+  }
+}
+ref("plot_cfa_spring_coordinates", do.call(rbind, spring_rows))
+ref("plot_cfa_spring_next_runif", do.call(rbind, spring_next))

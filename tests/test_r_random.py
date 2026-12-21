@@ -286,6 +286,13 @@ DEGENERATE = {
     "sample(3,2,prob=c(1,1))": lambda r: r.sample(3, 2, prob=[1, 1]),
     "sample(3,3,TRUE,prob=c(0,0,0))": lambda r: r.sample(3, 3, True, prob=[0, 0, 0]),
     "sample.int(1e10,2)": lambda r: r.sample_int(1e10, 2), "sample.int(5e15,2)": lambda r: r.sample_int(5e15, 2),
+    "sample.int(Inf,2)": lambda r: r.sample_int(INF, 2), "sample.int(1e10,3e9)": lambda r: r.sample_int(1e10, 3e9),
+    "sample.int(NaN,2,TRUE)": lambda r: r.sample_int(NAN, 2, True),
+    "sample.int(Inf,2,prob=1)": lambda r: r.sample_int(INF, 2, prob=1),
+    "sample.int(5,TRUE)": lambda r: r.sample_int(5, True), "sample.int(1e8,TRUE)": lambda r: r.sample_int(1e8, True),
+    "sample.int(1,1,prob=1)": lambda r: r.sample_int(1, 1, prob=1),
+    "sample.int(1,3,TRUE,prob=1)": lambda r: r.sample_int(1, 3, True, prob=1),
+    "sample(NULL)": lambda r: r.sample(None),
 }
 _DEG_REF = pd.read_csv(REF / "rng_degenerate.csv", dtype=str, keep_default_na=False)
 
@@ -364,6 +371,10 @@ def test_unseeded_lecuyer_and_set_seed_afterwards():
 
 
 def test_zero_length_request_does_not_seed():
+    """runif(0) and rnorm(0) return before GetRNGstate in R; sample.int(5, 0) does not (do_sample seeds first), so
+    a fresh R session has .Random.seed after it, as R 4.6.2 shows."""
     r = RRandom()
-    r.runif(0), r.rnorm(0), r.sample_int(5, 0)
+    r.runif(0), r.rnorm(0)
     assert not r._seeded
+    r.sample_int(5, 0)
+    assert r._seeded

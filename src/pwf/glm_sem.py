@@ -13,15 +13,15 @@ maximum likelihood, as lavaan's missing = "ml", with its FIML-corrected
 ("robust") fit indices and the GFI family). Equality, non-linear equality and
 inequality constraints work. No R installation is needed.
 
+plot_cfa_gg's layouts are ports of igraph's, with rwf's coordinates: "tree"
+is layout_as_tree, "circle" layout_in_circle, and "spring" layout_with_fr,
+whose random start and moves are R's numbers from pwf's generator, so after
+pwf.set_seed(s) the picture is rwf's after set.seed(s) (unseeded, every call
+differs, as in rwf).
+
 Deviations from the R original, by design:
-  - plot_cfa_gg's "tree" and "circle" layouts are ports of igraph's
-    layout_as_tree and layout_in_circle (same coordinates as rwf), and its
-    covariance arcs are grid's curve (geom_curve's control points and
-    X-spline) drawn with geom_path. The "spring" layout is networkx's
-    spring_layout with a fixed seed: rwf's igraph layout_with_fr starts from
-    random positions, so rwf draws a different one each time. ggplot2's
-    20 pt plot margin is not set (plotnine margins are fractions of the
-    figure).
+  - plot_cfa_gg draws its covariance arcs with geom_path along grid's curve
+    (geom_curve's control points and X-spline).
   - inspect(fit, "est"/"std") results are dicts of DataFrames (one per
     model matrix), and the text summary written to the log is pwf's own
     layout, not lavaan's summary() print.
@@ -41,13 +41,13 @@ import warnings
 
 import numpy as np
 import pandas as pd
-import networkx as nx
 from plotnine import (
     ggplot, aes, geom_segment, geom_rect, geom_text, geom_label, geom_path,
     coord_fixed, theme_void, theme, labs, arrow, element_text,
 )
 
 try:
+    from ._igraph_layout import layout_with_fr
     from ._rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
                            r_merge_rows)
     from ._sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
@@ -60,6 +60,7 @@ try:
     from .functions_plot import report_pdf
     from .glm_linear_regression import plot_scatterplot
 except ImportError:
+    from _igraph_layout import layout_with_fr
     from _rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
                           r_merge_rows)
     from _sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
@@ -103,6 +104,9 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
         others). Defaults to "std". As in rwf, "eq" needs a model with
         labels: on a model without any it raises ValueError, as rwf fails.
     layout (str, optional): "tree", "circle", or "spring". Defaults to "tree".
+        "spring" is igraph's layout_with_fr(niter = 1000), which starts from
+        random positions: call pwf.set_seed() first for a repeatable picture
+        (rwf's after set.seed() with the same seed).
     label_size (float, optional): Node label size (ggplot2's mm). Defaults to 3.2.
     edge_label_size (float, optional): Path coefficient label size (mm). Defaults to 2.6.
     color_latent (str, optional): Fill color for latent variable nodes.
@@ -116,6 +120,9 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
     >>> fit = cfa("LATENT1 =~ X1 + X2 + X3; LATENT2 =~ X4 + X5 + X6", df)
     >>> plot_cfa_gg(fit, what="std")
     >>> plot_cfa_gg(fit, what="std", layout="circle")
+    >>> import pwf
+    >>> pwf.set_seed(1)
+    >>> plot_cfa_gg(fit, what="std", layout="spring")
     """
     _check_model(model)
     if what not in ("std", "est", "eq"):
@@ -126,9 +133,6 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
     pe = model.parameter_estimates()
     pe = pe[pe["op"] != "r2"].reset_index(drop=True)
     edge_col = {"std": "std.all", "est": "est", "eq": "label"}[what]
-    if what == "eq" and "label" not in pe.columns:
-        # lavaan's parameterEstimates() has no label column without labels, and rwf's ifelse() on it fails
-        raise ValueError('what = "eq" needs a model with parameter labels (rwf fails on a model without them)')
 
     latent_vars = pe.loc[pe["op"] == "=~", "lhs"].unique().tolist()
     observed_vars = pe.loc[pe["op"] == "=~", "rhs"].unique().tolist()
@@ -144,12 +148,12 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
         coords = r_layout_in_circle(len(all_nodes))
     elif layout == "tree":  # roots: the latent variables
         coords = r_layout_as_tree(len(all_nodes), edges, [index[n] for n in all_nodes if n in latent_vars])
-    else:
-        g = nx.DiGraph()
-        g.add_nodes_from(range(len(all_nodes)))
-        g.add_edges_from(edges)
-        pos = nx.spring_layout(g, iterations=1000, seed=1)
-        coords = np.array([pos[i] for i in range(len(all_nodes))], dtype=float)
+    else:  # the edges are in rwf's order (the "=~" and "~" rows), igraph's edge order
+        coords = layout_with_fr(len(all_nodes), edges, niter=1000)
+    if what == "eq" and "label" not in pe.columns:
+        # lavaan's parameterEstimates() has no label column without labels, and rwf's ifelse() on it fails. rwf
+        # fails after the layout, so a "spring" layout has drawn its random numbers by then (plot_cfa goes on)
+        raise ValueError('what = "eq" needs a model with parameter labels (rwf fails on a model without them)')
 
     def safe_scale(v):
         rng = v.max() - v.min()

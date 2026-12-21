@@ -349,16 +349,19 @@ def _r_cov_pairwise(x):
     return out
 
 
-_REFERENCE_LAPACK = []  # cache: [] = not looked for yet, [None] = not found, [(lapack, blas)] = loaded
+_REFERENCE_LAPACK = []  # cache: [] = not looked for yet, [None] = not found, [dsyevr] = loaded
 
 
 def _reference_lapack():
-    """The system's reference LAPACK (and the reference BLAS it must call), or None.
+    """The dsyevr of the system's reference LAPACK, calling the reference BLAS, or None.
 
     The signs of the eigenvectors that dsyevr returns depend on the BLAS under it: R built on the
     reference BLAS/LAPACK (the Debian/Ubuntu `libblas3` + `liblapack3` packages) gives different signs
-    from the OpenBLAS that numpy/scipy carry. The reference BLAS is loaded first and globally, so that
-    the reference LAPACK calls it and not another BLAS already in the process.
+    from the OpenBLAS that numpy/scipy carry. Both libraries are loaded with glibc's dlmopen() into a
+    link-map namespace of their own. There the reference LAPACK calls the reference BLAS even when another
+    libblas.so.3 is already in the process (R's, loaded by rpy2; on Ubuntu it is OpenBLAS's), and an R loaded
+    later keeps its own BLAS (a library loaded with RTLD_GLOBAL would be taken in its place). None where
+    there is no dlmopen() (macOS, Windows) or no reference LAPACK.
     """
     if not _REFERENCE_LAPACK:
         found = None
@@ -368,9 +371,23 @@ def _reference_lapack():
             blas = sorted(glob.glob("/usr/lib/*/blas/libblas.so.3"))
             lapack = sorted(glob.glob("/usr/lib/*/lapack/liblapack.so.3"))
             if blas and lapack:
-                blas_lib = ctypes.CDLL(blas[0], mode=ctypes.RTLD_GLOBAL)
-                found = (ctypes.CDLL(lapack[0]), blas_lib)
-        except OSError:
+                libc = ctypes.CDLL(None)
+                dlmopen, dlinfo, dlsym = libc.dlmopen, libc.dlinfo, libc.dlsym
+                dlmopen.restype, dlmopen.argtypes = ctypes.c_void_p, [ctypes.c_long, ctypes.c_char_p, ctypes.c_int]
+                dlinfo.restype, dlinfo.argtypes = ctypes.c_int, [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+                dlsym.restype, dlsym.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p]
+                lm_id_newlm, rtld_now, rtld_di_lmid = -1, 2, 1
+                blas_handle = dlmopen(lm_id_newlm, blas[0].encode(), rtld_now)
+                namespace = ctypes.c_long()
+                if blas_handle and dlinfo(blas_handle, rtld_di_lmid, ctypes.byref(namespace)) == 0:
+                    # the LAPACK's libblas.so.3 is then the reference BLAS already in that namespace
+                    lapack_handle = dlmopen(namespace.value, lapack[0].encode(), rtld_now)
+                    address = dlsym(lapack_handle, b"dsyevr_") if lapack_handle else None
+                    if address:
+                        # 21 pointer arguments, then the hidden lengths of the 3 character arguments (gfortran)
+                        prototype = ctypes.CFUNCTYPE(None, *([ctypes.c_void_p] * 21), *([ctypes.c_size_t] * 3))
+                        found = prototype(address)
+        except (AttributeError, OSError):  # no dlmopen() in this C library
             found = None
         _REFERENCE_LAPACK.append(found)
     return _REFERENCE_LAPACK[0]
@@ -387,31 +404,30 @@ def _r_eigen_symmetric(a):
     import ctypes
     a = np.asfortranarray(a, dtype=float).copy()
     n = a.shape[0]
-    libs = _reference_lapack()
-    if libs is not None:
-        lapack = libs[0]
+    dsyevr = _reference_lapack()
+    if dsyevr is not None:
         c_int, c_double = ctypes.c_int, ctypes.c_double
         jobz, rng, uplo = ctypes.c_char(b"V"), ctypes.c_char(b"A"), ctypes.c_char(b"L")
+        order, lower, upper, low_index, high_index, abstol = c_int(n), c_double(0), c_double(0), c_int(0), c_int(0), \
+            c_double(0)
         values = np.zeros(n)
         vectors = np.zeros((n, n), order="F")
         isuppz = np.zeros(2 * n, dtype=np.int32)
         m, info = c_int(0), c_int(0)
-        args = [ctypes.byref(jobz), ctypes.byref(rng), ctypes.byref(uplo), ctypes.byref(c_int(n)),
-                a.ctypes.data_as(ctypes.c_void_p), ctypes.byref(c_int(n)), ctypes.byref(c_double(0)),
-                ctypes.byref(c_double(0)), ctypes.byref(c_int(0)), ctypes.byref(c_int(0)),
-                ctypes.byref(c_double(0)), ctypes.byref(m), values.ctypes.data_as(ctypes.c_void_p),
-                vectors.ctypes.data_as(ctypes.c_void_p), ctypes.byref(c_int(n)),
-                isuppz.ctypes.data_as(ctypes.c_void_p)]
+        args = [ctypes.byref(jobz), ctypes.byref(rng), ctypes.byref(uplo), ctypes.byref(order), a.ctypes.data,
+                ctypes.byref(order), ctypes.byref(lower), ctypes.byref(upper), ctypes.byref(low_index),
+                ctypes.byref(high_index), ctypes.byref(abstol), ctypes.byref(m), values.ctypes.data,
+                vectors.ctypes.data, ctypes.byref(order), isuppz.ctypes.data]
 
         def call(work, lwork, iwork, liwork):
-            lapack.dsyevr_(*args, work, ctypes.byref(c_int(lwork)), iwork, ctypes.byref(c_int(liwork)),
-                           ctypes.byref(info), 1, 1, 1)
+            dsyevr(*args, work, ctypes.byref(c_int(lwork)), iwork, ctypes.byref(c_int(liwork)), ctypes.byref(info),
+                   1, 1, 1)
 
         query_work, query_iwork = c_double(0), c_int(0)
-        call(ctypes.byref(query_work), -1, ctypes.byref(query_iwork), -1)
+        call(ctypes.addressof(query_work), -1, ctypes.addressof(query_iwork), -1)
         work = np.zeros(int(query_work.value))
         iwork = np.zeros(query_iwork.value, dtype=np.int32)
-        call(work.ctypes.data_as(ctypes.c_void_p), len(work), iwork.ctypes.data_as(ctypes.c_void_p), len(iwork))
+        call(work.ctypes.data, len(work), iwork.ctypes.data, len(iwork))
         if info.value == 0:
             return values[::-1], vectors[:, ::-1]
     values, vectors = scipy.linalg.eigh(a, lower=True, driver="evr")

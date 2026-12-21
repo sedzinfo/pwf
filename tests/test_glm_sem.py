@@ -194,3 +194,58 @@ def test_plot_cfa_keys_of_a_labelled_model_match_rwf(reference, capsys):
     model = glm_sem.sem(DIAGRAM_MODEL, _load_reference("lavaan_data"))
     assert list(glm_sem.plot_cfa(model)) == reference("labels_plot_cfa_keys")["key"].tolist()
     assert "Skipping" not in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- the spring layout: igraph's layout_with_fr
+# make_reference.R, "PLOT_CFA_GG SPRING LAYOUT"
+SPRING_MODELS = {
+    "one": "f1 =~ E1 + E2 + E3",
+    "sem": SEM_MODEL,
+    "labels": "E =~ E1 + E2 + a*E3 + a*E4; N =~ N1 + N2 + b*N3 + b*N4",
+    "residuals": "E =~ E1 + E2 + E3 + E4; N =~ N1 + N2 + N3 + N4; E1 ~~ N1; E2 ~~ E3",
+}
+
+
+@pytest.fixture(scope="module")
+def spring_fits():
+    data = _load_reference("lavaan_data")
+    return {name: (glm_sem.sem if name == "sem" else glm_sem.cfa)(model, data)
+            for name, model in SPRING_MODELS.items()}
+
+
+def _spring_next(reference, model, seed, call):
+    """R's runif(1) after the call, read as text: float() rounds the 17 digits exactly."""
+    rows = reference("plot_cfa_spring_next_runif", dtype={"u": str})
+    return rows[(rows["model"] == model) & (rows["seed"] == seed) & (rows["call"] == call)].iloc[0]
+
+
+@pytest.mark.parametrize("what", ["std", "est", "eq"])
+@pytest.mark.parametrize("seed", [1, 99])
+@pytest.mark.parametrize("model", SPRING_MODELS)
+def test_plot_cfa_gg_spring_matches_rwf(spring_fits, reference, model, seed, what):
+    """igraph's layout_with_fr drawn from R's numbers: after the same seed rwf's nodes, edges and labels, and the
+    same next runif(). "eq" on a model without labels fails after the layout, as rwf's does."""
+    expected_next = _spring_next(reference, model, seed, what)
+    pwf.set_seed(seed)
+    if expected_next["failed"]:
+        with pytest.raises(ValueError, match="labels"):
+            glm_sem.plot_cfa_gg(spring_fits[model], what=what, layout="spring")
+        assert pwf.get_rng().runif(1)[0] == float(expected_next["u"])
+        return
+    p = glm_sem.plot_cfa_gg(spring_fits[model], what=what, layout="spring")
+    assert pwf.get_rng().runif(1)[0] == float(expected_next["u"])
+    expected = reference("plot_cfa_spring_coordinates", keep_default_na=False, na_values=["NA"])
+    expected = expected[(expected["model"] == model) & (expected["seed"] == seed) & (expected["what"] == what)]
+    assert p.labels.get("title", None) == expected["title"].iloc[0]
+    _assert_cfa_layers_match(p, expected.reset_index(drop=True))
+
+
+@pytest.mark.parametrize("seed", [1, 99])
+@pytest.mark.parametrize("model", SPRING_MODELS)
+def test_plot_cfa_leaves_the_generator_where_rwf_does(spring_fits, reference, capsys, model, seed):
+    """plot_cfa draws the spring diagrams of est, std and eq in turn, the failing "eq" of a model without labels
+    included."""
+    pwf.set_seed(seed)
+    glm_sem.plot_cfa(spring_fits[model])
+    capsys.readouterr()
+    assert pwf.get_rng().runif(1)[0] == float(_spring_next(reference, model, seed, "plot_cfa")["u"])

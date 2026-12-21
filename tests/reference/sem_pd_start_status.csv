@@ -1,0 +1,5 @@
+"missing","attempts","converged","iterations","not_pd_warnings","fit_error"
+"listwise",1,FALSE,0,1,"fit measures not available if model did not converge"
+"listwise",4,FALSE,0,4,"fit measures not available if model did not converge"
+"ml",1,FALSE,0,1,"fit measures not available if model did not converge"
+"ml",4,FALSE,0,4,"fit measures not available if model did not converge"

@@ -323,6 +323,37 @@ def _fixup_prob(prob: Sequence[float], require_k: int, replace: bool) -> list[fl
     return [v / total for v in p]
 
 
+def _r_and(*values: bool | None) -> bool | None:
+    """R's ``a && b && ...`` of logicals, with None for NA: FALSE wins, then NA, then TRUE.
+
+    Examples
+    --------
+    >>> _r_and(None, False), _r_and(None, True), _r_and(True, True)
+    (False, None, True)
+    """
+    if any(v is False for v in values):
+        return False
+    return None if any(v is None for v in values) else True
+
+
+def _r_as_integer(value: float) -> int | None:
+    """R's ``asInteger()`` of a double (``IntegerFromReal``): truncated towards 0; None (NA) for NaN, and for a
+    value outside the integer range with R's warning "NAs introduced by coercion to integer range".
+
+    Examples
+    --------
+    >>> _r_as_integer(2.7), _r_as_integer(float("nan"))
+    (2, None)
+    """
+    value = float(value)
+    if math.isnan(value):
+        return None
+    if value >= 2147483648.0 or value <= -2147483648.0:
+        warnings.warn("NAs introduced by coercion to integer range", RuntimeWarning, stacklevel=3)
+        return None
+    return int(value)
+
+
 class RRandom:
     """A random number generator that gives the numbers R gives.
 
@@ -710,33 +741,50 @@ class RRandom:
         >>> RRandom(1).sample_int(10, 3).tolist()       # set.seed(1); sample.int(10, 3)
         [9, 4, 7]
         """
+        # sample.int(n, size = n, replace, prob, useHash = (n > 1e7 && !replace && is.null(prob) && size <= n/2)):
+        # the R function picks .Internal(sample2()) (do_sample2, unique.c) or .Internal(sample()) (do_sample,
+        # random.c), and each checks its arguments in its own order and with its own coercion.
         dn = float(n)
-        if math.isnan(dn):
-            raise ValueError("missing value where TRUE/FALSE needed")  # R's message for sample.int(NaN)
-        if dn < 0 or dn > 4.5e15:  # also infinite: R "invalid first argument"
-            raise ValueError("invalid first argument")
-        n = int(dn)  # truncated, as R: sample.int(2.7) is sample.int(2)
-        if size is None:
-            k = n
-        else:
-            if isinstance(size, (bool, np.bool_)):  # R: a logical size is "invalid 'size' argument"
+        logical_size = isinstance(size, (bool, np.bool_))
+        ds = dn if size is None else float(size)
+        use_hash = _r_and(None if math.isnan(dn) else dn > 1e7, not replace, prob is None,
+                          None if math.isnan(ds) or math.isnan(dn) else ds <= dn / 2)
+        if use_hash is None:  # if (NA): sample.int(NaN), for example
+            raise ValueError("missing value where TRUE/FALSE needed")
+        if prob is not None:  # do_sample with prob: asInteger() of n and size, which warns out of range
+            n_int, k = _r_as_integer(dn), _r_as_integer(ds)
+            if n_int is None or n_int < 0 or (k is not None and k > 0 and n_int == 0):
+                raise ValueError("invalid first argument")
+            if k is None or k < 0:
                 raise ValueError("invalid 'size' argument")
-            ds = float(size)
+            if not replace and k > n_int:
+                raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")
+            return self._prob_sample(n_int, k, bool(replace), prob)
+        if use_hash:  # do_sample2: size through asInteger() (warns out of range: sample.int(Inf) does), n as is
+            k = _r_as_integer(ds)
+            if not math.isfinite(dn) or dn < 0 or dn > 4.5e15 or (k is not None and k > 0 and dn == 0):
+                raise ValueError("invalid first argument")
+            if k is None or k < 0:
+                raise ValueError("invalid 'size' argument")
+        else:  # do_sample: size through asVecSize(), whose errors come first
+            if logical_size:  # asVecSize() of a logical is -999
+                raise ValueError("invalid 'size' argument")
             if math.isnan(ds):
                 raise ValueError("vector size cannot be NA/NaN")
             if math.isinf(ds):
                 raise ValueError("vector size cannot be infinite")
-            k = int(ds)
+            if ds > 4503599627370496.0:  # R_XLEN_T_MAX
+                raise ValueError("vector size specified is too large")
+            k = int(ds)  # (R_xlen_t) truncates towards 0
+            if not math.isfinite(dn) or dn < 0 or dn > 4.5e15 or (k > 0 and dn == 0):
+                raise ValueError("invalid first argument")
             if k < 0:
                 raise ValueError("invalid 'size' argument")
-        if k > 0 and n == 0:
-            raise ValueError("invalid first argument")
-        if not replace and k > n:
-            raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")
-        if prob is not None:
-            return self._prob_sample(n, k, bool(replace), prob)
+            if not replace and k > dn:
+                raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")
+        n = int(dn)  # truncated, as R: sample.int(2.7) is sample.int(2)
         self._ensure_seed()  # R: GetRNGstate once the arguments are valid, also for size 0
-        if not replace and n > 1e7 and k <= n / 2:
+        if use_hash:
             # hashed: draw with replacement and redraw the repeats; each round draws as many as are missing
             out = np.empty(0, dtype=np.int64)
             while len(out) < k:

@@ -1,0 +1,645 @@
+"model","seed","what","title","layer","geom","x","y","xend","yend","label"
+"one",1,"std","Standardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,10,0.501088199822682,NA
+"one",1,"std","Standardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,0,0,NA
+"one",1,"std","Standardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,4.61490095285861,10,NA
+"one",1,"std","Standardized Estimates — spring",2,"GeomLabel",7.43588484116669,1.99900231876537,NA,NA,"0.688"
+"one",1,"std","Standardized Estimates — spring",2,"GeomLabel",2.43588484116669,1.74845821885403,NA,NA,"-0.659"
+"one",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.743335317596,6.74845821885403,NA,NA,"0.728"
+"one",1,"std","Standardized Estimates — spring",3,"GeomRect",10,0.501088199822682,NA,NA,NA
+"one",1,"std","Standardized Estimates — spring",3,"GeomRect",0,0,NA,NA,NA
+"one",1,"std","Standardized Estimates — spring",3,"GeomRect",4.61490095285861,10,NA,NA,NA
+"one",1,"std","Standardized Estimates — spring",4,"GeomRect",4.87176968233338,3.49691643770805,NA,NA,NA
+"one",1,"std","Standardized Estimates — spring",5,"GeomText",10,0.501088199822682,NA,NA,"E1"
+"one",1,"std","Standardized Estimates — spring",5,"GeomText",0,0,NA,NA,"E2"
+"one",1,"std","Standardized Estimates — spring",5,"GeomText",4.61490095285861,10,NA,NA,"E3"
+"one",1,"std","Standardized Estimates — spring",6,"GeomText",4.87176968233338,3.49691643770805,NA,NA,"f1"
+"one",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,10,0.501088199822682,NA
+"one",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,0,0,NA
+"one",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.87176968233338,3.49691643770805,4.61490095285861,10,NA
+"one",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.43588484116669,1.99900231876537,NA,NA,"1.000"
+"one",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.43588484116669,1.74845821885403,NA,NA,"-0.981"
+"one",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.743335317596,6.74845821885403,NA,NA,"1.037"
+"one",1,"est","Unstandardized Estimates — spring",3,"GeomRect",10,0.501088199822682,NA,NA,NA
+"one",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0,0,NA,NA,NA
+"one",1,"est","Unstandardized Estimates — spring",3,"GeomRect",4.61490095285861,10,NA,NA,NA
+"one",1,"est","Unstandardized Estimates — spring",4,"GeomRect",4.87176968233338,3.49691643770805,NA,NA,NA
+"one",1,"est","Unstandardized Estimates — spring",5,"GeomText",10,0.501088199822682,NA,NA,"E1"
+"one",1,"est","Unstandardized Estimates — spring",5,"GeomText",0,0,NA,NA,"E2"
+"one",1,"est","Unstandardized Estimates — spring",5,"GeomText",4.61490095285861,10,NA,NA,"E3"
+"one",1,"est","Unstandardized Estimates — spring",6,"GeomText",4.87176968233338,3.49691643770805,NA,NA,"f1"
+"one",99,"std","Standardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,10,2.73817601618956,NA
+"one",99,"std","Standardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,2.61094712702384,10,NA
+"one",99,"std","Standardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,0,0,NA
+"one",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.10286951676133,3.49317319342028,NA,NA,"0.688"
+"one",99,"std","Standardized Estimates — spring",2,"GeomLabel",3.40834308027325,7.12408518532551,NA,NA,"-0.659"
+"one",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.10286951676133,2.12408518532551,NA,NA,"0.728"
+"one",99,"std","Standardized Estimates — spring",3,"GeomRect",10,2.73817601618956,NA,NA,NA
+"one",99,"std","Standardized Estimates — spring",3,"GeomRect",2.61094712702384,10,NA,NA,NA
+"one",99,"std","Standardized Estimates — spring",3,"GeomRect",0,0,NA,NA,NA
+"one",99,"std","Standardized Estimates — spring",4,"GeomRect",4.20573903352266,4.24817037065101,NA,NA,NA
+"one",99,"std","Standardized Estimates — spring",5,"GeomText",10,2.73817601618956,NA,NA,"E1"
+"one",99,"std","Standardized Estimates — spring",5,"GeomText",2.61094712702384,10,NA,NA,"E2"
+"one",99,"std","Standardized Estimates — spring",5,"GeomText",0,0,NA,NA,"E3"
+"one",99,"std","Standardized Estimates — spring",6,"GeomText",4.20573903352266,4.24817037065101,NA,NA,"f1"
+"one",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,10,2.73817601618956,NA
+"one",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,2.61094712702384,10,NA
+"one",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",4.20573903352266,4.24817037065101,0,0,NA
+"one",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.10286951676133,3.49317319342028,NA,NA,"1.000"
+"one",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",3.40834308027325,7.12408518532551,NA,NA,"-0.981"
+"one",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.10286951676133,2.12408518532551,NA,NA,"1.037"
+"one",99,"est","Unstandardized Estimates — spring",3,"GeomRect",10,2.73817601618956,NA,NA,NA
+"one",99,"est","Unstandardized Estimates — spring",3,"GeomRect",2.61094712702384,10,NA,NA,NA
+"one",99,"est","Unstandardized Estimates — spring",3,"GeomRect",0,0,NA,NA,NA
+"one",99,"est","Unstandardized Estimates — spring",4,"GeomRect",4.20573903352266,4.24817037065101,NA,NA,NA
+"one",99,"est","Unstandardized Estimates — spring",5,"GeomText",10,2.73817601618956,NA,NA,"E1"
+"one",99,"est","Unstandardized Estimates — spring",5,"GeomText",2.61094712702384,10,NA,NA,"E2"
+"one",99,"est","Unstandardized Estimates — spring",5,"GeomText",0,0,NA,NA,"E3"
+"one",99,"est","Unstandardized Estimates — spring",6,"GeomText",4.20573903352266,4.24817037065101,NA,NA,"f1"
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,6.16881279834015,1.84682820854623,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,4.63948507755201,7.19272916165752,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,4.78695849518337,1.11514768830074,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,10,6.6570648356784,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,9.37964787719969,4.2301655428842,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,8.12483650479398,10,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,9.47393823678593,9.0855622153791,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0,4.08358590517118,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0.896708073142612,6.17797731803214,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0.202903094206177,1.48888200440768,NA
+"sem",1,"std","Standardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,1.38321385905875,0,NA
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",5.61900121235645,3.05684415025489,NA,NA,"0.251"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.85433735196238,5.72979462681053,NA,NA,"-0.725"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.92807406077806,2.69100389013214,NA,NA,"0.141"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",9.02125362011136,6.61464206153971,NA,NA,"0.750"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.7110775587112,5.40119241514261,NA,NA,"-0.714"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.08367187250834,8.28610964370051,NA,NA,"0.660"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.75822273850432,7.82889075139006,NA,NA,"-0.723"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",0.949397253700292,3.70283857805997,NA,NA,"0.880"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.3977512902716,4.75003428449044,NA,NA,"-0.552"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.05084880080338,2.40548662767822,NA,NA,"0.700"
+"sem",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.64100418322966,1.66104562547437,NA,NA,"-0.374"
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",10,6.6570648356784,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",9.37964787719969,4.2301655428842,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",8.12483650479398,10,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",9.47393823678593,9.0855622153791,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",0,4.08358590517118,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",0.896708073142612,6.17797731803214,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",0.202903094206177,1.48888200440768,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",1.38321385905875,0,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",6.16881279834015,1.84682820854623,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",4.63948507755201,7.19272916165752,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",3,"GeomRect",4.78695849518337,1.11514768830074,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",4,"GeomRect",8.04250724022271,6.57221928740102,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",4,"GeomRect",1.89879450740058,3.32209125094875,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",4,"GeomRect",5.06918962637274,4.26686009196355,NA,NA,NA
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",10,6.6570648356784,NA,NA,"E1"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",9.37964787719969,4.2301655428842,NA,NA,"E2"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",8.12483650479398,10,NA,NA,"E3"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",9.47393823678593,9.0855622153791,NA,NA,"E4"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",0,4.08358590517118,NA,NA,"N1"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",0.896708073142612,6.17797731803214,NA,NA,"N2"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",0.202903094206177,1.48888200440768,NA,NA,"N3"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",1.38321385905875,0,NA,NA,"N4"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",6.16881279834015,1.84682820854623,NA,NA,"A1"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",4.63948507755201,7.19272916165752,NA,NA,"A2"
+"sem",1,"std","Standardized Estimates — spring",5,"GeomText",4.78695849518337,1.11514768830074,NA,NA,"A3"
+"sem",1,"std","Standardized Estimates — spring",6,"GeomText",8.04250724022271,6.57221928740102,NA,NA,"E"
+"sem",1,"std","Standardized Estimates — spring",6,"GeomText",1.89879450740058,3.32209125094875,NA,NA,"N"
+"sem",1,"std","Standardized Estimates — spring",6,"GeomText",5.06918962637274,4.26686009196355,NA,NA,"A"
+"sem",1,"std","Standardized Estimates — spring",7,"GeomCurve",8.04250724022271,6.57221928740102,1.89879450740058,3.32209125094875,NA
+"sem",1,"std","Standardized Estimates — spring",8,"GeomLabel",4.97065087381165,4.94715526917488,NA,NA,"-0.295"
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,6.16881279834015,1.84682820854623,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,4.63948507755201,7.19272916165752,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.06918962637274,4.26686009196355,4.78695849518337,1.11514768830074,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,10,6.6570648356784,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,9.37964787719969,4.2301655428842,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,8.12483650479398,10,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",8.04250724022271,6.57221928740102,9.47393823678593,9.0855622153791,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0,4.08358590517118,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0.896708073142612,6.17797731803214,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,0.202903094206177,1.48888200440768,NA
+"sem",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",1.89879450740058,3.32209125094875,1.38321385905875,0,NA
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.61900121235645,3.05684415025489,NA,NA,"1.000"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.85433735196238,5.72979462681053,NA,NA,"-2.338"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.92807406077806,2.69100389013214,NA,NA,"0.524"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",9.02125362011136,6.61464206153971,NA,NA,"1.000"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.7110775587112,5.40119241514261,NA,NA,"-0.938"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.08367187250834,8.28610964370051,NA,NA,"0.800"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.75822273850432,7.82889075139006,NA,NA,"-0.913"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",0.949397253700292,3.70283857805997,NA,NA,"1.000"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.3977512902716,4.75003428449044,NA,NA,"-0.549"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.05084880080338,2.40548662767822,NA,NA,"0.683"
+"sem",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.64100418322966,1.66104562547437,NA,NA,"-0.397"
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",10,6.6570648356784,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",9.37964787719969,4.2301655428842,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",8.12483650479398,10,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",9.47393823678593,9.0855622153791,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0,4.08358590517118,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0.896708073142612,6.17797731803214,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0.202903094206177,1.48888200440768,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",1.38321385905875,0,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",6.16881279834015,1.84682820854623,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",4.63948507755201,7.19272916165752,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",3,"GeomRect",4.78695849518337,1.11514768830074,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",4,"GeomRect",8.04250724022271,6.57221928740102,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",4,"GeomRect",1.89879450740058,3.32209125094875,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",4,"GeomRect",5.06918962637274,4.26686009196355,NA,NA,NA
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",10,6.6570648356784,NA,NA,"E1"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",9.37964787719969,4.2301655428842,NA,NA,"E2"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",8.12483650479398,10,NA,NA,"E3"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",9.47393823678593,9.0855622153791,NA,NA,"E4"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",0,4.08358590517118,NA,NA,"N1"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",0.896708073142612,6.17797731803214,NA,NA,"N2"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",0.202903094206177,1.48888200440768,NA,NA,"N3"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",1.38321385905875,0,NA,NA,"N4"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",6.16881279834015,1.84682820854623,NA,NA,"A1"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",4.63948507755201,7.19272916165752,NA,NA,"A2"
+"sem",1,"est","Unstandardized Estimates — spring",5,"GeomText",4.78695849518337,1.11514768830074,NA,NA,"A3"
+"sem",1,"est","Unstandardized Estimates — spring",6,"GeomText",8.04250724022271,6.57221928740102,NA,NA,"E"
+"sem",1,"est","Unstandardized Estimates — spring",6,"GeomText",1.89879450740058,3.32209125094875,NA,NA,"N"
+"sem",1,"est","Unstandardized Estimates — spring",6,"GeomText",5.06918962637274,4.26686009196355,NA,NA,"A"
+"sem",1,"est","Unstandardized Estimates — spring",7,"GeomCurve",8.04250724022271,6.57221928740102,1.89879450740058,3.32209125094875,NA
+"sem",1,"est","Unstandardized Estimates — spring",8,"GeomLabel",4.97065087381165,4.94715526917488,NA,NA,"-0.361"
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,9.42078329841274,5.4057953718114,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,8.85239644815693,4.00980060482875,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,2.48417717979028,5.26776521608051,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,2.89910706576859,8.99752629924922,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,5.08373745300405,10,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,10,8.83038204667121,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,8.0757430132598,9.93099943330076,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,1.29295368055213,0.414772172797374,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,6.78917754102798,0.722183313214036,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,0,1.69452149039316,NA
+"sem",99,"std","Standardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,4.14922091930794,0,NA
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.65486176879325,5.19388053180676,NA,NA,"0.251"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.37066834366534,4.49588314831544,NA,NA,"-0.725"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",4.18655870948202,5.12486545394132,NA,NA,"0.141"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",4.62106648772529,8.57890449122436,NA,NA,"0.750"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",5.71338168134302,9.08014134159975,NA,NA,"-0.714"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",8.171512954841,8.49533236493535,NA,NA,"0.660"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.2093844614709,9.04564105825013,NA,NA,"-0.723"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.58015215180387,1.17586764499596,NA,NA,"0.880"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",5.32826408204179,1.32957321520429,NA,NA,"-0.552"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",1.9336753115278,1.81574230379385,NA,NA,"0.700"
+"sem",99,"std","Standardized Estimates — spring",2,"GeomLabel",4.00828577118177,0.968481558597269,NA,NA,"-0.374"
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",2.89910706576859,8.99752629924922,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",5.08373745300405,10,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",10,8.83038204667121,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",8.0757430132598,9.93099943330076,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",1.29295368055213,0.414772172797374,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",6.78917754102798,0.722183313214036,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",0,1.69452149039316,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",4.14922091930794,0,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",9.42078329841274,5.4057953718114,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",8.85239644815693,4.00980060482875,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",3,"GeomRect",2.48417717979028,5.26776521608051,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",4,"GeomRect",6.343025909682,8.16028268319949,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",4,"GeomRect",3.8673506230556,1.93696311719454,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",4,"GeomRect",5.88894023917376,4.98196569180212,NA,NA,NA
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",2.89910706576859,8.99752629924922,NA,NA,"E1"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",5.08373745300405,10,NA,NA,"E2"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",10,8.83038204667121,NA,NA,"E3"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",8.0757430132598,9.93099943330076,NA,NA,"E4"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",1.29295368055213,0.414772172797374,NA,NA,"N1"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",6.78917754102798,0.722183313214036,NA,NA,"N2"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",0,1.69452149039316,NA,NA,"N3"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",4.14922091930794,0,NA,NA,"N4"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",9.42078329841274,5.4057953718114,NA,NA,"A1"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",8.85239644815693,4.00980060482875,NA,NA,"A2"
+"sem",99,"std","Standardized Estimates — spring",5,"GeomText",2.48417717979028,5.26776521608051,NA,NA,"A3"
+"sem",99,"std","Standardized Estimates — spring",6,"GeomText",6.343025909682,8.16028268319949,NA,NA,"E"
+"sem",99,"std","Standardized Estimates — spring",6,"GeomText",3.8673506230556,1.93696311719454,NA,NA,"N"
+"sem",99,"std","Standardized Estimates — spring",6,"GeomText",5.88894023917376,4.98196569180212,NA,NA,"A"
+"sem",99,"std","Standardized Estimates — spring",7,"GeomCurve",6.343025909682,8.16028268319949,3.8673506230556,1.93696311719454,NA
+"sem",99,"std","Standardized Estimates — spring",8,"GeomLabel",5.1051882663688,5.04862290019701,NA,NA,"-0.295"
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,9.42078329841274,5.4057953718114,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,8.85239644815693,4.00980060482875,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",5.88894023917376,4.98196569180212,2.48417717979028,5.26776521608051,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,2.89910706576859,8.99752629924922,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,5.08373745300405,10,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,10,8.83038204667121,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.343025909682,8.16028268319949,8.0757430132598,9.93099943330076,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,1.29295368055213,0.414772172797374,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,6.78917754102798,0.722183313214036,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,0,1.69452149039316,NA
+"sem",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.8673506230556,1.93696311719454,4.14922091930794,0,NA
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.65486176879325,5.19388053180676,NA,NA,"1.000"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.37066834366534,4.49588314831544,NA,NA,"-2.338"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.18655870948202,5.12486545394132,NA,NA,"0.524"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.62106648772529,8.57890449122436,NA,NA,"1.000"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.71338168134302,9.08014134159975,NA,NA,"-0.938"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.171512954841,8.49533236493535,NA,NA,"0.800"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.2093844614709,9.04564105825013,NA,NA,"-0.913"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.58015215180387,1.17586764499596,NA,NA,"1.000"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.32826408204179,1.32957321520429,NA,NA,"-0.549"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.9336753115278,1.81574230379385,NA,NA,"0.683"
+"sem",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.00828577118177,0.968481558597269,NA,NA,"-0.397"
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",2.89910706576859,8.99752629924922,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",5.08373745300405,10,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",10,8.83038204667121,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",8.0757430132598,9.93099943330076,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",1.29295368055213,0.414772172797374,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",6.78917754102798,0.722183313214036,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",0,1.69452149039316,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",4.14922091930794,0,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",9.42078329841274,5.4057953718114,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",8.85239644815693,4.00980060482875,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",3,"GeomRect",2.48417717979028,5.26776521608051,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",4,"GeomRect",6.343025909682,8.16028268319949,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",4,"GeomRect",3.8673506230556,1.93696311719454,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",4,"GeomRect",5.88894023917376,4.98196569180212,NA,NA,NA
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",2.89910706576859,8.99752629924922,NA,NA,"E1"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",5.08373745300405,10,NA,NA,"E2"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",10,8.83038204667121,NA,NA,"E3"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",8.0757430132598,9.93099943330076,NA,NA,"E4"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",1.29295368055213,0.414772172797374,NA,NA,"N1"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",6.78917754102798,0.722183313214036,NA,NA,"N2"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",0,1.69452149039316,NA,NA,"N3"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",4.14922091930794,0,NA,NA,"N4"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",9.42078329841274,5.4057953718114,NA,NA,"A1"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",8.85239644815693,4.00980060482875,NA,NA,"A2"
+"sem",99,"est","Unstandardized Estimates — spring",5,"GeomText",2.48417717979028,5.26776521608051,NA,NA,"A3"
+"sem",99,"est","Unstandardized Estimates — spring",6,"GeomText",6.343025909682,8.16028268319949,NA,NA,"E"
+"sem",99,"est","Unstandardized Estimates — spring",6,"GeomText",3.8673506230556,1.93696311719454,NA,NA,"N"
+"sem",99,"est","Unstandardized Estimates — spring",6,"GeomText",5.88894023917376,4.98196569180212,NA,NA,"A"
+"sem",99,"est","Unstandardized Estimates — spring",7,"GeomCurve",6.343025909682,8.16028268319949,3.8673506230556,1.93696311719454,NA
+"sem",99,"est","Unstandardized Estimates — spring",8,"GeomLabel",5.1051882663688,5.04862290019701,NA,NA,"-0.361"
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,5.00276322001231,10,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,2.79845389538959,7.94015942780547,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,10,8.43680881871737,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,9.49856258915571,5.83876812901719,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,7.22592940598309,2.06600267613161,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,5.01916626298849,0,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0.545721931592722,4.16754910185046,NA
+"labels",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0,1.57618152160062,NA
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",5.85981850173756,8.92934815198952,NA,NA,"0.969"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.7576638394262,7.89942786589225,NA,NA,"-0.467"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.35843689173141,8.14775256134821,NA,NA,"-0.026"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.10771818630926,6.84873221649812,NA,NA,"-0.027"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",5.27005726792133,2.10191039112231,NA,NA,"1.182"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.16667569642403,1.06890905305651,NA,NA,"-0.405"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.92995353072614,3.15268360398174,NA,NA,"0.302"
+"labels",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.65709256492978,1.85699981385682,NA,NA,"0.216"
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",5.00276322001231,10,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",2.79845389538959,7.94015942780547,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",10,8.43680881871737,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",9.49856258915571,5.83876812901719,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",7.22592940598309,2.06600267613161,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",5.01916626298849,0,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",0.545721931592722,4.16754910185046,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",3,"GeomRect",0,1.57618152160062,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",4,"GeomRect",6.71687378346281,7.85869630397904,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",4,"GeomRect",3.31418512985957,2.13781810611301,NA,NA,NA
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",5.00276322001231,10,NA,NA,"E1"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",2.79845389538959,7.94015942780547,NA,NA,"E2"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",10,8.43680881871737,NA,NA,"E3"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",9.49856258915571,5.83876812901719,NA,NA,"E4"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",7.22592940598309,2.06600267613161,NA,NA,"N1"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",5.01916626298849,0,NA,NA,"N2"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",0.545721931592722,4.16754910185046,NA,NA,"N3"
+"labels",1,"std","Standardized Estimates — spring",5,"GeomText",0,1.57618152160062,NA,NA,"N4"
+"labels",1,"std","Standardized Estimates — spring",6,"GeomText",6.71687378346281,7.85869630397904,NA,NA,"E"
+"labels",1,"std","Standardized Estimates — spring",6,"GeomText",3.31418512985957,2.13781810611301,NA,NA,"N"
+"labels",1,"std","Standardized Estimates — spring",7,"GeomCurve",6.71687378346281,7.85869630397904,3.31418512985957,2.13781810611301,NA
+"labels",1,"std","Standardized Estimates — spring",8,"GeomLabel",5.01552945666119,4.99825720504603,NA,NA,"-0.140"
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,5.00276322001231,10,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,2.79845389538959,7.94015942780547,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,10,8.43680881871737,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,9.49856258915571,5.83876812901719,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,7.22592940598309,2.06600267613161,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,5.01916626298849,0,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0.545721931592722,4.16754910185046,NA
+"labels",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0,1.57618152160062,NA
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.85981850173756,8.92934815198952,NA,NA,"1.000"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.7576638394262,7.89942786589225,NA,NA,"-0.494"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.35843689173141,8.14775256134821,NA,NA,"-0.027"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.10771818630926,6.84873221649812,NA,NA,"-0.027"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.27005726792133,2.10191039112231,NA,NA,"1.000"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.16667569642403,1.06890905305651,NA,NA,"-0.300"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.92995353072614,3.15268360398174,NA,NA,"0.197"
+"labels",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.65709256492978,1.85699981385682,NA,NA,"0.197"
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",5.00276322001231,10,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",2.79845389538959,7.94015942780547,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",10,8.43680881871737,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",9.49856258915571,5.83876812901719,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",7.22592940598309,2.06600267613161,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",5.01916626298849,0,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0.545721931592722,4.16754910185046,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0,1.57618152160062,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",4,"GeomRect",6.71687378346281,7.85869630397904,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",4,"GeomRect",3.31418512985957,2.13781810611301,NA,NA,NA
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",5.00276322001231,10,NA,NA,"E1"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",2.79845389538959,7.94015942780547,NA,NA,"E2"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",10,8.43680881871737,NA,NA,"E3"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",9.49856258915571,5.83876812901719,NA,NA,"E4"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",7.22592940598309,2.06600267613161,NA,NA,"N1"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",5.01916626298849,0,NA,NA,"N2"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",0.545721931592722,4.16754910185046,NA,NA,"N3"
+"labels",1,"est","Unstandardized Estimates — spring",5,"GeomText",0,1.57618152160062,NA,NA,"N4"
+"labels",1,"est","Unstandardized Estimates — spring",6,"GeomText",6.71687378346281,7.85869630397904,NA,NA,"E"
+"labels",1,"est","Unstandardized Estimates — spring",6,"GeomText",3.31418512985957,2.13781810611301,NA,NA,"N"
+"labels",1,"est","Unstandardized Estimates — spring",7,"GeomCurve",6.71687378346281,7.85869630397904,3.31418512985957,2.13781810611301,NA
+"labels",1,"est","Unstandardized Estimates — spring",8,"GeomLabel",5.01552945666119,4.99825720504603,NA,NA,"-0.287"
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,5.00276322001231,10,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,2.79845389538959,7.94015942780547,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,10,8.43680881871737,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,9.49856258915571,5.83876812901719,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,7.22592940598309,2.06600267613161,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,5.01916626298849,0,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0.545721931592722,4.16754910185046,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0,1.57618152160062,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",5.85981850173756,8.92934815198952,NA,NA,"1.000"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",4.7576638394262,7.89942786589225,NA,NA,"-0.494"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",8.35843689173141,8.14775256134821,NA,NA,"a"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",8.10771818630926,6.84873221649812,NA,NA,"a"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",5.27005726792133,2.10191039112231,NA,NA,"1.000"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",4.16667569642403,1.06890905305651,NA,NA,"-0.300"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",1.92995353072614,3.15268360398174,NA,NA,"b"
+"labels",1,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",1.65709256492978,1.85699981385682,NA,NA,"b"
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",5.00276322001231,10,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",2.79845389538959,7.94015942780547,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",10,8.43680881871737,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",9.49856258915571,5.83876812901719,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",7.22592940598309,2.06600267613161,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",5.01916626298849,0,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",0.545721931592722,4.16754910185046,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",0,1.57618152160062,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",4,"GeomRect",6.71687378346281,7.85869630397904,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",4,"GeomRect",3.31418512985957,2.13781810611301,NA,NA,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",5.00276322001231,10,NA,NA,"E1"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",2.79845389538959,7.94015942780547,NA,NA,"E2"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",10,8.43680881871737,NA,NA,"E3"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",9.49856258915571,5.83876812901719,NA,NA,"E4"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",7.22592940598309,2.06600267613161,NA,NA,"N1"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",5.01916626298849,0,NA,NA,"N2"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",0.545721931592722,4.16754910185046,NA,NA,"N3"
+"labels",1,"eq","Parameters with Equality Constraints — spring",5,"GeomText",0,1.57618152160062,NA,NA,"N4"
+"labels",1,"eq","Parameters with Equality Constraints — spring",6,"GeomText",6.71687378346281,7.85869630397904,NA,NA,"E"
+"labels",1,"eq","Parameters with Equality Constraints — spring",6,"GeomText",3.31418512985957,2.13781810611301,NA,NA,"N"
+"labels",1,"eq","Parameters with Equality Constraints — spring",7,"GeomCurve",6.71687378346281,7.85869630397904,3.31418512985957,2.13781810611301,NA
+"labels",1,"eq","Parameters with Equality Constraints — spring",8,"GeomLabel",5.01552945666119,4.99825720504603,NA,NA,""
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,4.60072702426691,0.869283372178351,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,1.83911587418206,6.48378739778714,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,0,4.18065290913168,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,2.04686928075055,0,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,10,5.82546344993247,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,5.39251381748923,9.0962792714131,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,7.92637318015001,10,NA
+"labels",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,8.17197832204124,3.49590993022263,NA
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",3.45265085975338,1.94549311489954,NA,NA,"0.969"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.07184528471095,4.75274512770393,NA,NA,"-0.467"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",1.15228734761992,3.6011778833762,NA,NA,"-0.026"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.1757219879952,1.51085142881036,NA,NA,"-0.027"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",8.84509934204398,6.39382409799366,NA,NA,"1.182"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",6.54135625078859,8.02923200873398,NA,NA,"-0.405"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.80828593211898,8.48109237302743,NA,NA,"0.302"
+"labels",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.9310885030646,5.22904733813874,NA,NA,"0.216"
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",4.60072702426691,0.869283372178351,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",1.83911587418206,6.48378739778714,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",0,4.18065290913168,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",2.04686928075055,0,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",10,5.82546344993247,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",5.39251381748923,9.0962792714131,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",7.92637318015001,10,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",3,"GeomRect",8.17197832204124,3.49590993022263,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",4,"GeomRect",2.30457469523985,3.02170285762073,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",4,"GeomRect",7.69019868408796,6.96218474605485,NA,NA,NA
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",4.60072702426691,0.869283372178351,NA,NA,"E1"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",1.83911587418206,6.48378739778714,NA,NA,"E2"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",0,4.18065290913168,NA,NA,"E3"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",2.04686928075055,0,NA,NA,"E4"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",10,5.82546344993247,NA,NA,"N1"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",5.39251381748923,9.0962792714131,NA,NA,"N2"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",7.92637318015001,10,NA,NA,"N3"
+"labels",99,"std","Standardized Estimates — spring",5,"GeomText",8.17197832204124,3.49590993022263,NA,NA,"N4"
+"labels",99,"std","Standardized Estimates — spring",6,"GeomText",2.30457469523985,3.02170285762073,NA,NA,"E"
+"labels",99,"std","Standardized Estimates — spring",6,"GeomText",7.69019868408796,6.96218474605485,NA,NA,"N"
+"labels",99,"std","Standardized Estimates — spring",7,"GeomCurve",2.30457469523985,3.02170285762073,7.69019868408796,6.96218474605485,NA
+"labels",99,"std","Standardized Estimates — spring",8,"GeomLabel",4.9973866896639,4.99194380183779,NA,NA,"-0.140"
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,4.60072702426691,0.869283372178351,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,1.83911587418206,6.48378739778714,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,0,4.18065290913168,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,2.04686928075055,0,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,10,5.82546344993247,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,5.39251381748923,9.0962792714131,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,7.92637318015001,10,NA
+"labels",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,8.17197832204124,3.49590993022263,NA
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",3.45265085975338,1.94549311489954,NA,NA,"1.000"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.07184528471095,4.75274512770393,NA,NA,"-0.494"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.15228734761992,3.6011778833762,NA,NA,"-0.027"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.1757219879952,1.51085142881036,NA,NA,"-0.027"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.84509934204398,6.39382409799366,NA,NA,"1.000"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",6.54135625078859,8.02923200873398,NA,NA,"-0.300"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.80828593211898,8.48109237302743,NA,NA,"0.197"
+"labels",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.9310885030646,5.22904733813874,NA,NA,"0.197"
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",4.60072702426691,0.869283372178351,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",1.83911587418206,6.48378739778714,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",0,4.18065290913168,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",2.04686928075055,0,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",10,5.82546344993247,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",5.39251381748923,9.0962792714131,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",7.92637318015001,10,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",3,"GeomRect",8.17197832204124,3.49590993022263,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",4,"GeomRect",2.30457469523985,3.02170285762073,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",4,"GeomRect",7.69019868408796,6.96218474605485,NA,NA,NA
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",4.60072702426691,0.869283372178351,NA,NA,"E1"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",1.83911587418206,6.48378739778714,NA,NA,"E2"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",0,4.18065290913168,NA,NA,"E3"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",2.04686928075055,0,NA,NA,"E4"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",10,5.82546344993247,NA,NA,"N1"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",5.39251381748923,9.0962792714131,NA,NA,"N2"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",7.92637318015001,10,NA,NA,"N3"
+"labels",99,"est","Unstandardized Estimates — spring",5,"GeomText",8.17197832204124,3.49590993022263,NA,NA,"N4"
+"labels",99,"est","Unstandardized Estimates — spring",6,"GeomText",2.30457469523985,3.02170285762073,NA,NA,"E"
+"labels",99,"est","Unstandardized Estimates — spring",6,"GeomText",7.69019868408796,6.96218474605485,NA,NA,"N"
+"labels",99,"est","Unstandardized Estimates — spring",7,"GeomCurve",2.30457469523985,3.02170285762073,7.69019868408796,6.96218474605485,NA
+"labels",99,"est","Unstandardized Estimates — spring",8,"GeomLabel",4.9973866896639,4.99194380183779,NA,NA,"-0.287"
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,4.60072702426691,0.869283372178351,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,1.83911587418206,6.48378739778714,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,0,4.18065290913168,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,2.04686928075055,0,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,10,5.82546344993247,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,5.39251381748923,9.0962792714131,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,7.92637318015001,10,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,8.17197832204124,3.49590993022263,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",3.45265085975338,1.94549311489954,NA,NA,"1.000"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",2.07184528471095,4.75274512770393,NA,NA,"-0.494"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",1.15228734761992,3.6011778833762,NA,NA,"a"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",2.1757219879952,1.51085142881036,NA,NA,"a"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",8.84509934204398,6.39382409799366,NA,NA,"1.000"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",6.54135625078859,8.02923200873398,NA,NA,"-0.300"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",7.80828593211898,8.48109237302743,NA,NA,"b"
+"labels",99,"eq","Parameters with Equality Constraints — spring",2,"GeomLabel",7.9310885030646,5.22904733813874,NA,NA,"b"
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",4.60072702426691,0.869283372178351,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",1.83911587418206,6.48378739778714,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",0,4.18065290913168,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",2.04686928075055,0,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",10,5.82546344993247,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",5.39251381748923,9.0962792714131,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",7.92637318015001,10,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",3,"GeomRect",8.17197832204124,3.49590993022263,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",4,"GeomRect",2.30457469523985,3.02170285762073,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",4,"GeomRect",7.69019868408796,6.96218474605485,NA,NA,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",4.60072702426691,0.869283372178351,NA,NA,"E1"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",1.83911587418206,6.48378739778714,NA,NA,"E2"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",0,4.18065290913168,NA,NA,"E3"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",2.04686928075055,0,NA,NA,"E4"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",10,5.82546344993247,NA,NA,"N1"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",5.39251381748923,9.0962792714131,NA,NA,"N2"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",7.92637318015001,10,NA,NA,"N3"
+"labels",99,"eq","Parameters with Equality Constraints — spring",5,"GeomText",8.17197832204124,3.49590993022263,NA,NA,"N4"
+"labels",99,"eq","Parameters with Equality Constraints — spring",6,"GeomText",2.30457469523985,3.02170285762073,NA,NA,"E"
+"labels",99,"eq","Parameters with Equality Constraints — spring",6,"GeomText",7.69019868408796,6.96218474605485,NA,NA,"N"
+"labels",99,"eq","Parameters with Equality Constraints — spring",7,"GeomCurve",2.30457469523985,3.02170285762073,7.69019868408796,6.96218474605485,NA
+"labels",99,"eq","Parameters with Equality Constraints — spring",8,"GeomLabel",4.9973866896639,4.99194380183779,NA,NA,""
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,5.00276322001231,10,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,2.79845389538959,7.94015942780547,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,10,8.43680881871737,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,9.49856258915571,5.83876812901719,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,7.22592940598309,2.06600267613161,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,5.01916626298849,0,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0.545721931592722,4.16754910185046,NA
+"residuals",1,"std","Standardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0,1.57618152160062,NA
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",5.85981850173756,8.92934815198952,NA,NA,"0.695"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.7576638394262,7.89942786589225,NA,NA,"-0.684"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.35843689173141,8.14775256134821,NA,NA,"0.698"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",8.10771818630926,6.84873221649812,NA,NA,"-0.752"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",5.27005726792133,2.10191039112231,NA,NA,"0.883"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",4.16667569642403,1.06890905305651,NA,NA,"-0.553"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.92995353072614,3.15268360398174,NA,NA,"0.698"
+"residuals",1,"std","Standardized Estimates — spring",2,"GeomLabel",1.65709256492978,1.85699981385682,NA,NA,"-0.377"
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",5.00276322001231,10,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",2.79845389538959,7.94015942780547,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",10,8.43680881871737,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",9.49856258915571,5.83876812901719,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",7.22592940598309,2.06600267613161,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",5.01916626298849,0,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",0.545721931592722,4.16754910185046,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",3,"GeomRect",0,1.57618152160062,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",4,"GeomRect",6.71687378346281,7.85869630397904,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",4,"GeomRect",3.31418512985957,2.13781810611301,NA,NA,NA
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",5.00276322001231,10,NA,NA,"E1"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",2.79845389538959,7.94015942780547,NA,NA,"E2"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",10,8.43680881871737,NA,NA,"E3"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",9.49856258915571,5.83876812901719,NA,NA,"E4"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",7.22592940598309,2.06600267613161,NA,NA,"N1"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",5.01916626298849,0,NA,NA,"N2"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",0.545721931592722,4.16754910185046,NA,NA,"N3"
+"residuals",1,"std","Standardized Estimates — spring",5,"GeomText",0,1.57618152160062,NA,NA,"N4"
+"residuals",1,"std","Standardized Estimates — spring",6,"GeomText",6.71687378346281,7.85869630397904,NA,NA,"E"
+"residuals",1,"std","Standardized Estimates — spring",6,"GeomText",3.31418512985957,2.13781810611301,NA,NA,"N"
+"residuals",1,"std","Standardized Estimates — spring",7,"GeomCurve",6.71687378346281,7.85869630397904,3.31418512985957,2.13781810611301,NA
+"residuals",1,"std","Standardized Estimates — spring",8,"GeomLabel",5.01552945666119,4.99825720504603,NA,NA,"-0.319"
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,5.00276322001231,10,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,2.79845389538959,7.94015942780547,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,10,8.43680881871737,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",6.71687378346281,7.85869630397904,9.49856258915571,5.83876812901719,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,7.22592940598309,2.06600267613161,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,5.01916626298849,0,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0.545721931592722,4.16754910185046,NA
+"residuals",1,"est","Unstandardized Estimates — spring",1,"GeomSegment",3.31418512985957,2.13781810611301,0,1.57618152160062,NA
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.85981850173756,8.92934815198952,NA,NA,"1.000"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.7576638394262,7.89942786589225,NA,NA,"-1.009"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.35843689173141,8.14775256134821,NA,NA,"0.985"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.10771818630926,6.84873221649812,NA,NA,"-1.061"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",5.27005726792133,2.10191039112231,NA,NA,"1.000"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",4.16667569642403,1.06890905305651,NA,NA,"-0.547"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.92995353072614,3.15268360398174,NA,NA,"0.678"
+"residuals",1,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.65709256492978,1.85699981385682,NA,NA,"-0.398"
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",5.00276322001231,10,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",2.79845389538959,7.94015942780547,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",10,8.43680881871737,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",9.49856258915571,5.83876812901719,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",7.22592940598309,2.06600267613161,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",5.01916626298849,0,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0.545721931592722,4.16754910185046,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",3,"GeomRect",0,1.57618152160062,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",4,"GeomRect",6.71687378346281,7.85869630397904,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",4,"GeomRect",3.31418512985957,2.13781810611301,NA,NA,NA
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",5.00276322001231,10,NA,NA,"E1"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",2.79845389538959,7.94015942780547,NA,NA,"E2"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",10,8.43680881871737,NA,NA,"E3"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",9.49856258915571,5.83876812901719,NA,NA,"E4"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",7.22592940598309,2.06600267613161,NA,NA,"N1"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",5.01916626298849,0,NA,NA,"N2"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",0.545721931592722,4.16754910185046,NA,NA,"N3"
+"residuals",1,"est","Unstandardized Estimates — spring",5,"GeomText",0,1.57618152160062,NA,NA,"N4"
+"residuals",1,"est","Unstandardized Estimates — spring",6,"GeomText",6.71687378346281,7.85869630397904,NA,NA,"E"
+"residuals",1,"est","Unstandardized Estimates — spring",6,"GeomText",3.31418512985957,2.13781810611301,NA,NA,"N"
+"residuals",1,"est","Unstandardized Estimates — spring",7,"GeomCurve",6.71687378346281,7.85869630397904,3.31418512985957,2.13781810611301,NA
+"residuals",1,"est","Unstandardized Estimates — spring",8,"GeomLabel",5.01552945666119,4.99825720504603,NA,NA,"-0.350"
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,4.60072702426691,0.869283372178351,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,1.83911587418206,6.48378739778714,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,0,4.18065290913168,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,2.04686928075055,0,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,10,5.82546344993247,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,5.39251381748923,9.0962792714131,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,7.92637318015001,10,NA
+"residuals",99,"std","Standardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,8.17197832204124,3.49590993022263,NA
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",3.45265085975338,1.94549311489954,NA,NA,"0.695"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.07184528471095,4.75274512770393,NA,NA,"-0.684"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",1.15228734761992,3.6011778833762,NA,NA,"0.698"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",2.1757219879952,1.51085142881036,NA,NA,"-0.752"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",8.84509934204398,6.39382409799366,NA,NA,"0.883"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",6.54135625078859,8.02923200873398,NA,NA,"-0.553"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.80828593211898,8.48109237302743,NA,NA,"0.698"
+"residuals",99,"std","Standardized Estimates — spring",2,"GeomLabel",7.9310885030646,5.22904733813874,NA,NA,"-0.377"
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",4.60072702426691,0.869283372178351,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",1.83911587418206,6.48378739778714,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",0,4.18065290913168,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",2.04686928075055,0,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",10,5.82546344993247,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",5.39251381748923,9.0962792714131,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",7.92637318015001,10,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",3,"GeomRect",8.17197832204124,3.49590993022263,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",4,"GeomRect",2.30457469523985,3.02170285762073,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",4,"GeomRect",7.69019868408796,6.96218474605485,NA,NA,NA
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",4.60072702426691,0.869283372178351,NA,NA,"E1"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",1.83911587418206,6.48378739778714,NA,NA,"E2"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",0,4.18065290913168,NA,NA,"E3"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",2.04686928075055,0,NA,NA,"E4"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",10,5.82546344993247,NA,NA,"N1"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",5.39251381748923,9.0962792714131,NA,NA,"N2"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",7.92637318015001,10,NA,NA,"N3"
+"residuals",99,"std","Standardized Estimates — spring",5,"GeomText",8.17197832204124,3.49590993022263,NA,NA,"N4"
+"residuals",99,"std","Standardized Estimates — spring",6,"GeomText",2.30457469523985,3.02170285762073,NA,NA,"E"
+"residuals",99,"std","Standardized Estimates — spring",6,"GeomText",7.69019868408796,6.96218474605485,NA,NA,"N"
+"residuals",99,"std","Standardized Estimates — spring",7,"GeomCurve",2.30457469523985,3.02170285762073,7.69019868408796,6.96218474605485,NA
+"residuals",99,"std","Standardized Estimates — spring",8,"GeomLabel",4.9973866896639,4.99194380183779,NA,NA,"-0.319"
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,4.60072702426691,0.869283372178351,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,1.83911587418206,6.48378739778714,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,0,4.18065290913168,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",2.30457469523985,3.02170285762073,2.04686928075055,0,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,10,5.82546344993247,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,5.39251381748923,9.0962792714131,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,7.92637318015001,10,NA
+"residuals",99,"est","Unstandardized Estimates — spring",1,"GeomSegment",7.69019868408796,6.96218474605485,8.17197832204124,3.49590993022263,NA
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",3.45265085975338,1.94549311489954,NA,NA,"1.000"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.07184528471095,4.75274512770393,NA,NA,"-1.009"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",1.15228734761992,3.6011778833762,NA,NA,"0.985"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",2.1757219879952,1.51085142881036,NA,NA,"-1.061"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",8.84509934204398,6.39382409799366,NA,NA,"1.000"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",6.54135625078859,8.02923200873398,NA,NA,"-0.547"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.80828593211898,8.48109237302743,NA,NA,"0.678"
+"residuals",99,"est","Unstandardized Estimates — spring",2,"GeomLabel",7.9310885030646,5.22904733813874,NA,NA,"-0.398"
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",4.60072702426691,0.869283372178351,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",1.83911587418206,6.48378739778714,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",0,4.18065290913168,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",2.04686928075055,0,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",10,5.82546344993247,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",5.39251381748923,9.0962792714131,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",7.92637318015001,10,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",3,"GeomRect",8.17197832204124,3.49590993022263,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",4,"GeomRect",2.30457469523985,3.02170285762073,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",4,"GeomRect",7.69019868408796,6.96218474605485,NA,NA,NA
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",4.60072702426691,0.869283372178351,NA,NA,"E1"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",1.83911587418206,6.48378739778714,NA,NA,"E2"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",0,4.18065290913168,NA,NA,"E3"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",2.04686928075055,0,NA,NA,"E4"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",10,5.82546344993247,NA,NA,"N1"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",5.39251381748923,9.0962792714131,NA,NA,"N2"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",7.92637318015001,10,NA,NA,"N3"
+"residuals",99,"est","Unstandardized Estimates — spring",5,"GeomText",8.17197832204124,3.49590993022263,NA,NA,"N4"
+"residuals",99,"est","Unstandardized Estimates — spring",6,"GeomText",2.30457469523985,3.02170285762073,NA,NA,"E"
+"residuals",99,"est","Unstandardized Estimates — spring",6,"GeomText",7.69019868408796,6.96218474605485,NA,NA,"N"
+"residuals",99,"est","Unstandardized Estimates — spring",7,"GeomCurve",2.30457469523985,3.02170285762073,7.69019868408796,6.96218474605485,NA
+"residuals",99,"est","Unstandardized Estimates — spring",8,"GeomLabel",4.9973866896639,4.99194380183779,NA,NA,"-0.350"
