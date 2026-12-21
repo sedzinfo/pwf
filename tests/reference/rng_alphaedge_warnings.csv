@@ -1,0 +1,374 @@
+"case","order","text"
+"two_items_rev",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"two_items_rev",2,"NaNs produced"
+"three_items_na_rev",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"three_items_na_rev",2,"NaNs produced"
+"rev_empirical",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"rev_empirical",2,"NaNs produced"
+"six_two_scales",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"negative_items",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"const_item",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"const_item",2,"the standard deviation is zero"
+"const_item_two",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"const_item_two",2,"the standard deviation is zero"
+"const_two_of_three",1,"Item = X2 had no variance and was deleted but still is counted in the score"
+"const_two_of_three",2,"Item = X3 had no variance and was deleted but still is counted in the score"
+"all_na_item",1,"Item = X4 had no variance and was deleted but still is counted in the score"
+"n1",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"n1",2,"Item = X2 had no variance and was deleted but still is counted in the score"
+"n1",3,"Item = X3 had no variance and was deleted but still is counted in the score"
+"n1",4,"no non-missing arguments to min; returning Inf"
+"n2",1,"Matrix was not positive definite, smoothing was done"
+"n2",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"n3",1,"Matrix was not positive definite, smoothing was done"
+"n3_boot",1,"Matrix was not positive definite, smoothing was done"
+"n3_boot",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_boot",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"n3_boot",4,"The SMCs with NA values were replaced by their maximum correlation."
+"n3_boot",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_boot",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"n3_boot",7,"The SMCs with NA values were replaced by their maximum correlation."
+"n3_boot",8,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_boot",9,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"n3_boot",10,"The SMCs with NA values were replaced by their maximum correlation."
+"n3_boot",11,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_boot",12,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"n2_two_items",1,"Matrix was not positive definite, smoothing was done"
+"n2_two_items",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"n3_two_boot",1,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_two_boot",2,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x3_boot",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"bin5x3_boot",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x3_boot",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x3_boot",4,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x3_boot",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x3_boot",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x3_boot",7,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x3_boot",8,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x3_boot",9,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x3_boot",10,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x3_boot",11,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x3_boot",12,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x3_boot",13,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x3_boot",14,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x3_boot",15,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"bin6x4_boot",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",4,"The SMCs with NA values were replaced by their maximum correlation."
+"bin6x4_boot",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",7,"The SMCs with NA values were replaced by their maximum correlation."
+"bin6x4_boot",8,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",9,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",10,"The SMCs with NA values were replaced by their maximum correlation."
+"bin6x4_boot",11,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",12,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",13,"The SMCs with NA values were replaced by their maximum correlation."
+"bin6x4_boot",14,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",15,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",16,"The SMCs with NA values were replaced by their maximum correlation."
+"bin6x4_boot",17,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x4_boot",18,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x4_boot",19,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x5_boot",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"bin5x5_boot",2,"Item = X5 had no variance and was deleted but still is counted in the score"
+"bin5x5_boot",3,"Matrix was not positive definite, smoothing was done"
+"bin5x5_boot",4,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"bin5x5_boot",5,"NaNs produced"
+"bin5x5_boot",6,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x5_boot",7,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin5x5_boot",8,"The SMCs with NA values were replaced by their maximum correlation."
+"bin5x5_boot",9,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x5_boot",10,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin4x5_boot",1,"Item = X5 had no variance and was deleted but still is counted in the score"
+"bin4x5_boot",2,"Matrix was not positive definite, smoothing was done"
+"bin4x5_boot",3,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"bin4x5_boot",4,"NaNs produced"
+"bin4x5_boot",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin4x5_boot",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin8x4na_boot",1,"the standard deviation is zero"
+"bin8x4na_boot",2,"the standard deviation is zero"
+"bin5x3na_boot",1,"the standard deviation is zero"
+"bin5x3na_boot",2,"the standard deviation is zero"
+"bin5x2_boot",1,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin5x2_boot",2,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"bin6x2na_boot",1,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"bin6x2na_boot",2,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",1,"Matrix was not positive definite, smoothing was done"
+"ord8x6na_boot",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"ord8x6na_boot",3,"NaNs produced"
+"ord8x6na_boot",4,"NaNs produced"
+"ord8x6na_boot",5,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",6,"The SMCs with NA values were replaced by their maximum correlation."
+"ord8x6na_boot",7,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"ord8x6na_boot",8,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",9,"The SMCs with NA values were replaced by their maximum correlation."
+"ord8x6na_boot",10,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",11,"The SMCs with NA values were replaced by their maximum correlation."
+"ord8x6na_boot",12,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",13,"The SMCs with NA values were replaced by their maximum correlation."
+"ord8x6na_boot",14,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",15,"The SMCs with NA values were replaced by their maximum correlation."
+"ord8x6na_boot",16,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"ord8x6na_boot",17,"The SMCs with NA values were replaced by their maximum correlation."
+"short_keys",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"short_keys_two",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"short_keys_two",2,"NaNs produced"
+"reverse_one_scale_only",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"reverse_one_scale_only",2,"NaNs produced"
+"questions_double",1,"row names were found from a short variable and have been discarded"
+"questions_double",2,"row names were found from a short variable and have been discarded"
+"big_two_scales_rev",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"big_two_scales_rev",2,"NaNs produced"
+"big_two_scales_rev",3,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"big_two_scales_rev",4,"NaNs produced"
+"bad_and_good_scales",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"bad_and_good_scales",2,"the standard deviation is zero"
+"const_double",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"const_double",2,"the standard deviation is zero"
+"large_values",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"large_values",2,"the standard deviation is zero"
+"nsub_eq_nvar_boot",1,"Matrix was not positive definite, smoothing was done"
+"nsub_eq_nvar_boot",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"nsub_eq_nvar_boot",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"nsub_eq_nvar_boot",4,"The SMCs with NA values were replaced by their maximum correlation."
+"nsub_eq_nvar_boot",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"nsub_eq_nvar_boot",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"nsub_eq_nvar_boot",7,"The SMCs with NA values were replaced by their maximum correlation."
+"nsub_eq_nvar_boot",8,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"nsub_eq_nvar_boot",9,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"nsub_eq_nvar_boot",10,"The SMCs with NA values were replaced by their maximum correlation."
+"s002",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s002",2,"NaNs produced"
+"s005",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s006",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s006",2,"NaNs produced"
+"s008",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s008",2,"NaNs produced"
+"s009",1,"Matrix was not positive definite, smoothing was done"
+"s009",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s009",3,"NaNs produced"
+"s010",1,"Item = X5 had no variance and was deleted but still is counted in the score"
+"s010",2,"Matrix was not positive definite, smoothing was done"
+"s010",3,"the standard deviation is zero"
+"s011",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s011",2,"NaNs produced"
+"s011",3,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s011",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s015",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"s015",2,"Item = X4. had no variance and was deleted but still is counted in the score"
+"s015",3,"Matrix was not positive definite, smoothing was done"
+"s015",4,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s015",5,"NaNs produced"
+"s015",6,"NaNs produced"
+"s015",7,"the standard deviation is zero"
+"s017",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s017",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s017",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s017",4,"The SMCs with NA values were replaced by their maximum correlation."
+"s017",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s017",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s017",7,"The SMCs with NA values were replaced by their maximum correlation."
+"s017",8,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s017",9,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s017",10,"The SMCs with NA values were replaced by their maximum correlation."
+"s018",1,"Matrix was not positive definite, smoothing was done"
+"s018",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s020",1,"Matrix was not positive definite, smoothing was done"
+"s020",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s020",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s020",4,"The SMCs with NA values were replaced by their maximum correlation."
+"s020",5,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s020",6,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s020",7,"The SMCs with NA values were replaced by their maximum correlation."
+"s021",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s021",2,"NaNs produced"
+"s022",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s023",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s024",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s024",2,"NaNs produced"
+"s025",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s025",2,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s025",3,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s025",4,"The SMCs with NA values were replaced by their maximum correlation."
+"s028",1,"Matrix was not positive definite, smoothing was done"
+"s028",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"s031",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s032",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s033",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s034",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s034",2,"NaNs produced"
+"s036",1,"Matrix was not positive definite, smoothing was done"
+"s036",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s037",1,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s037",2,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s038",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s038",2,"NaNs produced"
+"s039",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s039",2,"NaNs produced"
+"s044",1,"Matrix was not positive definite, smoothing was done"
+"s044",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"s044",3,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s044",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s045",1,"Item = X2 had no variance and was deleted but still is counted in the score"
+"s045",2,"Item = X4 had no variance and was deleted but still is counted in the score"
+"s045",3,"the standard deviation is zero"
+"s045",4,"the standard deviation is zero"
+"s046",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"s046",2,"Matrix was not positive definite, smoothing was done"
+"s046",3,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s046",4,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s046",5,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s046",6,"The SMCs with NA values were replaced by their maximum correlation."
+"s046",7,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s046",8,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s048",1,"Matrix was not positive definite, smoothing was done"
+"s048",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s048",3,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s048",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s048",5,"The SMCs with NA values were replaced by their maximum correlation."
+"s050",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s051",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s053",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s055",1,"Item = X1. had no variance and was deleted but still is counted in the score"
+"s055",2,"Item = X3. had no variance and was deleted but still is counted in the score"
+"s055",3,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"s055",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"s056",1,"the standard deviation is zero"
+"s056",2,"the standard deviation is zero"
+"s057",1,"Matrix was not positive definite, smoothing was done"
+"s057",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s058",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"s060",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"

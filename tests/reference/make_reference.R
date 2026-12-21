@@ -3596,7 +3596,14 @@ sem_higher_extra_cases <- list(
   on_higher = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; w =~ y1 + y2 + y3; w ~ g1", sep = "; "), args = list()),
   from_x = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; g1 ~ x", sep = "; "), args = list()),
   first_on_x = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; f2 ~ x", sep = "; "), args = list(meanstructure = TRUE)),
-  higher_regress = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; g2 ~ g1", sep = "; "), args = list())
+  higher_regress = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; g2 ~ g1", sep = "; "), args = list()),
+  # a higher-order factor with latent and observed indicators (the marker latent, or observed), and an indicator
+  # that is also regressed on something (a dummy in lavaan's representation)
+  mixed_latent_first = list(model = "f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; f3 =~ v7 + v8 + v9; g =~ f1 + f2 + f3 + y1", args = list()),
+  mixed_observed_first = list(model = "f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ y1 + f1 + f2", args = list()),
+  mixed_two_latent_observed = list(model = "f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ f1 + f2 + v7", args = list()),
+  indicator_on_x = list(model = "w =~ y1 + y2 + y3; y1 ~ x", args = list()),
+  indicator_on_higher = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; w =~ y1 + y2 + y3; y1 ~ g1", sep = "; "), args = list())
 )
 for (case in names(sem_higher_extra_cases)) {
   spec <- sem_higher_extra_cases[[case]]

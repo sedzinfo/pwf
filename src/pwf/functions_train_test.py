@@ -65,10 +65,15 @@ except ImportError:
 _mixedsort_key = r_mixedsort_key
 
 
+# glibc's order of the punctuation (before digits and letters), as 'sort(c("_", "-", ".", " "))' gives in R
+_PUNCTUATION_RANK = {ord(c): i + 1 for i, c in enumerate(" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$")}
+
+
 def _collate_key(text):
     """Sort key of R's sort() on text in an English UTF-8 locale: letters ignoring case and accents first
     (a < A < b, e < é < f), then the accents, then lower case before upper case."""
     plain = "".join(c for c in unicodedata.normalize("NFD", str(text)) if not unicodedata.combining(c))
+    plain = plain.translate(_PUNCTUATION_RANK)
     return (plain.casefold(), str(text).casefold(), str(text).swapcase())
 
 
@@ -80,8 +85,8 @@ def _gtools_mixedorder(labels):
     Positions that sort the texts as gtools::mixedorder (decimal numbers, na.last = TRUE, blank.last =
     FALSE): each text is cut into numbers (a sign, decimals and an exponent count) and text, the n-th pieces
     are ranked (numbers by value before text; text upper-cased and collated), and the ranks are compared
-    piece by piece. A text with fewer pieces sorts after the ones that continue (a2 before a), and ties keep
-    the input order. Blank texts come first.
+    piece by piece. A missing piece ranks as R's rank() ranks a missing value, after every number and before
+    every text (a2, a, ab; 09, 09z). Ties keep the input order. Blank texts come first.
     """
     labels = [str(v) for v in labels]
     n = len(labels)
@@ -99,16 +104,18 @@ def _gtools_mixedorder(labels):
     rank_text = np.full((n, width), np.nan)
     for j in range(width):
         numbers = pd.Series([p[j][0] if j < len(p) else np.nan for p in pieces])
-        rank_numeric[:, j] = numbers.rank(method="average").to_numpy()
+        ranked = numbers.rank(method="average").to_numpy().copy()
+        # R's rank() puts missing values last, numbered in order of appearance (na.last = TRUE)
+        missing = np.isnan(ranked)
+        ranked[missing] = np.arange(n - missing.sum() + 1, n + 1)
+        rank_numeric[:, j] = ranked
         texts = [p[j][1] if j < len(p) else None for p in pieces]
         present = sorted({t for t in texts if t is not None}, key=_collate_key)
         position = {t: i + 1 for i, t in enumerate(present)}
         rank_text[:, j] = [position[t] if t is not None else np.nan for t in texts]
     rank_numeric[~np.isnan(rank_text)] = 0
-    biggest = np.nanmax(rank_numeric) if not np.all(np.isnan(rank_numeric)) else -np.inf
-    overall = np.where(np.isnan(rank_text), rank_numeric, rank_text + biggest)
+    overall = np.where(np.isnan(rank_text), rank_numeric, rank_text + rank_numeric.max())
     overall[[i for i, label in enumerate(labels) if label == ""], :] = -1e99
-    overall = np.where(np.isnan(overall), np.inf, overall)  # a missing piece sorts last
     return sorted(range(n), key=lambda i: tuple(overall[i]))
 
 
@@ -384,17 +391,38 @@ def _dmatrix(frame, predictors, outcome):
 
 
 def _r_cut_labels(n, k):
-    """R's cut(1:n, breaks = k, labels = FALSE): k equal-width bins of 1..n, numbered 1..k."""
+    """R's cut(1:n, breaks = k, labels = FALSE): k equal-width bins of 1..n numbered 1..k (1:0 is c(1, 0))."""
+    return _r_cut_values(np.arange(1, n + 1) if n >= 1 else np.array([1, 0]), k)
+
+
+def _r_cut_values(values, k):
+    """R's cut(values, breaks = k, labels = FALSE) of whole numbers: k equal-width bins numbered 1..k."""
     if not k >= 2:  # cut(): "invalid number of intervals" (also for NA), before any random draw in k_fold
         raise ValueError("invalid number of intervals")
     k = int(k)  # cut() takes as.integer(breaks + 1) edges: 2.5 gives 2 intervals
-    values = np.arange(1, n + 1)
+    values = np.asarray(values)
     low, high = values.min(), values.max()
     width = high - low
-    edges = np.linspace(low, high, k + 1)
-    edges[0] -= width / 1000
-    edges[-1] += width / 1000
+    if width == 0:  # one value (n = 1): cut() widens the range by a thousandth of the value (or of 1 for 0)
+        spread = abs(low) if low != 0 else 1
+        edges = np.linspace(low - spread / 1000, high + spread / 1000, k + 1)
+    else:
+        edges = np.linspace(low, high, k + 1)
+        edges[0] -= width / 1000
+        edges[-1] += width / 1000
     return np.searchsorted(edges, values, side="left").clip(1, k)
+
+
+def _r_fold_index(n, k):
+    """
+    rwf's sample(cut(1:nrow(df), breaks = k, labels = FALSE)): the fold of each row, drawn from the session's
+    generator. Two traps of R are copied: for no rows 1:0 is c(1, 0), so two values are permuted, and for one
+    row sample() of the single bin number b is a permutation of 1..b (b values, not one).
+    """
+    labels = _r_cut_labels(n, k)
+    if len(labels) == 1:
+        return get_rng().sample_int(int(labels[0]))
+    return labels[get_rng().sample_int(len(labels)) - 1]
 
 
 def _select_variables(df, variables):
@@ -432,14 +460,21 @@ def k_fold(df, model_formula, k=10):
     """
     outcome, predictors = _formula_variables(model_formula)
     outcome = outcome[0]
-    variables = [outcome] + predictors
+    variables = list(dict.fromkeys([outcome] + predictors))  # get_all_vars lists a variable once
     df = _select_variables(df, variables)
+    index = _r_fold_index(len(df), k)
     if len(df) == 0:
         # rwf's 1:nrow(df) is c(1, 0) for no rows, and the first xgb.DMatrix then gets an NA label
         raise _xgboost_error("src/data/data.cc:568: Check failed: valid: Label contains NaN, infinity or a value "
                              "too large.")
-    # sample(cut(1:n, k)) = x[sample.int(n)]: one full permutation drawn from the session's generator
-    index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
+    if len(df) == 1:
+        # index holds b values (see _r_fold_index): fold 1 is rows[-j] with j the place of the 1, an empty
+        # train set for j = 1 and otherwise an NA test row
+        if list(index).index(1) == 0:
+            raise _xgboost_error("src/data/../collective/../data/array_interface.h:422: Check failed: "
+                                 "ptr % alignment == 0 (1 vs. 0) : Input pointer misalignment.")
+        raise _xgboost_error("src/data/data.cc:568: Check failed: valid: Label contains NaN, infinity or a value "
+                             "too large.")
     rows = np.arange(len(df))
     fold = {"index": {}, "train": {}, "test": {}, "x_test": {}, "y_test": {}}
     xgb = {}
@@ -509,13 +544,14 @@ def k_sample(df, model_formula, k=1):
 
     outcome, predictors = _formula_variables(model_formula)
     outcome = outcome[0]
-    variables = [outcome] + predictors
+    variables = list(dict.fromkeys([outcome] + predictors))  # get_all_vars lists a variable once
     df = _select_variables(df, variables)
+    if k is None or k != k:  # R's `if (k > 1)` with k = NA fails before any draw
+        raise ValueError("missing value where TRUE/FALSE needed")
     if k > 1:
-        index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
+        index = _r_fold_index(len(df), k)
     else:  # rep(1, n): R draws nothing
         index = np.ones(len(df), dtype=int)
-    rows = np.arange(len(df))
     fold = {"index": {"train": {}, "test": {}, "validation": {}}, "train": {}, "test": {}, "validation": {},
             "x_test": {}, "y_test": {}, "x_validation": {}, "y_validation": {}}
     xgb = {}
@@ -525,10 +561,15 @@ def k_sample(df, model_formula, k=1):
         name = f"fold{i}"
         # R's sample(which(index == i)), with 1-based rows; a lone row j (python int) is sample(j) = a
         # permutation of 1..j, as R's trap; no rows draw nothing
-        in_fold = rows[index == i] + 1
+        in_fold = np.flatnonzero(index == i) + 1
         drawn = get_rng().sample(int(in_fold[0]) if len(in_fold) == 1 else in_fold)
         train_rows, rest = halves(drawn)
         test_rows, validation_rows = halves(rest)
+        if max(np.max(train_rows), np.max(test_rows), np.max(validation_rows)) > len(df):
+            # a row past the data (one row: index holds b values) is an NA row in R, and xgb.DMatrix refuses
+            # its label
+            raise _xgboost_error("src/data/data.cc:568: Check failed: valid: Label contains NaN, infinity or a "
+                                 "value too large.")
         for part, part_rows in [("train", train_rows), ("test", test_rows), ("validation", validation_rows)]:
             fold["index"][part][name] = part_rows
             fold[part][name] = df.iloc[part_rows - 1]
@@ -549,14 +590,27 @@ def k_sample(df, model_formula, k=1):
 # SCALE AND DUMMY CODE
 ##########################################################################################
 def _dummy_code(values):
-    """psych::dummy.code: one column per value, most frequent first (ties in sorted order), NA rows NA."""
+    """
+    psych::dummy.code: one column per level, most frequent first (ties in the level order: a factor's own, text
+    sorted as R sorts it), a level the factor has but no row uses last with zeros, NA rows NA.
+    """
     series = pd.Series(values)
-    counts = series.dropna().value_counts()
-    levels = sorted(counts.index, key=lambda v: (-counts[v], _mixedsort_key(_r_label(v))))
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        levels = list(series.cat.categories)
+    else:
+        levels = sorted(series.dropna().unique(), key=lambda v: _collate_key(_r_label(v)))
+    counts = series.value_counts()
+    levels = sorted(levels, key=lambda v: -counts.get(v, 0))  # stable: ties keep the level order
     result = pd.DataFrame({_r_label(level): (series == level).astype(float) for level in levels},
                           index=series.index)
     result[series.isna()] = np.nan
     return result
+
+
+def _is_r_text(column):
+    """R's is.character(x) | is.factor(x) for a column."""
+    return isinstance(column.dtype, pd.CategoricalDtype) or column.dtype == object or \
+        pd.api.types.is_string_dtype(column)
 
 
 def recode_scale_dummy(df, categories=10):
@@ -566,7 +620,18 @@ def recode_scale_dummy(df, categories=10):
     categories values are dummy coded as psych::dummy.code (one 0/1
     column per value, most frequent first), named column.value when there
     are several categorical columns and value alone when there is one;
-    numeric columns are scaled to [0, 1].
+    numeric columns are scaled to [0, 1]. Names are made syntactic as
+    data.frame() does (R's make.names: "New York" is "New.York", "1st"
+    is "X1st").
+
+    Copied from rwf, quirks included (rwf bugs, see notes/TODO.md): a lone
+    numeric column is dropped (rwf's df[, sapply(df, is.numeric)] is then a
+    vector without names), logical columns are ignored, and R's failures are
+    raised as ValueError: "nothing to tabulate" (one categorical column
+    with categories or more values), "second argument must be a list"
+    (all the dummy coded columns have the same number of values, or only
+    one of several is coded) and "arguments imply differing number of
+    rows: 0, n" (several categorical columns, none coded).
 
     Parameters:
     df (pandas.DataFrame): Data.
@@ -576,22 +641,40 @@ def recode_scale_dummy(df, categories=10):
     pandas.DataFrame: The dummy columns followed by the scaled numeric columns, with df's index.
 
     Examples:
-    >>> recode_scale_dummy(pd.DataFrame({"x": [1, 2, 3, 4, 5], "group": ["B", "A", "A", "B", "C"]}))
+    >>> out = recode_scale_dummy(pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [2, 4, 6, 8, 11],
+    ...                                        "group": ["B", "A", "A", "B", "C"]}))
+    >>> list(out.columns)
+    ['A', 'B', 'C', 'x', 'y']
     """
     numeric = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
-    categorical = [c for c in df.columns if c not in numeric]
-    keep = [c for c in categorical if df[c].nunique(dropna=True) < categories]
-    parts = []
+    if len(numeric) == 1:  # R's df[, sapply(df, is.numeric)] is a bare vector: names() is NULL, nothing is scaled
+        numeric = []
+    categorical = [c for c in df.columns if _is_r_text(df[c])]
+    dummy = None
     if len(categorical) > 1:
-        for column in keep:
-            coded = _dummy_code(df[column])
-            coded.columns = [f"{column}.{level}" for level in coded.columns]
-            parts.append(coded)
-    elif len(categorical) == 1 and keep:
-        parts.append(_dummy_code(df[keep[0]]))
+        # apply() works on the text of the columns: it counts the values that occur
+        keep = [c for c in categorical if df[c].nunique(dropna=True) < categories]
+        coded = {column: _dummy_code(df[column]) for column in keep}
+        if not keep:
+            raise ValueError(f"arguments imply differing number of rows: 0, {len(df)}")
+        if len(keep) == 1 or len({len(v.columns) for v in coded.values()}) == 1:
+            # sapply() simplifies equal-size results to a matrix, and one column is a vector
+            raise ValueError("second argument must be a list")
+        parts = []
+        for column, frame in coded.items():
+            frame.columns = [f"{column}.{level}" for level in frame.columns]
+            parts.append(frame)
+        dummy = pd.concat(parts, axis=1)
+    elif len(categorical) == 1:
+        column = df[categorical[0]]
+        # `length(unique(x)) < categories && is.character(x) | is.factor(x)`: a factor always passes
+        if not (isinstance(column.dtype, pd.CategoricalDtype) or column.nunique(dropna=False) < categories):
+            raise ValueError("nothing to tabulate")
+        dummy = _dummy_code(column)
     values = df[numeric]
     scaled = (values - values.min()) / (values.max() - values.min())
-    result = pd.concat(parts + [scaled], axis=1)
+    result = pd.concat(([dummy] if dummy is not None else []) + [scaled], axis=1)
+    result.columns = r_make_names(result.columns)
     result.index = df.index
     return result
 ##########################################################################################
@@ -599,30 +682,40 @@ def recode_scale_dummy(df, categories=10):
 ##########################################################################################
 def _kappa2(observed, predicted, weight):
     """
-    irr::kappa2(data.frame(observed, predicted), weight, sort.levels = TRUE)$value. irr sorts the
-    levels as text ("1", "10", "11", "2", ...), which sets the distances of the weighted kappas.
+    irr::kappa2(data.frame(observed, predicted), weight, sort.levels = TRUE)$value, with irr's own
+    arithmetic (counts, long double sums) so that a kappa that is 0 in R is exactly 0 here. Rows with a
+    missing value are dropped (na.omit). irr sorts the levels as text ("1", "10", "11", "2", ...), which sets
+    the distances of the weighted kappas.
     """
-    labels_observed = [_r_label(v) for v in observed]
-    labels_predicted = [_r_label(v) for v in predicted]
-    levels = sorted(set(labels_observed) | set(labels_predicted), key=lambda v: (v.casefold(), v.swapcase()))
+    labels_observed, labels_predicted, complete = _complete_labels(observed, predicted)
+    labels_observed = [v for v, keep in zip(labels_observed, complete) if keep]
+    labels_predicted = [v for v, keep in zip(labels_predicted, complete) if keep]
+    levels = sorted(set(labels_observed) | set(labels_predicted), key=_collate_key)
     position = {level: k for k, level in enumerate(levels)}
     a = np.array([position[v] for v in labels_observed])
     b = np.array([position[v] for v in labels_predicted])
-    n_levels = len(levels)
-    table = np.zeros((n_levels, n_levels))
+    nc = len(levels)
+    ns = len(a)
+    table = np.zeros((nc, nc))
     np.add.at(table, (a, b), 1)
-    table /= table.sum()
-    distance = np.abs(np.subtract.outer(np.arange(n_levels), np.arange(n_levels)))
+    steps = np.arange(nc, dtype=float)
     if weight == "unweighted":
-        weights = (distance == 0).astype(float)
+        w = np.array([1.0] + [0.0] * (nc - 1))
     elif weight == "equal":
-        weights = 1 - distance / (n_levels - 1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w = steps[::-1] / (nc - 1)
     else:
-        weights = 1 - distance ** 2 / (n_levels - 1) ** 2
-    observed_agreement = np.sum(weights * table)
-    expected = np.outer(table.sum(axis=1), table.sum(axis=0))
-    chance_agreement = np.sum(weights * expected)
-    return (observed_agreement - chance_agreement) / (1 - chance_agreement)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w = 1 - steps ** 2 / (nc - 1) ** 2
+    weights = w[np.abs(np.subtract.outer(np.arange(nc), np.arange(nc)))]
+
+    def total(x):
+        return np.longdouble(np.sum(np.asarray(x, dtype=np.longdouble)))
+
+    agree = total(table * weights) / ns
+    expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / ns
+    chance = total(expected * weights) / ns
+    return float((agree - chance) / (1 - chance))
 
 
 def proportion_accurate(observed, predicted):
@@ -672,12 +765,28 @@ def confusion(observed, predicted):
     return _confusion_counts(observed, predicted)
 
 
+def _complete_labels(observed, predicted):
+    """The R labels of both vectors with None for a missing value, and the mask of the pairs without one."""
+    def label(v):
+        return None if v is None or (not isinstance(v, str) and pd.isna(v)) else _r_label(v)
+
+    observed = [label(v) for v in observed]
+    predicted = [label(v) for v in predicted]
+    complete = np.array([o is not None and p is not None for o, p in zip(observed, predicted)], dtype=bool)
+    return observed, predicted, complete
+
+
 def _confusion_counts(observed, predicted, extra_levels=()):
-    """confusion() over the classes of both vectors plus extra_levels (labels R adds through c() coercion)."""
-    observed = [_r_label(v) for v in observed]
-    predicted = [_r_label(v) for v in predicted]
-    levels = sorted(set(observed) | set(predicted) | set(extra_levels), key=_mixedsort_key)
-    table = pd.crosstab(pd.Categorical(predicted, categories=levels), pd.Categorical(observed, categories=levels),
+    """
+    confusion() over the classes of both vectors plus extra_levels (labels R adds through c() coercion).
+    As in R, the levels come from every non-missing value of both vectors, in gtools::mixedsort order, and
+    table() leaves out the pairs with a missing value.
+    """
+    observed, predicted, complete = _complete_labels(observed, predicted)
+    present = [v for v in observed + predicted + list(extra_levels) if v is not None]
+    levels = _gtools_mixedsort(list(dict.fromkeys(present)))
+    table = pd.crosstab(pd.Categorical(np.array(predicted, dtype=object)[complete], categories=levels),
+                        pd.Categorical(np.array(observed, dtype=object)[complete], categories=levels),
                         dropna=False)
     table.index = pd.Index(levels, name="predicted")
     table.columns = pd.Index(levels, name="observed")

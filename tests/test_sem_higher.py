@@ -36,6 +36,12 @@ EXTRA_CASES = {
     "from_x": (TWO + "; g1 ~ x", {}),
     "first_on_x": (TWO + "; f2 ~ x", {"meanstructure": True}),
     "higher_regress": (TWO + "; g2 ~ g1", {}),
+    # latent and observed indicators of one higher-order factor, and an indicator that is also regressed
+    "mixed_latent_first": ("f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; f3 =~ v7 + v8 + v9; g =~ f1 + f2 + f3 + y1", {}),
+    "mixed_observed_first": ("f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ y1 + f1 + f2", {}),
+    "mixed_two_latent_observed": ("f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ f1 + f2 + v7", {}),
+    "indicator_on_x": ("w =~ y1 + y2 + y3; y1 ~ x", {}),
+    "indicator_on_higher": (TWO + "; w =~ y1 + y2 + y3; y1 ~ g1", {}),
 }
 # the absolute part covers parameters near 0, where lavaan's early stop shows more than a relative error
 TOL = {c: (ESTIMATE_TOL, 2e-4) for c in ["est", "se", "z", "ci.lower", "ci.upper", "std.lv", "std.all", "std.nox"]}

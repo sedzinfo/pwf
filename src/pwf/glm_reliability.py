@@ -854,7 +854,7 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
         boot_ci = {"2.5%": q.iloc[0], "50%": q.iloc[1], "97.5%": q.iloc[2]}
 
     return {"nvar": nvar, "total": total, "item_stats": item_stats, "alpha_drop": alpha_drop,
-            "boot": boot, "boot_ci": boot_ci}
+            "boot": boot, "boot_ci": boot_ci, "has_frequency": frequency is not None}
 ##########################################################################################
 # REPORT ALPHA HELPERS (internal)
 ##########################################################################################
@@ -873,19 +873,26 @@ def _kaiser_criterion(temp):
     return int(np.sum(scipy.linalg.eigh(R, eigvals_only=True, driver="evr") > 1))
 
 
-def _question_labels(names, labels, given):
+def _question_labels(names, labels, given, has_frequency):
     """
-    rwf's paste(row.names(result$alpha.drop), questions[[sc]]): the shorter vector is recycled; a scale without
-    questions gives "item " (paste with a zero-length vector), and R's data.frame() then refuses lengths that do
-    not fit the item rows.
+    rwf's data.frame(dimension, question = paste(row.names(alpha.drop), questions[[sc]]), raw_alpha,
+    result$item.stats, result$response.freq), by R's rules: paste recycles the shorter vector (a scale without
+    questions gives "item "); data.frame() recycles whole multiples only and refuses the rest; and a NULL
+    response.freq (more than 10 response values) has zero rows, which it refuses for any scale. Returns the
+    labels and how many times the item rows are repeated.
     """
-    if not given:
-        return names
     labels = [] if labels is None else list(labels)
-    length = max(len(names), len(labels)) if labels else len(names)
-    if length != len(names):
-        raise ValueError(f"arguments imply differing number of rows: {length}, {len(names)}")
-    return [f"{name} {labels[i % len(labels)] if labels else ''}" for i, name in enumerate(names)]
+    length = max(len(names), len(labels)) if given and labels else len(names)
+    rows = [1, length, 1, len(names)] + ([] if has_frequency else [0])
+    if not has_frequency or length % len(names):
+        unique = list(dict.fromkeys(rows))
+        if len(unique) > 1:
+            raise ValueError("arguments imply differing number of rows: " + ", ".join(str(r) for r in unique))
+    if not given:
+        return list(names), 1
+    if not labels:
+        return [f"{name} " for name in names], 1
+    return [f"{names[i % len(names)]} {labels[i % len(labels)]}" for i in range(length)], length // len(names)
 ##########################################################################################
 # ALPHA OUTPUT
 ##########################################################################################
@@ -966,20 +973,25 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
                                    "kaiser_criterion": kaiser_criterion, **boot_row.to_dict()})
 
         names = list(result["item_stats"].index)
-        question_labels = _question_labels(names, None if questions is None else questions.get(sc, []),
-                                           questions is not None)
-        item_row = result["item_stats"].copy()
+        question_labels, repeat = _question_labels(names, None if questions is None else questions.get(sc, []),
+                                                   questions is not None, result["has_frequency"])
+        if repeat > 1:  # R recycles the item rows and drops their names, with a warning for each table
+            _r_warn("row names were found from a short variable and have been discarded")
+            _r_warn("row names were found from a short variable and have been discarded")
+        item_row = pd.concat([result["item_stats"]] * repeat)
         item_row.insert(0, "raw_alpha", result["total"]["raw_alpha"])
         item_row.insert(0, "question", question_labels)
         item_row.insert(0, "dimension", sc)
         item_rows.append(item_row.reset_index(drop=True))
 
-        drop_row = result["alpha_drop"].copy()
+        drop_row = pd.concat([result["alpha_drop"]] * repeat)
         drop_row.insert(0, "scale_alpha", result["total"]["raw_alpha"])
         drop_row.insert(0, "question", question_labels)
         drop_row.insert(0, "dimension", sc)
         drop_rows.append(drop_row.reset_index(drop=True))
 
+    if not total_rows:  # rwf then reads result$boot.ci of a result that was never made
+        raise ValueError("object 'result' not found")
     result_total = pd.DataFrame(total_rows)
     result_boot = pd.DataFrame(boot_rows) if boot_rows else pd.DataFrame()
     result_item_statistics = pd.concat(item_rows, ignore_index=True) if item_rows else pd.DataFrame()

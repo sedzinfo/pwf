@@ -737,7 +737,8 @@ class SEMFit:
 
         result = []
         for op, lhs, rhs in parameters:
-            kind, i, j = self._where(op, lhs, rhs)
+            # a candidate '~~' may pair an observed variable with a dummy, which has no single matrix position
+            kind, i, j = (None, None, None) if op == "~~" else self._where(op, lhs, rhs)
             d = np.zeros((self.p, self.p))
             if op == "~~":
                 # a (residual) covariance of two disturbances; for a candidate between a dummy and another
@@ -983,7 +984,7 @@ class SEMFit:
                 prm.value = 1.0
             elif prm.op == "=~":
                 ref = marker.get(prm.lhs)
-                if ref is not None and ref != prm.rhs:
+                if ref is not None and ref != prm.rhs and ref in ov:  # a latent marker (mixed indicators): the simple start
                     i, j = ov[prm.rhs], ov[ref]
                     prm.value = s[i, j] / s[j, j] if s[j, j] > 0 else 1.0
                 else:

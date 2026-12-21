@@ -122,7 +122,8 @@ def generate_factor(vector=None, nrows=2, ncols=10, type="random"):
         Defaults to 10.
     type (str, optional): "random" (sample independently with
         replacement) or "balanced" (each level appears exactly
-        nrows/len(vector) times per column). Defaults to "random".
+        nrows/len(vector) times per column). Defaults to "random". Any
+        other type gives columns of 0 rows and draws nothing, as in rwf.
 
     Returns:
     pandas.DataFrame or pandas.Series: Categorical columns "X1".."Xncols",
@@ -143,8 +144,10 @@ def generate_factor(vector=None, nrows=2, ncols=10, type="random"):
     for j in range(ncols):
         if type == "balanced":
             col = np.repeat(vector, nrows // len(vector))
-        else:
+        elif type == "random":
             col = _r_sample(vector, nrows, True)
+        else:  # rwf only fills `df <- factor()` for these two: any other type leaves every column empty
+            col = np.array([], dtype=object)
         data[f"X{j+1}"] = pd.Categorical(col, categories=vector)
 
     result = pd.DataFrame(data)
@@ -162,6 +165,8 @@ def generate_string(vector=None, vector_length=1, nchar=5):
     vector (list, optional): Character pool. Defaults to uppercase +
         lowercase letters + digits.
     vector_length (int, optional): Number of strings to generate. Defaults to 1.
+        As rwf's 1:vector_length, 0 still draws two strings and returns one
+        (an rwf quirk, copied).
     nchar (int, optional): Length of each string. Defaults to 5.
 
     Returns:
@@ -175,7 +180,16 @@ def generate_string(vector=None, vector_length=1, nchar=5):
     """
     if vector is None:
         vector = list(string.ascii_uppercase + string.ascii_lowercase + string.digits)
-    return ["".join(_r_as_character(v) for v in _r_sample(vector, nchar, True)) for _ in range(vector_length)]
+    # rwf loops `for (i in 1:vector_length)`: 0 is 1, 0 (two draws, one string) and a negative length counts
+    # down, and result[0] <- or result[-k] <- is a no-op or writes every string but the k-th
+    result = []
+    for i in _r_colon(1, vector_length):
+        text = "".join(_r_as_character(v) for v in _r_sample(vector, nchar, True))
+        if i > 0:
+            result.append(text)
+        elif i < 0:
+            result = [text if j != -i - 1 else old for j, old in enumerate(result)]
+    return result
 ##########################################################################################
 # GENERATE MULTIPLE RESPONSE VECTOR
 ##########################################################################################
@@ -200,7 +214,8 @@ def generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 
         in R's sample(), a single number n means 1..n.
     responded (sequence, optional): Possible numbers of responses per
         element. Defaults to 1..4. A single number n means 1..n.
-    length (int, optional): Number of elements. Defaults to 10.
+    length (int, optional): Number of elements. Defaults to 10. As rwf's
+        1:length, 0 gives two elements (an rwf quirk, copied).
 
     Returns:
     list of str: length strings such as "3, 1".
@@ -214,7 +229,7 @@ def generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 
     responses = _r_sample_pool(responses)
     responded = _r_sample_pool(responded)
     result = []
-    for _ in range(length):
+    for _ in _r_colon(1, length):  # rwf's 1:length, so length = 0 gives two elements (1, 0), as in R
         # R forces the inner sample(responded, 1) first, then sample(responses, n)
         n = int(responded[get_rng().sample_int(len(responded), 1)[0] - 1])
         drawn = get_rng().sample_int(len(responses), n) - 1

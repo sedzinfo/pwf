@@ -1,0 +1,112 @@
+"case","error"
+"two_items",NA
+"two_items_na",NA
+"two_items_cum",NA
+"two_items_boot",NA
+"two_items_na_boot",NA
+"two_items_rev",NA
+"three_items",NA
+"three_items_na",NA
+"three_items_na_rev",NA
+"rev_empirical",NA
+"six_two_scales",NA
+"negative_items",NA
+"questions",NA
+"const_item",NA
+"const_item_two",NA
+"const_two_of_three","dim(X) must have a positive length"
+"all_na_item",NA
+"n1","'x' is empty"
+"n2",NA
+"n3",NA
+"n3_boot","a dimension is zero"
+"n2_two_items",NA
+"n3_two_items",NA
+"n3_two_boot","a dimension is zero"
+"bin5x3_boot","a dimension is zero"
+"bin6x4_boot",NA
+"bin5x5_boot","a dimension is zero"
+"bin4x5_boot","a dimension is zero"
+"bin8x4na_boot","I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.
+Please drop those variables and try again."
+"bin5x3na_boot","I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.
+Please drop those variables and try again."
+"bin5x2_boot","a dimension is zero"
+"bin6x2na_boot","a dimension is zero"
+"ord10x4_boot",NA
+"ord8x6na_boot","missing values and NaN's not allowed if 'na.rm' is FALSE"
+"short_keys",NA
+"short_keys_two",NA
+"reverse_one_scale_only",NA
+"questions_short",NA
+"questions_other_scale",NA
+"questions_long","arguments imply differing number of rows: 1, 4, 3"
+"questions_double",NA
+"missing_column","undefined columns selected"
+"big_na_boot",NA
+"big_two_scales_rev",NA
+"bad_and_good_scales",NA
+"one_item_scale_only","object 'result' not found"
+"nonint_values","arguments imply differing number of rows: 1, 3, 0"
+"const_double",NA
+"large_values",NA
+"nsub_eq_nvar_boot",NA
+"s001",NA
+"s002",NA
+"s004",NA
+"s005",NA
+"s006",NA
+"s007",NA
+"s008",NA
+"s009",NA
+"s010",NA
+"s011","a dimension is zero"
+"s012",NA
+"s014",NA
+"s015",NA
+"s017",NA
+"s018",NA
+"s019",NA
+"s020",NA
+"s021",NA
+"s022",NA
+"s023",NA
+"s024",NA
+"s025",NA
+"s026",NA
+"s027",NA
+"s028",NA
+"s029",NA
+"s030",NA
+"s031",NA
+"s032",NA
+"s033",NA
+"s034",NA
+"s035",NA
+"s036",NA
+"s037","a dimension is zero"
+"s038",NA
+"s039",NA
+"s040",NA
+"s041",NA
+"s042",NA
+"s043",NA
+"s044","a dimension is zero"
+"s045","I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.
+Please drop those variables and try again."
+"s046","a dimension is zero"
+"s047",NA
+"s048",NA
+"s049",NA
+"s050",NA
+"s051",NA
+"s052",NA
+"s053",NA
+"s054",NA
+"s055","a dimension is zero"
+"s056","I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.
+Please drop those variables and try again."
+"s057",NA
+"s058",NA
+"s059",NA
+"s060",NA

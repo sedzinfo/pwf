@@ -364,7 +364,7 @@ def _cdf_column(s, digits, nuniques):
             labels = [str(v) for v in observed_values.unique()]
         else:
             labels = [_r_value_text(v, kind) for v in observed_values.unique()]
-        labels = sorted(set(labels), key=_r_mixedsort_key)
+        labels = sorted(dict.fromkeys(labels), key=_r_mixedsort_key)  # unique() order: gtools keeps ties in it
         result["MIN"] = labels[0] if labels else np.nan
         result["MAX"] = labels[-1] if labels else np.nan
     return result

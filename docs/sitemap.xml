@@ -2,111 +2,111 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/write_txt.html</loc>
-    <lastmod>2026-12-21T13:26:15.280Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.945Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/timestamp_info_row.html</loc>
-    <lastmod>2026-12-21T13:26:15.430Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.011Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/timestamp_info.html</loc>
-    <lastmod>2026-12-21T13:26:15.421Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.008Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/tag_pos.html</loc>
-    <lastmod>2026-12-21T13:26:15.271Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.942Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/swap.html</loc>
-    <lastmod>2026-12-21T13:26:15.265Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.938Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_trim_df.html</loc>
-    <lastmod>2026-12-21T13:26:15.020Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.623Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_squish.html</loc>
-    <lastmod>2026-12-21T13:26:15.015Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.620Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_split_df.html</loc>
-    <lastmod>2026-12-21T13:26:15.011Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.617Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_replace_all.html</loc>
-    <lastmod>2026-12-21T13:26:15.003Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.613Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_proper.html</loc>
-    <lastmod>2026-12-21T13:26:14.997Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.610Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_mgsub.html</loc>
-    <lastmod>2026-12-21T13:26:14.993Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.607Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_aes.html</loc>
-    <lastmod>2026-12-21T13:26:14.987Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.604Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/simulate_data.html</loc>
-    <lastmod>2026-12-21T13:26:15.299Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.955Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/simulate_cfa_fit.html</loc>
-    <lastmod>2026-12-21T13:26:15.255Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.934Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/set_seed.html</loc>
-    <lastmod>2026-12-21T13:26:15.301Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.956Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/score_tirt_pattern.html</loc>
-    <lastmod>2026-12-21T13:26:15.250Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.932Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/round_dataframe.html</loc>
-    <lastmod>2026-12-21T13:26:15.239Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.927Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/response_frequency.html</loc>
-    <lastmod>2026-12-21T13:26:15.232Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.923Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_xgboost.html</loc>
-    <lastmod>2026-12-21T13:26:14.985Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.602Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_ttests.html</loc>
-    <lastmod>2026-12-21T13:26:14.972Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.595Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_pdf.html</loc>
-    <lastmod>2026-12-21T13:26:14.959Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.589Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_normality_tests.html</loc>
-    <lastmod>2026-12-21T13:26:14.947Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.582Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_logistic.html</loc>
-    <lastmod>2026-12-21T13:26:14.941Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.578Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_lda.html</loc>
-    <lastmod>2026-12-21T13:26:14.934Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.574Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_hlr.html</loc>
-    <lastmod>2026-12-21T13:26:14.924Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.570Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_efa.html</loc>
-    <lastmod>2026-12-21T13:26:14.911Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.562Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_correlation.html</loc>
-    <lastmod>2026-12-21T13:26:14.893Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.555Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_cfa.html</loc>
@@ -114,615 +114,615 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/replace_na_with_previous.html</loc>
-    <lastmod>2026-12-21T13:26:15.224Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.918Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/remove_user_packages.html</loc>
-    <lastmod>2026-12-21T13:26:15.221Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.917Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/remove_nc.html</loc>
-    <lastmod>2026-12-21T13:26:15.214Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.914Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/recode_scale_dummy.html</loc>
-    <lastmod>2026-12-21T13:26:15.210Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.911Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/rank_to_binary.html</loc>
-    <lastmod>2026-12-21T13:26:15.204Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.909Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/rank3_to_triplets.html</loc>
-    <lastmod>2026-12-21T13:26:15.197Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.904Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/random_anova.html</loc>
-    <lastmod>2026-12-21T13:26:15.393Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.999Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/questions_dimensions_dataframe.html</loc>
-    <lastmod>2026-12-21T13:26:15.192Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.901Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/proportion_accurate.html</loc>
-    <lastmod>2026-12-21T13:26:15.186Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.897Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/polyserial.html</loc>
-    <lastmod>2026-12-21T13:26:15.386Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.996Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_ts.html</loc>
-    <lastmod>2026-12-21T13:26:14.843Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.543Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_separability.html</loc>
-    <lastmod>2026-12-21T13:26:14.830Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.539Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_scatterplot.html</loc>
-    <lastmod>2026-12-21T13:26:14.813Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.532Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_response_frequencies.html</loc>
-    <lastmod>2026-12-21T13:26:14.803Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.523Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_parallel_analysis.html</loc>
-    <lastmod>2026-12-21T13:26:14.795Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.517Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_oneway_diagnostics.html</loc>
-    <lastmod>2026-12-21T13:26:14.786Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.509Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_normality_diagnostics.html</loc>
-    <lastmod>2026-12-21T13:26:14.776Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.502Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_mtmm.html</loc>
-    <lastmod>2026-12-21T13:26:14.766Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.493Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_logistic_model.html</loc>
-    <lastmod>2026-12-21T13:26:14.756Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.476Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_irt_onefactor.html</loc>
-    <lastmod>2026-12-21T13:26:14.745Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.462Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_icc_thurstonian.html</loc>
-    <lastmod>2026-12-21T13:26:14.736Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.450Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_duplicate_y_axis.html</loc>
-    <lastmod>2026-12-21T13:26:14.728Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.437Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_corrplot.html</loc>
-    <lastmod>2026-12-21T13:26:14.717Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.425Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_confusion.html</loc>
-    <lastmod>2026-12-21T13:26:14.707Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.418Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_cfa.html</loc>
-    <lastmod>2026-12-21T13:26:14.695Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.403Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_acf.html</loc>
-    <lastmod>2026-12-21T13:26:14.688Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.392Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/output_separator.html</loc>
-    <lastmod>2026-12-21T13:26:15.183Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.896Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/outlier_summary.html</loc>
-    <lastmod>2026-12-21T13:26:15.177Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.893Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/observed.html</loc>
-    <lastmod>2026-12-21T13:26:15.375Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.990Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/model_loadings.html</loc>
-    <lastmod>2026-12-21T13:26:15.169Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.887Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/min_max_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.166Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.884Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/load_dataset.html</loc>
-    <lastmod>2026-12-21T13:26:15.283Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.947Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/list_to_number_string.html</loc>
-    <lastmod>2026-12-21T13:26:15.370Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.988Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/lda.html</loc>
-    <lastmod>2026-12-21T13:26:15.367Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.986Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/k_sample.html</loc>
-    <lastmod>2026-12-21T13:26:15.157Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.868Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/is_int.html</loc>
-    <lastmod>2026-12-21T13:26:15.363Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.984Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/install_all_packages.html</loc>
-    <lastmod>2026-12-21T13:26:15.147Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.854Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/increase_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.144Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.846Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/getfwp.html</loc>
-    <lastmod>2026-12-21T13:26:15.360Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.983Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/get_rng.html</loc>
-    <lastmod>2026-12-21T13:26:15.302Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.956Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/get_col_widths.html</loc>
-    <lastmod>2026-12-21T13:26:15.360Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.983Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_uniform.html</loc>
-    <lastmod>2026-12-21T13:26:15.358Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.982Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_normal.html</loc>
-    <lastmod>2026-12-21T13:26:15.354Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.980Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_multiple_responce_vector.html</loc>
-    <lastmod>2026-12-21T13:26:15.056Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.647Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_missing.html</loc>
-    <lastmod>2026-12-21T13:26:15.044Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.639Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_matrix_A.html</loc>
-    <lastmod>2026-12-21T13:26:15.038Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.635Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_factor_exact.html</loc>
-    <lastmod>2026-12-21T13:26:15.344Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.975Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_data.html</loc>
-    <lastmod>2026-12-21T13:26:15.032Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.631Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_comparisons_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:15.024Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.627Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/flatten.html</loc>
-    <lastmod>2026-12-21T13:26:15.341Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.974Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/fit_tirt.html</loc>
-    <lastmod>2026-12-21T13:26:15.339Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.973Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/extract_tirt_params.html</loc>
-    <lastmod>2026-12-21T13:26:15.129Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.810Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/excel_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:14.683Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.386Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/excel_critical_value.html</loc>
-    <lastmod>2026-12-21T13:26:14.672Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.363Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/environment_options.html</loc>
-    <lastmod>2026-12-21T13:26:15.124Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.801Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/drop_levels.html</loc>
-    <lastmod>2026-12-21T13:26:15.119Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.797Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/display_upper_lower_triangle.html</loc>
-    <lastmod>2026-12-21T13:26:15.115Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.788Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/detach_package.html</loc>
-    <lastmod>2026-12-21T13:26:15.111Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.772Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/deg2rad.html</loc>
-    <lastmod>2026-12-21T13:26:15.108Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.770Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/data_path.html</loc>
-    <lastmod>2026-12-21T13:26:15.286Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.948Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/corr_test.html</loc>
-    <lastmod>2026-12-21T13:26:15.323Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.965Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/confusion_matrix_percent.html</loc>
-    <lastmod>2026-12-21T13:26:15.096Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.735Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_y_logistic.html</loc>
-    <lastmod>2026-12-21T13:26:14.663Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.354Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_unidimensional_theta.html</loc>
-    <lastmod>2026-12-21T13:26:14.656Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.340Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_tversky_index.html</loc>
-    <lastmod>2026-12-21T13:26:14.645Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.330Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_standard_error.html</loc>
-    <lastmod>2026-12-21T13:26:14.638Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.325Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_solve.html</loc>
-    <lastmod>2026-12-21T13:26:14.630Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.320Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_shrout.html</loc>
-    <lastmod>2026-12-21T13:26:14.623Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.316Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_scores.html</loc>
-    <lastmod>2026-12-21T13:26:14.617Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.311Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_residual_stats.html</loc>
-    <lastmod>2026-12-21T13:26:14.610Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.306Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_power_r_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:14.604Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.303Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_posthoc.html</loc>
-    <lastmod>2026-12-21T13:26:14.596Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.297Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_one_way_test.html</loc>
-    <lastmod>2026-12-21T13:26:14.590Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.292Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_mean_sd_alpha.html</loc>
-    <lastmod>2026-12-21T13:26:14.584Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.287Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_kurtosis.html</loc>
-    <lastmod>2026-12-21T13:26:14.578Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.284Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_item_checks.html</loc>
-    <lastmod>2026-12-21T13:26:14.571Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.281Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_info_2pl.html</loc>
-    <lastmod>2026-12-21T13:26:14.564Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.278Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_icc_thurstonian.html</loc>
-    <lastmod>2026-12-21T13:26:14.558Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.275Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_friedman_test.html</loc>
-    <lastmod>2026-12-21T13:26:14.554Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.273Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_factor_reliability.html</loc>
-    <lastmod>2026-12-21T13:26:14.547Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.269Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_dummy_comparisons.html</loc>
-    <lastmod>2026-12-21T13:26:14.538Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.265Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_descriptives.html</loc>
-    <lastmod>2026-12-21T13:26:14.532Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.262Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_critical_loading.html</loc>
-    <lastmod>2026-12-21T13:26:14.525Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.259Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_cohens_d.html</loc>
-    <lastmod>2026-12-21T13:26:14.520Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.257Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_alpha_diagnostics.html</loc>
-    <lastmod>2026-12-21T13:26:14.514Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.253Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_adjustment.html</loc>
-    <lastmod>2026-12-21T13:26:14.507Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.250Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/comparison_combinations.html</loc>
-    <lastmod>2026-12-21T13:26:15.091Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.713Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/clear_text.html</loc>
-    <lastmod>2026-12-21T13:26:15.084Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.690Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/check_rows.html</loc>
-    <lastmod>2026-12-21T13:26:15.313Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.960Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/check_heywood.html</loc>
-    <lastmod>2026-12-21T13:26:15.079Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.679Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/cfa_icc_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.072Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.667Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/cdff.html</loc>
-    <lastmod>2026-12-21T13:26:15.069Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.661Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/call_to_string.html</loc>
-    <lastmod>2026-12-21T13:26:15.061Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.650Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/biserial.html</loc>
-    <lastmod>2026-12-21T13:26:15.305Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.958Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/index.html</loc>
-    <lastmod>2026-12-21T13:26:15.469Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.023Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/c_bind.html</loc>
-    <lastmod>2026-12-21T13:26:15.059Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.649Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/cdf.html</loc>
-    <lastmod>2026-12-21T13:26:15.066Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.654Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/cfa.html</loc>
-    <lastmod>2026-12-21T13:26:15.288Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.949Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/change_data_type.html</loc>
-    <lastmod>2026-12-21T13:26:15.075Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.673Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/check_integer.html</loc>
-    <lastmod>2026-12-21T13:26:15.307Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.959Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/clear_stopwords.html</loc>
-    <lastmod>2026-12-21T13:26:15.082Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.684Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/combine_files.html</loc>
-    <lastmod>2026-12-21T13:26:15.088Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.702Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_ability.html</loc>
-    <lastmod>2026-12-21T13:26:14.504Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.249Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_aggregate.html</loc>
-    <lastmod>2026-12-21T13:26:14.511Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.252Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_aov_es.html</loc>
-    <lastmod>2026-12-21T13:26:14.517Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.255Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_confidence_interval.html</loc>
-    <lastmod>2026-12-21T13:26:14.523Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.258Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_crosstable.html</loc>
-    <lastmod>2026-12-21T13:26:14.528Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.260Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_disattenuation.html</loc>
-    <lastmod>2026-12-21T13:26:14.535Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.264Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_efa_cfa.html</loc>
-    <lastmod>2026-12-21T13:26:14.544Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.268Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_frequencies.html</loc>
-    <lastmod>2026-12-21T13:26:14.550Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.271Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_games_howell.html</loc>
-    <lastmod>2026-12-21T13:26:15.316Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.962Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_info_1pl.html</loc>
-    <lastmod>2026-12-21T13:26:14.561Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.276Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_info_3pl.html</loc>
-    <lastmod>2026-12-21T13:26:14.567Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.279Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_kruskal_wallis_test.html</loc>
-    <lastmod>2026-12-21T13:26:14.576Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.283Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_map.html</loc>
-    <lastmod>2026-12-21T13:26:14.581Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.286Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_moving_average.html</loc>
-    <lastmod>2026-12-21T13:26:14.586Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.289Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_parallel_analysis.html</loc>
-    <lastmod>2026-12-21T13:26:14.594Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.295Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_power_r.html</loc>
-    <lastmod>2026-12-21T13:26:14.601Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.301Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_raw_alpha.html</loc>
-    <lastmod>2026-12-21T13:26:14.607Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.304Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_scaling.html</loc>
-    <lastmod>2026-12-21T13:26:14.614Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.309Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_se_theta.html</loc>
-    <lastmod>2026-12-21T13:26:14.619Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.313Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_skewness.html</loc>
-    <lastmod>2026-12-21T13:26:14.626Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.318Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_standard.html</loc>
-    <lastmod>2026-12-21T13:26:14.635Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.324Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_text_similarity.html</loc>
-    <lastmod>2026-12-21T13:26:14.642Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.327Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_unidimensional_ability.html</loc>
-    <lastmod>2026-12-21T13:26:14.651Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.335Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/compute_wilcoxon_effect_size.html</loc>
-    <lastmod>2026-12-21T13:26:14.660Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.346Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/confusion.html</loc>
-    <lastmod>2026-12-21T13:26:15.093Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.722Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/convert_excel_unix_timestamp.html</loc>
-    <lastmod>2026-12-21T13:26:15.098Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.743Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/data_frame_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.101Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.745Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/decompose_datetime.html</loc>
-    <lastmod>2026-12-21T13:26:15.106Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.762Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/describe_by_mean.html</loc>
-    <lastmod>2026-12-21T13:26:15.327Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.967Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/display_upper_lower_diagonal.html</loc>
-    <lastmod>2026-12-21T13:26:15.330Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.968Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/dotnames.html</loc>
-    <lastmod>2026-12-21T13:26:15.333Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.970Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/dummy_arrange.html</loc>
-    <lastmod>2026-12-21T13:26:15.122Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.799Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/excel_confusion_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:14.667Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.356Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/excel_generic_format.html</loc>
-    <lastmod>2026-12-21T13:26:14.677Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.379Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/extract_components.html</loc>
-    <lastmod>2026-12-21T13:26:15.127Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.808Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/fit_irt.html</loc>
-    <lastmod>2026-12-21T13:26:15.336Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.971Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/fixed.html</loc>
-    <lastmod>2026-12-21T13:26:15.132Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.817Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/flatten_list.html</loc>
-    <lastmod>2026-12-21T13:26:15.134Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.819Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_correlation_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:15.028Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.629Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_factor.html</loc>
-    <lastmod>2026-12-21T13:26:15.036Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.633Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_factor_randomized.html</loc>
-    <lastmod>2026-12-21T13:26:15.347Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.977Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_matrix_lambda_hat.html</loc>
-    <lastmod>2026-12-21T13:26:15.041Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.637Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_missing_df.html</loc>
-    <lastmod>2026-12-21T13:26:15.350Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.978Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_multiple_response_vector.html</loc>
-    <lastmod>2026-12-21T13:26:15.047Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.641Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_string.html</loc>
-    <lastmod>2026-12-21T13:26:15.050Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.643Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/generate_unique_comparisons_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.053Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.645Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/get_fwd.html</loc>
-    <lastmod>2026-12-21T13:26:15.138Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.828Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/get_script_directory.html</loc>
-    <lastmod>2026-12-21T13:26:15.136Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.827Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/icc_cfa.html</loc>
-    <lastmod>2026-12-21T13:26:15.141Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.837Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/index.html</loc>
-    <lastmod>2026-12-21T13:26:14.475Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.233Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/install_load.html</loc>
-    <lastmod>2026-12-21T13:26:15.149Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.856Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/k_fold.html</loc>
@@ -730,19 +730,19 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/key_to_cfa_model.html</loc>
-    <lastmod>2026-12-21T13:26:15.160Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.873Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/list_datasets.html</loc>
-    <lastmod>2026-12-21T13:26:15.284Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.947Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/lm_diagnostics.html</loc>
-    <lastmod>2026-12-21T13:26:15.371Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.988Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/matrix_triangle.html</loc>
-    <lastmod>2026-12-21T13:26:15.163Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.879Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/model_factors.html</loc>
@@ -750,91 +750,91 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/name_triplet_pairs.html</loc>
-    <lastmod>2026-12-21T13:26:15.173Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.890Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/off_diagonal_index.html</loc>
-    <lastmod>2026-12-21T13:26:15.175Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.892Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/output_compare_model_logistic.html</loc>
-    <lastmod>2026-12-21T13:26:15.180Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.894Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/padNA.html</loc>
-    <lastmod>2026-12-21T13:26:15.378Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.991Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_boxplot.html</loc>
-    <lastmod>2026-12-21T13:26:14.692Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.398Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_cfa_gg.html</loc>
-    <lastmod>2026-12-21T13:26:14.702Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.415Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_confusion_extended.html</loc>
-    <lastmod>2026-12-21T13:26:14.712Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.422Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_crosstable.html</loc>
-    <lastmod>2026-12-21T13:26:14.723Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.432Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_histogram.html</loc>
-    <lastmod>2026-12-21T13:26:14.733Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.445Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_interaction.html</loc>
-    <lastmod>2026-12-21T13:26:14.741Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.457Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_loadings.html</loc>
-    <lastmod>2026-12-21T13:26:14.752Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.471Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_mosaic.html</loc>
-    <lastmod>2026-12-21T13:26:14.761Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.483Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_multiplot.html</loc>
-    <lastmod>2026-12-21T13:26:14.771Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.499Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_oneway.html</loc>
-    <lastmod>2026-12-21T13:26:14.782Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.507Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_outlier.html</loc>
-    <lastmod>2026-12-21T13:26:14.791Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.514Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_qq.html</loc>
-    <lastmod>2026-12-21T13:26:14.798Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.520Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_roc.html</loc>
-    <lastmod>2026-12-21T13:26:14.807Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.526Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_scree.html</loc>
-    <lastmod>2026-12-21T13:26:14.823Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.535Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/plot_trees_xgboost.html</loc>
-    <lastmod>2026-12-21T13:26:14.837Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.542Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/polychoric.html</loc>
-    <lastmod>2026-12-21T13:26:15.382Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.994Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/populate_dataframe.html</loc>
-    <lastmod>2026-12-21T13:26:15.389Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.997Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/questions_by_keys.html</loc>
-    <lastmod>2026-12-21T13:26:15.189Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.899Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/rad2deg.html</loc>
@@ -842,27 +842,27 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/random_string.html</loc>
-    <lastmod>2026-12-21T13:26:15.396Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.001Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/rank_df_to_binary.html</loc>
-    <lastmod>2026-12-21T13:26:15.200Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.907Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/rbind_all.html</loc>
-    <lastmod>2026-12-21T13:26:15.207Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.910Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/remove_na_columns.html</loc>
-    <lastmod>2026-12-21T13:26:15.398Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.002Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/remove_outliers.html</loc>
-    <lastmod>2026-12-21T13:26:15.218Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.916Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/remove_zero_variance_columns.html</loc>
-    <lastmod>2026-12-21T13:26:15.401Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.003Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_alpha.html</loc>
@@ -870,31 +870,31 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_choric_serial.html</loc>
-    <lastmod>2026-12-21T13:26:14.877Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.552Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_dataframe.html</loc>
-    <lastmod>2026-12-21T13:26:14.900Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.557Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_factorial_anova.html</loc>
-    <lastmod>2026-12-21T13:26:14.920Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.567Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_irt.html</loc>
-    <lastmod>2026-12-21T13:26:14.932Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.573Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_levene_bartlett.html</loc>
-    <lastmod>2026-12-21T13:26:15.404Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.005Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_manova.html</loc>
-    <lastmod>2026-12-21T13:26:14.944Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.580Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_oneway.html</loc>
-    <lastmod>2026-12-21T13:26:14.955Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.586Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_regression.html</loc>
@@ -902,19 +902,19 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/report_wtests.html</loc>
-    <lastmod>2026-12-21T13:26:14.977Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.598Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/response_dimension.html</loc>
-    <lastmod>2026-12-21T13:26:15.227Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.920Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/result_confusion_performance.html</loc>
-    <lastmod>2026-12-21T13:26:15.236Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.925Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/score_tirt.html</loc>
-    <lastmod>2026-12-21T13:26:15.243Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.929Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/sem.html</loc>
@@ -926,54 +926,54 @@
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/simulate_correlation_from_sample.html</loc>
-    <lastmod>2026-12-21T13:26:15.259Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.936Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/stat_word_char.html</loc>
-    <lastmod>2026-12-21T13:26:15.262Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.937Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_count.html</loc>
-    <lastmod>2026-12-21T13:26:14.989Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.606Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_pad.html</loc>
-    <lastmod>2026-12-21T13:26:14.996Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.609Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_replace.html</loc>
-    <lastmod>2026-12-21T13:26:14.999Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.611Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_split.html</loc>
-    <lastmod>2026-12-21T13:26:15.005Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.615Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_split_fixed.html</loc>
-    <lastmod>2026-12-21T13:26:15.014Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.619Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_sub.html</loc>
-    <lastmod>2026-12-21T13:26:15.018Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.622Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/str_wrap.html</loc>
-    <lastmod>2026-12-21T13:26:15.022Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.625Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/symmetric_matrix.html</loc>
-    <lastmod>2026-12-21T13:26:15.268Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.940Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/tetrachoric.html</loc>
-    <lastmod>2026-12-21T13:26:15.415Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.007Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/timestamp_info_df.html</loc>
-    <lastmod>2026-12-21T13:26:15.426Z</lastmod>
+    <lastmod>2026-12-21T13:40:12.010Z</lastmod>
   </url>
   <url>
     <loc>https://sedzinfo.github.io/pwf/reference/ts_smoothing.html</loc>
-    <lastmod>2026-12-21T13:26:15.277Z</lastmod>
+    <lastmod>2026-12-21T13:40:11.944Z</lastmod>
   </url>
 </urlset>

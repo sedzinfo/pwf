@@ -402,14 +402,43 @@ def r_abbreviate(names, minlength=4):
     return [mapping[name] for name in names]
 
 
+# gtools 3.9.5's mixedorder() (numeric.type = "decimal", scientific = TRUE) cuts text at this pattern: a number
+# with an optional sign, decimals ("1." and ".5" too) and an exponent; the rest is text
+_GTOOLS_NUMBER = re.compile(r"[-+]?(?=\.?[0-9])[0-9]*(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?")
+# R sorts text with ICU in a UTF-8 locale: the root order of the printable ASCII characters (letters case folded,
+# checked with sort() in R 4.6.2, en_US.UTF-8); other characters follow by code point
+_ICU_ASCII = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789abcdefghijklmnopqrstuvwxyz"
+_ICU_WEIGHT = {c: i for i, c in enumerate(_ICU_ASCII)}
+
+
+def _mixedsort_piece(piece):
+    """One text piece of gtools' mixedorder(): as.numeric() reads Inf, so gtools ranks that piece as a number."""
+    word = piece.strip().lower()
+    if word in ("inf", "+inf", "infinity", "+infinity", "-inf", "-infinity"):
+        return (0, -np.inf if word.startswith("-") else np.inf, ())
+    return (2, 0.0, tuple(_ICU_WEIGHT.get(c, len(_ICU_ASCII) + ord(c)) for c in piece.upper().casefold()))
+
+
 def r_mixedsort_key(text):
-    """Sort key of gtools::mixedsort: numeric chunks by value before text, text as R's collation (a < A < b)."""
-    key = []
-    for chunk in re.findall(r"\d+(?:\.\d+)?|\D+", str(text)):
-        if chunk[0].isdigit():
-            key.append((0, float(chunk), "", ""))
-        else:
-            key.append((1, 0.0, chunk.casefold(), chunk.swapcase()))
+    """
+    Sort key of gtools::mixedsort(), for sorted(): the text is cut into numbers (with sign, decimals and
+    exponent, by gtools' pattern, so "-2" sorts before "-1") and text. At each position numbers come first by
+    value, then the end of a shorter string, then text by its upper case in R's (ICU's) order; "" comes first.
+    Pieces that tie (2 and 2., or a and A) keep their input order, as R's order() keeps them: pass the values in
+    R's order (that of unique()), not a set.
+    """
+    s = str(text)
+    if s == "":
+        return [(-1, 0.0, ())]  # mixedsort(blank.last = FALSE) puts blanks first
+    key, start = [], 0
+    for match in _GTOOLS_NUMBER.finditer(s):
+        if match.start() > start:
+            key.append(_mixedsort_piece(s[start:match.start()]))
+        key.append((0, float(match.group()), ()))
+        start = match.end()
+    if start < len(s):
+        key.append(_mixedsort_piece(s[start:]))
+    key.append((1, 0.0, ()))  # a string that ends here ranks after the numbers and before the text at this position
     return key
 
 
