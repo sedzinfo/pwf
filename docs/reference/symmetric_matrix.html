@@ -229,20 +229,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 4%">
-<col style="width: 4%">
-<col style="width: 90%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td></td>
 <td>numpy.ndarray or pandas.DataFrame: The symmetric matrix; for a DataFrame its index is set to its columns (R: rownames(matrix) &lt;- colnames(matrix)).</td>
 </tr>
@@ -251,26 +248,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="574ccdb0" class="cell" data-execution_count="2">
+<div id="5ce71e55" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>m_lower <span class="op">=</span> matrix_triangle(np.arange(<span class="dv">1</span>, <span class="dv">10</span>).reshape(<span class="dv">3</span>, <span class="dv">3</span>, order<span class="op">=</span><span class="st">'F'</span>), <span class="bu">type</span><span class="op">=</span><span class="st">"lower"</span>, diagonal<span class="op">=</span>np.nan)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>m_upper <span class="op">=</span> matrix_triangle(np.arange(<span class="dv">11</span>, <span class="dv">20</span>).reshape(<span class="dv">3</span>, <span class="dv">3</span>, order<span class="op">=</span><span class="st">'F'</span>), <span class="bu">type</span><span class="op">=</span><span class="st">"upper"</span>, diagonal<span class="op">=</span>np.nan)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>symmetric_matrix(matrix<span class="op">=</span>m_lower, duplicate<span class="op">=</span><span class="st">"lower"</span>, diagonal<span class="op">=</span>np.nan)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>symmetric_matrix(matrix<span class="op">=</span>m_upper, duplicate<span class="op">=</span><span class="st">"upper"</span>, diagonal<span class="op">=</span>np.nan)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">TypeError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> m_lower = matrix_triangle(np.arange(<span class="ansi-green-fg">1</span>, <span class="ansi-green-fg">10</span>).reshape(<span class="ansi-green-fg">3</span>, <span class="ansi-green-fg">3</span>, order=<span class="ansi-yellow-fg">'F'</span>), type=<span class="ansi-yellow-fg">"lower"</span>, diagonal=np.nan)
-<span class="ansi-green-fg">      2</span> m_upper = matrix_triangle(np.arange(<span class="ansi-green-fg">11</span>, <span class="ansi-green-fg">20</span>).reshape(<span class="ansi-green-fg">3</span>, <span class="ansi-green-fg">3</span>, order=<span class="ansi-yellow-fg">'F'</span>), type=<span class="ansi-yellow-fg">"upper"</span>, diagonal=np.nan)
-<span class="ansi-green-fg">      3</span> symmetric_matrix(matrix=m_lower, duplicate=<span class="ansi-yellow-fg">"lower"</span>, diagonal=np.nan)
-<span class="ansi-green-fg">      4</span> symmetric_matrix(matrix=m_upper, duplicate=<span class="ansi-yellow-fg">"upper"</span>, diagonal=np.nan)
-
-<span class="ansi-red-fg">TypeError</span>: matrix_triangle() got an unexpected keyword argument 'type'</pre>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>array([[nan, 14., 17.],
+       [14., nan, 18.],
+       [17., 18., nan]])</code></pre>
 </div>
 </div>
-</div>
-<!-- source 12b42aa67ead -->
+<!-- source 31b1f09b1e09 -->
 
 
 </section>

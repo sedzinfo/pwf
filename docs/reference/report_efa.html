@@ -186,6 +186,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_efa(model, df, <span class="bu">file</span><span class="op">=</span><span class="va">None</span>, w<span class="op">=</span><span class="dv">10</span>, h<span class="op">=</span><span class="dv">5</span>, cut<span class="op">=</span><span class="dv">0</span>, base_size<span class="op">=</span><span class="dv">10</span>, scores<span class="op">=</span><span class="va">False</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Exploratory factor analysis report (port of rwf::report_efa): observed, reproduced and residual correlations, residual statistics and pairs, determinant, Bartlett’s test of sphericity and KMO (on model.r, with the harmonic number of cases) with Kaiser’s (1974) labels, fit indices, parallel analysis, loadings with variance accounted, item checks, factor reliability, factor score adequacy, sample size, communalities, eigenvalues, score weights, and scree, parallel analysis, loading and residual plots (returned, and written to <file>.pdf), optionally written with help comments to <file>.xlsx.</file></file></p>
+<p>As in rwf, it takes the models of principal() and of fa() fitted to a correlation matrix: what they lack (RMSEA, TLI, CFI, BIC, SABIC, EBIC and ESABIC of a principal components model; every statistic that needs the number of cases for a matrix without n_obs) is empty in fit_index, there is no n sheet without the pairwise counts, and a matrix of unknown size gets no parallel analysis (with a warning).</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -207,13 +208,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>model</td>
 <td>FAResult</td>
-<td>A model from fa() / _fit_efa() (rwf: psych::fa).</td>
+<td>A model from fa() / _fit_efa() or principal() (rwf: psych::fa or psych::principal).</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>df</td>
 <td>pandas.DataFrame</td>
-<td>The data the model was fitted on.</td>
+<td>The data the model was fitted on, or the correlation matrix.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="odd">
@@ -253,44 +254,162 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 95%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
-<td>correlations, npobs, residual_stats, residual_pairs, determinant_test, bartlett_test, kmo_test, fit_index, item_checks, communalities, eigenvalues, sample_size, reliability, score_adequacy, call, plots, loadings, factor_correlations, parallel_analysis (None when it could not be run), instruction_loading_critical_values, weights and (scores=True) scores, as in rwf.</td>
+<td>correlations, npobs (None without pairwise counts), residual_stats, residual_pairs, determinant_test, bartlett_test, kmo_test, fit_index, item_checks, communalities, eigenvalues, sample_size, reliability, score_adequacy, call, plots and, as in rwf’s names(), only the keys that have a value: loadings, factor_correlations (correlated factors), parallel_analysis (when it could be run), instruction_loading_critical_values, weights and (scores=True, with scores) scores.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="e78e1308" class="cell" data-execution_count="2">
+<div id="a607bcd0" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fa(df_ocean[[<span class="st">"E1"</span>, <span class="st">"E2"</span>, <span class="st">"E3"</span>, <span class="st">"E4"</span>, <span class="st">"E5"</span>]], nfactors<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>report_efa(model<span class="op">=</span>model, df<span class="op">=</span>df_ocean[[<span class="st">"E1"</span>, <span class="st">"E2"</span>, <span class="st">"E3"</span>, <span class="st">"E4"</span>, <span class="st">"E5"</span>]])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">NameError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> model = fa(df_ocean[[<span class="ansi-yellow-fg">"E1"</span>, <span class="ansi-yellow-fg">"E2"</span>, <span class="ansi-yellow-fg">"E3"</span>, <span class="ansi-yellow-fg">"E4"</span>, <span class="ansi-yellow-fg">"E5"</span>]], nfactors=<span class="ansi-green-fg">1</span>)
-<span class="ansi-green-fg">      2</span> report_efa(model=model, df=df_ocean[[<span class="ansi-yellow-fg">"E1"</span>, <span class="ansi-yellow-fg">"E2"</span>, <span class="ansi-yellow-fg">"E3"</span>, <span class="ansi-yellow-fg">"E4"</span>, <span class="ansi-yellow-fg">"E5"</span>]])
-
-<span class="ansi-red-fg">NameError</span>: name 'fa' is not defined</pre>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'correlations':                         type        E1        E2        E3        E4        E5
+ E1   reproduced correlations  0.417605 -0.441033  0.458832 -0.458858  0.498538
+ E2   reproduced correlations -0.441033  0.465776 -0.484573  0.484601 -0.526507
+ E3   reproduced correlations  0.458832 -0.484573  0.504129 -0.504158  0.547755
+ E4   reproduced correlations -0.458858  0.484601 -0.504158  0.504187 -0.547787
+ E5   reproduced correlations  0.498538 -0.526507  0.547755 -0.547787  0.595157
+ E11    observed correlations  1.000000 -0.421009  0.474275 -0.483781  0.479101
+ E21    observed correlations -0.421009  1.000000 -0.445537  0.527723 -0.539518
+ E31    observed correlations  0.474275 -0.445537  1.000000 -0.481006  0.590660
+ E41    observed correlations -0.483781  0.527723 -0.481006  1.000000 -0.510068
+ E51    observed correlations  0.479101 -0.539518  0.590660 -0.510068  1.000000
+ E12    residual correlations  0.582395  0.020024  0.015444 -0.024923 -0.019437
+ E22    residual correlations  0.020024  0.534224  0.039036  0.043122 -0.013010
+ E32    residual correlations  0.015444  0.039036  0.495871  0.023152  0.042905
+ E42    residual correlations -0.024923  0.043122  0.023152  0.495813  0.037718
+ E52    residual correlations -0.019437 -0.013010  0.042905  0.037718  0.404843,
+ 'npobs':          E1       E2       E3       E4       E5
+ E1  19719.0  19719.0  19719.0  19719.0  19719.0
+ E2  19719.0  19719.0  19719.0  19719.0  19719.0
+ E3  19719.0  19719.0  19719.0  19719.0  19719.0
+ E4  19719.0  19719.0  19719.0  19719.0  19719.0
+ E5  19719.0  19719.0  19719.0  19719.0  19719.0,
+ 'residual_stats':                        residual_statistics     value  critical                               formula
+ 0               Root Mean Squared Residual  0.029984       NaN               sqrt(mean(residuals^2))
+ 1      Number of absolute residuals &gt; 0.05  0.000000       NaN                   abs(residuals)&gt;0.05
+ 2  Proportion of absolute residuals &gt; 0.05  0.000000       0.5  numberLargeResiduals/nrow(residuals),
+ 'residual_pairs': Empty DataFrame
+ Columns: [item_1, item_2, observed, reproduced, residual]
+ Index: [],
+ 'determinant_test':    determinant  above_critical
+ 0     0.181683            True,
+ 'bartlett_test':    x_squared[bartlett]  df[bartlett]  p[bartlett]
+ 0         33624.574631          10.0          0.0,
+ 'kmo_test':     Overall_MSA       MSA  Kaiser_1974
+ E1     0.842185  0.874769  Meritorious
+ E2     0.842185  0.846013  Meritorious
+ E3     0.842185  0.834072  Meritorious
+ E4     0.842185  0.848638  Meritorious
+ E5     0.842185  0.817300  Meritorious,
+ 'fit_index':        n  x_squared[model]  df[model]       p[model]     RMSEA     lower     upper  confidence       RMS      CRMS       TLI       CFI         BIC       SABIC        EBIC      ESABIC      fit  \
+ 0  19719         741.33088        5.0  5.670717e-158  0.086419  0.081234  0.091725         0.9  0.029984  0.042404  0.956188  0.978095  691.884191  707.773953  127.836825  143.726587  0.86951   
+ 
+     fit.off  
+ 0  0.996366  ,
+ 'item_checks':    primary_factor  primary_loading secondary_factor  secondary_loading  salient_loadings  cross_loading  no_salient_loading  communality  heywood  largest_residual largest_residual_with
+ E1            MR1         0.646223              NaN                NaN                 1          False               False     0.417605    False         -0.024923                    E4
+ E2            MR1        -0.682478              NaN                NaN                 1          False               False     0.465776    False          0.043122                    E4
+ E3            MR1         0.710020              NaN                NaN                 1          False               False     0.504129    False          0.042905                    E5
+ E4            MR1        -0.710061              NaN                NaN                 1          False               False     0.504187    False          0.043122                    E2
+ E5            MR1         0.771464              NaN                NaN                 1          False               False     0.595157    False          0.042905                    E3,
+ 'communalities':     complexity  communality  uniquenesses
+ E1         1.0     0.417605      0.582395
+ E2         1.0     0.465776      0.534224
+ E3         1.0     0.504129      0.495871
+ E4         1.0     0.504187      0.495813
+ E5         1.0     0.595157      0.404843,
+ 'eigenvalues':    number  e.values  proportion  cumulative    values
+ 0       1  2.984049    0.596810    0.596810  2.486853
+ 1       2  0.596765    0.119353    0.716163  0.088755
+ 2       3  0.567128    0.113426    0.829588  0.038908
+ 3       4  0.466071    0.093214    0.922803 -0.048986
+ 4       5  0.385987    0.077197    1.000000 -0.078677,
+ 'sample_size':          n  complete_cases  harmonic_n  items  factors  n_per_item  missing_percent  mean_communality
+ 0  19719.0           19719     19719.0      5        1      3943.8              0.0          0.497371,
+ 'reliability':   factor  items     alpha     omega          item_names
+ 0    MR1      5  0.830688  0.831388  E1, E2, E3, E4, E5,
+ 'score_adequacy':   factor  correlation        r2  minimum_correlation  adequate
+ 0    MR1     0.914257  0.835865              0.67173      True,
+ 'call':                          call      fm rotation  factors      scores correlation
+ 0  psych::fa(r=df,nfactors=1)  minres  oblimin        1  regression         cor,
+ 'plots': {'plot_scree': &lt;plotnine.ggplot.ggplot object at 0x7dcef232b050&gt;,
+  'plot_parallel_analysis': &lt;plotnine.ggplot.ggplot object at 0x7dcef2365670&gt;,
+  'plot_loadings_structure': [&lt;Figure size 1000x400 with 2 Axes&gt;],
+  'plot_barplot_structure': &lt;plotnine.ggplot.ggplot object at 0x7dcef23661b0&gt;,
+  'plot_loadings_pattern': [&lt;Figure size 1000x400 with 2 Axes&gt;],
+  'plot_barplot_pattern': &lt;plotnine.ggplot.ggplot object at 0x7dceefecc6e0&gt;,
+  'plot_residual_histogram': &lt;plotnine.ggplot.ggplot object at 0x7dceefb015b0&gt;},
+ 'loadings':        Matrix variable       MR1                type row.names.model.Vaccounted.
+ 0     Pattern       E5  0.770000                 NaN                         NaN
+ 1     Pattern       E3  0.710000                 NaN                         NaN
+ 2     Pattern       E4 -0.710000                 NaN                         NaN
+ 3     Pattern       E2 -0.680000                 NaN                         NaN
+ 4     Pattern       E1  0.650000                 NaN                         NaN
+ 5   Structure       E5  0.770000                 NaN                         NaN
+ 6   Structure       E3  0.710000                 NaN                         NaN
+ 7   Structure       E4 -0.710000                 NaN                         NaN
+ 8   Structure       E2 -0.680000                 NaN                         NaN
+ 9   Structure       E1  0.650000                 NaN                         NaN
+ 10        NaN      NaN  2.486853  variance accounted                 SS loadings
+ 11        NaN      NaN  0.497371  variance accounted              Proportion Var,
+ 'parallel_analysis': {'eigenvalues':    number  fa_observed  fa_random  pc_observed  pc_random
+  0       1     2.486853   0.995529     2.984049   1.027403
+  1       2     0.088755   0.019399     0.596765   1.016688
+  2       3     0.038908   0.008673     0.567128   1.007434
+  3       4    -0.048986  -0.001184     0.466071   0.996256
+  4       5    -0.078677  -0.008340     0.385987   0.985073,
+  'factors': 3,
+  'components': 1,
+  'fm': 'minres'},
+ 'instruction_loading_critical_values':    sample  critical_loading
+ 0      50              0.75
+ 1      60              0.70
+ 2      70              0.65
+ 3      85              0.60
+ 4     100              0.55
+ 5     120              0.50
+ 6     150              0.45
+ 7     200              0.40
+ 8     250              0.35
+ 9     350              0.30,
+ 'weights':          MR1
+ E1  0.183171
+ E2 -0.206115
+ E3  0.229735
+ E4 -0.242446
+ E5  0.313145}</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="report_efa_files/figure-html/cell-3-output-2.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="report_efa_files/figure-html/cell-3-output-3.png" class="img-fluid figure-img"></p>
+</figure>
 </div>
 </div>
 </div>
-<!-- source 071a96261c75 -->
+<!-- source 38a1b3112d59 -->
 
 
 </section>

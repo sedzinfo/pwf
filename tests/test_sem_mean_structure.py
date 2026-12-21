@@ -29,6 +29,7 @@ CASES = {
     "fiml_latent_mean": dict(data="lm", model="E =~ E1 + E2 + E3 + E4 + E5; E1 ~ 0*1; E ~ 1", missing="ml"),
 }
 
+
 @pytest.fixture(scope="module")
 def fits():
     out = {}

@@ -100,7 +100,7 @@ def test_model_loadings_default_cut_is_rwfs_and_blanks_are_nan(datasets, referen
     expected = reference("model_loadings_340", na_values=["NA"])
     assert got.shape == expected.shape and got.isna().to_numpy().sum() == expected.isna().to_numpy().sum()
     assert got.isna().to_numpy().sum() > 0 and got.iloc[:, 2:].dtypes.map(pd.api.types.is_float_dtype).all()
-    np.testing.assert_allclose(got.iloc[:, 2:].to_numpy(float), expected.iloc[:, 2:].to_numpy(float), atol=1e-2,
+    np.testing.assert_allclose(got.iloc[:, 2:].to_numpy(float), expected.iloc[:, 2:].to_numpy(float), atol=1e-5,
                                equal_nan=True)
     assert glm_efa.compute_critical_loading(340)[0] == .35  # nearest tabled would give .30
     model.n_obs = np.nan
@@ -129,14 +129,15 @@ def test_report_efa_new_parts_match_rwf(datasets, reference, case):
         if part == "call":
             got = got[list(expected.columns)]
         if part in ("item_checks", "reliability", "score_adequacy", "eigenvalues", "communalities"):
-            # R names its two factors MR2, MR1 where pwf names them MR1, MR2 (same loadings by position)
-            names = list(reference(f"report_efa_{case}_loadings", keep_default_na=False).columns[2:4])
+            # R names its two factors MR2, MR1 where pwf names them MR1, MR2 (same loadings by position): the
+            # labels of these files are the order of the reliability file (one model, one seed)
+            names = list(reference(f"report_efa_{case}_reliability", keep_default_na=False)["factor"])
             expected = expected.replace({n: f"MR{i + 1}" for i, n in enumerate(names)})
         assert list(got.columns) == list(expected.columns), part
         for column in expected.columns:
             if pd.api.types.is_numeric_dtype(expected[column]) and not pd.api.types.is_bool_dtype(expected[column]):
                 np.testing.assert_allclose(pd.to_numeric(got[column]).to_numpy(float),
-                                           expected[column].to_numpy(float), atol=2e-3, rtol=1e-3,
+                                           expected[column].to_numpy(float), atol=1e-5, rtol=1e-5,
                                            err_msg=f"{part} {column}")
             else:
                 assert got[column].astype(str).tolist() == expected[column].astype(str).tolist(), (part, column)

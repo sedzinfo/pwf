@@ -186,14 +186,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>set.seed(seed, kind)</code>: seed the session’s generator, which pwf’s random functions draw from, as R’s functions draw from <code>.Random.seed</code>. <code>kind</code> (<code>"Mersenne-Twister"</code> or <code>"L'Ecuyer-CMRG"</code>) switches the generator first, as <code>set.seed(seed, kind)</code> does in R.</p>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="83f4e8ea" class="cell" data-execution_count="2">
+<div id="b4454b41" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>set_seed(<span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>get_rng().runif(<span class="dv">3</span>).<span class="bu">round</span>(<span class="dv">7</span>).tolist()     <span class="co"># set.seed(1); runif(3)</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>[0.2655087, 0.3721239, 0.5728534]</code></pre>
 </div>
 </div>
-<!-- source e8cf5dff3bf5 -->
+<!-- source 6dfcefe186b8 -->
 
 
 </section>

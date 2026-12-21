@@ -177,7 +177,9 @@ def test_fa_scores_argument(case, method):
 
 def test_one_factor_anderson_stops_as_psych_does():
     # psych's invMatSqrt builds diag(1 / sqrt(v)) of a single value: an identity of that size, so R stops
-    # ("non-conformable arguments") for this loading (no reference file exists, psych::factor.scores errors)
+    # ("non-conformable arguments") for this loading (no reference file exists, psych::factor.scores errors).
+    # This also is what psych::fa(x, 1, scores = "Anderson") does (also with missing = TRUE), because fa() passes
+    # a plain loadings matrix: the switch to Thurstone happens only for an fa object given to factor.scores
     assert not (REFERENCE_DIR / "factor_scores_one_Anderson.csv").exists()
     with pytest.raises(ValueError, match="non-conformable"):
         factor_scores(_data("data"), _one_factor_loadings(), method="Anderson")

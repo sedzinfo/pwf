@@ -9,9 +9,9 @@ available here as cfa, sem and simulate_data), which reproduces lavaan's
 estimates, standard errors, standardized solution, fit measures,
 modification indices and factor scores for maximum likelihood, with
 listwise deletion (default) or with missing = "ml" (full information
-maximum likelihood, as lavaan's missing = "ml"). No R installation is
-needed. With missing = "ml", lavaan's FIML-corrected ("robust") fit indices,
-the GFI family and CRMR are not ported and come out missing.
+maximum likelihood, as lavaan's missing = "ml", with its FIML-corrected
+("robust") fit indices and the GFI family). Equality, non-linear equality and
+inequality constraints work. No R installation is needed.
 
 Deviations from the R original, by design:
   - plot_cfa_gg's "tree" and "circle" layouts are ports of igraph's

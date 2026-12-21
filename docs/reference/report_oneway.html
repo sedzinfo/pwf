@@ -291,20 +291,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 6%">
-<col style="width: 6%">
-<col style="width: 87%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>instructions, fisher, welch, kruskal_wallis, games_howell, tukey, homogeneity (Levene and Bartlett), as in rwf.</td>
 </tr>
@@ -313,7 +310,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="42c5c524" class="cell" data-execution_count="2">
+<div id="84e604e1" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>report_oneway(df<span class="op">=</span>df_blood_pressure, dv<span class="op">=</span>[<span class="st">"bp_before"</span>, <span class="st">"bp_after"</span>], iv<span class="op">=</span>[<span class="st">"sex"</span>, <span class="st">"agegrp"</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'instructions': {'fisher': 'Fisher assumes homoscedasticity (equal variances)',
@@ -378,7 +375,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  7  Bartlett   bp_after  agegrp   1.802643   2.0    NaN  0.406033        0.0125       FALSE}</code></pre>
 </div>
 </div>
-<!-- source 347467b150f2 -->
+<!-- source 1e2aa81d3710 -->
 
 
 </section>

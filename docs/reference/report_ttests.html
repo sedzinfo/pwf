@@ -271,20 +271,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 94%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td></td>
 <td>pandas.DataFrame: One row per comparison with DV, IV, level1, level2, n1, n2, t, df, p, CI_l, CI_u, alternative, method, mean1, mean2, sd1, sd2, sd_pooled, d, r, k_squared[bartlett], df[bartlett], p[bartlett], bonferroni_p and significant (“TRUE”/“FALSE”).</td>
 </tr>
@@ -293,7 +290,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="e3f93131" class="cell" data-execution_count="2">
+<div id="b3b2b091" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>report_ttests(df<span class="op">=</span>df_blood_pressure, dv<span class="op">=</span><span class="st">"bp_before"</span>, iv<span class="op">=</span>[<span class="st">"sex"</span>, <span class="st">"agegrp"</span>])</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>report_ttests(df<span class="op">=</span>df_blood_pressure, dv<span class="op">=</span><span class="dv">4</span>, iv<span class="op">=</span>[<span class="dv">2</span>, <span class="dv">3</span>], var_equal<span class="op">=</span><span class="va">True</span>, <span class="bu">file</span><span class="op">=</span><span class="st">"ttest"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
@@ -450,7 +447,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source 168d3306d2ab -->
+<!-- source c00f017a8110 -->
 
 
 </section>

@@ -35,6 +35,7 @@ CASES = {
     "labels": dict(model="E =~ E1 + E2 + E3; N =~ N1 + N2 + N3; N ~ b*E + age; E ~ a*gender; ab := a*b"),
 }
 
+
 @pytest.fixture(scope="module")
 def fits():
     data = {"complete": _load_reference("lavaan_x_data"), "missing": _load_reference("lavaan_x_missing_data")}

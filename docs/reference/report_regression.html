@@ -57,7 +57,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </style>
 
 
-<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
@@ -99,6 +99,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
 
 <link rel="stylesheet" href="../styles.css">
@@ -257,20 +260,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 5%">
-<col style="width: 5%">
-<col style="width: 89%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>r, coefficients, anova, deviance, variance_covariance, outlier_test, durbin_watson, vif, call and diagnostics (DataFrames, with rwf’s names).</td>
 </tr>
@@ -279,67 +279,215 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="bb9332fd" class="cell" data-execution_count="2">
+<div id="98b33991" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> smf.ols(<span class="st">"charges ~ age * bmi + smoker + region"</span>, data<span class="op">=</span>df_insurance).fit()</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> report_regression(model, plot_diagnostics<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>result[<span class="st">"coefficients"</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">RuntimeError</span>                              Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 3</span>
-<span class="ansi-green-fg">      1</span> <span style="font-weight:bold;color:rgb(0,135,0)">import</span> statsmodels.formula.api <span style="font-weight:bold;color:rgb(0,135,0)">as</span> smf
-<span class="ansi-green-fg">      2</span> model = smf.ols(<span class="ansi-yellow-fg">"charges ~ age * bmi + smoker + region"</span>, data=df_insurance).fit()
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">3</span> result = report_regression(model, plot_diagnostics=<span style="font-weight:bold;color:rgb(0,135,0)">False</span>)
-<span class="ansi-green-fg">      4</span> result[<span class="ansi-yellow-fg">"coefficients"</span>]
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)  <span class="co"># the Durbin-Watson bootstrap draws R's numbers; unseeded raises RuntimeError</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> smf.ols(<span class="st">"charges ~ age * bmi + smoker + region"</span>, data<span class="op">=</span>df_insurance).fit()</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> report_regression(model, plot_diagnostics<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>result[<span class="st">"coefficients"</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>####################
+Summary
+####################
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:                charges   R-squared:                       0.749
+Model:                            OLS   Adj. R-squared:                  0.747
+Method:                 Least Squares   F-statistic:                     566.0
+Date:                Mon, 21 Dec 2026   Prob (F-statistic):               0.00
+Time:                        15:10:36   Log-Likelihood:                -13554.
+No. Observations:                1338   AIC:                         2.712e+04
+Df Residuals:                    1330   BIC:                         2.717e+04
+Df Model:                           7                                         
+Covariance Type:            nonrobust                                         
+===================================================================================
+                      coef    std err          t      P&gt;|t|      [0.025      0.975]
+-----------------------------------------------------------------------------------
+(Intercept)     -1.128e+04   2497.707     -4.516      0.000   -1.62e+04   -6378.792
+age               250.1793     61.384      4.076      0.000     129.760     370.599
+bmi               329.4391     80.526      4.091      0.000     171.468     487.411
+smokeryes        2.385e+04    413.747     57.653      0.000     2.3e+04    2.47e+04
+regionnorthwest  -301.9321    478.160     -0.631      0.528   -1239.963     636.098
+regionsoutheast -1036.1041    481.000     -2.154      0.031   -1979.705     -92.503
+regionsouthwest  -917.1389    479.811     -1.911      0.056   -1858.408      24.130
+age:bmi             0.2738      1.949      0.140      0.888      -3.550       4.098
+==============================================================================
+Omnibus:                      298.142   Durbin-Watson:                   2.079
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):              704.511
+Skew:                           1.208   Prob(JB):                    1.04e-153
+Kurtosis:                       5.608   Cond. No.                     1.98e+04
+==============================================================================
 
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/glm_linear_regression.py:518</span>, in <span class="ansi-cyan-fg">report_regression</span><span class="ansi-blue-fg">(model, base_size, title, file, w, h, plot_diagnostics)</span>
-<span class="ansi-green-fg">    515</span>     report_pdf(diagnostics_plot, file=file, title=title, w=w, h=h, print_plot=(file <span style="font-weight:bold;color:rgb(175,0,255)">is</span> <span style="font-weight:bold;color:rgb(0,135,0)">None</span>))
-<span class="ansi-green-fg">    517</span> outlier_test = _outlier_test(fit)
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">518</span> dw = <span class="ansi-black-fg ansi-yellow-bg">_durbin_watson_test</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">fit</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    520</span> vif = pd.DataFrame()
-<span class="ansi-green-fg">    521</span> <span style="font-weight:bold;color:rgb(0,135,0)">try</span>:
+Notes:
+[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.
+[2] The condition number is large, 1.98e+04. This might indicate that there are
+strong multicollinearity or other numerical problems.
+####################
+Coefficients
+####################
+["Unstandardized coefficients (b's) indicate the change in the outcome resulting from a unit change in the predictor", 'Standardized coefficients (for more than one predictors), indicate the change in outcome as a result of a unit change by a standard deviation of the predictor', 't-test checks if coefficients are significantly different from 0. Coefficients of 0 indicate no predictor effects', 'Significance value for t-test']
+##########
+         Row.names  standardized      Estimate   Std. Error    t value  Pr(&gt;|t|)         2.5 %        97.5 %
+0              age      0.290256    250.179315    61.383627   4.075668  0.000049    129.760031    370.598600
+1              bmi      0.165894    329.439100    80.525872   4.091096  0.000046    171.467532    487.410669
+2        smokeryes      0.795176  23853.676874   413.747427  57.652750  0.000000  23042.008173  24665.345575
+3  regionnorthwest     -0.010696   -301.932136   478.160251  -0.631445  0.527858  -1239.962646    636.098374
+4  regionsoutheast     -0.038089  -1036.104076   480.999886  -2.154063  0.031414  -1979.705237    -92.502914
+5  regionsouthwest     -0.032490   -917.138884   479.810966  -1.911459  0.056160  -1858.407684     24.129917
+6          age:bmi      0.011816      0.273800     1.949357   0.140456  0.888321     -3.550350      4.097949
+7      (Intercept)           NaN -11278.667192  2497.707088  -4.515608  0.000007 -16178.542182  -6378.792201
+####################
+ANOVA
+####################
+['ANOVA tests for differences between the baseline model (model with no coefficient) and the predictive model (model with coefficient). A significant F shows that the predictor(s) significantly changes model predictability', 'Significance value for ANOVA', 'Null hypothesis: no variance explained by the predictor']
+##########
+               Df        Sum Sq       Mean Sq      F value        Pr(&gt;F)
+age           1.0  1.753019e+10  1.753019e+10   473.111409  5.443626e-90
+bmi           1.0  5.446449e+09  5.446449e+09   146.990811  3.657491e-32
+smoker        1.0  1.235844e+11  1.235844e+11  3335.341137  0.000000e+00
+region        3.0  2.320122e+08  7.733740e+07     2.087211  1.000921e-01
+age:bmi       1.0  7.309818e+05  7.309818e+05     0.019728  8.883206e-01
+Residuals  1330.0  4.928048e+10  3.705299e+07          NaN           NaN
+####################
+Deviance
+####################
+       deviance
+0  4.928048e+10
+####################
+Outliers
+####################
+      rstudent         p    bonf.p  signif  cutoff
+1300  4.888640  0.000001  0.001524    True    0.05
+577   4.211655  0.000027  0.036203    True    0.05
+####################
+Durbin Watson
+####################
+['Test the assumption of independent errors.\nTest values may vary between 0 and 4.\nValues above 3 and bellow 1 are problematic.\nValues of 2 are ideal indicating uncorrelated residuals.\n                        \nA value greater than 2 indicates a negative correlation between adjacent residuals.\nA value less than 2 indicates a positive correlation between adjacent residuals.', 'Autocorrelation', 'Durbin-Watson Statistic', 'Significance value for Durbin-Watson Statistic']
+##########
+      dw.r     dw.dw   dw.p dw.alternative
+0 -0.04079  2.078535  0.128      two.sided
+####################
+CALL
+####################
+                                                call
+0  lm(charges ~ age * bmi + smoker + region,data=...
+</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div>
 
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/glm_linear_regression.py:341</span>, in <span class="ansi-cyan-fg">_durbin_watson_test</span><span class="ansi-blue-fg">(model, reps, alternative)</span>
-<span class="ansi-green-fg">    339</span> mu = np.asarray(model.fittedvalues, dtype=<span style="color:rgb(0,135,0)">float</span>)
-<span class="ansi-green-fg">    340</span> <span style="font-style:italic;color:rgb(95,135,135)"># car: matrix(sample(residuals, n * reps, replace = TRUE), n, reps): one draw, filled by column</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">341</span> idx = <span class="ansi-black-fg ansi-yellow-bg">get_rng</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">sample_int</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">n</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">n</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">reps</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">replace</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg ansi-bold">True</span><span class="ansi-black-fg ansi-yellow-bg">)</span> - <span class="ansi-green-fg">1</span>
-<span class="ansi-green-fg">    342</span> den = np.sum(resid ** <span class="ansi-green-fg">2</span>)
-<span class="ansi-green-fg">    343</span> <span style="font-style:italic;color:rgb(95,135,135)"># R's residuals of a saturated fit (or n = 1) are exactly 0, so its DW is 0/0 = NaN; here they are</span>
-<span class="ansi-green-fg">    344</span> <span style="font-style:italic;color:rgb(95,135,135)"># rounding noise, so a residual sum of squares at rounding level of the response counts as zero</span>
 
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:603</span>, in <span class="ansi-cyan-fg">RRandom.sample_int</span><span class="ansi-blue-fg">(self, n, size, replace, prob)</span>
-<span class="ansi-green-fg">    601</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> out
-<span class="ansi-green-fg">    602</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> replace <span style="font-weight:bold;color:rgb(175,0,255)">or</span> k &lt; <span class="ansi-green-fg">2</span>:
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">603</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_index_block</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">n</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">k</span><span class="ansi-black-fg ansi-yellow-bg">)</span> + <span class="ansi-green-fg">1</span>
-<span class="ansi-green-fg">    604</span> x = <span style="color:rgb(0,135,0)">list</span>(<span style="color:rgb(0,135,0)">range</span>(n))
-<span class="ansi-green-fg">    605</span> out = []
+<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Row.names</th>
+<th data-quarto-table-cell-role="th">standardized</th>
+<th data-quarto-table-cell-role="th">Estimate</th>
+<th data-quarto-table-cell-role="th">Std. Error</th>
+<th data-quarto-table-cell-role="th">t value</th>
+<th data-quarto-table-cell-role="th">Pr(&gt;|t|)</th>
+<th data-quarto-table-cell-role="th">2.5 %</th>
+<th data-quarto-table-cell-role="th">97.5 %</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">0</td>
+<td>age</td>
+<td>0.290256</td>
+<td>250.179315</td>
+<td>61.383627</td>
+<td>4.075668</td>
+<td>0.000049</td>
+<td>129.760031</td>
+<td>370.598600</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">1</td>
+<td>bmi</td>
+<td>0.165894</td>
+<td>329.439100</td>
+<td>80.525872</td>
+<td>4.091096</td>
+<td>0.000046</td>
+<td>171.467532</td>
+<td>487.410669</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">2</td>
+<td>smokeryes</td>
+<td>0.795176</td>
+<td>23853.676874</td>
+<td>413.747427</td>
+<td>57.652750</td>
+<td>0.000000</td>
+<td>23042.008173</td>
+<td>24665.345575</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">3</td>
+<td>regionnorthwest</td>
+<td>-0.010696</td>
+<td>-301.932136</td>
+<td>478.160251</td>
+<td>-0.631445</td>
+<td>0.527858</td>
+<td>-1239.962646</td>
+<td>636.098374</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">4</td>
+<td>regionsoutheast</td>
+<td>-0.038089</td>
+<td>-1036.104076</td>
+<td>480.999886</td>
+<td>-2.154063</td>
+<td>0.031414</td>
+<td>-1979.705237</td>
+<td>-92.502914</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>regionsouthwest</td>
+<td>-0.032490</td>
+<td>-917.138884</td>
+<td>479.810966</td>
+<td>-1.911459</td>
+<td>0.056160</td>
+<td>-1858.407684</td>
+<td>24.129917</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">6</td>
+<td>age:bmi</td>
+<td>0.011816</td>
+<td>0.273800</td>
+<td>1.949357</td>
+<td>0.140456</td>
+<td>0.888321</td>
+<td>-3.550350</td>
+<td>4.097949</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">7</td>
+<td>(Intercept)</td>
+<td>NaN</td>
+<td>-11278.667192</td>
+<td>2497.707088</td>
+<td>-4.515608</td>
+<td>0.000007</td>
+<td>-16178.542182</td>
+<td>-6378.792201</td>
+</tr>
+</tbody>
+</table>
 
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:517</span>, in <span class="ansi-cyan-fg">RRandom._index_block</span><span class="ansi-blue-fg">(self, dn, size)</span>
-<span class="ansi-green-fg">    515</span> filled = <span class="ansi-green-fg">0</span>
-<span class="ansi-green-fg">    516</span> <span style="font-weight:bold;color:rgb(0,135,0)">while</span> filled &lt; size:
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">517</span>     dv = <span style="color:rgb(0,135,0)">self</span>._fold_bits(<span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_unif</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">size</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">-</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">filled</span><span class="ansi-black-fg ansi-yellow-bg">)</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">c</span><span class="ansi-black-fg ansi-yellow-bg">)</span>, c, bits)
-<span class="ansi-green-fg">    518</span>     keep = dv[dv &lt; dn]
-<span class="ansi-green-fg">    519</span>     out[filled:filled + <span style="color:rgb(0,135,0)">len</span>(keep)] = keep
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:440</span>, in <span class="ansi-cyan-fg">RRandom._unif</span><span class="ansi-blue-fg">(self, n)</span>
-<span class="ansi-green-fg">    438</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_unif</span>(<span style="color:rgb(0,135,0)">self</span>, n: <span style="color:rgb(0,135,0)">int</span>) -&gt; np.ndarray:
-<span class="ansi-green-fg">    439</span> <span style="color:rgb(188,188,188)">    </span><span style="font-style:italic" class="ansi-yellow-fg">"""``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">440</span>     <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_require_seed</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    441</span>     n = <span style="color:rgb(0,135,0)">int</span>(n)
-<span class="ansi-green-fg">    442</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> n &lt;= <span class="ansi-green-fg">0</span>:
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:407</span>, in <span class="ansi-cyan-fg">RRandom._require_seed</span><span class="ansi-blue-fg">(self)</span>
-<span class="ansi-green-fg">    405</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_require_seed</span>(<span style="color:rgb(0,135,0)">self</span>) -&gt; <span style="font-weight:bold;color:rgb(0,135,0)">None</span>:
-<span class="ansi-green-fg">    406</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="font-weight:bold;color:rgb(175,0,255)">not</span> <span style="color:rgb(0,135,0)">self</span>._seeded:
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">407</span>         <span style="font-weight:bold;color:rgb(0,135,0)">raise</span> <span style="font-weight:bold;color:rgb(215,95,95)">RuntimeError</span>(<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</span><span class="ansi-yellow-fg">"</span>)
-
-<span class="ansi-red-fg">RuntimeError</span>: call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</pre>
 </div>
 </div>
 </div>
-<!-- source c6234b9cec99 -->
+<!-- source d605f78890a9 -->
 
 
 </section>

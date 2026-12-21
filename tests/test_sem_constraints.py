@@ -175,3 +175,16 @@ def test_equality_with_active_inequality_on_incomplete_data():
                                    atol=1e-5, err_msg=column)
     assert fit.fit_measures()["rmsea.pvalue.robust"] == pytest.approx(
         _load_reference("sem_combo_fiml_eq_ineq_fit").set_index("measure")["value"]["rmsea.pvalue.robust"], rel=1e-4)
+
+
+def test_row_names_with_inequalities():
+    """A non-simple inequality has a row (removed: a gap in lavaan's row names); a simple bound has none."""
+    data = _load_reference("sem_constraints_data")
+    nonsimple = _sem.sem(BASE + "b > a; ec := e - c; c == e", data).parameter_estimates()
+    assert nonsimple.index[nonsimple["op"] == ":="].tolist() == [17]  # lavaan: 15, 17 (16 is the removed b > a)
+    simple = _sem.sem(BASE + "a > 0.1; ec := e - c; c == e", data).parameter_estimates()
+    assert simple.index[simple["op"] == ":="].tolist() == [16]
+    assert np.isnan(simple.set_index("op").loc[":=", "se"])  # c == e: no variance, lavaan's NA
+    shown = _sem.sem(BASE + "b > a; ec := e - c", data).parameter_estimates(remove_ineq=False)
+    row = shown[shown["op"] == ">"].iloc[0]
+    assert row["est"] == pytest.approx(0.15, abs=0.01) and row["se"] == 0
