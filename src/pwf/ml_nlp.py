@@ -5,10 +5,10 @@ part-of-speech tagging, word-overlap similarity, the Tversky index, and
 word and character statistics with a spelling-error count.
 
 Differences from rwf:
-  - tag_pos uses NLTK's averaged perceptron tagger instead of Apache
-    OpenNLP's maxent tagger. Both use the Penn Treebank tag set, but the
-    two models can tag some words differently. NLTK's data is downloaded
-    on first use (averaged_perceptron_tagger_eng, punkt_tab).
+  - tag_pos runs a Python port of Apache OpenNLP 1.5.3 (pwf/_opennlp.py)
+    on the same model files as rwf (R's openNLPdata package, else a folder
+    in PWF_OPENNLP_MODELS, else a download into ~/.cache/pwf/opennlp). It
+    refuses text with characters above U+FFFF (emoji), where rwf fails.
   - stat_word_char checks spelling with spylls, a Python implementation of
     hunspell, against the same en_US hunspell dictionary rwf uses (through
     the R spelling package). The dictionary is not bundled: it is looked up
@@ -211,8 +211,10 @@ def _nltk():
 def tag_pos(text):
     """
     Part-of-speech tags (Penn Treebank) of every word of the text, taken as
-    one passage (port of rwf::tag_pos, which uses Apache OpenNLP; this uses
-    NLTK's tagger, so some tags can differ).
+    one passage (port of rwf::tag_pos). Like rwf it runs Apache OpenNLP's
+    maxent tokenizer and tagger (ported in pwf._opennlp, reading the same
+    model files as R's openNLPdata), so the output is the same string for
+    string.
 
     Parameters:
     text (str or list of str): Text; several strings are joined with new lines.
@@ -220,12 +222,27 @@ def tag_pos(text):
     Returns:
     dict: POStagged (one string of "word/TAG" pairs) and POStags (list of tags).
 
+    Raises:
+    ValueError: If the text has no words (R: "no word token annotations
+    found"), or has a character above U+FFFF such as an emoji (R fails or
+    returns shifted words there, because Java counts such a character as
+    two and R as one).
+
     Examples:
-    >>> tag_pos("The generated Lorem Ipsum is therefore always free from repetition.")
+    >>> tag_pos("The generated Lorem Ipsum is therefore always free from repetition.")["POStags"]
+    ['DT', 'VBD', 'NNP', 'NNP', 'VBZ', 'RB', 'RB', 'JJ', 'IN', 'NN', '.']
     """
-    nltk = _nltk()
-    tagged = nltk.pos_tag(nltk.word_tokenize("\n".join(_as_list(text))))
-    return {"POStagged": " ".join(f"{word}/{tag}" for word, tag in tagged), "POStags": [tag for _, tag in tagged]}
+    from . import _opennlp
+    # NLP::as.String pastes the vector with new lines; NA becomes "NA" as in paste()
+    s = "\n".join("NA" if _is_na(value) else str(value) for value in _as_list(text))
+    if any(ord(char) > 0xFFFF for char in s):
+        raise ValueError("tag_pos: characters above U+FFFF (emoji) are not supported: rwf cannot handle them either")
+    # offsets are Java offsets; below U+FFFF they are also R's character positions
+    words = [s[start:end] for start, end in _opennlp.get_tokenizer().tokenize_pos(s)]
+    if not words:
+        raise ValueError("no word token annotations found")
+    tags = _opennlp.get_pos_tagger().tag(words)
+    return {"POStagged": " ".join(f"{word}/{tag}" for word, tag in zip(words, tags)), "POStags": tags}
 ##########################################################################################
 # TEXT SIMILARITY
 ##########################################################################################

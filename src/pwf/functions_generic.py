@@ -198,6 +198,10 @@ def generate_missing(vector,c=1):
     -----
     - This function modifies the input vector in place by replacing `c` randomly selected values with NaN.
     - If `c` is greater than the size of the vector, it will replace as many values as possible (up to the vector's size).
+
+    No rwf namesake (rwf::generate_missing is another function, with other arguments; its port is
+    generate_missing in functions_generate_data.py). It draws from numpy's generator, not from
+    pwf.get_rng(), so pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     vector.ravel()[np.random.choice(vector.size,c,replace=True)]=np.nan
     return vector
@@ -239,6 +243,9 @@ def generate_missing_df(mydata,p1=.1,p2=.9):
       probabilities `p1` for NaN values and `p2` for kept values.
     - The mask is applied to the DataFrame using `.mask()` method, which sets the selected elements to NaN.
     - The sum of `p1` and `p2` must equal 1, as they represent complementary probabilities.
+
+    Legacy function with no rwf namesake; it draws from numpy's generator, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     mask=np.random.choice([True,False],size=mydata.shape,p=[p1,p2])
     return mydata.mask(mask)
@@ -280,6 +287,9 @@ def generate_normal(ncols=5,nrows=5,mean=0,sd=1):
     This function generates a DataFrame with `ncols` columns and `nrows` rows. Each column is populated 
     with random values sampled from a normal distribution with a specified `mean` and `sd`. The function 
     uses `numpy.random.normal` to generate the random values for each column.
+
+    Legacy function with no rwf namesake; it draws from numpy's generator, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     mydata=populate_dataframe(ncols,nrows)
     for x in range(1,ncols+1):
@@ -329,6 +339,9 @@ def generate_uniform(ncols=5,nrows=5,mini=0,maxi=1,decimals=2):
 
     The function first calls `populate_dataframe` to create an empty DataFrame with the specified shape, and 
     then it fills each column with uniform random values.
+
+    Legacy function with no rwf namesake; it draws from numpy's generator, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     mydata=populate_dataframe(ncols,nrows)
     for x in range(1,ncols+1):
@@ -391,6 +404,9 @@ def generate_factor_randomized(name=[rnd.choice(st.ascii_uppercase) for _ in ran
 
     >>> generate_factor_randomized(name=['X', 'Y', 'Z'], length=9)
     array(['Z', 'X', 'Y', 'Z', 'Z', 'Y', 'X', 'Y', 'X'], dtype='<U1')
+
+    Legacy function with no rwf namesake; it draws from numpy's generator, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     vector=np.random.choice(name,size=length,replace=True)
     return vector
@@ -423,6 +439,9 @@ def random_string(name=st.ascii_uppercase,vector_length=10,string_length=10):
 
     >>> random_string(name='abc123', vector_length=3, string_length=6)
     ['a1b1c1', 'b1a1c1', '1a1b1c']
+
+    Legacy function with no rwf namesake; it draws from Python's random module, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     vector=[''.join(rnd.choice(name) for _ in range(string_length)) for _ in range(vector_length)]
     return vector
@@ -455,6 +474,10 @@ def generate_multiple_responce_vector(responces=range(4),responded=range(4),vect
 
     >>> generate_multiple_responce_vector(responces=range(5), responded=[2, 3], vector_length=2)
     ['1 4', '2 0']
+
+    No rwf namesake (rwf::generate_multiple_response_vector, spelt differently, is ported in
+    functions_generate_data.py). It draws from numpy's generator, not from pwf.get_rng(), so
+    pwf.set_seed() does not fix its numbers and they do not equal R's.
     """
     # responces=''.join(map(str,responces))
     # responded=''.join(map(str,responded))

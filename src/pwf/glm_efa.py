@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import warnings
-from scipy import stats
+from scipy import special, stats
 from plotnine import (
     ggplot, aes, geom_hline, geom_line, geom_point, geom_tile, geom_text, geom_bar,
     theme, scale_x_continuous, scale_color_manual, labs, annotate,
@@ -541,12 +541,44 @@ def compute_factor_reliability(model, cut=None):
 ##########################################################################################
 # REPORT EFA
 ##########################################################################################
+def _chi2_upper_tail(x, df):
+    """
+    pchisq(x, df, lower.tail = FALSE), also where scipy's sf underflows to 0.
+
+    R returns denormal numbers (1.7e-313) for the very small p values of large
+    correlation matrices; the tail is then built in log space from the
+    continued fraction of the upper incomplete gamma function.
+    """
+    value = stats.chi2.sf(x, df)
+    if value > 1e-290 or x <= df:
+        return value
+    a, z = df / 2, x / 2
+    tiny = 1e-300
+    b = z + 1 - a
+    c = 1 / tiny
+    d = 1 / b
+    h = d
+    for i in range(1, 10000):
+        an = -i * (i - a)
+        b += 2
+        d = an * d + b
+        d = tiny if abs(d) < tiny else d
+        c = b + an / c
+        c = tiny if abs(c) < tiny else c
+        d = 1 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1) < 1e-16:
+            break
+    return float(np.exp(-z + a * np.log(z) - special.gammaln(a) + np.log(h)))
+
+
 def _bartlett_sphericity(r, n):
     """psych::cortest.bartlett(R, n)."""
     p = r.shape[0]
     statistic = -np.log(np.linalg.det(r)) * (n - 1 - (2 * p + 5) / 6)
     df = p * (p - 1) / 2
-    return statistic, df, stats.chi2.sf(statistic, df)
+    return statistic, df, _chi2_upper_tail(statistic, df)
 
 
 def _kmo(r):

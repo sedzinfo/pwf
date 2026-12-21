@@ -306,8 +306,19 @@ def _formula_variables(model_formula):
     return names(lhs), names(rhs)
 
 
+def _xgboost_error(message):
+    """xgboost's own error type with R's message (R's has a time stamp in front and a stack trace behind)."""
+    from xgboost.core import XGBoostError
+    return XGBoostError(message)
+
+
 def _dmatrix(frame, predictors, outcome):
     import xgboost
+    # R's xgb.DMatrix refuses these labels (python's xgboost would take factor codes or text numbers)
+    if isinstance(frame[outcome].dtype, pd.CategoricalDtype):
+        raise ValueError("'label' must be a numeric variable.")
+    if frame[outcome].dtype == object or pd.api.types.is_string_dtype(frame[outcome]):
+        raise _xgboost_error("xgboost_R.cc:167: Array or matrix has unsupported type.")
     def data_matrix(column):
         """R's data.matrix: text becomes its (sorted) factor codes."""
         if pd.api.types.is_numeric_dtype(column):
@@ -320,8 +331,9 @@ def _dmatrix(frame, predictors, outcome):
 
 def _r_cut_labels(n, k):
     """R's cut(1:n, breaks = k, labels = FALSE): k equal-width bins of 1..n, numbered 1..k."""
-    if k < 2:  # cut(): "invalid number of intervals", before any random draw in k_fold
+    if not k >= 2:  # cut(): "invalid number of intervals" (also for NA), before any random draw in k_fold
         raise ValueError("invalid number of intervals")
+    k = int(k)  # cut() takes as.integer(breaks + 1) edges: 2.5 gives 2 intervals
     values = np.arange(1, n + 1)
     low, high = values.min(), values.max()
     width = high - low
@@ -329,6 +341,14 @@ def _r_cut_labels(n, k):
     edges[0] -= width / 1000
     edges[-1] += width / 1000
     return np.searchsorted(edges, values, side="left").clip(1, k)
+
+
+def _select_variables(df, variables):
+    """df[variables] as R's get_all_vars: a variable the data lacks fails with R's message."""
+    for name in variables:
+        if name not in df.columns:
+            raise NameError(f"object '{name}' not found")
+    return df[variables]
 
 
 def k_fold(df, model_formula, k=10):
@@ -359,15 +379,25 @@ def k_fold(df, model_formula, k=10):
     outcome, predictors = _formula_variables(model_formula)
     outcome = outcome[0]
     variables = [outcome] + predictors
-    df = df[variables]
+    df = _select_variables(df, variables)
+    if len(df) == 0:
+        # rwf's 1:nrow(df) is c(1, 0) for no rows, and the first xgb.DMatrix then gets an NA label
+        raise _xgboost_error("src/data/data.cc:568: Check failed: valid: Label contains NaN, infinity or a value "
+                             "too large.")
     # sample(cut(1:n, k)) = x[sample.int(n)]: one full permutation drawn from the session's generator
     index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
     rows = np.arange(len(df))
     fold = {"index": {}, "train": {}, "test": {}, "x_test": {}, "y_test": {}}
     xgb = {}
-    for i in range(1, k + 1):
+    for i in range(1, int(k) + 1):  # R's 1:k, k being cut()'s whole number of intervals
         name = f"f{i}"
         test_rows = rows[index == i]
+        if len(test_rows) == 0 or len(test_rows) == len(rows):
+            # rwf's rows[-iteration_index] with no row in the fold is rows[-integer(0)], which is empty, and a
+            # fold holding every row (one row in all) leaves nothing either: the train set has no rows and
+            # xgb.DMatrix fails (its message in R has a time stamp and a stack trace)
+            raise _xgboost_error("src/data/../collective/../data/array_interface.h:422: Check failed: "
+                                 "ptr % alignment == 0 (1 vs. 0) : Input pointer misalignment.")
         train, test = df.iloc[np.setdiff1d(rows, test_rows)], df.iloc[test_rows]
         fold["index"][name] = test_rows + 1
         fold["train"][name], fold["test"][name] = train, test
@@ -426,7 +456,7 @@ def k_sample(df, model_formula, k=1):
     outcome, predictors = _formula_variables(model_formula)
     outcome = outcome[0]
     variables = [outcome] + predictors
-    df = df[variables]
+    df = _select_variables(df, variables)
     if k > 1:
         index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
     else:  # rep(1, n): R draws nothing
@@ -435,7 +465,9 @@ def k_sample(df, model_formula, k=1):
     fold = {"index": {"train": {}, "test": {}, "validation": {}}, "train": {}, "test": {}, "validation": {},
             "x_test": {}, "y_test": {}, "x_validation": {}, "y_validation": {}}
     xgb = {}
-    for i in range(1, k + 1):
+    # R's 1:k: whole numbers up to k, and for k < 1 counting down (1, 0, ...); the 0 then has no rows
+    # and fails at sv()[[1]] below, as in rwf
+    for i in (range(1, int(k) + 1) if k >= 1 else [1, 0]):
         name = f"fold{i}"
         # R's sample(which(index == i)), with 1-based rows; a lone row j (python int) is sample(j) = a
         # permutation of 1..j, as R's trap; no rows draw nothing

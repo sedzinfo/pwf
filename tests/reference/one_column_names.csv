@@ -1,0 +1,13 @@
+"case","names","nrow","ncol"
+"generate_data_normal_1","matrix.NA..ncol...ncols..nrow...nrows.",10,1
+"generate_data_uniform_1","matrix.NA..ncol...ncols..nrow...nrows.",10,1
+"generate_data_other_1","matrix.NA..ncol...ncols..nrow...nrows.",3,1
+"generate_data_one_row_1","matrix.NA..ncol...ncols..nrow...nrows.",1,1
+"generate_data_normal_3","X1|X2|X3",4,3
+"generate_data_one_row_3","X1|X2|X3",1,3
+"gcm_default_1","matrix.NA..ncol...ncols..nrow...nrows.",1,1
+"gcm_default_2","X1|X2",2,2
+"gcm_matrix_1","t.r.",4,1
+"gcm_matrix_2","X1|X2",4,2
+"gcm_named_1","q",4,1
+"gcm_named_2","a|b",4,2

@@ -28,3 +28,12 @@ h1.title, .quarto-title h1 { overflow-wrap: anywhere; }
 /* a long description must not shrink to a sliver: the table scrolls inside its box instead */
 .doc-section-parameters table td:nth-child(3), .doc-section-returns table td:nth-child(2) { min-width: 13rem; }
 .doc-section-parameters table td:nth-child(2) { min-width: 6rem; }
+
+/* the reference index: a function name stays on one line, the description wraps beside it */
+.doc-index table td:first-child { white-space: nowrap; }
+@media (max-width: 767px) {  /* narrow screens: name above description, no sideways scroll */
+  .doc-index table, .doc-index tbody, .doc-index tr, .doc-index td { display: block; width: 100%; }
+  .doc-index thead { display: none; }
+  .doc-index tr { padding: 0.4rem 0; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+  .doc-index td { border: 0; padding: 0 0.4rem; }
+}

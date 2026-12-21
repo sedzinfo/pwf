@@ -45,8 +45,6 @@ def test_fit_measures_match_lavaan(lavaan_data, reference, case):
 
 
 def test_parse_rejects_unsupported(lavaan_data):
-    with pytest.raises(NotImplementedError, match="higher-order"):  # observed predictors work since 23/11
-        _sem.sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3; G =~ E + N", lavaan_data)
     with pytest.raises(ValueError, match="not the label of a free parameter"):
         _sem.sem("E =~ E1 + a*E2 + E3; z == 1", lavaan_data)
     with pytest.raises(ValueError, match="already a label"):

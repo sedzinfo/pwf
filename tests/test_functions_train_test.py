@@ -174,3 +174,46 @@ def test_plot_confusion_matches_rwf(reference):
         assert tiles[["x", "y"]].to_numpy().tolist() == want[["x", "y"]].to_numpy().tolist(), case
         assert tiles["fill"].str.upper().tolist() == want["fill"].tolist(), case
         assert tiles["label"].astype(int).tolist() == want["label"].tolist(), case
+
+
+def test_k_fold_k_sample_failures_match_rwf(reference, load_data, capsys):
+    """Where rwf fails (an empty fold, no rows, a missing variable, a bad label, a bad k) pwf fails with R's
+    message, after the same printed folds; k_fold's and k_sample's section ONE COLUMN NAMES AND K FOLD FAILURES."""
+    import pwf
+    mtcars = load_data("insurance")
+    mt5 = mtcars.iloc[:5]
+    fo2 = "charges ~ age + bmi"
+    factor_outcome = mtcars.assign(charges=pd.Categorical(mtcars["charges"]))
+    chr_outcome = mtcars.assign(charges=mtcars["charges"].astype(str))
+    calls = {
+        "k_fold_empty_fold_k10": lambda: functions_train_test.k_fold(mt5, fo2, 10),
+        "k_fold_empty_fold_k6": lambda: functions_train_test.k_fold(mt5, fo2, 6),
+        "k_fold_one_row_k2": lambda: functions_train_test.k_fold(mtcars.iloc[:1], fo2, 2),
+        "k_fold_k5_ok": lambda: functions_train_test.k_fold(mt5, fo2, 5),
+        "k_fold_no_rows": lambda: functions_train_test.k_fold(mtcars.iloc[:0], fo2, 2),
+        "k_fold_missing_variable": lambda: functions_train_test.k_fold(mtcars, "charges ~ age + zzz", 2),
+        "k_fold_k_float": lambda: functions_train_test.k_fold(mtcars, fo2, 2.5),
+        "k_fold_k_na": lambda: functions_train_test.k_fold(mtcars, fo2, float("nan")),
+        "k_fold_factor_outcome": lambda: functions_train_test.k_fold(factor_outcome, fo2, 3),
+        "k_fold_character_outcome": lambda: functions_train_test.k_fold(chr_outcome, fo2, 3),
+        "k_sample_empty_fold": lambda: functions_train_test.k_sample(mt5, fo2, 10),
+        "k_sample_k0": lambda: functions_train_test.k_sample(mtcars, fo2, 0),
+        "k_sample_k_float": lambda: functions_train_test.k_sample(mtcars, fo2, 2.5),
+        "k_sample_missing_variable": lambda: functions_train_test.k_sample(mtcars, "charges ~ age + zzz", 1),
+    }
+    expected = reference("k_fold_failures", keep_default_na=False).set_index("case")
+    assert set(calls) == set(expected.index)
+    for case, call in calls.items():
+        pwf.set_seed(1)
+        capsys.readouterr()
+        row = expected.loc[case]
+        if row["class"] == "none":
+            call()
+        else:
+            with pytest.raises(Exception) as caught:
+                call()
+            message = str(caught.value)
+            # R's "subscript out of bounds" is a bare message; pwf's adds why
+            assert message.startswith(row["message"]) if row["class"] == "subscriptOutOfBoundsError" \
+                else message == row["message"], case
+        assert capsys.readouterr().out.count("Fold Cases") == row["printed_folds"], case

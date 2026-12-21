@@ -44,8 +44,11 @@ The fit measures follow lavaan's lav_fit_* functions, also at their edges
 (df = 0): the GFI from Browne's residual-based statistic, the classic GFI
 with lavaan's ML weights, the RMSEA and GFI intervals with R's uniroot.
 
-Not supported (they raise NotImplementedError): higher-order factors,
-multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
+Higher-order factors (a latent variable on the right of =~, to any depth) follow lavaan's rules: the
+first-order factors keep a residual variance and no covariances among them, the factor on top has a free
+variance (std_lv fixes both kinds to 1).
+
+Not supported (they raise NotImplementedError): multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
 solved by SLSQP, with lavaan's augmented-information inverse over the equality constraints and the active
 inequalities; modification indices are not ported for such models.
 """
@@ -1247,7 +1250,10 @@ class SEMFit:
             elif lhs == rhs:
                 out.append(value / (scale(lhs, kind, total) * scale(rhs, kind, total)))
             else:
-                out.append(value / (scale(lhs, kind, residual) * scale(rhs, kind, residual)))
+                # lavaan's cov.std: rv <- sqrt(abs(residual variance)), so a negative one (a Heywood case, also
+                # of a second-order factor) still scales a covariance
+                out.append(value / (scale(lhs, kind, lambda name: abs(residual(name))) *
+                                    scale(rhs, kind, lambda name: abs(residual(name)))))
         return tuple(out)
 
     def parameter_estimates(self, level=0.95, remove_eq=True, remove_ineq=True):

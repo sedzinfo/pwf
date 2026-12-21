@@ -121,3 +121,28 @@ def test_generate_string_shape():
     pwf.set_seed(5)
     strings = fg.generate_string(nchar=10, vector_length=4)
     assert len(strings) == 4 and all(len(s) == 10 and s.isalnum() for s in strings)
+
+
+def test_one_column_names_match_rwf(reference):
+    """rwf's one-column names are artefacts of data.frame() of a one-column matrix; they are copied."""
+    mats = {"q": pd.DataFrame([[1.0]], columns=["q"]), "ab": pd.DataFrame([[1, .5], [.5, 1]], columns=["a", "b"])}
+    calls = {
+        "generate_data_normal_1": lambda: fg.generate_data(nrows=10, ncols=1),
+        "generate_data_uniform_1": lambda: fg.generate_data(nrows=10, ncols=1, type="uniform"),
+        "generate_data_other_1": lambda: fg.generate_data(nrows=3, ncols=1, type="other"),
+        "generate_data_one_row_1": lambda: fg.generate_data(nrows=1, ncols=1),
+        "generate_data_normal_3": lambda: fg.generate_data(nrows=4, ncols=3),
+        "generate_data_one_row_3": lambda: fg.generate_data(nrows=1, ncols=3),
+        "gcm_default_1": lambda: fg.generate_correlation_matrix(nrows=1),
+        "gcm_default_2": lambda: fg.generate_correlation_matrix(nrows=2),
+        "gcm_matrix_1": lambda: fg.generate_correlation_matrix(np.ones((1, 1)), nrows=4),
+        "gcm_matrix_2": lambda: fg.generate_correlation_matrix(np.array([[1, .5], [.5, 1]]), nrows=4),
+        "gcm_named_1": lambda: fg.generate_correlation_matrix(mats["q"], nrows=4),
+        "gcm_named_2": lambda: fg.generate_correlation_matrix(mats["ab"], nrows=4),
+    }
+    expected = reference("one_column_names", keep_default_na=False).set_index("case")
+    for case, call in calls.items():
+        pwf.set_seed(1)
+        result = call()
+        assert "|".join(result.columns) == expected.loc[case, "names"], case
+        assert result.shape == (expected.loc[case, "nrow"], expected.loc[case, "ncol"]), case

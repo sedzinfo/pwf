@@ -946,9 +946,12 @@ def _pairwise_means(strata, aov_ms, factors_subset, family_factors):
         se = np.sqrt(variance)
         t_ratio = estimate / se
         rows.append({"contrast": f"{labels[i]} - {labels[j]}", "estimate": estimate, "SE": se, "df": df,
-                     "t.ratio": t_ratio,
-                     "p.value": float(ptukey(abs(t_ratio) * np.sqrt(2), len(cells), df, lower_tail=False))})
-    return pd.DataFrame(rows)
+                     "t.ratio": t_ratio})
+    result = pd.DataFrame(rows)
+    if len(result):  # one vectorized ptukey call for every comparison (a call per row is the slow way)
+        result["p.value"] = ptukey(np.abs(result["t.ratio"].to_numpy()) * np.sqrt(2), len(cells),
+                                   result["df"].to_numpy(), lower_tail=False)
+    return result
 
 
 _FACTORIAL_COMMENT = {
@@ -1051,7 +1054,11 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     R's message: diff in within or between, or with other than two levels per
     participant ('does not appear to be a within variable'), diff in
     within_full ('No variable named ... in the reference grid'), no within and
-    no between ('You must specify at least one independent variable').
+    no between ('You must specify at least one independent variable'). With
+    no within factor the difference scores are rounding noise and car stops
+    with 'residual sum of squares is 0 (within rounding error)', as it does for
+    any between-only design whose residual sum of squares is below sqrt(eps)
+    (a DV scaled by 1e-5, say).
     within_full finishes in rwf only when its factors are all in within: with
     others emmeans stops ('No variable named ... in the reference grid'), and
     pwf raises the same message. (The two-step collapse of within_full is kept

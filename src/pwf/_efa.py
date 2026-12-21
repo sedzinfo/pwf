@@ -67,8 +67,22 @@ def _r_eigen(matrix):
 
 
 def _smc(r):
-    """Squared multiple correlations, 1 - 1 / diag(R^-1)."""
-    return 1 - 1 / np.diag(np.linalg.inv(r))
+    """psych::smc: 1 - 1 / diag(Pinv(R)), with values above 1 set to 1 and below 0 to 0.
+
+    psych uses the pseudo-inverse, so singular matrices (such as the random
+    ones of a parallel analysis on a few cases) still give a result.
+    """
+    u, d, vt = np.linalg.svd(r)
+    keep = d > max(np.sqrt(np.finfo(float).eps) * d[0], 0)
+    inv = (vt[keep].T * (1 / d[keep])) @ u[:, keep].T
+    smc = 1 - 1 / np.diag(inv)
+    if np.all(np.isnan(smc)):
+        smc = np.ones_like(smc)
+    if np.nanmax(smc) > 1:
+        smc = np.where(smc > 1, 1.0, smc)
+    if np.nanmin(smc) < 0:
+        smc = np.where(smc < 0, 0.0, smc)
+    return smc
 
 
 def _fa_objective(psi, s, nf):

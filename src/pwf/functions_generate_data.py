@@ -51,6 +51,11 @@ def _r_sample(x, size, replace=False):
     return pool[get_rng().sample_int(len(pool), size, replace) - 1]
 
 
+# rwf starts from data.frame(matrix(NA, ncol = ncols, nrow = nrows)): a data.frame of a one-column matrix is
+# named after the call that made it, so with ncols = 1 the column is not "X1" but this (an rwf artefact)
+_R_ONE_COLUMN_NAME = "matrix.NA..ncol...ncols..nrow...nrows."
+
+
 def generate_data(nrows=10, ncols=5, mean=0, sd=1, min=1, max=5, type="normal"):
     """
     Generate a data frame of random numbers, normally or uniformly
@@ -75,6 +80,9 @@ def generate_data(nrows=10, ncols=5, mean=0, sd=1, min=1, max=5, type="normal"):
     Returns:
     pandas.DataFrame: nrows x ncols of random values, columns named
     "X1".."Xncols". Any other type gives all-missing columns, as in rwf.
+    With ncols = 1 the column is named "matrix.NA..ncol...ncols..nrow...nrows.",
+    as in rwf (R's data.frame() names a one-column matrix after the call that
+    made it; an rwf artefact, copied on purpose).
 
     Examples:
     >>> import pwf
@@ -82,7 +90,7 @@ def generate_data(nrows=10, ncols=5, mean=0, sd=1, min=1, max=5, type="normal"):
     >>> generate_data(nrows=10, ncols=5, mean=0, sd=1, type="normal")
     >>> generate_data(nrows=10, ncols=5, min=1, max=5, type="uniform")
     """
-    columns = [f"X{i+1}" for i in range(ncols)]
+    columns = [_R_ONE_COLUMN_NAME] if ncols == 1 else [f"X{i+1}" for i in range(ncols)]
     if type == "normal":
         # one rnorm(nrows) per column, in column order, as rwf's sapply
         data = np.empty((nrows, ncols))
@@ -252,7 +260,10 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
     Returns:
     pandas.DataFrame: nrows x ncol(correlation_matrix), columns named after
     the matrix's columns when it is a DataFrame (R keeps its colnames),
-    "X1".."Xn" otherwise. Reproduced correlations approximate the target matrix,
+    "X1".."Xn" otherwise. With one variable and no column names R names the
+    column "t.r." (data.frame() of a one-column matrix, an rwf artefact copied
+    on purpose), and with the default matrix and nrows = 1 the name of
+    generate_data()'s one column. Reproduced correlations approximate the target matrix,
     with accuracy improving as nrows increases.
 
     Examples:
@@ -262,9 +273,15 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
     >>> data = generate_correlation_matrix(df.to_numpy(), nrows=100)
     >>> data.corr()
     """
+    columns = None
     if correlation_matrix is None:
         correlation_matrix = _default_correlation_matrix(nrows)
-    columns = list(correlation_matrix.columns) if isinstance(correlation_matrix, pd.DataFrame) else None
+        # the default matrix carries the column names of generate_data(), so nrows = 1 gets its artefact name
+        columns = [_R_ONE_COLUMN_NAME] if nrows == 1 else None
+    if isinstance(correlation_matrix, pd.DataFrame):
+        columns = list(correlation_matrix.columns)
+    elif np.ndim(correlation_matrix) == 2 and np.shape(correlation_matrix)[0] == 1 and columns is None:
+        columns = ["t.r."]  # R's data.frame(t(r)) of a one-column matrix without column names
     correlation_matrix = np.asarray(correlation_matrix, dtype=float)
 
     # numpy's cholesky returns lower-triangular L (L @ L.T = Sigma), the

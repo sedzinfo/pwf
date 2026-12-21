@@ -1,0 +1,15 @@
+"case","class","message","printed_folds"
+"k_fold_empty_fold_k10","simpleError","src/data/../collective/../data/array_interface.h:422: Check failed: ptr % alignment == 0 (1 vs. 0) : Input pointer misalignment.",1
+"k_fold_empty_fold_k6","simpleError","src/data/../collective/../data/array_interface.h:422: Check failed: ptr % alignment == 0 (1 vs. 0) : Input pointer misalignment.",3
+"k_fold_one_row_k2","simpleError","src/data/../collective/../data/array_interface.h:422: Check failed: ptr % alignment == 0 (1 vs. 0) : Input pointer misalignment.",0
+"k_fold_k5_ok","none","",5
+"k_fold_no_rows","simpleError","src/data/data.cc:568: Check failed: valid: Label contains NaN, infinity or a value too large.",0
+"k_fold_missing_variable","simpleError","object 'zzz' not found",0
+"k_fold_k_float","none","",2
+"k_fold_k_na","simpleError","invalid number of intervals",0
+"k_fold_factor_outcome","simpleError","'label' must be a numeric variable.",0
+"k_fold_character_outcome","simpleError","xgboost_R.cc:167: Array or matrix has unsupported type.",0
+"k_sample_empty_fold","subscriptOutOfBoundsError","subscript out of bounds",0
+"k_sample_k0","subscriptOutOfBoundsError","subscript out of bounds",1
+"k_sample_k_float","none","",2
+"k_sample_missing_variable","simpleError","object 'zzz' not found",0

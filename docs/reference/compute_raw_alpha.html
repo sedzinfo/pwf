@@ -232,7 +232,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="69de77a5" class="cell" data-execution_count="2">
+<div id="0ac83ec7" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>np.random.seed(<span class="dv">12345</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
@@ -240,46 +240,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>np.fill_diagonal(corr, <span class="dv">1</span>)</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> np.<span class="bu">round</span>(generate_correlation_matrix(corr, nrows<span class="op">=</span><span class="dv">1000</span>), <span class="dv">0</span>) <span class="op">+</span> <span class="dv">5</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>compute_raw_alpha(df<span class="op">=</span>pd.DataFrame(df))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">RuntimeError</span>                              Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 6</span>
-<span class="ansi-green-fg">      2</span> np.random.seed(<span class="ansi-green-fg">12345</span>)
-<span class="ansi-green-fg">      3</span> <span style="font-weight:bold;color:rgb(0,135,0)">from</span> functions_generate_data <span style="font-weight:bold;color:rgb(0,135,0)">import</span> generate_correlation_matrix
-<span class="ansi-green-fg">      4</span> corr = np.full((<span class="ansi-green-fg">6</span>, <span class="ansi-green-fg">6</span>), <span class="ansi-green-fg">.5</span>)
-<span class="ansi-green-fg">      5</span> np.fill_diagonal(corr, <span class="ansi-green-fg">1</span>)
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">6</span> df = np.round(generate_correlation_matrix(corr, nrows=<span class="ansi-green-fg">1000</span>), <span class="ansi-green-fg">0</span>) + <span class="ansi-green-fg">5</span>
-<span class="ansi-green-fg">      7</span> compute_raw_alpha(df=pd.DataFrame(df))
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/functions_generate_data.py:276</span>, in <span class="ansi-cyan-fg">generate_correlation_matrix</span><span class="ansi-blue-fg">(correlation_matrix, nrows)</span>
-<span class="ansi-green-fg">    274</span> nvars = L.shape[<span class="ansi-green-fg">0</span>]
-<span class="ansi-green-fg">    275</span> <span style="font-style:italic;color:rgb(95,135,135)"># rnorm(nvars * nrows) fills matrix(nrow = nvars, ncol = nrows) column by column</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">276</span> z = <span class="ansi-black-fg ansi-yellow-bg">get_rng</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">rnorm</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">nvars</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">nrows</span><span class="ansi-black-fg ansi-yellow-bg">)</span>.reshape((nvars, nrows), order=<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">F</span><span class="ansi-yellow-fg">"</span>)
-<span class="ansi-green-fg">    277</span> r = L @ z
-<span class="ansi-green-fg">    278</span> <span style="font-weight:bold;color:rgb(0,135,0)">return</span> pd.DataFrame(r.T, columns=columns <span style="font-weight:bold;color:rgb(175,0,255)">or</span> [<span class="ansi-yellow-fg">f</span><span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">X</span><span style="font-weight:bold;color:rgb(175,95,135)">{</span>i+<span class="ansi-green-fg">1</span><span style="font-weight:bold;color:rgb(175,95,135)">}</span><span class="ansi-yellow-fg">"</span> <span style="font-weight:bold;color:rgb(0,135,0)">for</span> i <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(nvars)])
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:493</span>, in <span class="ansi-cyan-fg">RRandom.rnorm</span><span class="ansi-blue-fg">(self, n, mean, sd)</span>
-<span class="ansi-green-fg">    491</span> <span style="font-weight:bold;color:rgb(0,135,0)">for</span> top <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(<span class="ansi-green-fg">0</span>, n, _SUPER):  <span style="font-style:italic;color:rgb(95,135,135)"># uniforms in big blocks (the L'Ecuyer lanes like long runs) ...</span>
-<span class="ansi-green-fg">    492</span>     mt = <span style="color:rgb(0,135,0)">min</span>(_SUPER, n - top)
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">493</span>     u = <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_unif</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">2</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">mt</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    494</span>     <span style="font-weight:bold;color:rgb(0,135,0)">for</span> lo <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(<span class="ansi-green-fg">0</span>, mt, _BLOCK):  <span style="font-style:italic;color:rgb(95,135,135)"># ... and qnorm in small ones, so its arrays stay in cache</span>
-<span class="ansi-green-fg">    495</span>         m = <span style="color:rgb(0,135,0)">min</span>(_BLOCK, mt - lo)
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:461</span>, in <span class="ansi-cyan-fg">RRandom._unif</span><span class="ansi-blue-fg">(self, n)</span>
-<span class="ansi-green-fg">    459</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_unif</span>(<span style="color:rgb(0,135,0)">self</span>, n: <span style="color:rgb(0,135,0)">int</span>) -&gt; np.ndarray:
-<span class="ansi-green-fg">    460</span> <span style="color:rgb(188,188,188)">    </span><span style="font-style:italic" class="ansi-yellow-fg">"""``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">461</span>     <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_require_seed</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    462</span>     n = <span style="color:rgb(0,135,0)">int</span>(n)
-<span class="ansi-green-fg">    463</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> n &lt;= <span class="ansi-green-fg">0</span>:
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:428</span>, in <span class="ansi-cyan-fg">RRandom._require_seed</span><span class="ansi-blue-fg">(self)</span>
-<span class="ansi-green-fg">    426</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_require_seed</span>(<span style="color:rgb(0,135,0)">self</span>) -&gt; <span style="font-weight:bold;color:rgb(0,135,0)">None</span>:
-<span class="ansi-green-fg">    427</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="font-weight:bold;color:rgb(175,0,255)">not</span> <span style="color:rgb(0,135,0)">self</span>._seeded:
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">428</span>         <span style="font-weight:bold;color:rgb(0,135,0)">raise</span> <span style="font-weight:bold;color:rgb(215,95,95)">RuntimeError</span>(<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</span><span class="ansi-yellow-fg">"</span>)
-
-<span class="ansi-red-fg">RuntimeError</span>: call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</pre>
-</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>np.float64(0.8380586104124385)</code></pre>
 </div>
 </div>
 <!-- source a0ebb0e25102 -->

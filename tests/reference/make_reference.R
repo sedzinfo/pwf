@@ -3672,8 +3672,8 @@ fr_rows <- list(); fr_edge_rows <- list(); fr_next <- list()
 for (nm in names(fr_graphs)) {
   g <- fr_graphs[[nm]]
   el <- igraph::as_edgelist(g, names = FALSE)
-  fr_edge_rows[[nm]] <- data.frame(graph = nm, n = igraph::vcount(g), edge = seq_len(nrow(el)), from = el[, 1] - 1L, to = el[, 2] - 1L)
-  if (!nrow(el)) fr_edge_rows[[nm]] <- data.frame(graph = nm, n = igraph::vcount(g), edge = NA_integer_, from = NA_integer_, to = NA_integer_)
+  fr_edge_rows[[nm]] <- if (nrow(el)) data.frame(graph = nm, n = igraph::vcount(g), edge = seq_len(nrow(el)), from = el[, 1] - 1L, to = el[, 2] - 1L) else
+    data.frame(graph = nm, n = igraph::vcount(g), edge = NA_integer_, from = NA_integer_, to = NA_integer_)
   for (s in c(1, 42, 2026)) {
     set.seed(s)
     co <- igraph::layout_with_fr(g, niter = 1000)
@@ -3684,3 +3684,75 @@ for (nm in names(fr_graphs)) {
 }
 ref("igraph_fr_edges", do.call(rbind, fr_edge_rows))
 ref("igraph_fr_coordinates", do.call(rbind, fr_rows))
+##########################################################################################
+# IGRAPH FRUCHTERMAN-REINGOLD OPTIONS (start coordinates with coinciding vertices, weights, bounds, a larger graph)
+##########################################################################################
+fr_opt_rows <- list()
+fr_opt <- function(case, g, seed, ...) {
+  set.seed(seed)
+  co <- igraph::layout_with_fr(g, ...)
+  fr_opt_rows[[length(fr_opt_rows) + 1]] <<- data.frame(case = case, seed = seed, vertex = seq_len(nrow(co)) - 1L,
+    x = sprintf("%.17g", co[, 1]), y = sprintf("%.17g", co[, 2]), next_runif = sprintf("%.17g", runif(1)))
+}
+g_path5 <- igraph::make_graph(c(1, 2, 2, 3, 3, 4, 4, 5), n = 5, directed = TRUE)
+g_disc5 <- igraph::make_graph(c(1, 2, 3, 4), n = 5, directed = TRUE)
+# vertices 1 and 2, and 4 and 5, start on the same spot: the C code draws a jitter for the pair
+same_spot <- cbind(c(0, 0, 1, 2, 2), c(0, 0, 1, 3, 3))
+fr_opt("coinciding_connected", g_path5, 5, coords = same_spot, niter = 100)
+fr_opt("coinciding_disconnected", g_disc5, 5, coords = same_spot, niter = 100)
+fr_opt("weights", g_path5, 3, weights = c(1, 2, 0.5, 3), niter = 300)
+fr_opt("bounds", g_path5, 3, minx = rep(-1, 5), maxx = rep(1, 5), miny = rep(0, 5), maxy = rep(2, 5), niter = 300)
+fr_opt("start_temp_niter", g_path5, 9, niter = 37, start.temp = 2.5)
+g_ring40 <- igraph::make_graph(c(rbind(1:40, c(2:40, 1)), rbind(1:10, 21:30)), n = 40, directed = TRUE)
+fr_opt("ring40", g_ring40, 11, niter = 200)
+ref("igraph_fr_options", do.call(rbind, fr_opt_rows))
+##########################################################################################
+# ONE COLUMN NAMES AND K FOLD FAILURES
+##########################################################################################
+# Column names rwf gives with one column (artefacts of data.frame() of a one-column matrix), and where
+# k_fold / k_sample fail: the error class and its message (xgboost's time stamp and stack trace cut off)
+one_col <- function(case, x) data.frame(case = case, names = paste(names(x), collapse = "|"), nrow = nrow(x), ncol = ncol(x))
+set.seed(1)
+one_col_rows <- list(
+  one_col("generate_data_normal_1", generate_data(nrows = 10, ncols = 1)),
+  one_col("generate_data_uniform_1", generate_data(nrows = 10, ncols = 1, type = "uniform")),
+  one_col("generate_data_other_1", generate_data(nrows = 3, ncols = 1, type = "other")),
+  one_col("generate_data_one_row_1", generate_data(nrows = 1, ncols = 1)),
+  one_col("generate_data_normal_3", generate_data(nrows = 4, ncols = 3)),
+  one_col("generate_data_one_row_3", generate_data(nrows = 1, ncols = 3)),
+  one_col("gcm_default_1", generate_correlation_matrix(nrows = 1)),
+  one_col("gcm_default_2", generate_correlation_matrix(nrows = 2)),
+  one_col("gcm_matrix_1", generate_correlation_matrix(matrix(1, 1, 1), nrows = 4)),
+  one_col("gcm_matrix_2", generate_correlation_matrix(matrix(c(1, .5, .5, 1), 2), nrows = 4)),
+  one_col("gcm_named_1", generate_correlation_matrix(matrix(1, 1, 1, dimnames = list("q", "q")), nrows = 4)),
+  one_col("gcm_named_2", generate_correlation_matrix(matrix(c(1, .5, .5, 1), 2, dimnames = list(c("a", "b"), c("a", "b"))), nrows = 4))
+)
+ref("one_column_names", do.call(rbind, one_col_rows))
+fail_case <- function(case, expr) {
+  out <- utils::capture.output(res <- try(suppressWarnings(expr), silent = TRUE))
+  if (!inherits(res, "try-error")) return(data.frame(case = case, class = "none", message = "", printed_folds = sum(grepl("^Fold Cases", out))))
+  cond <- attr(res, "condition")
+  msg <- sub("\n.*$", "", sub("^\\[[0-9:]+\\] ", "", conditionMessage(cond)))
+  data.frame(case = case, class = class(cond)[1], message = msg, printed_folds = sum(grepl("^Fold Cases", out)))
+}
+ins5 <- df_insurance[1:5, ]
+fo2 <- charges ~ age + bmi
+bad_factor <- df_insurance; bad_factor$charges <- factor(bad_factor$charges)
+bad_chr <- df_insurance; bad_chr$charges <- as.character(bad_chr$charges)
+fail_rows <- list()
+fc <- function(case, expr) { set.seed(1); fail_rows[[length(fail_rows) + 1]] <<- fail_case(case, expr) }
+fc("k_fold_empty_fold_k10", k_fold(ins5, fo2, 10))
+fc("k_fold_empty_fold_k6", k_fold(ins5, fo2, 6))
+fc("k_fold_one_row_k2", k_fold(df_insurance[1, ], fo2, 2))
+fc("k_fold_k5_ok", k_fold(ins5, fo2, 5))
+fc("k_fold_no_rows", k_fold(df_insurance[0, ], fo2, 2))
+fc("k_fold_missing_variable", k_fold(df_insurance, charges ~ age + zzz, 2))
+fc("k_fold_k_float", k_fold(df_insurance, fo2, 2.5))
+fc("k_fold_k_na", k_fold(df_insurance, fo2, NA))
+fc("k_fold_factor_outcome", k_fold(bad_factor, fo2, 3))
+fc("k_fold_character_outcome", k_fold(bad_chr, fo2, 3))
+fc("k_sample_empty_fold", k_sample(ins5, fo2, 10))
+fc("k_sample_k0", k_sample(df_insurance, fo2, 0))
+fc("k_sample_k_float", k_sample(df_insurance, fo2, 2.5))
+fc("k_sample_missing_variable", k_sample(df_insurance, charges ~ age + zzz, 1))
+ref("k_fold_failures", do.call(rbind, fail_rows))
