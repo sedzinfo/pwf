@@ -15,7 +15,11 @@ import sys
 import tempfile
 import warnings
 
-os.chdir(tempfile.mkdtemp(prefix="pwf_example_"))
+import shutil
+from pathlib import Path
+
+_work = Path(tempfile.mkdtemp(prefix="pwf_example_"))
+os.chdir(_work)
 
 import matplotlib
 matplotlib.use("module://matplotlib_inline.backend_inline")
@@ -28,6 +32,14 @@ from pwf.datasets import DATASETS, EXTRA_DATASETS, load_dataset
 
 # some docstrings import the modules by their bare name (from functions_generate_data import ...)
 sys.path.insert(0, os.path.dirname(pwf.__file__))
+
+# the names of the function's own module (math, np, helper functions): the namespace a doctest would give
+# the example. PWF_MODULE is set by the setup cell of the page.
+globals().update({k: v for k, v in vars(importlib.import_module(PWF_MODULE)).items() if not k.startswith("__")})
+# examples that read a file of pwf's data folder by its name find it in the working folder
+for _file in Path(pwf.__file__).parent.joinpath("data").glob("*"):
+    if _file.is_file():
+        shutil.copy(_file, _work)
 
 pd.set_option("display.max_columns", 30)
 pd.set_option("display.width", 200)
@@ -58,14 +70,16 @@ try:
     from plotnine import ggplot
     from IPython.display import display
 
-    _drawn = set()
-    _draw = ggplot.draw
+    _drawn = set()  # ids of the plots that the example has drawn, one way or another
 
-    def _draw_and_note(self, *args, **kwargs):
-        _drawn.add(id(self))
-        return _draw(self, *args, **kwargs)
+    def _note(method):
+        def noted(self, *args, **kwargs):
+            _drawn.add(id(self))
+            return method(self, *args, **kwargs)
+        return noted
 
-    ggplot.draw = _draw_and_note
+    for _method in ("draw", "show", "_repr_mimebundle_", "__repr__"):  # last expression, print(), p.show()
+        setattr(ggplot, _method, _note(getattr(ggplot, _method)))
 
     def _plots_in(value, depth=0):
         if isinstance(value, ggplot):

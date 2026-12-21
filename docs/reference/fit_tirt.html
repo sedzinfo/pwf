@@ -229,20 +229,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 8%">
-<col style="width: 13%">
-<col style="width: 77%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>OrdinalSEM</td>
 <td>The fitted model (parameter_estimates(), fit_measures(), inspect()).</td>
 </tr>
@@ -251,22 +248,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="9a27bc7f" class="cell" data-execution_count="2">
+<div id="b98e31e1" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> fit_tirt(<span class="bu">open</span>(<span class="st">"tirt_lavaan_model.txt"</span>).read(), triplets)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>extract_tirt_params(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-error">
 <div class="ansi-escaped-output">
 <pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">FileNotFoundError</span>                         Traceback (most recent call last)
+<span class="ansi-red-fg">NameError</span>                                 Traceback (most recent call last)
 <span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
 <span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> fit = fit_tirt(open(<span class="ansi-yellow-fg">"tirt_lavaan_model.txt"</span>).read(), triplets)
 <span class="ansi-green-fg">      2</span> extract_tirt_params(fit)
 
-<span class="ansi-red-fg">FileNotFoundError</span>: [Errno 2] No such file or directory: 'tirt_lavaan_model.txt'</pre>
+<span class="ansi-red-fg">NameError</span>: name 'triplets' is not defined</pre>
 </div>
 </div>
 </div>
-<!-- source 6206052e71dd -->
+<!-- source 152960be29ad -->
 
 
 </section>

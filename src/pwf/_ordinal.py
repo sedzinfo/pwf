@@ -382,6 +382,10 @@ class OrdinalSEM:
     parameterization "delta" fixes the scale of every latent response at 1
     (residual variances are 1 minus the common variance); "theta" uses the
     residual variances (fixed at 1 by cfa defaults) and derives the scales.
+
+    Known limit: a weakly identified theta model with an equality label (a*E2 + a*E3) is a flat optimum: est
+    differ from lavaan's by about 3e-4 and se by 2e-3 (lavaan itself reports "solution has NOT been found"
+    when its tolerance is tightened), so no tighter agreement is possible there.
     """
 
     def __init__(self, model, data, estimator="WLSMV", parameterization="delta", std_lv=False, auto=True):

@@ -1,0 +1,625 @@
+"""
+The rotations of psych::fa and psych::principal that _efa.py's own engine does not offer.
+
+psych rotates with GPArotation (Bernaards & Jennrich's gradient projection algorithm) and with a few functions
+of its own. _efa.py ports the criteria of oblimin, quartimin, geomin, bentler, simplimax, varimax, quartimax and cf.
+This module adds, with the same Barzilai-Borwein step rule as GPArotation::GPForth and GPFoblq (2026.8-2):
+
+- the target rotations: GPArotation's targetT and targetQ (rotate = "targetT", "TargetT" and "targetQ"), psych's
+  TargetQ (rotate = "TargetQ") and GPArotation's partially specified target pstT and pstQ (psych does not pass
+  these two to GPArotation, they are here because the criterion is the same family);
+- psych's bifactor (orthogonal) and biquartimin (oblique), whose criterion is psych's own vgQ.bimin, and
+  GPArotation's bifactorT and bifactorQ, which are the same criterion;
+- varimin (psych::varimin, GPArotation's vgQ.varimin);
+- rotate = "cluster": stats::varimax followed by psych::target.rot (a least squares rotation to the cluster
+  structure that factor2cluster finds).
+
+The drivers gp_forth() and gp_foblq() take the criterion as a function and return what GPArotation returns: the
+loadings, the rotation matrix Th, Phi, the criterion value, the iteration count and whether it converged.
+rotate_psych() applies one psych rotation value to unrotated loadings the way psych::fa does with one start
+(n.rotations = 1) and returns the loadings, Phi and rot.mat.
+
+psych's rotate = "specialT" and "specialQ" are placeholders (psych says "A dummy function that can be replaced"):
+they fail in psych whatever the data, so they fail here too.
+"""
+import warnings as _warnings
+from dataclasses import dataclass, field
+
+import numpy as np
+
+
+def _efa():
+    """_efa.py, imported when needed: _efa.py will import this module for fa(), so it cannot be imported at the top."""
+    try:
+        from . import _efa as module
+    except ImportError:  # the repo's modules are also run as plain scripts (see _efa.py)
+        import _efa as module
+    return module
+
+
+ROTATE_VALUES = ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin", "varimin", "cluster")
+ORTHOGONAL_VALUES = ("targetT", "TargetT", "bifactor", "varimin")
+OBLIQUE_VALUES = ("targetQ", "TargetQ", "biquartimin", "cluster")
+PLACEHOLDER_VALUES = ("specialT", "specialQ")
+# psych's own wrappers (bifactor, biquartimin, varimin, equamax) call GPForth/GPFoblq with maxit = 1000, the
+# GPArotation functions (targetT, targetQ, bifactorT, ...) with 2000
+PSYCH_MAXIT = 1000
+
+
+@dataclass
+class GPResult:
+    """What GPArotation::GPForth and GPFoblq return, for the parts pwf needs.
+
+    Attributes:
+        loadings (np.ndarray): rotated loadings (times the normalizing weights again when normalize was used).
+        th (np.ndarray): GPArotation's Th, the rotation matrix T of the algorithm (L = A T for orthogonal
+            rotations, L = A (T')^-1 for oblique ones).
+        phi (np.ndarray or None): factor correlations T'T; None for orthogonal rotations.
+        f (float): the criterion at the last row of GPArotation's Table (res$Table[nrow(res$Table), 2]).
+        iterations (int): GPArotation's iter: the number of steps taken (maxit when it did not converge).
+        convergence (bool): whether the projected gradient norm s fell below eps.
+        table (np.ndarray): GPArotation's Table: iter, f, log10(s), alpha for every iteration.
+    """
+    loadings: np.ndarray
+    th: np.ndarray
+    phi: np.ndarray = None
+    f: float = np.nan
+    iterations: int = 0
+    convergence: bool = False
+    table: np.ndarray = field(default=None, repr=False)
+
+    @property
+    def rot_mat(self):
+        """psych's rot.mat: t(solve(Th))."""
+        return np.linalg.inv(self.th).T
+
+
+@dataclass
+class PsychRotation:
+    """One psych rotation: the loadings, Phi (None for orthogonal rotations) and rot.mat (None when psych has none)."""
+    loadings: np.ndarray
+    phi: np.ndarray
+    rot_mat: np.ndarray
+    result: GPResult = None
+
+
+# criteria: each returns the value f and the gradient Gq, like GPArotation's vgQ.* functions
+def vgq_target(loadings, target):
+    """GPArotation::vgQ.target: sum of squared differences from a target; NA cells of the target are free."""
+    difference = loadings - target
+    gradient = 2 * difference
+    gradient[np.isnan(gradient)] = 0
+    return np.nansum(difference ** 2), gradient
+
+
+def vgq_pst(loadings, w, target):
+    """GPArotation::vgQ.pst: partially specified target, only the cells with weight W are fitted."""
+    weighted = w * loadings - w * target
+    return np.sum(weighted ** 2), 2 * weighted
+
+
+def vgq_bimin(loadings):
+    """
+    psych's vgQ.bimin (what psych::bifactor and psych::biquartimin rotate with): the quartimin criterion of
+    every column except the first, which is the general factor. Equal in value to GPArotation's vgQ.bifactor.
+    """
+    k = loadings.shape[1] - 1
+    squared = loadings[:, 1:] ** 2
+    cross = squared @ (np.ones((k, k)) - np.eye(k))
+    gradient = np.zeros_like(loadings)
+    gradient[:, 1:] = 4 * loadings[:, 1:] * cross
+    return np.sum(squared * cross), gradient
+
+
+def vgq_varimin(loadings):
+    """GPArotation::vgQ.varimin: the varimax criterion with the opposite sign (it minimizes the variance)."""
+    centred = loadings ** 2 - (loadings ** 2).mean(axis=0)
+    return np.sum(centred ** 2) / 4, loadings * centred
+
+
+def _kaiser_weights(a, normalize):
+    """GPArotation::NormalizingWeight for normalize = TRUE: the row norms (never below machine epsilon)."""
+    if not normalize:
+        return None
+    return np.maximum(np.sqrt(np.sum(a ** 2, axis=1)), np.finfo(float).eps)[:, None]
+
+
+def _inverse(t):
+    """GPFoblq's safe_inverse: solve(), or a pseudo-inverse with sqrt(eps) tolerance when T is singular."""
+    try:
+        return np.linalg.inv(t)
+    except np.linalg.LinAlgError:
+        u, d, vt = np.linalg.svd(t)
+        inverse_d = np.where(d > np.sqrt(np.finfo(float).eps), 1 / np.where(d > 0, d, 1), 0)
+        return vt.T @ np.diag(inverse_d) @ u.T
+
+
+def gp_forth(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10, **criterion_args):
+    """
+    GPArotation::GPForth(A, Tmat, normalize, eps, maxit, method, methodArgs, algorithm = "bb", fwindow):
+    orthogonal gradient projection rotation with Barzilai-Borwein steps.
+
+    Args:
+        a (np.ndarray): unrotated loadings (p x k).
+        criterion (callable): returns (f, Gq) for loadings L, called as criterion(L, **criterion_args).
+        tmat (np.ndarray, optional): the starting rotation matrix (default: the identity).
+        normalize (bool, optional): Kaiser normalization (rows divided by their norm, restored at the end).
+        eps (float, optional): convergence tolerance for the norm of the projected gradient.
+        maxit (int, optional): maximum number of iterations (GPArotation's default is 2000).
+        fwindow (int, optional): how many past criterion values the line search compares with (10).
+
+    Returns:
+        GPResult: loadings, th, f, iterations, convergence and the iteration table (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> result = gp_forth(a, vgq_varimin)
+        >>> result.convergence
+        True
+    """
+    a = np.asarray(a, dtype=float)
+    if a.shape[1] < 2:
+        raise ValueError("Rotation does not make sense for single-factor models.")
+    weights = _kaiser_weights(a, normalize)
+    if weights is not None:
+        a = a / weights
+    t = np.eye(a.shape[1]) if tmat is None else np.array(tmat, dtype=float)
+    alpha = 1.0
+    t_prev = gp_prev = None
+    loadings = a @ t
+    f, gq = criterion(loadings, **criterion_args)
+    g = a.T @ gq
+    rows = []
+    s = np.inf
+    iteration = 0
+    for iteration in range(maxit + 1):
+        m = t.T @ g
+        gp = g - t @ ((m + m.T) / 2)
+        s = np.sqrt(np.sum(gp ** 2))
+        rows.append((iteration, f, np.log10(s), alpha))
+        if s < eps:
+            break
+        if t_prev is not None:
+            dt, dgp = t - t_prev, gp - gp_prev
+            if np.sum(dgp ** 2) > 0:
+                alpha = np.sum(dt ** 2) / abs(np.sum(dt * dgp))
+                alpha = max(1e-10, min(alpha, 20))
+        else:
+            alpha = 2 * alpha
+        target = max(row[1] for row in rows[-fwindow:])
+        for _ in range(11):
+            u, _, vt = np.linalg.svd(t - alpha * gp)
+            t_new = u @ vt
+            loadings = a @ t_new
+            f_new, gq = criterion(loadings, **criterion_args)
+            if target - f_new > 0.5 * s ** 2 * alpha:
+                break
+            alpha /= 2
+        t_prev, gp_prev = t, gp
+        t, f = t_new, f_new
+        g = a.T @ gq
+    converged = bool(s < eps)
+    if iteration == maxit and not converged:
+        _warnings.warn(f"Convergence not obtained in GPForth. {maxit} iterations used.")
+    if weights is not None:
+        loadings = loadings * weights
+    table = np.array(rows)
+    return GPResult(loadings, t, None, float(table[-1, 1]), iteration, converged, table)
+
+
+def gp_foblq(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10, **criterion_args):
+    """
+    GPArotation::GPFoblq(A, Tmat, normalize, eps, maxit, method, methodArgs, algorithm = "bb", fwindow):
+    oblique gradient projection rotation with Barzilai-Borwein steps.
+
+    Args:
+        a (np.ndarray): unrotated loadings (p x k).
+        criterion (callable): returns (f, Gq) for loadings L, called as criterion(L, **criterion_args).
+        tmat (np.ndarray, optional): the starting matrix with unit-length columns (default: the identity).
+        normalize (bool, optional): Kaiser normalization (rows divided by their norm, restored at the end).
+        eps (float, optional): convergence tolerance for the norm of the projected gradient.
+        maxit (int, optional): maximum number of iterations (GPArotation's default is 2000).
+        fwindow (int, optional): how many past criterion values the line search compares with (10).
+
+    Returns:
+        GPResult: loadings, th, phi = T'T, f, iterations, convergence and the iteration table.
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> result = gp_foblq(a, vgq_bimin)
+        >>> result.phi.shape
+        (2, 2)
+    """
+    a = np.asarray(a, dtype=float)
+    if a.shape[1] < 2:
+        raise ValueError("Rotation does not make sense for single-factor models.")
+    weights = _kaiser_weights(a, normalize)
+    if weights is not None:
+        a = a / weights
+    t = np.eye(a.shape[1]) if tmat is None else np.array(tmat, dtype=float)
+    alpha = 1.0
+    t_prev = gp_prev = None
+    t_inv = _inverse(t)
+    loadings = a @ t_inv.T
+    f, gq = criterion(loadings, **criterion_args)
+    g = -(loadings.T @ gq @ t_inv).T
+    rows = []
+    s = np.inf
+    iteration = 0
+    for iteration in range(maxit + 1):
+        gp = g - t @ np.diag(np.sum(t * g, axis=0))
+        s = np.sqrt(np.sum(gp ** 2))
+        rows.append((iteration, f, np.log10(s), alpha))
+        if s < eps:
+            break
+        if t_prev is not None:
+            dt, dgp = t - t_prev, gp - gp_prev
+            if np.sum(dgp ** 2) > 0:
+                alpha = np.sum(dt ** 2) / abs(np.sum(dt * dgp))
+                alpha = max(1e-10, min(alpha, 20))
+        else:
+            alpha = 2 * alpha
+        target = max(row[1] for row in rows[-fwindow:])
+        for _ in range(11):
+            x = t - alpha * gp
+            t_new = x / np.sqrt(np.sum(x ** 2, axis=0))
+            t_new_inv = _inverse(t_new)
+            loadings = a @ t_new_inv.T
+            f_new, gq = criterion(loadings, **criterion_args)
+            if target - f_new > 0.5 * s ** 2 * alpha:
+                break
+            alpha /= 2
+        t_prev, gp_prev = t, gp
+        t, f = t_new, f_new
+        g = -(loadings.T @ gq @ t_new_inv).T
+    converged = bool(s < eps)
+    if iteration == maxit and not converged:
+        _warnings.warn(f"Convergence not obtained in GPFoblq. {maxit} iterations used.")
+    if weights is not None:
+        loadings = loadings * weights
+    table = np.array(rows)
+    return GPResult(loadings, t, t.T @ t, float(table[-1, 1]), iteration, converged, table)
+
+
+def _need(value, name):
+    """GPArotation stops with this message when a target rotation gets no Target (or W)."""
+    if value is None:
+        raise ValueError(f"Argument '{name}' must be specified.")
+    return np.asarray(value, dtype=float)
+
+
+def target_t(a, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::targetT: orthogonal rotation towards a target matrix (NaN cells of target are not fitted).
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        target (np.ndarray): target matrix, same shape as a; NaN marks a free cell.
+        tmat, normalize, eps, maxit, fwindow: as gp_forth().
+
+    Returns:
+        GPResult: the rotation (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> target = np.array([[1, 0], [1, 0], [0, 1], [0, 1]], dtype=float)
+        >>> target_t(a, target).convergence
+        True
+    """
+    return gp_forth(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=_need(target, "Target"))
+
+
+def target_q(a, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::targetQ (psych's rotate = "targetQ"): oblique rotation towards a target matrix.
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        target (np.ndarray): target matrix, same shape as a; NaN marks a free cell.
+        tmat, normalize, eps, maxit, fwindow: as gp_foblq().
+
+    Returns:
+        GPResult: the rotation, with Phi.
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> target = np.array([[1, 0], [1, 0], [0, 1], [0, 1]], dtype=float)
+        >>> target_q(a, target).phi.shape
+        (2, 2)
+    """
+    return gp_foblq(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=_need(target, "Target"))
+
+
+def pst_t(a, w=None, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::pstT: orthogonal rotation towards a partially specified target (weights W, target Target).
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        w (np.ndarray): weights, same shape as a (1 where the target is specified, 0 where it is free).
+        target (np.ndarray): target values; must not hold NaN (GPArotation multiplies W * Target).
+        tmat, normalize, eps, maxit, fwindow: as gp_forth().
+
+    Returns:
+        GPResult: the rotation (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> w = np.array([[0, 1], [0, 1], [1, 0], [1, 0]], dtype=float)
+        >>> pst_t(a, w, np.zeros((4, 2))).convergence
+        True
+    """
+    return gp_forth(a, vgq_pst, tmat, normalize, eps, maxit, fwindow, w=_need(w, "W"), target=_need(target, "Target"))
+
+
+def pst_q(a, w=None, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::pstQ: oblique rotation towards a partially specified target (weights W, target Target).
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        w (np.ndarray): weights, same shape as a (1 where the target is specified, 0 where it is free).
+        target (np.ndarray): target values; must not hold NaN.
+        tmat, normalize, eps, maxit, fwindow: as gp_foblq().
+
+    Returns:
+        GPResult: the rotation, with Phi.
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> w = np.array([[0, 1], [0, 1], [1, 0], [1, 0]], dtype=float)
+        >>> pst_q(a, w, np.zeros((4, 2))).phi.shape
+        (2, 2)
+    """
+    return gp_foblq(a, vgq_pst, tmat, normalize, eps, maxit, fwindow, w=_need(w, "W"), target=_need(target, "Target"))
+
+
+def bifactor_t(a, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::bifactorT, and psych::bifactor when maxit = 1000 (the default here is GPArotation's 2000):
+    orthogonal bifactor rotation. The first column of the result is the general factor.
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        tmat, normalize, eps, maxit, fwindow: as gp_forth().
+
+    Returns:
+        GPResult: the rotation (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
+        >>> bifactor_t(a).loadings.shape
+        (6, 3)
+    """
+    return gp_forth(a, vgq_bimin, tmat, normalize, eps, maxit, fwindow)
+
+
+def bifactor_q(a, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
+    """
+    GPArotation::bifactorQ: oblique bifactor rotation (psych's biquartimin is the same with maxit = 1000).
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        tmat, normalize, eps, maxit, fwindow: as gp_foblq().
+
+    Returns:
+        GPResult: the rotation, with Phi.
+
+    Examples:
+        >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
+        >>> bifactor_q(a).phi.shape
+        (3, 3)
+    """
+    return gp_foblq(a, vgq_bimin, tmat, normalize, eps, maxit, fwindow)
+
+
+def psych_bifactor(a, tmat=None, normalize=False, eps=1e-5, maxit=PSYCH_MAXIT):
+    """
+    psych::bifactor(L, Tmat, normalize, eps, maxit = 1000): GPForth with psych's vgQ.bimin criterion.
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        tmat (np.ndarray, optional): starting matrix (default identity).
+        normalize (bool, optional): Kaiser normalization.
+        eps (float, optional): convergence tolerance.
+        maxit (int, optional): maximum number of iterations.
+
+    Returns:
+        GPResult: the rotation (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
+        >>> psych_bifactor(a).th.shape
+        (3, 3)
+    """
+    return gp_forth(a, vgq_bimin, tmat, normalize, eps, maxit)
+
+
+def biquartimin(a, tmat=None, normalize=False, eps=1e-5, maxit=PSYCH_MAXIT):
+    """
+    psych::biquartimin(L, Tmat, normalize, eps, maxit = 1000): GPFoblq with psych's vgQ.bimin criterion.
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        tmat (np.ndarray, optional): starting matrix (default identity).
+        normalize (bool, optional): Kaiser normalization.
+        eps (float, optional): convergence tolerance.
+        maxit (int, optional): maximum number of iterations.
+
+    Returns:
+        GPResult: the rotation, with Phi.
+
+    Examples:
+        >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
+        >>> biquartimin(a).phi.shape
+        (3, 3)
+    """
+    return gp_foblq(a, vgq_bimin, tmat, normalize, eps, maxit)
+
+
+def varimin(a, normalize=False, eps=1e-5, maxit=PSYCH_MAXIT):
+    """
+    psych::varimin(L, Tmat, normalize, eps, maxit = 1000). psych ignores its Tmat argument (it always starts
+    from the identity), so this has none.
+
+    Args:
+        a (np.ndarray): unrotated loadings.
+        normalize (bool, optional): Kaiser normalization.
+        eps (float, optional): convergence tolerance.
+        maxit (int, optional): maximum number of iterations.
+
+    Returns:
+        GPResult: the rotation (phi is None).
+
+    Examples:
+        >>> a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+        >>> varimin(a).th.shape
+        (2, 2)
+    """
+    return gp_forth(a, vgq_varimin, None, normalize, eps, maxit)
+
+
+def factor2cluster(loadings, cut=0):
+    """
+    psych::factor2cluster(loads, cut = 0): +1/-1 key matrix with one entry per row, in the column of the largest
+    absolute loading (entries not above cut stay 0); columns without any item are dropped.
+
+    Args:
+        loadings (np.ndarray): loadings (p x k).
+        cut (float, optional): absolute loadings must exceed this to be keyed.
+
+    Returns:
+        np.ndarray: keys (p x clusters).
+
+    Examples:
+        >>> factor2cluster(np.array([[.8, .1], [.1, -.7], [.6, .2]])).tolist()
+        [[1.0, 0.0], [0.0, -1.0], [1.0, 0.0]]
+    """
+    loadings = np.asarray(loadings, dtype=float)
+    p, k = loadings.shape
+    rows = np.arange(p)
+    columns = np.argmax(np.abs(loadings), axis=1) if k > 1 else np.zeros(p, dtype=int)  # which.max: first maximum
+    keys = np.zeros((p, k))
+    keys[rows, columns] = np.sign(loadings[rows, columns]) * (np.abs(loadings[rows, columns]) > cut)
+    if k > 1:
+        keys = keys[:, np.abs(keys).sum(axis=0) >= 1]
+    return keys
+
+
+def target_rot(x, keys=None):
+    """
+    psych::target.rot(x, keys): least squares rotation to a cluster structure (the keys, or factor2cluster(x)).
+    This is the second step of rotate = "cluster".
+
+    Args:
+        x (np.ndarray): loadings.
+        keys (np.ndarray, optional): key matrix (default: factor2cluster(x)).
+
+    Returns:
+        tuple: (loadings, rotmat, Phi).
+
+    Examples:
+        >>> x = np.array([[.8, .1], [.7, .2], [.1, .7], [.2, .6], [.5, .4]])
+        >>> rotated, rotmat, phi = target_rot(x)
+        >>> phi.shape
+        (2, 2)
+    """
+    x = np.asarray(x, dtype=float)
+    q = factor2cluster(x) if keys is None else np.asarray(keys, dtype=float)
+    if q.shape[1] < 2:
+        raise ValueError("Cluster structure produces 1 cluster. Rotation is not meaningful with less than 2 factors")
+    u = np.linalg.lstsq(x, q, rcond=None)[0]  # lm.fit(x, Q)$coefficients
+    d = np.diag(np.linalg.inv(u.T @ u))
+    u = u @ np.diag(np.sqrt(d))
+    ui = np.linalg.inv(u)
+    return x @ u, u, ui @ ui.T
+
+
+def _unusable_target(rotate):
+    return ValueError(f'rotate = "{rotate}" needs a Target matrix (psych passes it on to GPArotation)')
+
+
+def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
+    """
+    psych's rotation of unrotated loadings for the rotate values that _efa.py's engine does not have, as
+    psych::fa(rotate = ...) and psych::principal(rotate = ...) do it from the identity (n.rotations = 1).
+    No sign flip, sorting or renaming here: fa and principal do those themselves afterwards.
+
+    rotate and what psych calls:
+        "targetT", "TargetT": GPArotation::targetT(loadings, Tmat = diag, Target), rot.mat = t(solve(Th)).
+        "targetQ": GPArotation::targetQ(loadings, Target); Phi; rot.mat = t(solve(Th)).
+        "TargetQ": psych::TargetQ(loadings, Target). The package's GPArotation (2026.8-2) cannot take a matrix
+            here (psych hands Target to GPFoblq as methodArgs and the matrix is spread over positional
+            arguments): psych fails with "unused arguments (...)" unless Target is a list holding the matrix,
+            list(target). Pass target as a list of one matrix to get psych's result; a bare matrix raises.
+        "bifactor": psych::bifactor (maxit 1000, general factor first), orthogonal.
+        "biquartimin": psych::biquartimin (maxit 1000), oblique.
+        "varimin": psych::varimin (maxit 1000), orthogonal.
+        "cluster": stats::varimax(loadings), then psych::target.rot(); rot.mat is target.rot's U alone (psych does
+            not multiply in varimax's rotation matrix).
+        "specialT", "specialQ": psych's placeholders; always an error.
+
+    With n_rotations > 1 psych::fa (its default is 20) and principal go through faRotations, which rotates from
+    random starts and keeps the one with the most near-zero loadings. pwf rotates from the identity only (as
+    _efa.py does for oblimin and the others) - the same solution when the starts agree. There is one
+    exception that is not about starts: faRotations calls the target rotations again after the loop without
+    the Target, which fails, so psych warns ("The requested transformaton failed, Promax was used instead as an
+    oblique transformation") and returns the UNROTATED loadings for "targetT", "TargetT" and "targetQ". With
+    n_rotations > 1 this function reproduces that: unrotated loadings, rot_mat None, and for "targetQ" the Phi
+    of psych::Promax (with the sign flip faRotations applies to it), for the T versions Phi None.
+
+    Args:
+        loadings (np.ndarray): unrotated loadings (p x k, k >= 2).
+        rotate (str): one of ROTATE_VALUES.
+        target (np.ndarray or list, optional): the Target for the target rotations (NaN cells are free).
+        n_rotations (int, optional): psych's n.rotations; 1 means one start from the identity.
+        maxit (int, optional): override of the maximum number of iterations (psych's: 1000 for bifactor,
+            biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ).
+
+    Returns:
+        PsychRotation: loadings, phi, rot_mat and the GPResult (None for cluster and the n_rotations fallback).
+
+    Examples:
+        >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
+        >>> rotate_psych(a, "bifactor").phi is None
+        True
+        >>> rotate_psych(a, "biquartimin").phi.shape
+        (3, 3)
+    """
+    loadings = np.asarray(loadings, dtype=float)
+    if rotate in PLACEHOLDER_VALUES:
+        raise ValueError(f'rotate = "{rotate}" is a dummy function in psych ("can be replaced with either an '
+                         'orthogonal (specialT) or oblique (specialQ) call. You will need to supply it")')
+    if rotate not in ROTATE_VALUES:
+        raise ValueError(f"rotate = {rotate!r} is not one of {ROTATE_VALUES}")
+    if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None:
+        raise _unusable_target(rotate)
+    if n_rotations > 1 and rotate in ("targetT", "TargetT", "targetQ"):
+        _warnings.warn("The requested transformaton failed, Promax was used instead as an oblique transformation")
+        phi = None
+        if rotate == "targetQ":
+            promax_loadings, phi = _efa()._promax(loadings)  # the Promax that faRotations falls back on
+            signs = np.sign(promax_loadings.sum(axis=0))
+            signs[signs == 0] = 1
+            phi = np.diag(signs) @ phi @ np.diag(signs)
+        return PsychRotation(loadings.copy(), phi, None)
+    if rotate == "cluster":
+        varimaxed = _efa().r_varimax(loadings)[0]
+        rotated, rotmat, phi = target_rot(varimaxed)
+        return PsychRotation(rotated, phi, rotmat)
+    if rotate in ("targetT", "TargetT"):
+        result = target_t(loadings, target, maxit=2000 if maxit is None else maxit)
+    elif rotate == "targetQ":
+        result = target_q(loadings, target, maxit=2000 if maxit is None else maxit)
+    elif rotate == "TargetQ":
+        if not isinstance(target, (list, tuple)) or len(target) != 1:
+            raise ValueError("psych::TargetQ fails with a matrix Target (unused arguments (...)): the installed "
+                             "GPArotation takes methodArgs as a list. Pass target=[matrix].")
+        result = target_q(loadings, target[0], maxit=2000 if maxit is None else maxit)
+    elif rotate == "bifactor":
+        result = psych_bifactor(loadings, maxit=PSYCH_MAXIT if maxit is None else maxit)
+    elif rotate == "biquartimin":
+        result = biquartimin(loadings, maxit=PSYCH_MAXIT if maxit is None else maxit)
+    else:
+        result = varimin(loadings, maxit=PSYCH_MAXIT if maxit is None else maxit)
+    return PsychRotation(result.loadings, result.phi, result.rot_mat, result)

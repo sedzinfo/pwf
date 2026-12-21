@@ -13,6 +13,11 @@ from pwf import glm_one_way_anova as anova  # noqa: E402
 # pwf._ptukey ports R's ptukey; Games-Howell p-values (non-integer df) agree to 2e-9 relative, 4e-13 absolute
 PTUKEY_TOL = {"p": (1e-8, 1e-12)}
 
+# The ptukey port itself agrees with R to ~1e-14 (tests/test_ptukey.py). What is left here is the input of the
+# p-value: t ratios and Satterthwaite df agree to ~1e-9, and in the far tail (p ~ 1e-10) the p-value moves by
+# about q^2 times that (measured: up to 6e-5 relative on p ~ 4e-10).
+FACTORIAL_P_TOL = (1e-4, 1e-9)
+
 
 @pytest.fixture
 def df_blood_pressure_na(df_blood_pressure):
@@ -131,7 +136,7 @@ def test_report_factorial_anova(df_factorial, reference, case):
     assert_matches_reference(result["omnibus_effect_size"], reference(f"report_factorial_anova_{case}_effect_size"),
                              rtol=0, atol=1.001e-3)
     assert_matches_reference(result["post_hoc"], reference(f"report_factorial_anova_{case}_post_hoc"),
-                             column_tol={"p.value": (1e-6, 1e-9)})
+                             column_tol={"p.value": FACTORIAL_P_TOL})
 
 
 def test_report_factorial_anova_unbalanced(df_factorial, reference):
@@ -141,7 +146,7 @@ def test_report_factorial_anova_unbalanced(df_factorial, reference):
     assert_matches_reference(result["omnibus_effect_size"], reference("report_factorial_anova_unbalanced_effect_size"),
                              rtol=0, atol=1.001e-3)
     assert_matches_reference(result["post_hoc"], reference("report_factorial_anova_unbalanced_post_hoc"),
-                             column_tol={"p.value": (1e-6, 1e-9)})
+                             column_tol={"p.value": FACTORIAL_P_TOL})
 
 
 def test_report_factorial_anova_writes_excel(df_factorial, tmp_path):

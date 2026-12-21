@@ -51,3 +51,23 @@ def test_no_fiml_measure_is_missing(fits, case):
     got = fits[case].fit_measures()
     for measure in ROBUST + ["gfi_lisrel", "agfi_lisrel", "pgfi"]:
         assert np.isfinite(got[measure]), measure
+
+
+DF0 = {"one": "visual =~ x1 + x2 + x3", "mimic": "visual =~ x1 + x2 + x3; visual ~ z1",
+       "path": "x1 ~ z1 + z2; x2 ~ x1"}
+
+
+@pytest.mark.parametrize("fixed_x", [True, False])
+@pytest.mark.parametrize("case", DF0)
+def test_saturated_fiml_model_robust_measures(case, fixed_x):
+    """With df = 0 lavaan still reports the robust measures (cfi 1, rmsea 0, gfi 1, ...)."""
+    fit = _sem.sem(DF0[case], _load_reference("sem_fiml_df0_data"), missing="ml", fixed_x=fixed_x)
+    expected = _load_reference(f"sem_fiml_df0_{case}_{str(fixed_x).upper()}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    assert list(got) == list(expected.index)
+    for measure, value in expected.items():
+        if np.isnan(value):
+            assert np.isnan(got[measure]), measure
+        else:
+            rel, noise = (1e-5, 1e-6) if measure in RESIDUAL_MEASURES else (5e-6, 1e-8)
+            assert got[measure] == pytest.approx(value, rel=rel, abs=noise), measure

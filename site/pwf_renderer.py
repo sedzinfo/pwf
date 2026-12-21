@@ -12,10 +12,10 @@ from pathlib import Path
 
 from typing import Optional, Union
 
-from griffe import Alias, DocstringReturn, DocstringSectionExamples, Function, Object
+from griffe import Alias, DocstringSectionExamples, DocstringSectionReturns, Function, Object
 from plum import dispatch
 from quartodoc import MdRenderer, layout
-from quartodoc.renderers.md_renderer import ParamRow
+from quartodoc.renderers.md_renderer import sanitize
 
 import pwf_docstrings
 
@@ -74,10 +74,17 @@ class PwfRenderer(MdRenderer):
         return re.split(r"(?<=[a-z0-9)])\.\s", paragraph, maxsplit=1)[0].rstrip(".") + "."
 
     @dispatch
-    def render(self, el: DocstringReturn):
-        # pwf writes "Returns:" as "type: description"; griffe takes the type for a name
-        annotation = self.render_annotation(el.annotation) or el.name
-        return ParamRow(None, el.description, annotation=annotation)
+    def render(self, el: DocstringSectionReturns):
+        """A Type | Description table. pwf writes "Returns:" as "type: description" (or just the type),
+        and griffe takes that type for a name or for the description."""
+        rows = []
+        for item in el.value:
+            kind = self.render_annotation(item.annotation) or item.name or ""
+            text = item.description or ""
+            if not kind and re.fullmatch(r"[\w.\[\], |]{1,60}", text.strip()):
+                kind, text = text.strip(), ""
+            rows.append(f"| {sanitize(kind)} | {sanitize(text, allow_markdown=True)} |")
+        return "\n".join(["| Type | Description |", "| --- | --- |", *rows])
 
     @dispatch
     def render(self, el: Function):
@@ -86,7 +93,7 @@ class PwfRenderer(MdRenderer):
         if not has_examples:
             return out
         # one hidden set-up cell per page, before the first example
-        setup = f"```{{python}}\n#| include: false\nexec(open('../{PRELUDE}').read())\n```\n\n"
+        setup = f"```{{python}}\n#| include: false\nPWF_MODULE = '{el.parent.path}'\nexec(open('../{PRELUDE}').read())\n```\n\n"
         return setup + out + self._source_stamp(el)
 
     @staticmethod
@@ -99,4 +106,5 @@ class PwfRenderer(MdRenderer):
             source = inspect.getsource(getattr(module, el.name))
         except Exception:
             source = ""
+        source += Path(__file__).with_name(PRELUDE).read_text()  # a change to the set-up re-runs every page
         return "\n\n<!-- source " + hashlib.sha1(source.encode()).hexdigest()[:12] + " -->\n"

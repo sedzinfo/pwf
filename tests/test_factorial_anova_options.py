@@ -9,6 +9,11 @@ import pytest  # noqa: E402
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
+# The ptukey port itself agrees with R to ~1e-14 (tests/test_ptukey.py). What is left here is the input of the
+# p-value: t ratios and Satterthwaite df agree to ~1e-9, and in the far tail (p ~ 1e-10) the p-value moves by
+# about q^2 times that (measured: up to 6e-5 relative on p ~ 4e-10).
+FACTORIAL_P_TOL = (1e-4, 1e-9)
+
 
 CASES = {
     "type2_between": dict(between=["B1", "B2"], type=2),
@@ -46,7 +51,7 @@ def _check(result, reference, case):
     assert_matches_reference(result["omnibus_effect_size"], reference(f"{prefix}_effect_size"),
                              rtol=0, atol=1.001e-3)
     assert_matches_reference(result["post_hoc"], reference(f"{prefix}_post_hoc"),
-                             column_tol={"p.value": (1e-6, 1e-9)})
+                             column_tol={"p.value": FACTORIAL_P_TOL})
 
 
 @pytest.mark.parametrize("case", CASES)

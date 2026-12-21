@@ -97,3 +97,28 @@ def test_latent_mean_optimum_matches_lavaan(case):
     parameters = parameters[parameters["op"] != "r2"]
     np.testing.assert_allclose(parameters["est"].to_numpy(float), reference["est"].to_numpy(float), rtol=1e-4,
                                atol=1e-5)
+
+
+LATMEAN_THREE = "x1 ~ 0*1; x4 ~ 0*1; x7 ~ 0*1; visual ~ 1; textual ~ 1; speed ~ 1"
+LATMEAN_PD = ("ind60 =~ x1 + x2 + x3; dem60 =~ y1 + y2 + y3 + y4; dem65 =~ y5 + y6 + y7 + y8; "
+              "dem60 ~ ind60; dem65 ~ ind60 + dem60; x1 ~ 0*1; y1 ~ 0*1; y5 ~ 0*1; ind60 ~ 1; dem60 ~ 1; dem65 ~ 1")
+
+
+@pytest.mark.parametrize("case, model, data", [
+    ("far", LATMEAN_BASE + LATMEAN_THREE, "sem_latmean_far_data"),
+    ("sameint", LATMEAN_BASE + LATMEAN_THREE + "; x2 ~ a*1; x3 ~ a*1", "sem_latmean_data"),
+    ("pd", LATMEAN_PD, "sem_latmean_pd_data"),
+])
+def test_latent_means_far_from_the_start_match_lavaan(case, model, data):
+    """Three free latent means, data 20 away from 0, equal intercepts, and a model with regressions: every one
+    ended in a Heywood optimum with the start values alone (the optimizer tries several paths and starts)."""
+    fit = _sem.sem(model, _load_reference(data))
+    expected = _load_reference(f"sem_latmean2_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    for measure in ["chisq", "df", "logl"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-5), measure
+    parameters = fit.parameter_estimates()
+    reference = _load_reference(f"sem_latmean2_{case}_parameters")
+    parameters = parameters[parameters["op"] != "r2"]
+    np.testing.assert_allclose(parameters["est"].to_numpy(float), reference["est"].to_numpy(float), rtol=1e-4,
+                               atol=1e-5)

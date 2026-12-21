@@ -917,6 +917,35 @@ class SEMFit:
                 out[(factor, prm.rhs)] = float(value)
         return out
 
+    def _consistent_mean_start(self):
+        """
+        A second starting point for models with free latent means: lavaan starts them at 0 while the intercepts
+        start at the sample means, which is inconsistent when a marker's intercept is fixed and the data are far
+        from 0. Here a latent mean starts at the marker's mean less its fixed intercept, and the other
+        indicators' intercepts at their mean less loading x latent mean. None when there is no free latent mean.
+        """
+        ov = self._index["ov"]
+        values = np.array([prm.value for prm in self.free], dtype=float)
+        alpha = {}
+        for k, prm in enumerate(self.free):
+            if prm.op == "~1" and prm.lhs in self.latent:
+                loadings = [q for q in self.table if q.op == "=~" and q.lhs == prm.lhs and q.rhs in ov]
+                fixed = [q for q in loadings if not q.free and q.value != 0]
+                if not fixed:
+                    continue
+                marker = fixed[0]
+                nu = next((q.value for q in self.table if q.op == "~1" and q.lhs == marker.rhs and not q.free), 0.0)
+                values[k] = alpha[prm.lhs] = (self.sample_mean[ov[marker.rhs]] - nu) / marker.value
+        if not alpha:
+            return None
+        for k, prm in enumerate(self.free):
+            if prm.op == "~1" and prm.lhs in ov:
+                for q in self.table:
+                    if q.op == "=~" and q.rhs == prm.lhs and q.lhs in alpha:
+                        values[k] = self.sample_mean[ov[prm.lhs]] - q.value * alpha[q.lhs]
+                        break
+        return values
+
     def _start(self):
         """
         Simple starting values: residual variances half the observed (a random predictor's its whole variance),
@@ -1105,14 +1134,19 @@ class SEMFit:
             # candidates are R's own BFGS (vmmin) on lavaan's F and on the discrepancy, and scipy's BFGS; the
             # lowest objective is polished.
             candidates = []
-            for scale in (0.5, 1.0):
-                try:
-                    candidates.append(_vmmin(lambda th, s=scale: s * objective(th),
-                                             lambda th, s=scale: s * gradient(th), theta0)[0])
-                except ValueError:
-                    pass
-            candidates.append(optimize.minimize(objective, theta0, jac=gradient, method="BFGS",
-                                                options={"gtol": 1e-10, "maxiter": 10000}).x)
+            starts = [theta0]
+            consistent = self._consistent_mean_start()
+            if consistent is not None:
+                starts.append(self._theta(consistent))
+            for begin in starts:
+                for scale in (0.5, 1.0):
+                    try:
+                        candidates.append(_vmmin(lambda th, s=scale: s * objective(th),
+                                                 lambda th, s=scale: s * gradient(th), begin)[0])
+                    except ValueError:
+                        pass
+                candidates.append(optimize.minimize(objective, begin, jac=gradient, method="BFGS",
+                                                    options={"gtol": 1e-10, "maxiter": 10000}).x)
             values = [objective(c) if np.all(np.isfinite(c)) else np.inf for c in candidates]
             start_x = candidates[int(np.argmin(values))]
             fit = optimize.minimize(objective, start_x, jac=gradient, method="BFGS",
@@ -1609,7 +1643,8 @@ class SEMFit:
         diff_b = mu - mean_b
         xx3_null = n * (np.linalg.slogdet(sigma_b)[1] + np.trace(s @ np.linalg.inv(sigma_b))
                         + diff_b @ np.linalg.inv(sigma_b) @ diff_b - np.linalg.slogdet(s)[1] - p)
-        return {"xx3": xx3, "c": k / df if df > 0 else np.nan, "xx3_null": xx3_null,
+        return {"xx3": xx3, "c": k / df if df > 0 else 1.0,  # lavaan: c.hat = 1 when df = 0
+                "xx3_null": xx3_null,
                 "c_null": k_null / baseline_df}
 
     def _robust_indices(self, corrected, df, baseline_df, n):

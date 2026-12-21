@@ -230,20 +230,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 95%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>eigenvalues (DataFrame: number, fa_observed, fa_random, pc_observed, pc_random; the random ones are the 95th percentile), factors and components (the suggested numbers; NaN when the data beat the random data throughout), and fm (the extraction method of the factor eigenvalues: the model’s, minres when psych cannot use it).</td>
 </tr>
@@ -252,7 +249,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="cedfd670" class="cell" data-execution_count="2">
+<div id="7f9375c0" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fa(df_sim, nfactors<span class="op">=</span><span class="dv">2</span>, rotate<span class="op">=</span><span class="st">"oblimin"</span>, fm<span class="op">=</span><span class="st">"minres"</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>compute_parallel_analysis(model<span class="op">=</span>model)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-error">
@@ -263,11 +260,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> model = fa(df_sim, nfactors=<span class="ansi-green-fg">2</span>, rotate=<span class="ansi-yellow-fg">"oblimin"</span>, fm=<span class="ansi-yellow-fg">"minres"</span>)
 <span class="ansi-green-fg">      2</span> compute_parallel_analysis(model=model)
 
-<span class="ansi-red-fg">NameError</span>: name 'fa' is not defined</pre>
+<span class="ansi-red-fg">NameError</span>: name 'df_sim' is not defined</pre>
 </div>
 </div>
 </div>
-<!-- source be9d35613d24 -->
+<!-- source 7a80cf1ffb6b -->
 
 
 </section>

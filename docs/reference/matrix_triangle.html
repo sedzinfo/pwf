@@ -235,20 +235,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 6%">
-<col style="width: 6%">
-<col style="width: 86%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td></td>
 <td>numpy.ndarray or pandas.DataFrame: Same shape as m (a DataFrame with m’s labels when m is a DataFrame).</td>
 </tr>
@@ -257,29 +254,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="09289b4d" class="cell" data-execution_count="2">
+<div id="9ef961be" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> np.arange(<span class="dv">1</span>, <span class="dv">10</span>).reshape(<span class="dv">3</span>, <span class="dv">3</span>, order<span class="op">=</span><span class="st">'F'</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>matrix_triangle(m<span class="op">=</span>m)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>matrix_triangle(m<span class="op">=</span>m, diagonal<span class="op">=</span>np.nan, <span class="bu">type</span><span class="op">=</span><span class="st">"lower"</span>)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>matrix_triangle(m<span class="op">=</span>m, diagonal<span class="op">=</span><span class="va">None</span>, <span class="bu">type</span><span class="op">=</span><span class="st">"lower"</span>)</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>matrix_triangle(m<span class="op">=</span>m, diagonal<span class="op">=</span>np.nan, <span class="bu">type</span><span class="op">=</span><span class="st">"upper"</span>)</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>matrix_triangle(m<span class="op">=</span>m, diagonal<span class="op">=</span><span class="va">None</span>, <span class="bu">type</span><span class="op">=</span><span class="st">"upper"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">TypeError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 2</span>
-<span class="ansi-green-fg">      1</span> m = np.arange(<span class="ansi-green-fg">1</span>, <span class="ansi-green-fg">10</span>).reshape(<span class="ansi-green-fg">3</span>, <span class="ansi-green-fg">3</span>, order=<span class="ansi-yellow-fg">'F'</span>)
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">2</span> matrix_triangle(m=m)
-<span class="ansi-green-fg">      3</span> matrix_triangle(m=m, diagonal=np.nan, type=<span class="ansi-yellow-fg">"lower"</span>)
-<span class="ansi-green-fg">      4</span> matrix_triangle(m=m, diagonal=<span style="font-weight:bold;color:rgb(0,135,0)">None</span>, type=<span class="ansi-yellow-fg">"lower"</span>)
-<span class="ansi-green-fg">      5</span> matrix_triangle(m=m, diagonal=np.nan, type=<span class="ansi-yellow-fg">"upper"</span>)
-
-<span class="ansi-red-fg">TypeError</span>: matrix_triangle() missing 1 required positional argument: 'triangle'</pre>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>array([[ 1.,  4.,  7.],
+       [nan,  5.,  8.],
+       [nan, nan,  9.]])</code></pre>
 </div>
 </div>
-</div>
-<!-- source 36ed572ea16f -->
+<!-- source 174e2f9467ff -->
 
 
 </section>

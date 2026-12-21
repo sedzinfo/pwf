@@ -35,7 +35,7 @@ except ImportError:
     from _rcompat import theme_bw
 
 try:
-    from ._efa import (fa, principal, fa_values, is_matrix_input, score_adequacy, critical_loading as _critical_loading,
+    from ._efa import (fa, principal, fa_values, is_matrix_input, is_correlation, score_adequacy, critical_loading as _critical_loading,
                        model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from ._rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                            r_scale_fill_gradient2)
@@ -43,7 +43,7 @@ try:
     from .functions_strings import str_proper, call_to_string
     from .explore_assumptions import plot_histogram
 except ImportError:
-    from _efa import (fa, principal, fa_values, is_matrix_input, score_adequacy, critical_loading as _critical_loading,
+    from _efa import (fa, principal, fa_values, is_matrix_input, is_correlation, score_adequacy, critical_loading as _critical_loading,
                       model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from _rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                           r_scale_fill_gradient2)
@@ -579,8 +579,9 @@ _TITLE_FACTOR_CORRELATIONS = ("correlations between the factors (Phi) after the 
                               "suggest that two factors may not be distinct (Kline, 2016)")
 
 
-def _title_weights():
-    return ("factor score weights that turn the standardized items into factor score estimates (psych's regression "
+def _title_weights(model):
+    method = "principal components" if getattr(model, "fm", None) is None else "regression"
+    return (f"factor score weights that turn the standardized items into factor score estimates (psych's {method} "
             "method; with oblique.scores = TRUE they come from the pattern loadings instead of the structure "
             "loadings)")
 
@@ -786,20 +787,6 @@ def _msa_label(value):
     return "Marvelous"
 
 
-def _score_adequacy(model):
-    """psych's R2 of the factor scores with the factors (psych:::fsi): the diagonal of pinv(L) L, with
-    L = [f Phi, diag(sqrt(1 - rowSums(f^2)))] and f the pattern loadings."""
-    f = model.loadings.to_numpy(dtype=float)
-    h2 = np.minimum((f ** 2).sum(axis=1), 1)
-    fr = f if model.Phi is None else f @ model.Phi.to_numpy(dtype=float)
-    big = np.hstack([fr, np.diag(np.sqrt(1 - h2))])
-    r2 = np.diag(np.linalg.pinv(big) @ big)[:f.shape[1]].copy()
-    if np.any(r2 > 1) or np.any(np.isnan(r2)) or np.prod(r2) < 0:
-        r2[np.abs(r2) > 1] = 0.999
-        r2[r2 <= 0] = np.nan
-    return r2
-
-
 def _color_diverging(writer, sheet, first_row, last_row, first_col, last_col):
     """Green (-1) - white (0) - purple (1) color scale; rows and columns are 0-based sheet positions."""
     writer.sheets[sheet].conditional_format(first_row, first_col, last_row, last_col, {
@@ -816,9 +803,14 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
     score weights, and scree, parallel analysis, loading and residual plots (returned, and written to
     <file>.pdf), optionally written with help comments to <file>.xlsx.
 
+    As in rwf, it takes the models of principal() and of fa() fitted to a correlation matrix: what they lack
+    (RMSEA, TLI, CFI, BIC, SABIC, EBIC and ESABIC of a principal components model; every statistic that needs the
+    number of cases for a matrix without n_obs) is empty in fit_index, there is no n sheet without the pairwise
+    counts, and a matrix of unknown size gets no parallel analysis (with a warning).
+
     Parameters:
-    model (FAResult): A model from fa() / _fit_efa() (rwf: psych::fa).
-    df (pandas.DataFrame): The data the model was fitted on.
+    model (FAResult): A model from fa() / _fit_efa() or principal() (rwf: psych::fa or psych::principal).
+    df (pandas.DataFrame): The data the model was fitted on, or the correlation matrix.
     file (str, optional): Output filename without extension.
     w, h (float, optional): PDF page size in inches. Defaults to 10, 5.
     cut (float, optional): Loading cut passed to model_loadings. Defaults to 0. The item checks use cut when it
@@ -827,18 +819,21 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
     scores (bool, optional): Add the factor scores. Defaults to False.
 
     Returns:
-    dict: correlations, npobs, residual_stats, residual_pairs, determinant_test, bartlett_test, kmo_test,
-    fit_index, item_checks, communalities, eigenvalues, sample_size, reliability, score_adequacy, call, plots,
-    loadings, factor_correlations, parallel_analysis (None when it could not be run), instruction_loading_critical_values,
-    weights and (scores=True) scores, as in rwf.
+    dict: correlations, npobs (None without pairwise counts), residual_stats, residual_pairs, determinant_test,
+    bartlett_test, kmo_test, fit_index, item_checks, communalities, eigenvalues, sample_size, reliability,
+    score_adequacy, call, plots and, as in rwf's names(), only the keys that have a value: loadings,
+    factor_correlations (correlated factors), parallel_analysis (when it could be run),
+    instruction_loading_critical_values, weights and (scores=True, with scores) scores.
 
     Examples:
     >>> model = fa(df_ocean[["E1", "E2", "E3", "E4", "E5"]], nfactors=1)
     >>> report_efa(model=model, df=df_ocean[["E1", "E2", "E3", "E4", "E5"]])
     """
+    # a correlation matrix in df has no cases: then only the model's n_obs gives the sample size
+    is_correlation_df = is_correlation(df)
     n = getattr(model, "n_obs", np.nan)
     n = np.nan if n is None else float(n)
-    if np.isnan(n):
+    if np.isnan(n) and not is_correlation_df:
         n = float(len(df))
     nh = getattr(model, "nh", None)
     n_bartlett = n if nh is None or pd.isna(nh) else float(nh)
@@ -852,13 +847,22 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
     kmo_test = pd.DataFrame({"Overall_MSA": msa, "MSA": msa_items,
                              "Kaiser_1974": [_msa_label(v) for v in msa_items]}, index=model.r.index)
 
+    # principal() models and matrices without n_obs lack some indices: they are empty
+    def value_of(name):
+        value = getattr(model, name, None)
+        return np.nan if value is None else value
+
+    rmsea = getattr(model, "RMSEA", None)
+    rmsea = pd.Series({"RMSEA": np.nan, "lower": np.nan, "upper": np.nan, "confidence": np.nan}) if rmsea is None \
+        else rmsea
     fit_index = pd.DataFrame({
-        "n": [model.n_obs], "x_squared[model]": [model.STATISTIC], "df[model]": [model.dof],
-        "p[model]": [model.PVAL],
-        "RMSEA": [model.RMSEA["RMSEA"]], "lower": [model.RMSEA["lower"]], "upper": [model.RMSEA["upper"]],
-        "confidence": [model.RMSEA["confidence"]], "RMS": [model.rms], "CRMS": [model.crms], "TLI": [model.TLI],
-        "CFI": [model.CFI], "BIC": [model.BIC], "SABIC": [model.SABIC], "EBIC": [model.EBIC],
-        "ESABIC": [model.ESABIC], "fit": [model.fit], "fit.off": [model.fit_off],
+        "n": [value_of("n_obs")], "x_squared[model]": [value_of("STATISTIC")], "df[model]": [value_of("dof")],
+        "p[model]": [value_of("PVAL")],
+        "RMSEA": [rmsea["RMSEA"]], "lower": [rmsea["lower"]], "upper": [rmsea["upper"]],
+        "confidence": [rmsea["confidence"]], "RMS": [value_of("rms")], "CRMS": [value_of("crms")],
+        "TLI": [value_of("TLI")], "CFI": [value_of("CFI")], "BIC": [value_of("BIC")], "SABIC": [value_of("SABIC")],
+        "EBIC": [value_of("EBIC")], "ESABIC": [value_of("ESABIC")], "fit": [value_of("fit")],
+        "fit.off": [value_of("fit_off")],
     })
 
     user_cut = cut is not None and cut > 0
@@ -867,41 +871,48 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
     else:
         salient_cut = float(compute_critical_loading(n)[0])
         if np.isnan(salient_cut):
-            salient_cut = .4  # no sample size: a common rule of thumb
+            salient_cut = .4  # without a sample size there is no critical loading: a common rule of thumb instead
     checks = compute_item_checks(model, cut=salient_cut)
+    if user_cut:
+        cut_source = "(the cut argument)"
+    elif np.isnan(n):
+        cut_source = "(the sample size is unknown, so a common rule of thumb)"
+    else:
+        cut_source = f"(the critical loading of Hair et al., 2010, for N = {_r_number(n)})"
     title_item_checks = (f"checks of each item, from the pattern loadings; flagged cells are red. Salient loading "
-                         f"cut: {_r_number(salient_cut)} " +
-                         ("(the cut argument)" if user_cut else
-                          f"(the critical loading of Hair et al., 2010, for N = {_r_number(n)})"))
+                         f"cut: {_r_number(salient_cut)} " + cut_source)
     reliability = compute_factor_reliability(model, cut=salient_cut)
-    r2 = getattr(model, "R2", None)
-    if r2 is None:
-        r2 = _score_adequacy(model)
-    r2 = np.asarray(r2, dtype=float)
-    score_adequacy = pd.DataFrame({
+    r2 = score_adequacy(model.loadings.to_numpy(dtype=float), None if model.Phi is None else model.Phi.to_numpy(),
+                        principal_components=getattr(model, "fm", None) is None)
+    adequate = pd.Series(np.sqrt(r2) >= .9, dtype="boolean").mask(np.isnan(r2))  # NA stays NA, as R
+    score_adequacy_table = pd.DataFrame({
         "factor": list(model.loadings.columns), "correlation": np.sqrt(r2), "r2": r2,
-        "minimum_correlation": 2 * r2 - 1, "adequate": np.sqrt(r2) >= .9})
+        "minimum_correlation": 2 * r2 - 1, "adequate": adequate if adequate.isna().any() else adequate.astype(bool)})
+    nvar = correlationmatrix.shape[1]
     sample_size = pd.DataFrame({
-        "n": [n], "complete_cases": [int(df.notna().all(axis=1).sum())], "harmonic_n": [n_bartlett],
-        "items": [correlationmatrix.shape[1]], "factors": [model.factors],
-        "n_per_item": [n / correlationmatrix.shape[1]], "missing_percent": [100 * float(df.isna().to_numpy().mean())],
+        "n": [n], "complete_cases": [np.nan if is_correlation_df else int(df.notna().all(axis=1).sum())],
+        "harmonic_n": [n_bartlett], "items": [nvar], "factors": [model.factors], "n_per_item": [n / nvar],
+        "missing_percent": [np.nan if is_correlation_df else 100 * float(df.isna().to_numpy().mean())],
         "mean_communality": [float(np.mean(model.communality))]})
 
     plots = {}
     parallel_analysis = None
     title_parallel = None
     if len(model.values) > 0:
-        try:
-            parallel_analysis = compute_parallel_analysis(model, n_obs=n)
-        except Exception as error:  # rwf: warning and NULL
-            warnings.warn(f"parallel analysis failed: {error}")
+        if np.isnan(n):
+            warnings.warn("no parallel analysis: the sample size is unknown; fit the model with n.obs")
+        else:
+            try:
+                parallel_analysis = compute_parallel_analysis(model, n_obs=n)
+            except Exception as error:  # rwf: warning and NULL
+                warnings.warn(f"parallel analysis failed: {error}")
         plots["plot_scree"] = plot_scree(correlation=model.r, base_size=base_size, title="")
         if parallel_analysis is not None:
             title_parallel = (f"parallel analysis (Horn, 1965) suggests {parallel_analysis['factors']} factors and "
                               f"{parallel_analysis['components']} components: keep those whose eigenvalue in the data "
                               "is above the one in random data. With large samples it tends to suggest more factors, "
                               "so read it with the scree plot, the fit indices and how interpretable the factors are. "
-                              "The random data change from run to run: call np.random.seed() before report_efa() to "
+                              "The random data change from run to run: call pwf.set_seed() before report_efa() to "
                               "repeat the results")
             plots["plot_parallel_analysis"] = plot_parallel_analysis(parallel_analysis, base_size=base_size)
         loadings_structure = plot_loadings(model, matrix_type="structure", base_size=base_size, print_plot=False)
@@ -922,19 +933,22 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
 
     residual_stats = compute_residual_stats(model)
     model_communality = pd.DataFrame({"complexity": model.complexity, "communality": model.communality})
-    if model.fm == "minrank":  # psych's communalities are the total common variance for minrank only
+    if getattr(model, "fm", None) == "minrank":  # psych's communalities are the total common variance for minrank only
         model_communality["communalities"] = model.communalities
     model_communality["uniquenesses"] = model.uniquenesses
-    e_values = np.asarray(model.e_values if getattr(model, "e_values", None) is not None else model.values,
-                          dtype=float)
+    # principal() keeps the eigenvalues of the correlation matrix in values and has no e.values
+    has_e_values = getattr(model, "e_values", None) is not None
+    e_values = np.asarray(model.e_values if has_e_values else model.values, dtype=float)
     eigenvalues = pd.DataFrame({"number": np.arange(1, len(e_values) + 1), "e.values": e_values,
                                 "proportion": e_values / e_values.sum(),
                                 "cumulative": np.cumsum(e_values) / e_values.sum()})
-    if getattr(model, "e_values", None) is not None:
+    if has_e_values:
         eigenvalues["values"] = np.asarray(model.values, dtype=float)
 
+    # principal() keeps no reproduced matrix: it is the observed minus the residual correlations
+    reproduced = model.model if getattr(model, "model", None) is not None else model.r - model.residual
     correlations = pd.concat([
-        pd.concat([pd.DataFrame({"type": "reproduced correlations"}, index=model.model.index), model.model], axis=1),
+        pd.concat([pd.DataFrame({"type": "reproduced correlations"}, index=reproduced.index), reproduced], axis=1),
         pd.concat([pd.DataFrame({"type": "observed correlations"}, index=model.r.index), model.r], axis=1),
         pd.concat([pd.DataFrame({"type": "residual correlations"}, index=model.residual.index), model.residual],
                   axis=1),
@@ -947,22 +961,29 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                          ignore_index=True)
     loadings = loadings[[c for c in loadings.columns if c not in ("type", "row.names.model.Vaccounted.")]
                         + ["type", "row.names.model.Vaccounted."]]
-    model_call = pd.DataFrame({"call": [f"fa(nfactors={model.factors},fm='{model.fm}')"], "fm": [model.fm],
-                               "rotation": [model.rotation], "factors": [model.factors],
-                               "scores": ["regression"], "correlation": ["cor"]})
-    result = {"correlations": correlations, "npobs": model.np_obs, "residual_stats": residual_stats,
+    is_principal = getattr(model, "fm", None) is None
+    model_call = pd.DataFrame({"call": [call_to_string(model)],
+                               "fm": ["principal components" if is_principal else model.fm],
+                               "rotation": ["none" if getattr(model, "rotation", None) is None else model.rotation],
+                               "factors": [model.factors],
+                               "scores": [np.nan if is_principal else "regression"], "correlation": ["cor"]})
+    result = {"correlations": correlations, "npobs": getattr(model, "np_obs", None), "residual_stats": residual_stats,
               "residual_pairs": checks["residual_pairs"], "determinant_test": determinant_test,
               "bartlett_test": bartlett_test, "kmo_test": kmo_test, "fit_index": fit_index,
               "item_checks": checks["items"], "communalities": model_communality, "eigenvalues": eigenvalues,
-              "sample_size": sample_size, "reliability": reliability, "score_adequacy": score_adequacy,
+              "sample_size": sample_size, "reliability": reliability, "score_adequacy": score_adequacy_table,
               "call": model_call, "plots": plots}
+    # rwf assigns with result[[name]] <- value, which drops the key of a NULL: no Phi for uncorrelated factors,
+    # no parallel analysis when it could not be run
     if len(model.values) > 0:
         result["loadings"] = loadings
-        result["factor_correlations"] = model.Phi
-        result["parallel_analysis"] = parallel_analysis
+        if model.Phi is not None:
+            result["factor_correlations"] = model.Phi
+        if parallel_analysis is not None:
+            result["parallel_analysis"] = parallel_analysis
         result["instruction_loading_critical_values"] = _LOADING_CRITICAL.copy()
         result["weights"] = model.weights
-    if scores:
+    if scores and model.scores is not None:
         result["scores"] = model.scores
 
     if file is not None:
@@ -975,8 +996,9 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
             excel_matrix(correlations, writer, sheet="r", comment=comment["r"], conditional_formatting=False,
                          numFmt="#0.00")
             _color_diverging(writer, "r", 1, len(correlations), 2, correlations.shape[1])
-            excel_matrix(model.np_obs, writer, sheet="n", conditional_formatting=True, numFmt="#0.00",
-                         title="number of pairwise complete observations for each pair of items")
+            if model.np_obs is not None:  # principal() models and correlation matrices have no pairwise counts
+                excel_matrix(model.np_obs, writer, sheet="n", conditional_formatting=True, numFmt="#0.00",
+                             title="number of pairwise complete observations for each pair of items")
             excel_matrix(sample_size, writer, sheet="sample size", comment=comment["sample_size"])
             excel_matrix(residual_stats, writer, sheet="residual stats", comment=comment["residual_stats"],
                          conditional_formatting=False)
@@ -991,8 +1013,10 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                                  title=title_parallel, comment=comment["parallel_analysis"])
                 excel_matrix(loadings, writer, sheet="loadings", title=_INSTRUCTION_LOADINGS,
                              comment=comment["loadings"], conditional_formatting=False)
+                # the loadings rows only (the variance accounted rows below are not loadings); column A of the
+                # sheet holds the row index, so the frame's column i is the sheet's column i + 1 (0-based)
                 is_loading = loadings["Matrix"].notna().to_numpy()
-                columns = [i + 2 for i, c in enumerate(loadings.columns) if c in list(model.loadings.columns)]
+                columns = [i + 1 for i, c in enumerate(loadings.columns) if c in list(model.loadings.columns)]
                 _color_diverging(writer, "loadings", 1, int(is_loading.sum()), min(columns), max(columns))
                 if model.Phi is not None:
                     excel_matrix(model.Phi, writer, sheet="factor correlations", title=_TITLE_FACTOR_CORRELATIONS)
@@ -1003,12 +1027,13 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                                                "heywood": "<>FALSE"})
                 excel_critical_value(reliability, writer, sheet="reliability", comment=comment["reliability"],
                                      critical={"alpha": "<0.7", "omega": "<0.7"})
-                excel_critical_value(score_adequacy, writer, sheet="score adequacy",
+                excel_critical_value(score_adequacy_table, writer, sheet="score adequacy",
                                      comment=comment["score_adequacy"],
                                      critical={"minimum_correlation": "<0", "adequate": "<>TRUE"})
                 excel_matrix(_LOADING_CRITICAL, writer, sheet="loading critical values",
                              comment=comment["loading_critical_values"], conditional_formatting=False)
-                excel_matrix(model.weights, writer, sheet="weights", title=_title_weights(), conditional_formatting=False)
+                excel_matrix(model.weights, writer, sheet="weights", title=_title_weights(model),
+                             conditional_formatting=False)
             excel_critical_value(determinant_test, writer, sheet="determinant", comment=comment["determinant"])
             excel_critical_value(bartlett_test, writer, sheet="bartlett test", comment=comment["bartlett_test"])
             excel_critical_value(kmo_test, writer, sheet="msa", comment=comment["msa"])

@@ -132,12 +132,15 @@ def run_pages(jobs):
         done = subprocess.run(["quarto", "render", str(page), "--quiet"], capture_output=True, text=True)
         return page, done.returncode, done.stderr
 
+    retry = []
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         for n, (page, code, err) in enumerate(pool.map(render, pages), 1):
             if code:
-                print(f"warning: {page.name} did not render on its own ({err.strip().splitlines()[-1] if err.strip() else code})")
+                retry.append(page.name)  # two pages writing the shared site files at once can collide
             if n % 25 == 0:
                 print(f"  {n}/{len(pages)} pages", flush=True)
+    if retry:
+        print(f"{len(retry)} pages are left to the final render (it runs them one at a time)")
 
 
 def failed_examples():
@@ -177,7 +180,12 @@ def main():
     subprocess.run(["quarto", "render", str(SITE)], check=True)
     (DOCS / ".nojekyll").write_text("")
     failing = failed_examples()
-    print(f"\nsite built in {DOCS} in {time.time() - start:.0f} s: {pages} function pages")
+    qmds = [p for p in (SITE / "reference").glob("*.qmd") if p.name != "index.qmd"]
+    cells = sum(p.read_text().count("#| error: true") for p in qmds)
+    with_examples = sum("#| error: true" in p.read_text() for p in qmds)
+    print(f"\nsite built in {DOCS} in {time.time() - start:.0f} s: {pages} function pages, "
+          f"{with_examples} with examples ({cells} example blocks), {pages - with_examples} without:")
+    print("  " + ", ".join(sorted(p.stem for p in qmds if "#| error: true" not in p.read_text())))
     if failing:
         print(f"{len(failing)} example(s) failed:")
         for page, error in failing:

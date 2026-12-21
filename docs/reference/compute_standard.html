@@ -244,20 +244,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 8%">
-<col style="width: 8%">
-<col style="width: 82%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td></td>
 <td>numpy.ndarray of transformed scores, or a pandas.DataFrame when type=“all”.</td>
 </tr>
@@ -266,7 +263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="9b96d6fb" class="cell" data-execution_count="2">
+<div id="2aba011f" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>vector <span class="op">=</span> np.concatenate([np.random.normal(size<span class="op">=</span><span class="dv">10</span>), [np.nan], np.random.normal(size<span class="op">=</span><span class="dv">10</span>)])</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>compute_standard(vector, <span class="bu">type</span><span class="op">=</span><span class="st">"z"</span>)</span>
@@ -292,223 +289,223 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">5</td>
-<td>-1.174671</td>
-<td>-1.594781</td>
+<td data-quarto-table-cell-role="th">3</td>
+<td>-2.119378</td>
+<td>-1.947078</td>
 <td>2.0</td>
-<td>34.052190</td>
-<td>2.0</td>
-<td>-67.764628</td>
-<td>5.538061</td>
+<td>30.529218</td>
+<td>1.0</td>
+<td>-149.576056</td>
+<td>2.576268</td>
 <td>0.000000</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">15</td>
-<td>-1.064354</td>
-<td>-1.458383</td>
-<td>3.0</td>
-<td>35.416170</td>
+<td data-quarto-table-cell-role="th">13</td>
+<td>-1.741290</td>
+<td>-1.587950</td>
 <td>2.0</td>
-<td>-61.400612</td>
-<td>7.236751</td>
-<td>0.037934</td>
+<td>34.120497</td>
+<td>2.0</td>
+<td>-122.892324</td>
+<td>5.614879</td>
+<td>0.106916</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">2</td>
-<td>-0.940561</td>
-<td>-1.305325</td>
+<td data-quarto-table-cell-role="th">17</td>
+<td>-1.185319</td>
+<td>-1.059859</td>
 <td>3.0</td>
-<td>36.946755</td>
-<td>2.0</td>
-<td>-54.259260</td>
-<td>9.589118</td>
-<td>0.080502</td>
+<td>39.401407</td>
+<td>3.0</td>
+<td>-83.654395</td>
+<td>14.460430</td>
+<td>0.264135</td>
 </tr>
 <tr class="even">
+<td data-quarto-table-cell-role="th">11</td>
+<td>-1.097279</td>
+<td>-0.976234</td>
+<td>4.0</td>
+<td>40.237659</td>
+<td>3.0</td>
+<td>-77.440916</td>
+<td>16.447424</td>
+<td>0.289031</td>
+</tr>
+<tr class="odd">
 <td data-quarto-table-cell-role="th">4</td>
-<td>-0.833564</td>
-<td>-1.173032</td>
-<td>3.0</td>
-<td>38.269685</td>
-<td>3.0</td>
-<td>-48.086774</td>
-<td>12.039158</td>
-<td>0.117294</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">9</td>
-<td>-0.382976</td>
-<td>-0.615919</td>
+<td>-0.892544</td>
+<td>-0.781766</td>
 <td>4.0</td>
-<td>43.840814</td>
-<td>4.0</td>
-<td>-22.093172</td>
-<td>26.897412</td>
-<td>0.272235</td>
+<td>42.182337</td>
+<td>3.0</td>
+<td>-62.991671</td>
+<td>21.717598</td>
+<td>0.346926</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">6</td>
-<td>-0.382462</td>
-<td>-0.615283</td>
+<td data-quarto-table-cell-role="th">20</td>
+<td>-0.824940</td>
+<td>-0.717552</td>
 <td>4.0</td>
-<td>43.847172</td>
+<td>42.824478</td>
 <td>4.0</td>
-<td>-22.063509</td>
-<td>26.918398</td>
-<td>0.272412</td>
+<td>-58.220469</td>
+<td>23.651673</td>
+<td>0.366043</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">12</td>
-<td>-0.292574</td>
-<td>-0.504145</td>
+<td data-quarto-table-cell-role="th">15</td>
+<td>-0.807567</td>
+<td>-0.701051</td>
 <td>4.0</td>
-<td>44.958548</td>
+<td>42.989494</td>
 <td>4.0</td>
-<td>-16.878082</td>
-<td>30.707969</td>
-<td>0.303321</td>
+<td>-56.994380</td>
+<td>24.163572</td>
+<td>0.370956</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">19</td>
-<td>-0.246996</td>
-<td>-0.447792</td>
+<td data-quarto-table-cell-role="th">2</td>
+<td>-0.443160</td>
+<td>-0.354918</td>
 <td>5.0</td>
-<td>45.522082</td>
+<td>46.450823</td>
 <td>4.0</td>
-<td>-14.248766</td>
-<td>32.715172</td>
-<td>0.318994</td>
+<td>-31.276199</td>
+<td>36.132562</td>
+<td>0.474003</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">1</td>
-<td>0.049406</td>
-<td>-0.081316</td>
+<td>-0.312110</td>
+<td>-0.230439</td>
 <td>5.0</td>
-<td>49.186837</td>
+<td>47.695605</td>
 <td>5.0</td>
-<td>2.850136</td>
-<td>46.759521</td>
-<td>0.420916</td>
+<td>-22.027284</td>
+<td>40.887515</td>
+<td>0.511062</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">17</td>
-<td>0.053779</td>
-<td>-0.075909</td>
+<td data-quarto-table-cell-role="th">6</td>
+<td>-0.247861</td>
+<td>-0.169412</td>
 <td>5.0</td>
-<td>49.240908</td>
+<td>48.305876</td>
 <td>5.0</td>
-<td>3.102419</td>
-<td>46.974568</td>
-<td>0.422419</td>
+<td>-17.492887</td>
+<td>43.273612</td>
+<td>0.529230</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">11</td>
-<td>0.059846</td>
-<td>-0.068409</td>
-<td>5.0</td>
-<td>49.315915</td>
-<td>5.0</td>
-<td>3.452383</td>
-<td>47.273022</td>
-<td>0.424506</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">14</td>
-<td>0.228581</td>
-<td>0.140219</td>
-<td>6.0</td>
-<td>51.402185</td>
-<td>5.0</td>
-<td>13.186438</td>
-<td>55.575633</td>
-<td>0.482528</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">16</td>
-<td>0.354985</td>
-<td>0.296505</td>
-<td>6.0</td>
-<td>52.965050</td>
-<td>6.0</td>
-<td>20.478404</td>
-<td>61.657777</td>
-<td>0.525993</td>
-</tr>
-<tr class="even">
 <td data-quarto-table-cell-role="th">18</td>
-<td>0.445681</td>
-<td>0.408643</td>
+<td>0.072511</td>
+<td>0.134894</td>
 <td>6.0</td>
-<td>54.086427</td>
-<td>6.0</td>
-<td>25.710490</td>
-<td>65.859906</td>
-<td>0.557180</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">13</td>
-<td>0.721395</td>
-<td>0.749539</td>
-<td>7.0</td>
-<td>57.495390</td>
-<td>6.0</td>
-<td>41.615923</td>
-<td>77.323380</td>
-<td>0.651988</td>
+<td>51.348938</td>
+<td>5.0</td>
+<td>5.117510</td>
+<td>55.365207</td>
+<td>0.619825</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">3</td>
-<td>0.811600</td>
-<td>0.861070</td>
-<td>7.0</td>
-<td>58.610704</td>
-<td>7.0</td>
-<td>46.819721</td>
-<td>80.540036</td>
-<td>0.683007</td>
+<td data-quarto-table-cell-role="th">19</td>
+<td>0.257955</td>
+<td>0.311038</td>
+<td>6.0</td>
+<td>53.110379</td>
+<td>6.0</td>
+<td>18.205276</td>
+<td>62.211409</td>
+<td>0.672265</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">7</td>
-<td>0.820184</td>
-<td>0.871684</td>
-<td>7.0</td>
-<td>58.716835</td>
-<td>7.0</td>
-<td>47.314904</td>
-<td>80.830947</td>
-<td>0.685958</td>
-</tr>
-<tr class="even">
 <td data-quarto-table-cell-role="th">0</td>
-<td>0.875032</td>
-<td>0.939498</td>
+<td>0.552166</td>
+<td>0.590495</td>
 <td>7.0</td>
-<td>59.394981</td>
-<td>7.0</td>
-<td>50.478978</td>
-<td>82.626247</td>
-<td>0.704818</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">20</td>
-<td>1.467690</td>
-<td>1.672268</td>
-<td>9.0</td>
-<td>66.722681</td>
-<td>8.0</td>
-<td>84.668331</td>
-<td>95.276427</td>
-<td>0.908612</td>
+<td>55.904951</td>
+<td>6.0</td>
+<td>38.969358</td>
+<td>72.257062</td>
+<td>0.755463</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">8</td>
-<td>1.733458</td>
-<td>2.000867</td>
-<td>10.0</td>
-<td>70.008671</td>
-<td>9.0</td>
+<td>0.720251</td>
+<td>0.750151</td>
+<td>7.0</td>
+<td>57.501514</td>
+<td>7.0</td>
+<td>50.832055</td>
+<td>77.341825</td>
+<td>0.802994</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">7</td>
+<td>0.932509</td>
+<td>0.951765</td>
+<td>7.0</td>
+<td>59.517652</td>
+<td>7.0</td>
+<td>65.812256</td>
+<td>82.939197</td>
+<td>0.863017</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">5</td>
+<td>0.935612</td>
+<td>0.954712</td>
+<td>7.0</td>
+<td>59.547122</td>
+<td>7.0</td>
+<td>66.031215</td>
+<td>83.013836</td>
+<td>0.863894</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">9</td>
+<td>0.948300</td>
+<td>0.966764</td>
+<td>7.0</td>
+<td>59.667638</td>
+<td>7.0</td>
+<td>66.926667</td>
+<td>83.316893</td>
+<td>0.867482</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">14</td>
+<td>1.193502</td>
+<td>1.199670</td>
+<td>8.0</td>
+<td>61.996695</td>
+<td>7.0</td>
+<td>84.231908</td>
+<td>88.486615</td>
+<td>0.936820</td>
+</tr>
+<tr class="odd">
+<td data-quarto-table-cell-role="th">12</td>
+<td>1.251632</td>
+<td>1.254884</td>
+<td>8.0</td>
+<td>62.548843</td>
+<td>8.0</td>
+<td>88.334444</td>
+<td>89.523961</td>
+<td>0.953259</td>
+</tr>
+<tr class="even">
+<td data-quarto-table-cell-role="th">16</td>
+<td>1.416924</td>
+<td>1.411887</td>
+<td>8.0</td>
+<td>64.118873</td>
+<td>8.0</td>
 <td>100.000000</td>
-<td>97.729664</td>
+<td>92.100843</td>
 <td>1.000000</td>
 </tr>
 <tr class="odd">
@@ -528,7 +525,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source a700a1385568 -->
+<!-- source 7f0c0e2667dc -->
 
 
 </section>

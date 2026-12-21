@@ -1880,7 +1880,15 @@ ref("psych_fa_methods_errors", do.call(rbind, unname(fa_errors)))
 for (fm in c("pa", "ols", "wls")) {
   model <- suppressMessages(psych::fa(methods_data$complete, nfactors = 2, fm = fm, rotate = "oblimin",
                                       n.rotations = 1, oblique.scores = TRUE))
-  report <- report_efa(model, methods_data$complete, scores = TRUE)
+  # rwf's compute_item_checks fails for every fm = "ols" model (psych leaves its loadings without column names; an
+  # rwf bug listed in rwf's TODO.md): report_efa stops there, so the ols files written on 23/11 (with rwf's
+  # report_efa of that day) stay as they are, and pa and wls are written
+  report <- tryCatch(report_efa(model, methods_data$complete, scores = TRUE), error = function(e) {
+    message("report_efa of an fm = \"", fm, "\" model stopped (the rwf bug of compute_item_checks): ",
+            conditionMessage(e))
+    NULL
+  })
+  if (is.null(report)) next
   for (part in c("loadings", "correlations", "residual_stats", "weights", "scores")) {
     ref(paste0("report_efa_methods_", fm, "_", part), data.frame(report[[part]], check.names = FALSE))
   }
@@ -2149,39 +2157,26 @@ for (kind in c("unstandardized_estimates", "standardized_estimates")) {
 ##########################################################################################
 # EFA REPORT 2026-12-21 (rwf::report_efa with the item checks, reliability, adequacy sheets; model_loadings with NA)
 ##########################################################################################
-# self-contained: the data of the EFA METHODS section (lavaan_data.csv, lavaan_fiml_data.csv)
+# self-contained: the data of the EFA METHODS section (lavaan_data.csv, lavaan_fiml_data.csv). Each file is written by
+# one section only: the parts of report_efa that the GLM_EFA section writes (residual_stats, determinant_test,
+# bartlett_test, kmo_test, loadings, correlations), the report_efa_methods_* files of the EFA METHODS AND ROTATIONS
+# section, and psych_fa_*_model_loadings of the PSYCH EFA ENGINE section are not written again here (all of them come
+# out of rwf's current functions, with NA for the blank loadings).
 methods_data <- list(
   complete = utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))],
   missing = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
-efa_data <- methods_data
-for (data_case in names(efa_data)) {
-  model <- psych::fa(efa_data[[data_case]], nfactors = 2, rotate = "oblimin", fm = "minres")
-  report <- report_efa(model, efa_data[[data_case]])
-  for (part in c("residual_stats", "determinant_test", "bartlett_test", "kmo_test", "loadings", "correlations",
-                 "fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
+for (data_case in names(methods_data)) {
+  model <- psych::fa(methods_data[[data_case]], nfactors = 2, rotate = "oblimin", fm = "minres")
+  report <- report_efa(model, methods_data[[data_case]])
+  for (part in c("fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
                  "reliability", "score_adequacy")) {
     ref(paste0("report_efa_", data_case, "_", part), report[[part]])
   }
   ref(paste0("report_efa_", data_case, "_call"), report$call[, c("fm", "rotation", "factors", "scores", "correlation")])
 }
-for (fm in c("pa", "ols", "wls")) {
-  model <- suppressMessages(psych::fa(methods_data$complete, nfactors = 2, fm = fm, rotate = "oblimin",
-                                      n.rotations = 1, oblique.scores = TRUE))
-  # rwf's compute_item_checks fails for fm = "ols" (psych leaves the loadings without column names): kept
-  report <- tryCatch(report_efa(model, methods_data$complete, scores = TRUE), error = function(e) NULL)
-  if (!is.null(report)) ref(paste0("report_efa_methods_", fm, "_loadings"), data.frame(report$loadings, check.names = FALSE))
-}
 # the default cut: 340 cases give .35 in rwf (the largest tabled sample size reached is 250)
-model_340 <- psych::fa(efa_data$complete[1:340, ], nfactors = 2, rotate = "oblimin", fm = "minres")
+model_340 <- psych::fa(methods_data$complete[1:340, ], nfactors = 2, rotate = "oblimin", fm = "minres")
 ref("model_loadings_340", model_loadings(model_340, matrix_type = "all"))
-# model_loadings of the ml models of the PSYCH FA section: NA instead of "" below the cut
-for (data_case in names(efa_data)) {
-  for (nfactors in 1:3) {
-    model <- psych::fa(efa_data[[data_case]], nfactors = nfactors, rotate = "oblimin", fm = "ml", residuals = TRUE)
-    ref(paste0("psych_fa_", data_case, "_", nfactors, "_model_loadings"),
-        model_loadings(model, matrix_type = "pattern", cut = 0.001, sort = TRUE))
-  }
-}
 ##########################################################################################
 # TS SMOOTHING SUPSMU SMOOTH.SPLINE
 ##########################################################################################
@@ -3027,3 +3022,44 @@ for (case in names(rv_cases)) {
                                            fit = nrow(rep$fit_indices), predict_cols = ncol(rep$predict)))
 }
 ref("cfa_review_shapes", rv_shapes)
+##########################################################################################
+# SEM LATENT MEAN OPTIMUM 2 (data far from 0, equal intercepts, a model with regressions)
+##########################################################################################
+sem_latmean_data <- lavaan::HolzingerSwineford1939[, paste0("x", 1:9)]
+sem_latmean_base <- "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9"
+sem_latmean_far <- sem_latmean_data
+sem_latmean_far[] <- sem_latmean_far + 20
+ref("sem_latmean_far_data", sem_latmean_far)
+sem_latmean_three <- paste(sem_latmean_base, "x1 ~ 0*1; x4 ~ 0*1; x7 ~ 0*1; visual ~ 1; textual ~ 1; speed ~ 1", sep = "; ")
+sem_latmean2_cases <- list(
+  far = list(model = sem_latmean_three, data = "sem_latmean_far"),
+  sameint = list(model = paste(sem_latmean_three, "x2 ~ a*1; x3 ~ a*1", sep = "; "), data = "sem_latmean_data")
+)
+for (case in names(sem_latmean2_cases)) {
+  spec <- sem_latmean2_cases[[case]]
+  fit <- lavaan::cfa(spec$model, data = get(spec$data))
+  ref(paste0("sem_latmean2_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_latmean2_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+sem_latmean_pd <- paste("ind60 =~ x1 + x2 + x3; dem60 =~ y1 + y2 + y3 + y4; dem65 =~ y5 + y6 + y7 + y8;",
+                        "dem60 ~ ind60; dem65 ~ ind60 + dem60; x1 ~ 0*1; y1 ~ 0*1; y5 ~ 0*1;",
+                        "ind60 ~ 1; dem60 ~ 1; dem65 ~ 1")
+ref("sem_latmean_pd_data", lavaan::PoliticalDemocracy)
+sem_latmean_pd_fit <- lavaan::sem(sem_latmean_pd, data = lavaan::PoliticalDemocracy)
+ref("sem_latmean2_pd_parameters", lavaan::parameterEstimates(sem_latmean_pd_fit, standardized = TRUE))
+fm <- lavaan::fitMeasures(sem_latmean_pd_fit)
+ref("sem_latmean2_pd_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
+##########################################################################################
+# SEM FIML DF ZERO (the robust FIML measures of saturated models; the data file is fixed, not generated)
+##########################################################################################
+sem_fiml_df0_data <- read.csv(file.path(out_dir, "sem_fiml_df0_data.csv"))
+sem_fiml_df0_models <- list(one = "visual =~ x1 + x2 + x3", mimic = "visual =~ x1 + x2 + x3; visual ~ z1",
+                            path = "x1 ~ z1 + z2; x2 ~ x1")
+for (case in names(sem_fiml_df0_models)) {
+  for (fixed_x in c(TRUE, FALSE)) {
+    fit <- lavaan::sem(sem_fiml_df0_models[[case]], data = sem_fiml_df0_data, missing = "ml", fixed.x = fixed_x)
+    fm <- lavaan::fitMeasures(fit)
+    ref(paste0("sem_fiml_df0_", case, "_", fixed_x, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+  }
+}
