@@ -229,20 +229,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 94%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td></td>
 <td>numpy.ndarray or pandas.DataFrame: The combined matrix, with the labels of m_lower when it is a DataFrame. It is numeric unless <code>diagonal</code> contains text: then, as in R, the whole matrix becomes text (numbers written as R’s as.character() writes them, missing cells stay missing).</td>
 </tr>
@@ -251,7 +248,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="c69c3f52" class="cell" data-execution_count="2">
+<div id="ecd99836" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>m1 <span class="op">=</span> np.arange(<span class="dv">1</span>, <span class="dv">10</span>).reshape(<span class="dv">3</span>, <span class="dv">3</span>, order<span class="op">=</span><span class="st">'F'</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>m2 <span class="op">=</span> np.arange(<span class="dv">11</span>, <span class="dv">20</span>).reshape(<span class="dv">3</span>, <span class="dv">3</span>, order<span class="op">=</span><span class="st">'F'</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>display_upper_lower_triangle(m_upper<span class="op">=</span>m1, m_lower<span class="op">=</span>m2, diagonal<span class="op">=</span><span class="st">"upper"</span>)</span>
@@ -266,7 +263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
        [13., 16.,  3.]])</code></pre>
 </div>
 </div>
-<!-- source 4839956849c9 -->
+<!-- source 1a791f009da6 -->
 
 
 </section>

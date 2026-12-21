@@ -3161,3 +3161,39 @@ for (case in names(fs_fa_cases)) {
   }
 }
 ref("factor_scores_fa_data_one", fs_x2)
+##########################################################################################
+# SEM CONSTRAINT COMBINATIONS (simple bounds, non-simple inequalities, linear and non-linear equalities)
+##########################################################################################
+sem_combo_data <- lavaan::HolzingerSwineford1939[, paste0("x", 1:6)]
+sem_combo_base <- "visual =~ x1 + a*x2 + b*x3; textual =~ x4 + c*x5 + e*x6; "
+sem_combo_cases <- list(
+  simple_active = "a < 0.5",
+  simple_inactive = "a < 5",
+  nonsimple_active = "a > b",
+  nonsimple_inactive = "a < b + 5",
+  lineq_simple_act = "a == b; a < 0.4",
+  lineq_simple_inact = "a == b; a < 5",
+  lineq_simple_act2 = "c == e; c > 1.2",
+  nleq_simple_act = "a == b*c; e > 1.1",
+  nleq_simple_inact = "a == b*c; e > 0.1",
+  nleq_simple_act2 = "a == b*c; b > 0.7",
+  nonsimple_simple = "b > a; e > 1.1",
+  nonsimple_lineq = "b > a; c == e",
+  nonsimple_nleq = "b > a; a == c*e",
+  nonsimple_simple_lineq = "b > a; e > 1.1; c == e",
+  two_simple = "a < 0.5; e > 1.1",
+  two_simple_nleq = "a < 0.5; e > 1.1; b == c*c"
+)
+for (case in names(sem_combo_cases)) {
+  fit <- suppressWarnings(lavaan::cfa(paste0(sem_combo_base, sem_combo_cases[[case]]), data = sem_combo_data))
+  ref(paste0("sem_combo_", case, "_parameters"), lavaan::parameterEstimates(fit))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_combo_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+# the same on incomplete data and with random predictors
+sem_combo_fiml_data <- read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
+fit <- suppressWarnings(lavaan::cfa(paste("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5;",
+                                          "a == b; a < 0.4"), data = sem_combo_fiml_data, missing = "ml"))
+ref("sem_combo_fiml_eq_ineq_parameters", lavaan::parameterEstimates(fit))
+fm <- lavaan::fitMeasures(fit)
+ref("sem_combo_fiml_eq_ineq_fit", data.frame(measure = names(fm), value = as.numeric(fm)))

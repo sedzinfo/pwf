@@ -2195,7 +2195,7 @@
     "href": "reference/excel_critical_value.html#returns",
     "title": "excel_critical_value",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone"
   },
   {
     "objectID": "reference/excel_critical_value.html#examples",
@@ -2216,7 +2216,7 @@
     "href": "reference/environment_options.html#returns",
     "title": "environment_options",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone."
   },
   {
     "objectID": "reference/environment_options.html#examples",
@@ -2244,7 +2244,7 @@
     "href": "reference/drop_levels.html#returns",
     "title": "drop_levels",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: A copy of df with rare levels renamed “Other” (added after the existing levels) and all unused levels dropped."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: A copy of df with rare levels renamed “Other” (added after the existing levels) and all unused levels dropped."
   },
   {
     "objectID": "reference/drop_levels.html#examples",
@@ -2272,7 +2272,7 @@
     "href": "reference/display_upper_lower_triangle.html#returns",
     "title": "display_upper_lower_triangle",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray or pandas.DataFrame: The combined matrix, with the labels of m_lower when it is a DataFrame. It is numeric unless diagonal contains text: then, as in R, the whole matrix becomes text (numbers written as R’s as.character() writes them, missing cells stay missing)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray or pandas.DataFrame: The combined matrix, with the labels of m_lower when it is a DataFrame. It is numeric unless diagonal contains text: then, as in R, the whole matrix becomes text (numbers written as R’s as.character() writes them, missing cells stay missing)."
   },
   {
     "objectID": "reference/display_upper_lower_triangle.html#examples",
@@ -2300,7 +2300,7 @@
     "href": "reference/detach_package.html#returns",
     "title": "detach_package",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone."
   },
   {
     "objectID": "reference/detach_package.html#examples",
@@ -4386,7 +4386,7 @@
     "href": "reference/display_upper_lower_diagonal.html#returns",
     "title": "display_upper_lower_diagonal",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nnumpy.ndarray\nA new matrix obtained by combining the upper and lower triangular parts, with diagonal elements filled with the specified value."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nnumpy.ndarray\nA new matrix obtained by combining the upper and lower triangular parts, with diagonal elements filled with the specified value."
   },
   {
     "objectID": "reference/display_upper_lower_diagonal.html#examples",
@@ -4414,7 +4414,7 @@
     "href": "reference/dotnames.html#returns",
     "title": "dotnames",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: One string per argument, positional arguments first."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nlist of str: One string per argument, positional arguments first."
   },
   {
     "objectID": "reference/dotnames.html#examples",
@@ -4442,7 +4442,7 @@
     "href": "reference/dummy_arrange.html#returns",
     "title": "dummy_arrange",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per element of vector, one column per unique response value, sorted as R’s sort() orders text (case-insensitive, “10” before “2”). As in rwf the cells are the strings “1” (selected) and “0” (not selected). When there is only one response value, R drops the data frame to a vector: the port returns a numpy array of “1”/“0” too."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row per element of vector, one column per unique response value, sorted as R’s sort() orders text (case-insensitive, “10” before “2”). As in rwf the cells are the strings “1” (selected) and “0” (not selected). When there is only one response value, R drops the data frame to a vector: the port returns a numpy array of “1”/“0” too."
   },
   {
     "objectID": "reference/dummy_arrange.html#examples",
@@ -4470,7 +4470,7 @@
     "href": "reference/excel_confusion_matrix.html#returns",
     "title": "excel_confusion_matrix",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone"
   },
   {
     "objectID": "reference/excel_confusion_matrix.html#examples",
@@ -4498,7 +4498,7 @@
     "href": "reference/excel_generic_format.html#returns",
     "title": "excel_generic_format",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone"
   },
   {
     "objectID": "reference/excel_generic_format.html#examples",
