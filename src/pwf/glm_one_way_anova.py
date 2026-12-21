@@ -658,6 +658,49 @@ class _Design:
         return matrix
 
 
+def _adjust_for_covariates(data, dependent, wid, within, within_full, between, within_covariates, between_covariates):
+    """
+    ez's ANCOVA path: the dependent variable is shifted so that the (factor) covariates' means are
+    removed, first the between-subjects covariates, then the within-subjects ones. A covariate fit
+    is saturated (one coefficient per level, Helmert coded), so the fitted value of a level is its
+    mean and the intercept is the mean of the level means.
+    """
+    data = data.copy()
+    within_keys = list(dict.fromkeys(within + within_full))
+    if between_covariates:
+        keys = list(dict.fromkeys([wid] + between_covariates + within_keys))
+        temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
+        temp = temp.groupby(list(dict.fromkeys([wid] + between_covariates)), sort=True)[dependent].mean().reset_index()
+        for cov in between_covariates:
+            level_means = temp.groupby(cov)[dependent].mean()
+            intercept = level_means.mean()
+            data[dependent] = data[dependent] - data[cov].map(level_means) + intercept
+    if within_covariates:
+        keys = list(dict.fromkeys([wid] + within_covariates + within_keys))
+        temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
+        for cov in within_covariates:
+            per_subject = temp.groupby([wid, cov], sort=True)[dependent].mean().reset_index()
+            intercept = per_subject.groupby(wid)[dependent].transform("mean")
+            shift = per_subject.assign(shift=intercept - per_subject[dependent]).set_index([wid, cov])["shift"]
+            index = pd.MultiIndex.from_arrays([data[wid], data[cov]])
+            data[dependent] = data[dependent] + shift.reindex(index).to_numpy()
+    return data
+
+
+def _aov_anova_table(aov):
+    """ez's ezANOVA_aov table (type 1): one row per tested term of every error stratum, effects by order."""
+    residual = aov[aov["term"] == "Residuals"].set_index("group", drop=False) if len(aov) else aov
+    rows = []
+    for _, row in aov[aov["term"] != "Residuals"].iterrows():
+        if pd.isna(row["p.value"]):
+            continue
+        res = residual.loc[row["group"]]
+        rows.append({"Effect": row["term"], "DFn": row["df"], "DFd": res["df"], "SSn": row["sumsq"],
+                     "SSd": res["sumsq"], "F": row["statistic"], "p": row["p.value"]})
+    table = pd.DataFrame(rows)
+    return table.iloc[np.argsort(table["Effect"].str.count(":").to_numpy(), kind="stable")].reset_index(drop=True)
+
+
 def _mlm_univariate_tests(design, white_adjust, type=3):
     """Type II or III univariate tests of every between x within term (car::Anova on an mlm)."""
     x, n = design.x, design.x.shape[0]
@@ -957,14 +1000,20 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     # a single name may be given as a string, as in R (list("W1") would split it into letters)
     within, within_full, between = ([v] if isinstance(v, str) else list(v or []) for v in (within, within_full, between))
     observed = [observed] if isinstance(observed, str) else observed  # one name, not its letters
-    if within_covariates or between_covariates or diff:
-        raise NotImplementedError("within_covariates, between_covariates and diff are not ported")
-    if type != 3:
-        raise NotImplementedError("only type = 3 sums of squares are ported")
+    within_covariates, between_covariates = ([v] if isinstance(v, str) else list(v or [])
+                                             for v in (within_covariates, between_covariates))
+    if diff:
+        # rwf loops emmeans over every factor of within/within_full/between, and the diff factor is
+        # no longer in ez's aov, so R always stops with "No variable named <diff> in the reference grid"
+        raise ValueError(f"No variable named {diff} in the reference grid "
+                         "(rwf::report_factorial_anova fails with diff in R as well)")
+    if type not in (1, 2, 3):
+        raise ValueError("type must be 1, 2 or 3")
     if observed is not None and white_adjust:
         observed = None
     dvs = [dv] if isinstance(dv, str) else list(dv)
-    design_columns = list(dict.fromkeys([wid] + within + within_full + between))
+    design_columns = list(dict.fromkeys([wid] + within + within_full + between + within_covariates
+                                        + between_covariates))
     data = df.copy()
     for column in design_columns:
         data[column] = data[column].map(lambda v: r_label(v) if pd.notna(v) else v)
@@ -976,9 +1025,26 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
 
     omnibus, effect_sizes, post_hoc, objects = [], [], [], {}
     for dependent in dvs:
-        long = testdata.groupby([wid] + between + within, sort=True)[dependent].mean().reset_index()
+        adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between,
+                                           within_covariates, between_covariates)
+                    if within_covariates or between_covariates else testdata)
+        if within_full:  # ez collapses over within_full first, then over within
+            adjusted = adjusted.groupby(list(dict.fromkeys([wid] + between + within + within_full)),
+                                        sort=True)[dependent].mean().reset_index()
+        long = adjusted.groupby([wid] + between + within, sort=True)[dependent].mean().reset_index()
         design = _Design(long, dependent, wid, within, between)
-        anova, sphericity = _mlm_univariate_tests(design, white_adjust)
+        counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
+        balanced = counts is None or counts.nunique() == 1
+        if type == 1 and not within and balanced:
+            raise ValueError("match.arg(type): 'arg' should be one of II, III, 2, 3 "
+                             "(R's car::Anova has no type 1 for a balanced between-subjects design)")
+        if type == 1:
+            sphericity = pd.DataFrame()
+        else:
+            anova, sphericity = _mlm_univariate_tests(design, white_adjust, type)
+        if type == 1:
+            strata_type1 = _Strata(long.copy(), dependent, wid, within, between, design.levels)
+            anova = _aov_anova_table(_aov_table(strata_type1)[0])
         tables = {"ANOVA": anova}
         if not white_adjust:
             unique_ssd = anova["SSd"].drop_duplicates().sum()
@@ -988,7 +1054,9 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
             else:
                 obs_ssn1, obs_ssn2 = 0.0, 0.0
             anova["ges"] = anova["SSn"] / (anova["SSn"] + unique_ssd + obs_ssn1 - obs_ssn2)
-        if not within:
+        if type == 1:
+            merged = anova
+        elif not within:
             levene = _levene_between(design)
             levene.columns = [f"{c}[L]" for c in levene.columns]
             tables["Levene's Test for Homogeneity of Variance"] = levene

@@ -2144,6 +2144,11 @@ for (kind in c("unstandardized_estimates", "standardized_estimates")) {
 ##########################################################################################
 # EFA REPORT 2026-12-21 (rwf::report_efa with the item checks, reliability, adequacy sheets; model_loadings with NA)
 ##########################################################################################
+# self-contained: the data of the EFA METHODS section (lavaan_data.csv, lavaan_fiml_data.csv)
+methods_data <- list(
+  complete = utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))],
+  missing = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+efa_data <- methods_data
 for (data_case in names(efa_data)) {
   model <- psych::fa(efa_data[[data_case]], nfactors = 2, rotate = "oblimin", fm = "minres")
   report <- report_efa(model, efa_data[[data_case]])
@@ -2157,9 +2162,97 @@ for (data_case in names(efa_data)) {
 for (fm in c("pa", "ols", "wls")) {
   model <- suppressMessages(psych::fa(methods_data$complete, nfactors = 2, fm = fm, rotate = "oblimin",
                                       n.rotations = 1, oblique.scores = TRUE))
-  report <- report_efa(model, methods_data$complete, scores = TRUE)
-  ref(paste0("report_efa_methods_", fm, "_loadings"), data.frame(report$loadings, check.names = FALSE))
+  # rwf's compute_item_checks fails for fm = "ols" (psych leaves the loadings without column names): kept
+  report <- tryCatch(report_efa(model, methods_data$complete, scores = TRUE), error = function(e) NULL)
+  if (!is.null(report)) ref(paste0("report_efa_methods_", fm, "_loadings"), data.frame(report$loadings, check.names = FALSE))
 }
 # the default cut: 340 cases give .35 in rwf (the largest tabled sample size reached is 250)
 model_340 <- psych::fa(efa_data$complete[1:340, ], nfactors = 2, rotate = "oblimin", fm = "minres")
 ref("model_loadings_340", model_loadings(model_340, matrix_type = "all"))
+##########################################################################################
+# TS SMOOTHING SUPSMU SMOOTH.SPLINE
+##########################################################################################
+# supsmu and smooth.spline of R, the engines of ts_smoothing(type = "friedman" / "splines")
+ts_lh_x <- as.numeric(stats::time(datasets::lh))
+ts_lh_y <- as.numeric(datasets::lh)
+set.seed(1)
+ts_tied_x <- sort(round(stats::runif(120, 0, 10), 1))
+ts_tied_y <- sin(ts_tied_x) + stats::rnorm(120, 0, .3)
+ts_tied_w <- stats::runif(120, .5, 2)
+ref("ts_smoothing_tied_data", data.frame(x = ts_tied_x, y = ts_tied_y, w = ts_tied_w))
+supsmu_rows <- NULL
+for (case in list(list("lh", .1), list("lh", .3), list("lh", .6), list("lh", "cv"), list("tied", .2), list("tied", "cv"))) {
+  xx <- if (case[[1]] == "lh") ts_lh_x else ts_tied_x
+  yy <- if (case[[1]] == "lh") ts_lh_y else ts_tied_y
+  fit <- stats::supsmu(xx, yy, span = case[[2]])
+  supsmu_rows <- rbind(supsmu_rows, data.frame(data = case[[1]], span = as.character(case[[2]]), x = fit$x, y = fit$y))
+}
+fit <- stats::supsmu(ts_tied_x, ts_tied_y, wt = ts_tied_w, span = "cv", bass = 5)
+supsmu_rows <- rbind(supsmu_rows, data.frame(data = "tied_w_bass5", span = "cv", x = fit$x, y = fit$y))
+ref("ts_supsmu", supsmu_rows)
+spline_rows <- NULL
+spline_summary <- NULL
+spline_cases <- list(
+  list("lh", "spar0.5", list(spar = .5)), list("lh", "spar1.2", list(spar = 1.2)), list("lh", "gcv", list()),
+  list("lh", "cv", list(cv = TRUE)), list("lh", "df5", list(df = 5)), list("lh", "lambda", list(lambda = 1e-3)),
+  list("tied", "gcv", list()), list("tied", "spar0.7", list(spar = .7)), list("tied", "df8", list(df = 8)),
+  list("tied", "weights", list(w = ts_tied_w)), list("tied", "weights_spar", list(w = ts_tied_w, spar = .4)))
+for (case in spline_cases) {
+  xx <- if (case[[1]] == "lh") ts_lh_x else ts_tied_x
+  yy <- if (case[[1]] == "lh") ts_lh_y else ts_tied_y
+  fit <- suppressWarnings(do.call(stats::smooth.spline, c(list(xx, yy), case[[3]])))
+  name <- paste(case[[1]], case[[2]], sep = "_")
+  spline_rows <- rbind(spline_rows, data.frame(case = name, x = fit$x, y = fit$y, lev = fit$lev))
+  spline_summary <- rbind(spline_summary, data.frame(case = name, spar = fit$spar, lambda = fit$lambda, df = fit$df,
+                                                     crit = fit$crit, cv_crit = fit$cv.crit, pen_crit = fit$pen.crit))
+}
+ref("ts_smooth_spline", spline_rows)
+ref("ts_smooth_spline_summary", spline_summary)
+##########################################################################################
+# FACTORIAL ANOVA OPTIONS (type 1 and 2 sums of squares, covariates)
+##########################################################################################
+df_factorial_options <- utils::read.csv(file.path(out_dir, "factorial_data.csv"), stringsAsFactors = FALSE)
+factorial_options_unbalanced <- df_factorial_options[!df_factorial_options$id %in% c(1, 2, 14), ]
+factorial_options_cases <- list(
+  type2_between = list(between = c("B1", "B2"), type = 2),
+  type2_between_unadjusted = list(between = c("B1", "B2"), type = 2, white.adjust = FALSE),
+  type2_mixed = list(within = "W1", between = "B1", type = 2),
+  type2_mixed_2x2 = list(within = c("W1", "W2"), between = c("B1", "B2"), type = 2, white.adjust = FALSE),
+  type2_within = list(within = c("W1", "W2"), type = 2),
+  type1_mixed = list(within = "W1", between = "B1", type = 1),
+  type1_mixed_2x2 = list(within = c("W1", "W2"), between = c("B1", "B2"), type = 1, white.adjust = FALSE),
+  type1_within = list(within = c("W1", "W2"), type = 1),
+  between_covariate = list(within = "W1", between = "B1", between_covariates = "B2"),
+  within_covariate = list(within = "W1", between = "B1", within_covariates = "W2"),
+  both_covariates = list(within = "W1", between = "B1", within_covariates = "W2", between_covariates = "B2",
+                         type = 2)
+)
+for (case in names(factorial_options_cases)) {
+  result <- suppressMessages(suppressWarnings(do.call(report_factorial_anova,
+    c(list(df = df_factorial_options, wid = "id", dv = c("DV1", "DV2")), factorial_options_cases[[case]]))))
+  ref(paste0("report_factorial_anova_options_", case, "_omnibus"), result$omnibus)
+  ref(paste0("report_factorial_anova_options_", case, "_effect_size"), result$omnibus_effect_size)
+  ref(paste0("report_factorial_anova_options_", case, "_post_hoc"), result$post_hoc)
+}
+factorial_options_unbalanced_cases <- list(
+  unbalanced_type2_mixed = list(within = "W1", between = "B1", type = 2),
+  unbalanced_type1_mixed = list(within = "W1", between = "B1", type = 1),
+  unbalanced_type2_between = list(between = c("B1", "B2"), type = 2),
+  unbalanced_type2_between_unadjusted = list(between = c("B1", "B2"), type = 2, white.adjust = FALSE),
+  unbalanced_type1_between = list(between = c("B1", "B2"), type = 1, white.adjust = FALSE)
+)
+for (case in names(factorial_options_unbalanced_cases)) {
+  result <- suppressMessages(suppressWarnings(do.call(report_factorial_anova,
+    c(list(df = factorial_options_unbalanced, wid = "id", dv = "DV1"), factorial_options_unbalanced_cases[[case]]))))
+  ref(paste0("report_factorial_anova_options_", case, "_omnibus"), result$omnibus)
+  ref(paste0("report_factorial_anova_options_", case, "_effect_size"), result$omnibus_effect_size)
+  ref(paste0("report_factorial_anova_options_", case, "_post_hoc"), result$post_hoc)
+}
+# model_loadings of the ml models of the PSYCH FA section: NA instead of "" below the cut
+for (data_case in names(efa_data)) {
+  for (nfactors in 1:3) {
+    model <- psych::fa(efa_data[[data_case]], nfactors = nfactors, rotate = "oblimin", fm = "ml", residuals = TRUE)
+    ref(paste0("psych_fa_", data_case, "_", nfactors, "_model_loadings"),
+        model_loadings(model, matrix_type = "pattern", cut = 0.001, sort = TRUE))
+  }
+}

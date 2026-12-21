@@ -90,9 +90,9 @@ def test_predict_matches_lavaan(lavaan_data, reference, case):
 
 
 FIML_MODEL = "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5"
-# not ported for missing="ml" (pwf returns them as missing): lavaan's FIML-corrected robust indices, and the
-# classic GFI family, whose weights lavaan computes differently with missing data (crmr and gfi match since 23/11)
-FIML_NOT_PORTED = {"gfi_lisrel", "agfi_lisrel", "pgfi"}
+# everything lavaan reports with missing = "ml" is ported: the classic GFI family (V of the h1 expected information
+# per pattern) and the FIML-corrected "robust" indices (lav_fit_fiml_corrected, V6)
+FIML_NOT_PORTED = set()
 
 
 @pytest.fixture(scope="module")
@@ -114,7 +114,7 @@ def test_fiml_fit_measures(fiml_fit, reference):
     expected = reference("lavaan_fiml_fit")
     assert list(result) == expected["measure"].tolist()
     for measure, value in zip(expected["measure"], expected["value"]):
-        if "robust" in measure or measure in FIML_NOT_PORTED:
+        if measure in FIML_NOT_PORTED:
             assert np.isnan(result[measure]), measure
             continue
         assert result[measure] == pytest.approx(value, rel=1e-4, abs=1e-10), measure

@@ -34,11 +34,8 @@ CASES = {
     "stdlv": dict(model="E =~ E1 + E2 + E3 + E4 + E5; E ~ age + gender", std_lv=True),
     "labels": dict(model="E =~ E1 + E2 + E3; N =~ N1 + N2 + N3; N ~ b*E + age; E ~ a*gender; ab := a*b"),
 }
-# with FIML, lavaan's robust ("FIML corrected") measures and the classic GFI family are not ported
-# (notes/TODO.md); pwf gives them as missing
-NOT_PORTED_FIML = {"cfi.robust", "tli.robust", "nnfi.robust", "rni.robust", "rmsea.robust", "rmsea.ci.lower.robust",
-                   "rmsea.ci.upper.robust", "rmsea.pvalue.robust", "rmsea.notclose.pvalue.robust", "gfi.robust",
-                   "gfi.ci.lower.robust", "gfi.ci.upper.robust", "gfi_lisrel", "agfi_lisrel", "pgfi"}
+# with FIML everything lavaan reports is ported, except its robust indices when the model has fixed predictors
+NOT_PORTED_FIML = set()
 
 
 @pytest.fixture(scope="module")

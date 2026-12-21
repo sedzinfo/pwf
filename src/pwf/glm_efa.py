@@ -776,10 +776,17 @@ def _msa_label(value):
 
 
 def _score_adequacy(model):
-    """psych's R2 of the regression factor scores with the factors: diag(t(f) solve(r) f), f the structure matrix."""
-    r = model.r.to_numpy(dtype=float)
-    f = model.Structure.to_numpy(dtype=float)
-    return np.diag(f.T @ np.linalg.solve(r, f))
+    """psych's R2 of the factor scores with the factors (psych:::fsi): the diagonal of pinv(L) L, with
+    L = [f Phi, diag(sqrt(1 - rowSums(f^2)))] and f the pattern loadings."""
+    f = model.loadings.to_numpy(dtype=float)
+    h2 = np.minimum((f ** 2).sum(axis=1), 1)
+    fr = f if model.Phi is None else f @ model.Phi.to_numpy(dtype=float)
+    big = np.hstack([fr, np.diag(np.sqrt(1 - h2))])
+    r2 = np.diag(np.linalg.pinv(big) @ big)[:f.shape[1]].copy()
+    if np.any(r2 > 1) or np.any(np.isnan(r2)) or np.prod(r2) < 0:
+        r2[np.abs(r2) > 1] = 0.999
+        r2[r2 <= 0] = np.nan
+    return r2
 
 
 def _color_diverging(writer, sheet, first_row, last_row, first_col, last_col):

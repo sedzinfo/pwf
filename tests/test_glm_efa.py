@@ -82,8 +82,66 @@ def test_report_efa_writes_files(datasets, tmp_path):
     file = str(tmp_path / "efa")
     glm_efa.report_efa(glm_efa.fa(datasets["complete"], nfactors=2), datasets["complete"], file=file, scores=True)
     sheets = list(pd.read_excel(f"{file}.xlsx", sheet_name=None))
-    assert sheets[:4] == ["r", "n", "residual stats", "fit_index"] and "scores" in sheets
+    assert sheets[:6] == ["r", "n", "sample size", "residual stats", "residual pairs", "fit_index"]
+    for sheet in ["parallel analysis", "loadings", "factor correlations", "item checks", "reliability",
+                  "score adequacy", "loading critical values", "weights", "determinant", "bartlett test", "msa",
+                  "communalities", "eigenvalues", "scores", "call"]:
+        assert sheet in sheets, sheet
     assert (tmp_path / "efa.pdf").exists()
+    import openpyxl
+    book = openpyxl.load_workbook(f"{file}.xlsx")
+    assert book["msa"]["D1"].comment is not None and "Kaiser" in book["msa"]["D1"].comment.text  # help comments
+    assert book["r"].conditional_formatting  # green-white-purple scale
+
+
+def test_model_loadings_default_cut_is_rwfs_and_blanks_are_nan(datasets, reference):
+    model = glm_efa.fa(datasets["complete"].iloc[:340], nfactors=2, fm="minres")
+    got = glm_efa.model_loadings(model, matrix_type="all")
+    expected = reference("model_loadings_340", na_values=["NA"])
+    assert got.shape == expected.shape and got.isna().to_numpy().sum() == expected.isna().to_numpy().sum()
+    assert got.isna().to_numpy().sum() > 0 and got.iloc[:, 2:].dtypes.map(pd.api.types.is_float_dtype).all()
+    np.testing.assert_allclose(got.iloc[:, 2:].to_numpy(float), expected.iloc[:, 2:].to_numpy(float), atol=1e-2,
+                               equal_nan=True)
+    assert glm_efa.compute_critical_loading(340)[0] == .35  # nearest tabled would give .30
+    model.n_obs = np.nan
+    with pytest.raises(ValueError, match="no number of observations"):
+        glm_efa.model_loadings(model)
+
+
+def test_plot_scree_correlation_and_print_plot(datasets):
+    model = glm_efa.fa(datasets["complete"], nfactors=2)
+    a = glm_efa.plot_scree(correlation=model.r, title="x").data
+    b = glm_efa.plot_scree(datasets["complete"], title="x").data
+    np.testing.assert_allclose(a["eigenvalues"], b["eigenvalues"], atol=1e-10)
+    plots = glm_efa.plot_loadings(model, matrix_type="pattern", print_plot=False)
+    assert set(plots) == {"correlation_loadings", "plot_barplot"}
+
+
+@pytest.mark.parametrize("case", ["complete", "missing"])
+def test_report_efa_new_parts_match_rwf(datasets, reference, case):
+    report = glm_efa.report_efa(glm_efa.fa(datasets[case], nfactors=2, fm="minres"), datasets[case])
+    for part in ["fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
+                 "reliability", "score_adequacy", "call"]:
+        expected = reference(f"report_efa_{case}_{part}", keep_default_na=False, na_values=["NA"])
+        got = report[part].reset_index(drop=True)
+        if part == "communalities":
+            got = got[list(expected.columns)] if set(expected.columns) <= set(got.columns) else got
+        if part == "call":
+            got = got[list(expected.columns)]
+        if part in ("item_checks", "reliability", "score_adequacy", "eigenvalues", "communalities"):
+            # R names its two factors MR2, MR1 where pwf names them MR1, MR2 (same loadings by position)
+            names = list(reference(f"report_efa_{case}_loadings", keep_default_na=False).columns[2:4])
+            expected = expected.replace({n: f"MR{i + 1}" for i, n in enumerate(names)})
+        assert list(got.columns) == list(expected.columns), part
+        for column in expected.columns:
+            if pd.api.types.is_numeric_dtype(expected[column]) and not pd.api.types.is_bool_dtype(expected[column]):
+                np.testing.assert_allclose(pd.to_numeric(got[column]).to_numpy(float),
+                                           expected[column].to_numpy(float), atol=2e-3, rtol=1e-3,
+                                           err_msg=f"{part} {column}")
+            else:
+                assert got[column].astype(str).tolist() == expected[column].astype(str).tolist(), (part, column)
+    assert {"plot_scree", "plot_loadings_pattern", "plot_residual_histogram"} <= set(report["plots"])
+    assert report["kmo_test"]["Kaiser_1974"].notna().all()
 
 
 def test_compute_residual_stats_of_two_matrices_matches_rwf(reference):

@@ -1,4 +1,4 @@
-# pwf: what is left (20/11/2026, updated 23/11)
+# pwf: what is left (20/11/2026, updated 21/12)
 
 Goal: pwf is a full rwf in Python (same functions, arguments, outputs and numbers; rwf is the original).
 
@@ -11,10 +11,6 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 0b. rwf's GLM_EFA.R work of 2026-12-20 (21/12)
 
-Ported with tests: `compute_critical_loading`, `compute_parallel_analysis`, `plot_parallel_analysis`,
-`compute_item_checks` and `compute_factor_reliability` (`glm_efa.py`; `_efa.fa_values` gives the
-eigenvalues psych::fa keeps in `values` for a correlation matrix). Their references are the section
-"EFA CRITICAL LOADING, PARALLEL ANALYSIS, ITEM CHECKS AND FACTOR RELIABILITY" of `make_reference.R`.
 Still to port (rwf `TODO.md`, item "pwf"):
 
 - [ ] `report_efa`: help comments on every sheet, the new sheets (eigenvalues, sample size, reliability,
@@ -40,16 +36,11 @@ Still to port (rwf `TODO.md`, item "pwf"):
 
 rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops with a message.
 
-- [x] **EFA methods and rotations** (done 23/11; `_efa.py`, see `notes/handoff_2026-11-23.md`)
-  - Every `fm` but `"minrank"`, the common rotations, and `oblique.scores` now match psych.
-  - Still refused: `fm = "minrank"` (psych needs the Rcsdp solver for it), the target, bifactor,
-    biquartimin, cluster, varimin and special rotations, and score methods other than psych's default
-    `"regression"`.
-- [x] **SEM with observed predictors** (done 23/11; `_sem.py`, see `notes/handoff_2026-11-23.md`): regressions on
-  and of observed variables, `fixed.x` (and `fixed_x=False`), lavaan's dummy latent variables, `auto.cov.y`.
-  - Still refused: `simulate_data` with observed regressions, and higher-order factors.
-- [x] **SEM mean structure with complete data** (done 23/11): `meanstructure = TRUE` with complete data, and
-  intercepts in the syntax (`y ~ 1`, `y ~ 0*1`, a free latent mean `F ~ 1`, labeled intercepts).
+- [ ] **EFA methods and rotations still refused**: `fm = "minrank"` (psych needs the Rcsdp solver for it), the
+  target, bifactor, biquartimin, cluster, varimin and special rotations, and score methods other than psych's
+  default `"regression"`.
+- [ ] **SEM with observed predictors, still refused**: `simulate_data` with observed regressions, and
+  higher-order factors.
 - [ ] **Multi-group SEM** (`group =`, and the equality constraints across groups that measurement
   invariance uses).
 - [ ] **Inequality and non-linear constraints** (`a > 0`, `a == b*c`). Labels, linear `==` constraints and
@@ -149,18 +140,14 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 
 ## 6. Housekeeping
 
-- [ ] Stale module docstrings:
-  - [x] `glm_linear_regression.py` (`plot_scatterplot`'s `method`/`formula`) and `glm_reliability.py`
-    (`responseFrequency()`) fixed 23/11.
-  - [ ] Check the other module docstrings.
-- [x] Old files in the repo root from the earlier project (`environment.py`, `examples/examples.py`,
-  `reticulate.R`, `sublime/`): removed 23/11.
+- [ ] Module docstrings: check those of the modules changed on 21/12 by the agents working in parallel
+  (`glm_efa.py`, `_efa.py`, `_sem.py`, `glm_sem.py`, `_ordinal.py`, `glm_one_way_anova.py`,
+  `explore_time_series.py`, `functions_statistical.py`, and any new `_supsmu.py` or `_smooth_spline.py`).
 - [ ] Old names kept for compatibility:
   - `getfwp` (now `get_fwd`);
   - the module `functions_train_test_full`;
   - the Excel helpers' `writer`/`sheetname`/`comments`/`decimals` arguments (with a DeprecationWarning).
   - Decided 23/11: remove them at the first release.
-- [x] pwf-only modules whose names overlap rwf's ports (`functions_generic.py`, with its own
-  `generate_correlation_matrix`, and `plot_corrplot.py`): decided 23/11 to keep them.
-- [ ] CI runs without R, so the 3 IRT tests never run there. An optional job with R and mirt would cover them.
+- [ ] The optional CI job `irt` (R, mirt and rpy2 for the 3 IRT tests, added 21/12) has never run: after the
+  next push, check that mirt installs on ubuntu-latest and that the 3 tests pass.
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).

@@ -917,13 +917,20 @@ def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="W
     return OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv, auto=True)
 
 
-def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", frame=None):
+def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", missing="listwise",
+                    frame=None):
     """
     The categorical branch of cfa() and sem(): lavaan's ordered = TRUE (or the names of the ordered variables)
     with estimator WLSMV (default) or ULSMV, fitted by OrdinalSEM; fit.r_call holds lavaan's fit@call lines as
     rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
     indicators raise NotImplementedError.
     """
+    if missing == "ml":
+        raise ValueError('missing = "ml" is not available in the categorical setting (lavaan stops the same way)')
+    if missing != "listwise":
+        raise NotImplementedError('with ordered variables only missing = "listwise" is ported (lavaan also has "pairwise")')
+    # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem without regressions (checked:
+    # same estimates and rows), so they need no check here
     estimator = "WLSMV" if estimator is None else estimator
     if str(estimator).upper() not in ("WLSMV", "ULSMV"):
         raise NotImplementedError('with ordered variables the estimator must be "WLSMV" or "ULSMV"')

@@ -17,9 +17,9 @@ ts_smoothing draws, as rwf, one curve per smoothing value from start to
 stop (inclusive, R's seq): "default" is R's two-sided filter (missing at
 the ends), "kernel" R's ksmooth with the normal kernel, "lowess"
 R's lowess (_rcompat.r_lowess, a port of clowess; f is not capped at 1, as
-R's). R's supsmu ("friedman") and smooth.spline
-("splines") have no Python equivalents; they are approximated by lowess
-and scipy's smoothing spline.
+R's). "friedman" is R's supsmu (_supsmu.supsmu, a port of Friedman's Fortran
+in ppr.f) and "splines" R's smooth.spline with spar = value
+(_smooth_spline.smooth_spline, a port of sbart.c and friends); both match R to rounding.
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -29,8 +29,6 @@ import pandas as pd
 import scipy.stats
 import matplotlib.pyplot as plt
 from statsmodels.tsa.stattools import acf, acovf
-from statsmodels.nonparametric.smoothers_lowess import lowess as sm_lowess
-from scipy.interpolate import UnivariateSpline
 from plotnine import (
     ggplot, aes, geom_line, geom_point, geom_smooth, geom_hline, facet_grid,
     labs, theme,
@@ -45,6 +43,13 @@ try:
     from ._rcompat import r_lowess
 except ImportError:
     from _rcompat import r_lowess
+
+try:
+    from ._supsmu import supsmu as r_supsmu
+    from ._smooth_spline import smooth_spline as r_smooth_spline
+except ImportError:
+    from _supsmu import supsmu as r_supsmu
+    from _smooth_spline import smooth_spline as r_smooth_spline
 ##########################################################################################
 # TIME INDEX
 ##########################################################################################
@@ -213,8 +218,8 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
     start, stop, step (float, optional): Smoothing values, R's seq(start, stop, step). Defaults to .01, 2, .001.
     title (str, optional): Added to the plot title. Defaults to "".
     type (str, optional): "kernel" (R's ksmooth, normal kernel, default), "default" (running mean of
-        round(value) points, R's filter), "lowess" (span value), "friedman" (span in (0, 1), lowess
-        standing in for R's supsmu), "splines" (scipy smoothing spline standing in for smooth.spline),
+        round(value) points, R's filter), "lowess" (span value), "friedman" (R's supsmu, span in (0, 1)),
+        "splines" (R's smooth.spline with spar = value),
         "polynomial" (cubic trend with and without a cos/sin cycle) or "linear" (linear trend).
     frequency (int, optional): Cycle length used by "polynomial" (R takes it from the ts). Defaults to 1.
 
@@ -245,9 +250,10 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
             elif type == "lowess" and 0 < value:
                 ax.plot(*r_lowess(t, series, f=value), color=color, linewidth=1)  # rwf: lines(lowess(df, f = i))
             elif type == "friedman" and 0 < value < 1:
-                ax.plot(t, sm_lowess(series, t, frac=value, return_sorted=False), color=color, linewidth=1)
-            elif type == "splines" and value > 0:
-                ax.plot(t, UnivariateSpline(t, series, s=value * len(series))(t), color=color, linewidth=1)
+                ax.plot(*r_supsmu(t, series, span=value), color=color, linewidth=1)  # rwf: supsmu(time(df), df, span = i)
+            elif type == "splines":
+                fit = r_smooth_spline(t, series, spar=value)  # rwf: smooth.spline(time(df), df, spar = i), any spar
+                ax.plot(fit["x"], fit["y"], color=color, linewidth=1)
     if type == "polynomial":
         wk = t / frequency - (t / frequency).mean()
         cs, sn = np.cos(2 * np.pi * wk), np.sin(2 * np.pi * wk)

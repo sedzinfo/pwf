@@ -28,11 +28,8 @@ CASES = {
     "intercept_only": dict(data="ld", model="E =~ E1 + E2 + E3; E1 ~ 1"),
     "fiml_latent_mean": dict(data="lm", model="E =~ E1 + E2 + E3 + E4 + E5; E1 ~ 0*1; E ~ 1", missing="ml"),
 }
-# with FIML, lavaan's robust ("FIML corrected") measures and the classic GFI family are not ported
-# (notes/TODO.md); pwf gives them as missing
-NOT_PORTED_FIML = {"cfi.robust", "tli.robust", "nnfi.robust", "rni.robust", "rmsea.robust", "rmsea.ci.lower.robust",
-                   "rmsea.ci.upper.robust", "rmsea.pvalue.robust", "rmsea.notclose.pvalue.robust", "gfi.robust",
-                   "gfi.ci.lower.robust", "gfi.ci.upper.robust", "gfi_lisrel", "agfi_lisrel", "pgfi"}
+# with FIML everything lavaan reports is ported, except its robust indices when the model has fixed predictors
+NOT_PORTED_FIML = set()
 
 
 @pytest.fixture(scope="module")
