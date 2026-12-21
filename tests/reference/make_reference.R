@@ -2120,3 +2120,46 @@ for (case in names(efa_check_models)) {
   ref(paste0("efa_parallel_", case, "_summary"), data.frame(factors = parallel$factors, components = parallel$components, fm = parallel$fm))
   RNGkind("Mersenne-Twister")
 }
+##########################################################################################
+# CFA ORDINAL REPORT (report_cfa on a categorical WLSMV fit)
+##########################################################################################
+cfa_ordinal_items <- c(paste0("E", 1:5), paste0("N", 1:5))
+cfa_ordinal_model <- "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5"
+cfa_ordinal_df <- read.csv(file.path(out_dir, "lavaan_data.csv"))[, cfa_ordinal_items]
+cfa_ordinal_fit <- lavaan::cfa(cfa_ordinal_model, data = cfa_ordinal_df, ordered = cfa_ordinal_items)
+cfa_ordinal_report <- report_cfa(cfa_ordinal_fit)
+ref("cfa_ordinal_r_squared", data.frame(name = rownames(cfa_ordinal_report$r_squared), value = cfa_ordinal_report$r_squared$r_squared))
+ref("cfa_ordinal_fit_indices", data.frame(name = rownames(cfa_ordinal_report$fit_indices), value = cfa_ordinal_report$fit_indices$fit))
+ref("cfa_ordinal_parameters", cfa_ordinal_report$parameters)
+ref("cfa_ordinal_modification_indices", cfa_ordinal_report$modification_indices)
+ref("cfa_ordinal_sample_covariance", cfa_ordinal_report$sample_covariance)
+ref("cfa_ordinal_predict", cfa_ordinal_report$predict)
+ref("cfa_ordinal_call", cfa_ordinal_report$call)
+for (kind in c("unstandardized_estimates", "standardized_estimates")) {
+  for (mat in names(cfa_ordinal_report[[kind]])) {
+    m <- cfa_ordinal_report[[kind]][[mat]]
+    ref(paste0("cfa_ordinal_", kind, "_", mat), data.frame(row = rownames(m), unclass(m), check.names = FALSE))
+  }
+}
+##########################################################################################
+# EFA REPORT 2026-12-21 (rwf::report_efa with the item checks, reliability, adequacy sheets; model_loadings with NA)
+##########################################################################################
+for (data_case in names(efa_data)) {
+  model <- psych::fa(efa_data[[data_case]], nfactors = 2, rotate = "oblimin", fm = "minres")
+  report <- report_efa(model, efa_data[[data_case]])
+  for (part in c("residual_stats", "determinant_test", "bartlett_test", "kmo_test", "loadings", "correlations",
+                 "fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
+                 "reliability", "score_adequacy")) {
+    ref(paste0("report_efa_", data_case, "_", part), report[[part]])
+  }
+  ref(paste0("report_efa_", data_case, "_call"), report$call[, c("fm", "rotation", "factors", "scores", "correlation")])
+}
+for (fm in c("pa", "ols", "wls")) {
+  model <- suppressMessages(psych::fa(methods_data$complete, nfactors = 2, fm = fm, rotate = "oblimin",
+                                      n.rotations = 1, oblique.scores = TRUE))
+  report <- report_efa(model, methods_data$complete, scores = TRUE)
+  ref(paste0("report_efa_methods_", fm, "_loadings"), data.frame(report$loadings, check.names = FALSE))
+}
+# the default cut: 340 cases give .35 in rwf (the largest tabled sample size reached is 250)
+model_340 <- psych::fa(efa_data$complete[1:340, ], nfactors = 2, rotate = "oblimin", fm = "minres")
+ref("model_loadings_340", model_loadings(model_340, matrix_type = "all"))

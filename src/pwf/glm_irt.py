@@ -9,9 +9,11 @@ indices, oblimin-rotated multidimensional coefficients). The closest pure
 -Python packages (girth, py-irt) only estimate basic unidimensional item
 parameters and provide none of the above. Rather than reimplement a large
 and necessarily-incomplete slice of mirt from scratch, this module bridges
-to the real R mirt package via rpy2 (both R and mirt are present in this
-environment, and rpy2 was already part of this project's "full" extras) —
-giving exact 1:1 output parity with R instead of an approximation.
+to the real R mirt package via rpy2 -- giving exact 1:1 output parity with R
+instead of an approximation. This is the only pwf module that still needs R:
+it requires R, the mirt package and rpy2 (the "r" extra, pip install
+pwf[r]). Without them the module still imports (_R_ERROR holds the reason),
+its functions raise ImportError, and tests/test_glm_irt.py is skipped.
 
 fit_irt() is a *new* convenience wrapper, not part of the R source: R
 users call mirt::mirt(...) inline, which has no equivalent Python call

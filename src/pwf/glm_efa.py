@@ -19,6 +19,7 @@ psych::cortest.bartlett and psych::KMO. Attribute names with dots in R
 from types import SimpleNamespace
 import numpy as np
 import pandas as pd
+import warnings
 from scipy import stats
 from plotnine import (
     ggplot, aes, geom_hline, geom_line, geom_point, geom_tile, geom_text, geom_bar,
@@ -32,14 +33,14 @@ except ImportError:
     from _rcompat import theme_bw
 
 try:
-    from ._efa import fa, fa_values, model_loadings as _model_loadings
+    from ._efa import fa, fa_values, critical_loading as _critical_loading, model_loadings as _model_loadings
     from ._rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                            r_scale_fill_gradient2)
     from .functions_plot import plot_multiplot, report_pdf
     from .functions_strings import str_proper, call_to_string
     from .explore_assumptions import plot_histogram
 except ImportError:
-    from _efa import fa, fa_values, model_loadings as _model_loadings
+    from _efa import fa, fa_values, critical_loading as _critical_loading, model_loadings as _model_loadings
     from _rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                           r_scale_fill_gradient2)
     from functions_plot import plot_multiplot, report_pdf
@@ -73,7 +74,7 @@ def _fit_efa(df, n_factors, rotation="oblimin", method="minres", **kwargs):
 ##########################################################################################
 # PLOT SCREE
 ##########################################################################################
-def plot_scree(df, base_size=15, title="", color=("#5F2C91", "#5E912C")):
+def plot_scree(df=None, base_size=15, title="", color=("#5F2C91", "#5E912C"), correlation=None):
     """
     Scree plot showing eigenvalues of the correlation matrix, with the
     Kaiser (eigenvalue > 1) and Jolliffe (eigenvalue > 0.7) extraction
@@ -82,10 +83,12 @@ def plot_scree(df, base_size=15, title="", color=("#5F2C91", "#5E912C")):
     Parameters:
     df (pandas.DataFrame): Numeric data to compute the correlation matrix
         from (pairwise complete observations); a text column fails, as R's
-        cor(). True/False columns count as 1/0.
+        cor(). True/False columns count as 1/0. Not needed when correlation is given.
     base_size (int, optional): Base font size. Defaults to 15.
     title (str, optional): Appended to the plot title. Defaults to "".
     color (tuple, optional): (Kaiser line color, Jolliffe line color).
+    correlation (array-like, optional): Correlation matrix to use instead of the Pearson correlations
+        of df, such as model.r of a model.
 
     Returns:
     plotnine.ggplot
@@ -93,11 +96,12 @@ def plot_scree(df, base_size=15, title="", color=("#5F2C91", "#5E912C")):
     Examples:
     >>> plot_scree(df=df_insurance.select_dtypes("number"), title="")
     """
-    text = [str(c) for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
-    if text:  # R's cor(): "'x' must be numeric"
-        raise ValueError(f"'x' must be numeric: {', '.join(text)} is not")
-    corr_matrix = df.astype(float).corr(method='pearson')
-    eigenvalues = np.sort(np.linalg.eigvalsh(corr_matrix.to_numpy()))[::-1]
+    if correlation is None:
+        text = [str(c) for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+        if text:  # R's cor(): "'x' must be numeric"
+            raise ValueError(f"'x' must be numeric: {', '.join(text)} is not")
+        correlation = df.astype(float).corr(method='pearson')
+    eigenvalues = np.sort(np.linalg.eigvalsh(np.asarray(correlation, dtype=float)))[::-1]
     eigenvalues_df = pd.DataFrame({'x': np.arange(1, len(eigenvalues) + 1), 'eigenvalues': eigenvalues})
 
     kaiser = int(np.sum(eigenvalues > 1))
@@ -133,10 +137,7 @@ def compute_critical_loading(n):
     Examples:
     >>> compute_critical_loading(n=[32, 96, 100, 349, 2800])
     """
-    n = np.atleast_1d(np.asarray(n, dtype=float))
-    rows = np.maximum(1, np.searchsorted(_LOADING_CRITICAL['sample'].to_numpy(), n, side="right"))
-    result = _LOADING_CRITICAL['critical_loading'].to_numpy()[rows - 1]
-    return np.where(np.isnan(n), np.nan, result)
+    return _critical_loading(n)  # one copy of the rule, in _efa.py
 ##########################################################################################
 # FACTOR PATTERN STRUCTURE MATRIX
 ##########################################################################################
@@ -171,7 +172,7 @@ def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
 # LOADINGS PLOT STACKED WITH CORRELATION
 ##########################################################################################
 def plot_loadings(model, matrix_type=None, title="", base_size=10,
-                   color=("#5E912C", "white", "#5F2C91"), sort=True):
+                   color=("#5E912C", "white", "#5F2C91"), sort=True, print_plot=True):
     """
     Plot factor loadings as a stacked bar chart alongside the variable
     correlation matrix heatmap, plus a per-factor faceted loading bar plot.
@@ -184,6 +185,8 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
     color (tuple, optional): (low, mid, high) fill colors. Defaults to
         ("#5E912C", "white", "#5F2C91").
     sort (bool, optional): Sort loadings by dominant factor. Defaults to True.
+    print_plot (bool, optional): Show the plots (rwf prints them). Defaults to True; the plots are
+        returned either way.
 
     Returns:
     dict: {'correlation_loadings': list of matplotlib Figures (via
@@ -253,9 +256,14 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
                     + coord_flip()
                     + labs(y="Loading", x="", title=f"{str_proper(matrix_type)} Matrix {title}")
                     + theme_bw(base_size=base_size)
-                    + lims(y=(0, 1)))
+                    # loadings above 1 (Heywood cases) stretch the axis instead of being dropped
+                    + lims(y=(0, max(1, float(loadings_long['AbsLoading'].max())))))
 
     correlation_loadings = plot_multiplot(correlation_plot, stacked_loadings, cols=2)
+    if print_plot:
+        import matplotlib.pyplot as plt
+        plt.show()
+        print(plot_barplot)
     return {'correlation_loadings': correlation_loadings, 'plot_barplot': plot_barplot}
 ##########################################################################################
 # EFA OBSERVED AND EXPECTED CORRELATION MATRIX RESIDUALS
@@ -543,66 +551,370 @@ def _kmo(r):
     return msa, msa_items
 
 
+_INSTRUCTION_KAISER = ("Kaiser's criterion is accurate for fewer than 30 variables and communalities greater than .7 or "
+                       "when the sample size exceeds 250 and average communality is greater than .6\n The eigenvalues "
+                       "associated with each factor represent the variance explained by that particular linear "
+                       "component\n Histogram of residuals may show outliers or a bad model fit it may also indicate "
+                       "that we may have to remove items\n")
+_INSTRUCTION_LOADINGS = ("Pattern loadings: the unique effect of each factor on the item, with the other factors held "
+                         "constant (regression weights). Use them to assign items to factors.\nStructure loadings: the "
+                         "correlation between each item and each factor (pattern loadings multiplied by the factor "
+                         "correlations).\nBoth come after rotation. With uncorrelated factors (e.g. varimax) they are "
+                         "identical.")
+_TITLE_FACTOR_CORRELATIONS = ("correlations between the factors (Phi) after the oblique rotation. Read the pattern "
+                              "loadings with them: the higher the correlations, the more the pattern and structure "
+                              "loadings differ. Correlations below .32 (less than 10% shared variance) suggest that an "
+                              "orthogonal rotation would do (Tabachnick & Fidell, 2013); correlations above .85 "
+                              "suggest that two factors may not be distinct (Kline, 2016)")
+
+
+def _title_weights():
+    return ("factor score weights that turn the standardized items into factor score estimates (psych's regression "
+            "method; with oblique.scores = TRUE they come from the pattern loadings instead of the structure "
+            "loadings)")
+
+
+def _r_number(value):
+    """as.character() of a number: 100 -> "100", 0.3 -> "0.3"."""
+    return f"{value:.15g}"
+
+
+_EFA_COMMENTS = {'r': {'type': 'observed correlations: the correlation matrix the model analyzed (Pearson, unless the call in the '
+               'call sheet sets cor)\n'
+               'reproduced correlations: correlations implied by the factor model; the diagonal holds the '
+               'communalities\n'
+               'residual correlations: observed minus reproduced correlations; the diagonal holds the uniquenesses. '
+               'Small residuals mean the model reproduces the data well'},
+ 'residual_stats': {'residual_statistics': 'summaries of the residual correlations above the diagonal (observed '
+                                           'minus reproduced correlations)',
+                    'value': 'value of the statistic',
+                    'critical': 'critical value: if more than half of the absolute residuals are above 0.05, the '
+                                'model may not fit well',
+                    'formula': 'how the statistic is computed'},
+ 'residual_pairs': {'item_1': 'first item of the pair',
+                    'item_2': 'second item of the pair',
+                    'observed': 'observed correlation of the pair',
+                    'reproduced': 'correlation of the pair reproduced by the factor model',
+                    'residual': 'residual correlation: observed minus reproduced. Absolute values above .10 are '
+                                'highlighted, red when positive and purple when negative: the pair shares variance '
+                                'that the factors do not explain, for example through similar wording or content '
+                                '(Kline, 2016). A positive residual means the two items correlate more than the '
+                                'model implies'},
+ 'fit_index': {'n': 'number of cases (rows) the model was fitted to; the model chi square, RMSEA, TLI, CFI, BIC and '
+                    'SABIC use it. With missing data, the empirical chi square weights each residual by its number '
+                    'of pairwise observations, and RMS, CRMS, EBIC and ESABIC use the harmonic mean of the pairwise '
+                    'counts',
+               'x_squared[model]': 'chi square test of the model: (N - 1 - (2p + 5) / 6 - 2k / 3) * F, where F is '
+                                   'the maximum likelihood fitting function, p the number of items and k the number '
+                                   'of factors. It tests whether the model reproduces the correlations exactly',
+               'df[model]': 'degrees of freedom of the model: p(p - 1) / 2 - pk + k(k - 1) / 2',
+               'p[model]': 'p value of the chi square test of the model: p < .05 means that the model does not '
+                           'reproduce the correlations exactly. With large samples even trivial misfit is '
+                           'significant, so read it with RMSEA, TLI and CFI',
+               'RMSEA': 'root mean square error of approximation, from the model chi square. Below .05 suggests a '
+                        'close fit, below .08 an acceptable fit (Browne & Cudeck, 1993)',
+               'lower': 'lower bound of the RMSEA confidence interval',
+               'upper': 'upper bound of the RMSEA confidence interval',
+               'confidence': 'confidence level of the RMSEA interval',
+               'RMS': 'root mean square residual: the square root of the mean squared residual correlation above the '
+                      'diagonal. Unlike RMSEA, it assumes no normality',
+               'CRMS': 'RMS corrected for degrees of freedom: the sum of squared residuals is divided by the degrees '
+                       'of freedom instead of the number of correlations, which penalizes models with more factors',
+               'TLI': 'Tucker-Lewis index, also called the non-normed fit index. Above .95 suggests a good fit (Hu & '
+                      'Bentler, 1999)',
+               'CFI': 'comparative fit index: how much better the model fits than a model of uncorrelated items. '
+                      'Above .95 suggests a good fit (Hu & Bentler, 1999)',
+               'BIC': 'Bayesian information criterion: chi square - df * log(N), from the model chi square. Lower is '
+                      'better; compare models fitted to the same data',
+               'SABIC': 'sample size adjusted BIC: chi square - df * log((N + 2) / 24). Lower is better',
+               'EBIC': 'empirical BIC: chi square - df * log(N), from the empirical chi square (N times the sum of '
+                       'squared residual correlations), which assumes no normality. Lower is better',
+               'ESABIC': 'empirical sample size adjusted BIC: empirical chi square - df * log((N + 2) / 24). Lower '
+                         'is better',
+               'fit': 'how well the model reproduces the correlation matrix, diagonal included: 1 - SUM residual^2 / '
+                      'SUM r^2. The diagonal residuals are the uniquenesses, so fit stays below 1 even for a perfect '
+                      'model: fit.off is the better guide',
+               'fit.off': 'how well the model reproduces the correlations off the diagonal: 1 - SUM residual^2 / SUM '
+                          'r^2, without the diagonal. Closer to 1 is better'},
+ 'parallel_analysis': {'number': 'number of the factor or component',
+                       'fa_observed': 'eigenvalue of the factor in the data: an eigenvalue of the correlation matrix '
+                                      'with the communalities of a one-factor solution in its diagonal',
+                       'fa_random': '95th percentile of the same eigenvalue in random normal data of the same size '
+                                    '(N cases, p items). Keep the factors whose eigenvalue in the data is above it',
+                       'pc_observed': 'eigenvalue of the component in the data: an eigenvalue of the correlation '
+                                      'matrix',
+                       'pc_random': '95th percentile of the same eigenvalue in random normal data of the same size. '
+                                    'Keep the components whose eigenvalue in the data is above it'},
+ 'loadings': {'Matrix': 'Pattern: the unique effect of each factor on the item\n'
+                        'Structure: the correlation between the item and each factor',
+              'variable': 'item',
+              'type': 'variance accounted: the variance that each factor explains',
+              'row.names.model.Vaccounted.': 'SS loadings: the variance the factor explains: the sum of its squared '
+                                             'loadings with uncorrelated factors, the sum of pattern times structure '
+                                             'loadings with correlated factors\n'
+                                             'Proportion Var: share of the total variance that the factor explains\n'
+                                             'Cumulative Var: cumulative share of the total variance\n'
+                                             'Proportion Explained: share of the explained variance that the factor '
+                                             'explains\n'
+                                             'Cumulative Proportion: cumulative share of the explained variance'},
+ 'item_checks': {'primary_factor': 'factor with the largest absolute pattern loading: the factor the item belongs to',
+                 'primary_loading': 'pattern loading of the item on its primary factor',
+                 'secondary_factor': 'factor with the second largest absolute pattern loading',
+                 'secondary_loading': 'pattern loading of the item on its secondary factor. The closer it is to the '
+                                      'primary loading, the less clearly the item belongs to one factor',
+                 'salient_loadings': 'number of factors on which the absolute pattern loading of the item reaches '
+                                     'the salient loading cut (in the first cell of the sheet)',
+                 'cross_loading': 'TRUE when the item has salient loadings on two or more factors: it does not '
+                                  'measure one factor clearly. Consider rewording or removing it',
+                 'no_salient_loading': 'TRUE when no loading of the item reaches the cut: it measures none of the '
+                                       'factors well. Consider removing it',
+                 'communality': 'share of the variance of the item that the common factors explain',
+                 'heywood': 'TRUE when the communality is .995 or more: a Heywood case, an improper solution in '
+                            'which the factors explain all the variance of the item, or more. Consider fewer '
+                            'factors, another extraction method or removing the item',
+                 'largest_residual': 'the largest residual correlation of the item in absolute value, with the item '
+                                     'in largest_residual_with. Above .10 in absolute value, the pair shares '
+                                     'variance that the factors do not explain (Kline, 2016)',
+                 'largest_residual_with': 'item with which the item has its largest absolute residual correlation'},
+ 'loading_critical_values': {'sample': 'sample size',
+                             'critical_loading': 'smallest loading that is significant at alpha = .05 with power .80 '
+                                                 'for this sample size (Hair et al., 2010)'},
+ 'determinant': {'determinant': 'determinant of the correlation matrix the model analyzed (observed in the r sheet). '
+                                'It should be above 0.00001: lower values indicate multicollinearity, and '
+                                'calculations on such a matrix are unstable',
+                 'above_critical': 'TRUE when the determinant is above 0.00001'},
+ 'bartlett_test': {'x_squared[bartlett]': "chi square of Bartlett's test of sphericity: -(N - 1 - (2p + 5) / 6) * "
+                                          'log(determinant), with p items and N cases (with missing data, the '
+                                          'harmonic mean of the pairwise numbers of cases)',
+                   'df[bartlett]': "degrees of freedom of Bartlett's test: p(p - 1) / 2",
+                   'p[bartlett]': "p value of Bartlett's test, which tests whether the correlation matrix is an "
+                                  'identity matrix, that is, whether the items are uncorrelated. A significant '
+                                  'result (p < .05) shows only that the correlations are not all zero; with large '
+                                  'samples even trivial correlations are significant, so judge with the KMO too'},
+ 'msa': {'Overall_MSA': 'Kaiser-Meyer-Olkin measure of sampling adequacy of all items: SUM r^2 / (SUM r^2 + SUM '
+                        'partial r^2). Below .5 unacceptable, .5 to .6 miserable, .6 to .7 mediocre, .7 to .8 '
+                        'middling, .8 to .9 meritorious, .9 and above marvelous (Kaiser, 1974)',
+         'MSA': 'measure of sampling adequacy of each item, from its own correlations. Items below .5 are candidates '
+                'for removal',
+         'Kaiser_1974': "Kaiser's (1974) label for the MSA of each item: below .5 Unacceptable, .5 to .6 Miserable, "
+                        '.6 to .7 Mediocre, .7 to .8 Middling, .8 to .9 Meritorious, .9 and above Marvelous. A value '
+                        'on a boundary gets the higher label'},
+ 'communalities': {'complexity': "Hofmann's index of complexity for each item: (SUM a_i^2)^2 / SUM a_i^4, where a_i "
+                                 'is the pattern loading on factor i. It is 1 when the item loads on one factor only '
+                                 'and grows with the number of factors it loads on (Hofmann, 1978)',
+                   'communality': 'communality estimates for each item: the share of its variance explained by the '
+                                  "common factors. With uncorrelated factors this is the sum of the item's squared "
+                                  'loadings; with correlated factors it is the sum of pattern times structure '
+                                  'loadings',
+                   'communalities': 'minimum rank factor analysis (fm = minrank) only: the total common variance of '
+                                    'each item, which can exceed the communality. For other methods psych puts other '
+                                    'numbers here (for pa, one value repeated): read communality',
+                   'uniquenesses': 'uniqueness of each item: the share of its variance that the common factors do '
+                                   'not explain, 1 - communality'},
+ 'eigenvalues': {'number': 'number of the component or factor',
+                 'e.values': 'eigenvalues of the correlation matrix the model analyzed (observed in the r sheet): '
+                             "the variance that each principal component explains. Kaiser's criterion keeps the "
+                             "components above 1, Jolliffe's those above 0.7",
+                 'proportion': 'share of the total variance that each principal component explains: e.values / SUM '
+                               'e.values, where SUM e.values is the number of items',
+                 'cumulative': 'share of the total variance that the first principal components explain together',
+                 'values': 'eigenvalues of the common factor solution: the eigenvalues of the correlation matrix '
+                           'with the communalities in its diagonal, so they describe only the variance the items '
+                           'share (not in principal component models)'},
+ 'sample_size': {'n': 'number of cases (rows) the model was fitted to; empty when the model was fitted to a '
+                      'correlation matrix without n.obs',
+                 'complete_cases': 'cases with no missing value on any item; empty when df is a correlation matrix',
+                 'harmonic_n': 'harmonic mean of the pairwise numbers of cases (the n sheet); it equals n when no '
+                               'data are missing',
+                 'items': 'number of items, p',
+                 'factors': 'number of factors, k',
+                 'n_per_item': 'cases per item, n / p. Rules of thumb ask for 5 to 10 or more, but the sample a '
+                               'solution needs depends more on the communalities and on how many items load on each '
+                               'factor (MacCallum et al., 1999)',
+                 'missing_percent': 'percentage of missing values in the data',
+                 'mean_communality': 'mean communality of the items. With communalities all above .6, samples below '
+                                     '100 can be enough; around .5, 100 to 200 cases; lower communalities with few '
+                                     'items per factor can need more than 500 cases (MacCallum et al., 1999)'},
+ 'reliability': {'factor': 'factor',
+                 'items': 'number of items assigned to the factor: those whose largest absolute pattern loading is '
+                          'on it and reaches the salient loading cut of the item checks sheet',
+                 'alpha': "standardized Cronbach's alpha of the items, with items that load negatively reversed: k / "
+                          '(k - 1) * (1 - k / SUM R), with R the correlations of the items. Empty with fewer than 2 '
+                          'items; .70 or more is usually acceptable for research (Nunnally & Bernstein, 1994). From '
+                          'polychoric correlations it is ordinal alpha',
+                 'omega': 'omega of the items: (SUM |loading|)^2 / SUM R, the share of the variance of their sum due '
+                          'to the factor (McDonald, 1999). Alpha falls below omega when the loadings differ',
+                 'item_names': 'the items assigned to the factor'},
+ 'score_adequacy': {'factor': 'factor',
+                    'correlation': 'correlation of the factor scores with the factor: the square root of r2. Scores '
+                                   'substitute well for the factor when it is .90 or more (Gorsuch, 1983)',
+                    'r2': "multiple R square of the factor scores with the factor: the share of the factor's "
+                          'variance the scores capture',
+                    'minimum_correlation': 'minimum correlation between two sets of equally valid factor scores, 2 * '
+                                           'r2 - 1. Below 0, two equally valid sets of scores could correlate '
+                                           'negatively and rank people in opposite orders: the factor is poorly '
+                                           'determined (Guttman, 1955)',
+                    'adequate': 'TRUE when the correlation is .90 or more'},
+ 'call': {'call': 'the call that fitted the model',
+          'fm': 'factoring method, such as minres, ml or pa (principal components for psych::principal)',
+          'rotation': 'rotation of the factors: orthogonal ones, such as varimax, keep the factors uncorrelated; '
+                      'oblique ones, such as oblimin and promax, let them correlate',
+          'factors': 'number of factors',
+          'scores': "method of the factor scores (psych's scores argument)",
+          'correlation': 'correlation type: cor (Pearson), spearman, kendall, poly (polychoric), tet (tetrachoric) '
+                         'or mixed'}}
+
+
+def _msa_label(value):
+    """Kaiser's (1974) label of a measure of sampling adequacy (R's cut(right = FALSE): a boundary gets the higher)."""
+    if pd.isna(value):
+        return np.nan
+    for bound, label in zip([.5, .6, .7, .8, .9], ["Unacceptable", "Miserable", "Mediocre", "Middling", "Meritorious"]):
+        if value < bound:
+            return label
+    return "Marvelous"
+
+
+def _score_adequacy(model):
+    """psych's R2 of the regression factor scores with the factors: diag(t(f) solve(r) f), f the structure matrix."""
+    r = model.r.to_numpy(dtype=float)
+    f = model.Structure.to_numpy(dtype=float)
+    return np.diag(f.T @ np.linalg.solve(r, f))
+
+
+def _color_diverging(writer, sheet, first_row, last_row, first_col, last_col):
+    """Green (-1) - white (0) - purple (1) color scale; rows and columns are 0-based sheet positions."""
+    writer.sheets[sheet].conditional_format(first_row, first_col, last_row, last_col, {
+        "type": "3_color_scale", "min_type": "num", "min_value": -1, "mid_type": "num", "mid_value": 0,
+        "max_type": "num", "max_value": 1, "min_color": "#AEC895", "mid_color": "#FFFFFF", "max_color": "#AF95C8"})
+
+
 def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=False):
     """
-    Exploratory factor analysis report (port of rwf::report_efa): observed,
-    reproduced and residual correlations, residual statistics, determinant,
-    Bartlett's test of sphericity, KMO, fit indices, loadings with variance
-    accounted, score weights and scree, loading and residual plots,
-    optionally written to <file>.xlsx and <file>.pdf.
+    Exploratory factor analysis report (port of rwf::report_efa): observed, reproduced and residual correlations,
+    residual statistics and pairs, determinant, Bartlett's test of sphericity and KMO (on model.r, with the
+    harmonic number of cases) with Kaiser's (1974) labels, fit indices, parallel analysis, loadings with variance
+    accounted, item checks, factor reliability, factor score adequacy, sample size, communalities, eigenvalues,
+    score weights, and scree, parallel analysis, loading and residual plots (returned, and written to
+    <file>.pdf), optionally written with help comments to <file>.xlsx.
 
     Parameters:
     model (FAResult): A model from fa() / _fit_efa() (rwf: psych::fa).
     df (pandas.DataFrame): The data the model was fitted on.
     file (str, optional): Output filename without extension.
     w, h (float, optional): PDF page size in inches. Defaults to 10, 5.
-    cut (float, optional): Loading cut passed to model_loadings. Defaults to 0.
+    cut (float, optional): Loading cut passed to model_loadings. Defaults to 0. The item checks use cut when it
+        is above 0, otherwise the critical loading for the sample size.
     base_size (int, optional): Base font size of the plots. Defaults to 10.
     scores (bool, optional): Add the factor scores. Defaults to False.
 
     Returns:
-    dict: correlations, npobs, residual_stats, determinant_test,
-    bartlett_test, kmo_test, loadings, instruction_loading_critical_values,
+    dict: correlations, npobs, residual_stats, residual_pairs, determinant_test, bartlett_test, kmo_test,
+    fit_index, item_checks, communalities, eigenvalues, sample_size, reliability, score_adequacy, call, plots,
+    loadings, factor_correlations, parallel_analysis (None when it could not be run), instruction_loading_critical_values,
     weights and (scores=True) scores, as in rwf.
 
     Examples:
     >>> model = fa(df_ocean[["E1", "E2", "E3", "E4", "E5"]], nfactors=1)
     >>> report_efa(model=model, df=df_ocean[["E1", "E2", "E3", "E4", "E5"]])
     """
-    correlationmatrix = df.corr().to_numpy()
-    statistic, bartlett_df, p_value = _bartlett_sphericity(correlationmatrix, len(df))
+    n = getattr(model, "n_obs", np.nan)
+    n = np.nan if n is None else float(n)
+    if np.isnan(n):
+        n = float(len(df))
+    nh = getattr(model, "nh", None)
+    n_bartlett = n if nh is None or pd.isna(nh) else float(nh)
+    correlationmatrix = model.r.to_numpy(dtype=float)  # the matrix the model analyzed
+    statistic, bartlett_df, p_value = _bartlett_sphericity(correlationmatrix, n_bartlett)
     bartlett_test = pd.DataFrame({"x_squared[bartlett]": [statistic], "df[bartlett]": [bartlett_df],
                                   "p[bartlett]": [p_value]})
     determinant = float(np.linalg.det(correlationmatrix))
     determinant_test = pd.DataFrame({"determinant": [determinant], "above_critical": [determinant > 0.00001]})
     msa, msa_items = _kmo(correlationmatrix)
-    kmo_test = pd.DataFrame({"Overall_MSA": msa, "MSA": msa_items, "Kaiser_1974": np.nan}, index=df.columns)
+    kmo_test = pd.DataFrame({"Overall_MSA": msa, "MSA": msa_items,
+                             "Kaiser_1974": [_msa_label(v) for v in msa_items]}, index=model.r.index)
 
     fit_index = pd.DataFrame({
+        "n": [model.n_obs], "x_squared[model]": [model.STATISTIC], "df[model]": [model.dof],
+        "p[model]": [model.PVAL],
         "RMSEA": [model.RMSEA["RMSEA"]], "lower": [model.RMSEA["lower"]], "upper": [model.RMSEA["upper"]],
         "confidence": [model.RMSEA["confidence"]], "RMS": [model.rms], "CRMS": [model.crms], "TLI": [model.TLI],
         "CFI": [model.CFI], "BIC": [model.BIC], "SABIC": [model.SABIC], "EBIC": [model.EBIC],
         "ESABIC": [model.ESABIC], "fit": [model.fit], "fit.off": [model.fit_off],
     })
 
-    plots = {
-        "plot_scree": plot_scree(df, base_size=base_size, title=""),
-        "plot_loadings_structure": plot_loadings(model, matrix_type="structure", base_size=base_size),
-        "plot_loadings_pattern": plot_loadings(model, matrix_type="pattern", base_size=base_size),
-    }
+    user_cut = cut is not None and cut > 0
+    if user_cut:
+        salient_cut = cut
+    else:
+        salient_cut = float(compute_critical_loading(n)[0])
+        if np.isnan(salient_cut):
+            salient_cut = .4  # no sample size: a common rule of thumb
+    checks = compute_item_checks(model, cut=salient_cut)
+    title_item_checks = (f"checks of each item, from the pattern loadings; flagged cells are red. Salient loading "
+                         f"cut: {_r_number(salient_cut)} " +
+                         ("(the cut argument)" if user_cut else
+                          f"(the critical loading of Hair et al., 2010, for N = {_r_number(n)})"))
+    reliability = compute_factor_reliability(model, cut=salient_cut)
+    r2 = getattr(model, "R2", None)
+    if r2 is None:
+        r2 = _score_adequacy(model)
+    r2 = np.asarray(r2, dtype=float)
+    score_adequacy = pd.DataFrame({
+        "factor": list(model.loadings.columns), "correlation": np.sqrt(r2), "r2": r2,
+        "minimum_correlation": 2 * r2 - 1, "adequate": np.sqrt(r2) >= .9})
+    sample_size = pd.DataFrame({
+        "n": [n], "complete_cases": [int(df.notna().all(axis=1).sum())], "harmonic_n": [n_bartlett],
+        "items": [correlationmatrix.shape[1]], "factors": [model.factors],
+        "n_per_item": [n / correlationmatrix.shape[1]], "missing_percent": [100 * float(df.isna().to_numpy().mean())],
+        "mean_communality": [float(np.mean(model.communality))]})
+
+    plots = {}
+    parallel_analysis = None
+    title_parallel = None
+    if len(model.values) > 0:
+        try:
+            parallel_analysis = compute_parallel_analysis(model, n_obs=n)
+        except Exception as error:  # rwf: warning and NULL
+            warnings.warn(f"parallel analysis failed: {error}")
+        plots["plot_scree"] = plot_scree(correlation=model.r, base_size=base_size, title="")
+        if parallel_analysis is not None:
+            title_parallel = (f"parallel analysis (Horn, 1965) suggests {parallel_analysis['factors']} factors and "
+                              f"{parallel_analysis['components']} components: keep those whose eigenvalue in the data "
+                              "is above the one in random data. With large samples it tends to suggest more factors, "
+                              "so read it with the scree plot, the fit indices and how interpretable the factors are. "
+                              "The random data change from run to run: call np.random.seed() before report_efa() to "
+                              "repeat the results")
+            plots["plot_parallel_analysis"] = plot_parallel_analysis(parallel_analysis, base_size=base_size)
+        loadings_structure = plot_loadings(model, matrix_type="structure", base_size=base_size, print_plot=False)
+        loadings_pattern = plot_loadings(model, matrix_type="pattern", base_size=base_size, print_plot=False)
+        plots["plot_loadings_structure"] = loadings_structure["correlation_loadings"]
+        plots["plot_barplot_structure"] = loadings_structure["plot_barplot"]
+        plots["plot_loadings_pattern"] = loadings_pattern["correlation_loadings"]
+        plots["plot_barplot_pattern"] = loadings_pattern["plot_barplot"]
     residual_offdiag = model.residual.to_numpy()[np.triu_indices_from(model.residual.to_numpy(), k=1)]
     plots["plot_residual_histogram"] = next(iter(plot_histogram(  # rwf: a list holding the one plot
         pd.DataFrame({"data": residual_offdiag}), bins=30, title="Histogram of residuals",
         base_size=base_size).values()))
-    if file is not None:
-        flat_plots = [plots["plot_scree"], plots["plot_loadings_structure"]["plot_barplot"],
-                      plots["plot_loadings_pattern"]["plot_barplot"], plots["plot_residual_histogram"]]
+    if file is not None:  # the plots go to the pdf file only; they are returned in plots
+        flat_plots = []
+        for plot in plots.values():
+            flat_plots.extend(plot if isinstance(plot, list) else [plot])
         report_pdf(plotlist=flat_plots, file=file, w=w, h=h, print_plot=False)
 
     residual_stats = compute_residual_stats(model)
-    model_communality = pd.DataFrame({
-        "complexity": model.complexity, "communality": model.communality, "communalities": model.communalities,
-        "uniquenesses": model.uniquenesses, "values": model.values, "e.values": model.e_values})
+    model_communality = pd.DataFrame({"complexity": model.complexity, "communality": model.communality})
+    if model.fm == "minrank":  # psych's communalities are the total common variance for minrank only
+        model_communality["communalities"] = model.communalities
+    model_communality["uniquenesses"] = model.uniquenesses
+    e_values = np.asarray(model.e_values if getattr(model, "e_values", None) is not None else model.values,
+                          dtype=float)
+    eigenvalues = pd.DataFrame({"number": np.arange(1, len(e_values) + 1), "e.values": e_values,
+                                "proportion": e_values / e_values.sum(),
+                                "cumulative": np.cumsum(e_values) / e_values.sum()})
+    if getattr(model, "e_values", None) is not None:
+        eigenvalues["values"] = np.asarray(model.values, dtype=float)
+
     correlations = pd.concat([
         pd.concat([pd.DataFrame({"type": "reproduced correlations"}, index=model.model.index), model.model], axis=1),
         pd.concat([pd.DataFrame({"type": "observed correlations"}, index=model.r.index), model.r], axis=1),
@@ -617,11 +929,21 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                          ignore_index=True)
     loadings = loadings[[c for c in loadings.columns if c not in ("type", "row.names.model.Vaccounted.")]
                         + ["type", "row.names.model.Vaccounted."]]
-    model_call = pd.DataFrame({"call": [f"fa(nfactors={model.factors},fm='{model.fm}')"]})
+    model_call = pd.DataFrame({"call": [f"fa(nfactors={model.factors},fm='{model.fm}')"], "fm": [model.fm],
+                               "rotation": [model.rotation], "factors": [model.factors],
+                               "scores": ["regression"], "correlation": ["cor"]})
     result = {"correlations": correlations, "npobs": model.np_obs, "residual_stats": residual_stats,
-              "determinant_test": determinant_test, "bartlett_test": bartlett_test, "kmo_test": kmo_test,
-              "loadings": loadings, "instruction_loading_critical_values": _LOADING_CRITICAL.copy(),
-              "weights": model.weights}
+              "residual_pairs": checks["residual_pairs"], "determinant_test": determinant_test,
+              "bartlett_test": bartlett_test, "kmo_test": kmo_test, "fit_index": fit_index,
+              "item_checks": checks["items"], "communalities": model_communality, "eigenvalues": eigenvalues,
+              "sample_size": sample_size, "reliability": reliability, "score_adequacy": score_adequacy,
+              "call": model_call, "plots": plots}
+    if len(model.values) > 0:
+        result["loadings"] = loadings
+        result["factor_correlations"] = model.Phi
+        result["parallel_analysis"] = parallel_analysis
+        result["instruction_loading_critical_values"] = _LOADING_CRITICAL.copy()
+        result["weights"] = model.weights
     if scores:
         result["scores"] = model.scores
 
@@ -630,25 +952,56 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
             from .functions_excel import excel_matrix, excel_critical_value
         except ImportError:
             from functions_excel import excel_matrix, excel_critical_value
+        comment = _EFA_COMMENTS
         with pd.ExcelWriter(f"{file}.xlsx", engine="xlsxwriter") as writer:
-            # rwf's sheets, writers and options
-            excel_matrix(correlations, writer, sheet="r", conditional_formatting=True, numFmt="#0.00")
-            excel_matrix(model.np_obs, writer, sheet="n", conditional_formatting=True, numFmt="#0.00")
-            excel_matrix(residual_stats, writer, sheet="residual stats", conditional_formatting=False)
-            excel_critical_value(fit_index, writer, sheet="fit_index")
+            excel_matrix(correlations, writer, sheet="r", comment=comment["r"], conditional_formatting=False,
+                         numFmt="#0.00")
+            _color_diverging(writer, "r", 1, len(correlations), 2, correlations.shape[1])
+            excel_matrix(model.np_obs, writer, sheet="n", conditional_formatting=True, numFmt="#0.00",
+                         title="number of pairwise complete observations for each pair of items")
+            excel_matrix(sample_size, writer, sheet="sample size", comment=comment["sample_size"])
+            excel_matrix(residual_stats, writer, sheet="residual stats", comment=comment["residual_stats"],
+                         conditional_formatting=False)
+            excel_critical_value(checks["residual_pairs"], writer, sheet="residual pairs",
+                                 title="item pairs whose absolute residual correlation is above 0.05 (counted in the "
+                                       "sheet residual stats), largest first",
+                                 comment=comment["residual_pairs"], critical={"residual": [">0.1", "<-0.1"]})
+            excel_critical_value(fit_index, writer, sheet="fit_index", comment=comment["fit_index"])
             if len(model.values) > 0:
-                excel_matrix(loadings, writer, sheet="loadings", conditional_formatting=True,
-                             title="structure loadings: loadings after rotation, pattern loadings: loadings before "
-                                   "rotation")
-                excel_matrix(_LOADING_CRITICAL, writer, sheet="loading critical values", conditional_formatting=True)
-                excel_matrix(model.weights, writer, sheet="weights", conditional_formatting=False)
-            excel_critical_value(determinant_test, writer, sheet="determinant")
-            excel_critical_value(bartlett_test, writer, sheet="bartlett test")
-            excel_critical_value(kmo_test, writer, sheet="msa")
-            excel_matrix(model_communality, writer, sheet="communalities", conditional_formatting=False)
-            if scores:
-                excel_matrix(model.scores, writer, sheet="scores", conditional_formatting=True)
-            excel_matrix(model_call, writer, sheet="call")
+                if parallel_analysis is not None:
+                    excel_matrix(parallel_analysis["eigenvalues"], writer, sheet="parallel analysis",
+                                 title=title_parallel, comment=comment["parallel_analysis"])
+                excel_matrix(loadings, writer, sheet="loadings", title=_INSTRUCTION_LOADINGS,
+                             comment=comment["loadings"], conditional_formatting=False)
+                is_loading = loadings["Matrix"].notna().to_numpy()
+                columns = [i + 2 for i, c in enumerate(loadings.columns) if c in list(model.loadings.columns)]
+                _color_diverging(writer, "loadings", 1, int(is_loading.sum()), min(columns), max(columns))
+                if model.Phi is not None:
+                    excel_matrix(model.Phi, writer, sheet="factor correlations", title=_TITLE_FACTOR_CORRELATIONS)
+                    _color_diverging(writer, "factor correlations", 1, model.Phi.shape[0], 1, model.Phi.shape[1])
+                excel_critical_value(checks["items"], writer, sheet="item checks", title=title_item_checks,
+                                     comment=comment["item_checks"],
+                                     critical={"cross_loading": "<>FALSE", "no_salient_loading": "<>FALSE",
+                                               "heywood": "<>FALSE"})
+                excel_critical_value(reliability, writer, sheet="reliability", comment=comment["reliability"],
+                                     critical={"alpha": "<0.7", "omega": "<0.7"})
+                excel_critical_value(score_adequacy, writer, sheet="score adequacy",
+                                     comment=comment["score_adequacy"],
+                                     critical={"minimum_correlation": "<0", "adequate": "<>TRUE"})
+                excel_matrix(_LOADING_CRITICAL, writer, sheet="loading critical values",
+                             comment=comment["loading_critical_values"], conditional_formatting=False)
+                excel_matrix(model.weights, writer, sheet="weights", title=_title_weights(), conditional_formatting=False)
+            excel_critical_value(determinant_test, writer, sheet="determinant", comment=comment["determinant"])
+            excel_critical_value(bartlett_test, writer, sheet="bartlett test", comment=comment["bartlett_test"])
+            excel_critical_value(kmo_test, writer, sheet="msa", comment=comment["msa"])
+            excel_matrix(model_communality, writer, sheet="communalities", title=_INSTRUCTION_KAISER,
+                         comment=comment["communalities"], conditional_formatting=False)
+            excel_matrix(eigenvalues, writer, sheet="eigenvalues", comment=comment["eigenvalues"],
+                         conditional_formatting=False)
+            if scores and model.scores is not None:
+                excel_matrix(model.scores, writer, sheet="scores", title="factor score estimates of each case",
+                             conditional_formatting=False)
+            excel_matrix(model_call, writer, sheet="call", comment=comment["call"])
     return result
 ##########################################################################################
 # EXAMPLES
@@ -708,8 +1061,7 @@ if __name__ == "__main__":
     print(compute_factor_reliability(model=model))
 
     print("\n" + "=" * 80, "\nreport_efa\n", "=" * 80, sep="")
-    result2 = report_efa(model=model, df=df_sim, print_plot=False if False else None) if False else \
-        report_efa(model=model, df=df_sim)
+    result2 = report_efa(model=model, df=df_sim)
     print("keys:", list(result2.keys()))
     print("bartlett_test:\n", result2['bartlett_test'])
     print("kmo_test:\n", result2['kmo_test'])

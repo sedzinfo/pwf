@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 Quick data-quality summaries for a DataFrame: null/NaN/empty-string
-counts, per-column descriptives, and dtype checks.
+counts, per-column descriptives, and dtype checks. cdf and cdff are the
+port of rwf's FUNCTIONS_CHECK_DATAFRAME.R (tests/test_functions_cdf.py); the
+other functions (observed, is_int, check_integer, short_check, check_rows)
+are helpers of those.
 
 Fixed a real bug in cdf(): its Excel-export branch referenced an
 undefined function (critical_value_excel) and an undefined variable

@@ -391,6 +391,8 @@ class OrdinalSEM:
         self.estimator, self.parameterization, self.std_lv = estimator.upper(), parameterization, std_lv
         self.stats = OrdinalSampleStats(pd.DataFrame(data)[observed])
         self.n = self.stats.n
+        self.data = pd.DataFrame(data)[observed]
+        self.model_syntax = model
         self.p, self.m = len(observed), len(latent)
         self._ov = {v: i for i, v in enumerate(observed)}
         self._lv = {v: i for i, v in enumerate(latent)}
@@ -696,10 +698,13 @@ class OrdinalSEM:
                 std_all.append(1.0)
         return std_lv, std_all
 
-    def parameter_estimates(self, level=0.95, standardized=True):
+    def parameter_estimates(self, level=0.95, standardized=True, remove_eq=True, rsquare=False):
         """
         lavaan's parameterEstimates(): lhs, op, rhs, label (when the model has labels), est, se, z, pvalue,
-        ci.lower, ci.upper and, with standardized, std.lv and std.all.
+        ci.lower, ci.upper and, with standardized, std.lv and std.all. With rsquare=True (rwf's report_cfa)
+        the R squared rows (op "r2") follow, and the exo column (0 everywhere: no fixed.x) comes after rhs
+        (or label), as lavaan's. remove_eq is accepted for the same call as SEMFit's; the engine has no
+        == rows to show.
         """
         self._derived_values()
         se_slot = np.sqrt(np.clip(np.diag(self.vcov), 0, None))
@@ -718,20 +723,57 @@ class OrdinalSEM:
             table = table.drop(columns="label")
         if standardized:
             table["std.lv"], table["std.all"] = self._standardized()
+        if rsquare:
+            r2 = self.rsquare()
+            extra = pd.DataFrame({"lhs": list(r2), "op": "r2", "rhs": list(r2), "est": list(r2.values())})
+            if "label" in table.columns:
+                extra["label"] = ""
+            table = pd.concat([table, extra], ignore_index=True)
+            after = "label" if "label" in table.columns else "rhs"
+            table.insert(table.columns.get_loc(after) + 1, "exo", 0)
         return table
+
+    def rsquare(self):
+        """lavaan's inspect(fit, "rsquare"): 1 minus the completely standardized residual variance of each indicator."""
+        lam, psi, resid, tau, scale = self._matrices()
+        sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+        return {name: float(1 - resid[i, i] / sd_ov[i] ** 2) for i, name in enumerate(self.observed)}
+
+    @property
+    def sample_cov(self):
+        """lavaan's model@SampleStats@cov: the polychoric correlation matrix."""
+        return self.stats.cor
+
+    def modification_indices(self, *args, **kwargs):
+        raise NotImplementedError("modification indices of a categorical (WLSMV) fit are not ported yet")
+
+    def predict(self):
+        raise NotImplementedError("factor scores of a categorical (WLSMV) fit (lavaan's EBM) are not ported yet")
 
     def inspect(self, what="est"):
         """lavaan's lavInspect(fit, "est"): lambda, theta, psi, tau (thresholds), nu and delta (scales)."""
-        if what != "est":
-            raise ValueError('only what="est" is supported')
+        if what not in ("est", "std"):
+            raise ValueError('what must be "est" or "std"')
         self._derived_values()
         lam, psi, resid, tau, scale = self._matrices()
         names = self.stats.th_names
+        thresholds = np.array([tau[tuple(name.split("|"))] for name in names])
+        if what == "std":
+            # lavaan's inspect(fit, "std"): latent responses and factors scaled to unit variance
+            sd_lv = np.sqrt(np.diag(psi))
+            sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+            lam = lam * sd_lv[None, :] / sd_ov[:, None]
+            resid = resid / np.outer(sd_ov, sd_ov)
+            psi = psi / np.outer(sd_lv, sd_lv)
+            owner = np.array([self._ov[name.split("|")[0]] for name in names])
+            thresholds = thresholds / sd_ov[owner]
+            scale = scale * sd_ov
         return {"lambda": pd.DataFrame(lam, index=self.observed, columns=self.latent),
                 "theta": pd.DataFrame(resid, index=self.observed, columns=self.observed),
                 "psi": pd.DataFrame(psi, index=self.latent, columns=self.latent),
-                "tau": pd.DataFrame({"threshold": [tau[tuple(name.split("|"))] for name in names]}, index=names),
                 "nu": pd.DataFrame({"intercept": np.zeros(self.p)}, index=self.observed),
+                "alpha": pd.DataFrame({"intercept": np.zeros(self.m)}, index=self.latent),
+                "tau": pd.DataFrame({"threshold": thresholds}, index=names),
                 "delta": pd.DataFrame({"scales": scale}, index=self.observed)}
 
     # ------------------------------------------------------------------ fit measures
@@ -873,6 +915,54 @@ class OrdinalSEM:
 def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="WLSMV"):
     """lavaan::cfa(model, data, ordered = TRUE, estimator = estimator): OrdinalSEM with cfa()'s defaults."""
     return OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv, auto=True)
+
+
+def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", frame=None):
+    """
+    The categorical branch of cfa() and sem(): lavaan's ordered = TRUE (or the names of the ordered variables)
+    with estimator WLSMV (default) or ULSMV, fitted by OrdinalSEM; fit.r_call holds lavaan's fit@call lines as
+    rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
+    indicators raise NotImplementedError.
+    """
+    estimator = "WLSMV" if estimator is None else estimator
+    if str(estimator).upper() not in ("WLSMV", "ULSMV"):
+        raise NotImplementedError('with ordered variables the estimator must be "WLSMV" or "ULSMV"')
+    statements, _ = parse_lavaan(model)
+    indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+    if ordered is not True:
+        names = [ordered] if isinstance(ordered, str) else list(ordered)
+        if set(names) != set(indicators):
+            raise NotImplementedError("ordered must cover every indicator of the model: mixing ordered and "
+                                      "continuous indicators is not ported")
+    fit = OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv,
+                     auto=True)
+    from ._rcompat import r_deparse_call
+
+    def name_of(value, default):
+        caller = frame
+        while caller is not None:
+            found = [k for k, v in {**caller.f_globals, **caller.f_locals}.items()
+                     if v is value and not k.startswith("_")]
+            if found:
+                return found[0]
+            caller = caller.f_back
+        return default
+
+    if ordered is True:
+        ordered_text = "TRUE"
+    elif isinstance(ordered, str):
+        ordered_text = name_of(ordered, f'"{ordered}"') if frame is not None else f'"{ordered}"'
+    else:
+        ordered_text = name_of(ordered, "c(" + ", ".join(f'"{n}"' for n in ordered) + ")")
+    arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data")), ("ordered", ordered_text)]
+    arguments += [("std.lv", "TRUE")] if std_lv else []
+    arguments += [("estimator", f'"{str(estimator).upper()}"')] if str(estimator).upper() != "WLSMV" else []
+    arguments += [("parameterization", '"theta"')] if parameterization == "theta" else []
+    arguments += [("model.type", f'"{kind}"'), ("cmd", f'"{kind}"'), ("int.ov.free", "TRUE"), ("int.lv.free", "FALSE")]
+    arguments += [(name, "TRUE") for name in ["auto.fix.first", "auto.fix.single", "auto.var", "auto.cov.lv.x",
+                                              "auto.cov.y", "auto.cov.rv", "auto.th", "auto.delta", "auto.efa"]]
+    fit.r_call = [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
+    return fit
 
 
 def _incremental(t, df, tb, dfb):

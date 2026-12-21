@@ -658,8 +658,8 @@ class _Design:
         return matrix
 
 
-def _mlm_univariate_tests(design, white_adjust):
-    """Type III univariate tests of every between x within term (car::Anova on an mlm)."""
+def _mlm_univariate_tests(design, white_adjust, type=3):
+    """Type II or III univariate tests of every between x within term (car::Anova on an mlm)."""
     x, n = design.x, design.x.shape[0]
     xtx_inv = np.linalg.pinv(x.T @ x)
     df_error = n - np.linalg.matrix_rank(x)
@@ -674,16 +674,38 @@ def _mlm_univariate_tests(design, white_adjust):
             leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
             meat = x.T @ (x * (residuals[:, 0] ** 2 / (1 - leverage) ** 2)[:, None])
             hc3 = xtx_inv @ meat @ xtx_inv
-        for between_term, columns in zip(design.between_terms, design.x_blocks):
+        for index, (between_term, columns) in enumerate(zip(design.between_terms, design.x_blocks)):
             q = len(columns)
             estimate = coef[columns]
+            # type II: the term is tested net of the terms that contain it (car's "relatives")
+            relatives = [c for t, b in zip(design.between_terms, design.x_blocks) if set(between_term) < set(t)
+                         for c in b] if type == 2 else []
+            if type == 2 and not design.within and not between_term:
+                continue  # car::Anova.lm type II has no intercept row
             if white_adjust and not design.within:
-                wald = float(estimate[:, 0] @ np.linalg.solve(hc3[np.ix_(columns, columns)], estimate[:, 0]))
+                if relatives:
+                    # car: hypothesis rows conjugate (in the HC3 metric) to the relatives' coefficients
+                    s_rr, s_tr = hc3[np.ix_(relatives, relatives)], hc3[np.ix_(columns, relatives)]
+                    hyp = np.hstack([np.eye(q), -s_tr @ np.linalg.inv(s_rr)])
+                    idx = list(columns) + relatives
+                    b = coef[idx][:, 0]
+                    wald = float((hyp @ b) @ np.linalg.solve(hyp @ hc3[np.ix_(idx, idx)] @ hyp.T, hyp @ b))
+                else:
+                    wald = float(estimate[:, 0] @ np.linalg.solve(hc3[np.ix_(columns, columns)], estimate[:, 0]))
                 f_value = wald / q
                 rows.append({"Effect": _effect_name(between_term, within_term), "DFn": q, "DFd": df_error,
                              "F": f_value, "p": stats.f.sf(f_value, q, df_error)})
                 continue
-            hypothesis = estimate.T @ np.linalg.solve(xtx_inv[np.ix_(columns, columns)], estimate)
+            if type == 2:
+                def wald_matrix(cols):
+                    return coef[cols].T @ np.linalg.solve(xtx_inv[np.ix_(cols, cols)], coef[cols])
+                if not between_term:  # intercept: all coefficients net of all the others
+                    rest = [c for b in design.x_blocks[1:] for c in b]
+                    hypothesis = wald_matrix(columns + rest) - (wald_matrix(rest) if rest else 0)
+                else:
+                    hypothesis = wald_matrix(columns + relatives) - (wald_matrix(relatives) if relatives else 0)
+            else:
+                hypothesis = estimate.T @ np.linalg.solve(xtx_inv[np.ix_(columns, columns)], estimate)
             ssn, ssd = float(np.trace(hypothesis)), float(np.trace(error))
             dfn, dfd = q * p, df_error * p
             f_value = (ssn / dfn) / (ssd / dfd)

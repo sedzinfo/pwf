@@ -83,6 +83,52 @@ jobs:
       - name: Run the tests
         run: python -m pytest -ra --durations=10
 
+  # The 3 IRT tests (tests/test_glm_irt.py) run R's mirt through rpy2, so the jobs above, which have no R,
+  # skip them. This job installs R, mirt and rpy2 and runs them. It is optional: continue-on-error keeps a
+  # failure here (a CRAN or r-universe outage, a mirt update) from turning the workflow red, and no other
+  # job waits for it. Leave it out of the branch protection's required checks.
+  irt:
+    name: IRT tests with R and mirt (optional)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true                       # binary packages: mirt installs in about a minute
+
+      - name: Install mirt
+        run: Rscript -e 'install.packages("mirt")'
+
+      # the "r" extra is rpy2; pwf is installed as in the test job
+      - name: Install pwf with rpy2, and pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[r]" pytest
+
+      - name: Check that pwf finds R and mirt
+        run: python -c "from pwf import glm_irt; assert glm_irt._R_ERROR is None, glm_irt._R_ERROR"
+
+      # the module skips itself without R, so a skip here would hide a broken setup: fail on any skip
+      - name: Run the IRT tests
+        run: |
+          python -m pytest tests/test_glm_irt.py -ra --junitxml=irt.xml
+          python - <<'EOF'
+          import xml.etree.ElementTree as ET
+          suite = ET.parse("irt.xml").getroot().find("testsuite")
+          print(suite.attrib)
+          assert int(suite.get("tests")) == 3, "expected the 3 IRT tests"
+          assert int(suite.get("skipped")) == 0, "an IRT test was skipped"
+          EOF
+
   package:
     name: Build and check the package
     runs-on: ubuntu-latest

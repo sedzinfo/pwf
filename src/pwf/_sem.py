@@ -1149,14 +1149,27 @@ class SEMFit:
 
         # lavaan's 1 - d'Vd / s'Vs (lav_fit_gfi_lisrel) over the means (with a mean structure) and covariances,
         # V the ML weights bdiag(Sigma^-1, D'(Sigma^-1 x Sigma^-1)D / 2) with the fixed predictors' rows zeroed
+        # with missing data lavaan's V is lav_mvn_mi_info_expected at the model's moments: the pattern-wise
+        # inverses (padded with zeros), weighted by the pattern frequencies over n
+        if self.missing == "ml":
+            pattern_inverses = []
+            for observed, n_k, _, _ in self._patterns:
+                padded = np.zeros((p, p))
+                padded[np.ix_(observed, observed)] = np.linalg.inv(sigma[np.ix_(observed, observed)])
+                pattern_inverses.append((n_k / n, padded))
+        else:
+            pattern_inverses = [(1.0, inv)]
+
         def weighted(matrix, means):
             matrix = matrix.copy()
             matrix[np.ix_(x, x)] = 0.0
-            value = 0.5 * np.trace(inv @ matrix @ inv @ matrix)
-            if self.meanstructure:
-                means = means.copy()
-                means[x] = 0.0
-                value += means @ inv @ means
+            value = 0.0
+            for weight, padded in pattern_inverses:
+                value += weight * 0.5 * np.trace(padded @ matrix @ padded @ matrix)
+                if self.meanstructure:
+                    zeroed = means.copy()
+                    zeroed[x] = 0.0
+                    value += weight * (zeroed @ padded @ zeroed)
             return value
 
         gfi_lisrel = 1 - weighted(s - sigma, self.sample_mean - self.implied_mean()) / weighted(s, self.sample_mean)
@@ -1167,10 +1180,6 @@ class SEMFit:
         out["mfi"] = np.exp(-0.5 * (chisq - df) / n)
         out["ecvi"] = chisq / n + 2 * npar / n
         if self.missing == "ml":
-            # with missing data lavaan weights the moments of the classic GFI differently (its FIML weight
-            # matrix is not ported), so these are missing rather than different from lavaan
-            for name in ["gfi_lisrel", "agfi_lisrel", "pgfi"]:
-                out[name] = np.nan
             # lavaan adds FIML-corrected ("robust") versions; not ported yet, so they are missing
             robust = {"tli": ["cfi.robust", "tli.robust"], "rni": ["nnfi.robust", "rni.robust"],
                       "rmsea.notclose.h0": ["rmsea.robust", "rmsea.ci.lower.robust", "rmsea.ci.upper.robust",
@@ -1487,7 +1496,8 @@ class SEMFit:
         return result
 
 
-def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True):
+def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True, ordered=None,
+        estimator=None, parameterization="delta"):
     """
     Fit a structural equation model given in lavaan syntax, like lavaan::sem
     (and lavaan::cfa, which has the same defaults for these models).
@@ -1519,17 +1529,31 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     >>> sem("E =~ E1 + E2 + E3", df_with_missing_values, missing="ml")
     >>> sem("E =~ E1 + E2 + E3; E ~ age + gender", df_ocean)
     """
+    if ordered is not None and ordered is not False:
+        from ._ordinal import categorical_fit
+        return categorical_fit("sem", model, data, ordered, std_lv=std_lv, estimator=estimator,
+                               parameterization=parameterization, frame=inspect.currentframe().f_back)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("sem", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)
     return fit
 
 
-def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True):
+def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True, ordered=None,
+        estimator=None, parameterization="delta"):
     """
     lavaan::cfa: the same fit as sem() (the defaults are the same for these
     models); only the call text rwf reports says cfa.
+
+    ordered (True, or the names of the ordered indicators) fits lavaan's categorical CFA: estimator "WLSMV"
+    (default) or "ULSMV", parameterization "delta" (default) or "theta", through the ordinal engine
+    (pwf._ordinal.OrdinalSEM). Every indicator must be ordered; regressions and missing data are not ported
+    for it.
     """
+    if ordered is not None and ordered is not False:
+        from ._ordinal import categorical_fit
+        return categorical_fit("cfa", model, data, ordered, std_lv=std_lv, estimator=estimator,
+                               parameterization=parameterization, frame=inspect.currentframe().f_back)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("cfa", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)

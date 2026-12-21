@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Python port of R rwf::FUNCTIONS.R (generic dataframe/vector utilities).
+Python port of R rwf::FUNCTIONS.R (generic dataframe/vector utilities):
+round_dataframe, change_data_type, rbind_all, remove_nc,
+replace_na_with_previous, padNA, c_bind, comparison_combinations,
+min_max_index and dotnames. get_script_directory has no rwf counterpart
+(Python only).
 
 Deviations from the R originals, by design:
   - c_bind takes name=data keyword arguments instead of unevaluated

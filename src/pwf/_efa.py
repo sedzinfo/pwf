@@ -757,9 +757,21 @@ def fa_sort(loadings):
     return loadings.iloc[result] if isinstance(loadings, pd.DataFrame) else values[result]
 
 
+_CRITICAL_SAMPLES = np.array([50, 60, 70, 85, 100, 120, 150, 200, 250, 350], dtype=float)
+_CRITICAL_LOADINGS = np.array([.75, .70, .65, .60, .55, .50, .45, .40, .35, .30])
+
+
+def critical_loading(n):
+    """rwf::compute_critical_loading: the row of the largest tabled sample size that n reaches (at least the
+    first); NaN stays NaN. The one copy of the rule, used by glm_efa.compute_critical_loading too."""
+    n = np.atleast_1d(np.asarray(n, dtype=float))
+    rows = np.maximum(1, np.searchsorted(_CRITICAL_SAMPLES, n, side="right"))
+    return np.where(np.isnan(n), np.nan, _CRITICAL_LOADINGS[rows - 1])
+
+
 def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     """
-    Loadings rounded to 2 decimals, sorted like psych::fa.sort, with values below cut blanked
+    Loadings rounded to 2 decimals, sorted like psych::fa.sort, with values below cut NA
     (port of rwf::model_loadings for fa() results).
 
     Parameters:
@@ -770,24 +782,22 @@ def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     sort (bool, optional): Sort the items. Defaults to True.
 
     Returns:
-    pandas.DataFrame: Columns Matrix, variable and one per factor (text, as in rwf).
+    pandas.DataFrame: Columns Matrix, variable and one per factor (numbers; NA below cut, as rwf).
     """
     if cut is None:
-        samples = np.array([50, 60, 70, 85, 100, 120, 150, 200, 250, 350])
-        critical = np.array([0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3])
-        cut = critical[np.argmin(np.abs(samples - model.n_obs))]
+        n_obs = getattr(model, "n_obs", None)
+        if n_obs is None or (isinstance(n_obs, float) and np.isnan(n_obs)):
+            raise ValueError("the model has no number of observations: give cut")
+        cut = float(critical_loading(n_obs)[0])
 
     def table(matrix, label):
         rounded = matrix.apply(lambda column: column.map(lambda v: r_round(v, 2)))  # R's round()
         if sort:
             rounded = fa_sort(rounded)
-        # as R's ifelse(): text when a loading is blanked, otherwise the numbers themselves
-        if (rounded.abs() < cut).any().any():
-            text = rounded.map(lambda v: "" if abs(v) < cut else _r_text(v))
-        else:
-            text = rounded
-        return pd.concat([pd.DataFrame({"Matrix": label, "variable": rounded.index}), text.reset_index(drop=True)],
-                         axis=1)
+        # rwf: loadings below the cut are NA, so the table stays numeric
+        numbers = rounded.mask(rounded.abs() < cut)
+        return pd.concat([pd.DataFrame({"Matrix": label, "variable": rounded.index}),
+                          numbers.reset_index(drop=True)], axis=1)
 
     pattern, structure = table(model.loadings, "Pattern"), table(model.Structure, "Structure")
     if matrix_type == "pattern":

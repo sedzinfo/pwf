@@ -48,6 +48,7 @@ try:
     from ._rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
                            r_merge_rows)
     from ._sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
+    from ._ordinal import OrdinalSEM
     from .functions import remove_nc
     from .functions_generate_data import simulate_correlation_from_sample
     from .functions_environment import write_txt
@@ -59,6 +60,7 @@ except ImportError:
     from _rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
                           r_merge_rows)
     from _sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
+    from _ordinal import OrdinalSEM
     from functions import remove_nc
     from functions_generate_data import simulate_correlation_from_sample
     from functions_environment import write_txt
@@ -72,7 +74,7 @@ __all__ = ["cfa", "sem", "simulate_data", "plot_cfa_gg", "plot_cfa", "report_cfa
 # GRAPH LAYOUT (internal)
 ##########################################################################################
 def _check_model(model):
-    if not isinstance(model, SEMFit):
+    if not isinstance(model, (SEMFit, OrdinalSEM)):
         raise TypeError("model must be a fitted model from pwf cfa() or sem() (rwf: a lavaan object)")
 
 
@@ -267,6 +269,13 @@ def plot_cfa(model, **kwargs):
 def _summary_text(model, fit_indices):
     """A short text summary of the model, in place of lavaan's summary() print."""
     fit = fit_indices["fit"]
+    if isinstance(model, OrdinalSEM):
+        return "\n".join([
+            f"Estimator: {model.estimator}    Observations: {model.n}    Free parameters: {model.npar}",
+            f"Chi-square: {fit['chisq']:.3f}    df: {fit['df']:.0f}    p: {fit['pvalue']:.4f}",
+            f"Scaled chi-square: {fit['chisq.scaled']:.3f}    df: {fit['df.scaled']:.3f}    p: {fit['pvalue.scaled']:.4f}",
+            f"CFI: {fit['cfi']:.3f}    TLI: {fit['tli']:.3f}    RMSEA: {fit['rmsea']:.3f} "
+            f"[{fit['rmsea.ci.lower']:.3f}, {fit['rmsea.ci.upper']:.3f}]    SRMR: {fit['srmr']:.3f}"])
     lines = [
         f"Estimator: ML    Observations: {model.n}    Free parameters: {len(model.free)}"
         + (f"    Equality constraints: {len(model.free) - model.npar}" if model.npar < len(model.free) else ""),
@@ -314,7 +323,10 @@ def report_cfa(model, file=None, w=10, h=10):
     _check_model(model)
     r_squared = pd.DataFrame({"r_squared": pd.Series(model.rsquare())})
     fit_indices = pd.DataFrame({"fit": pd.Series(model.fit_measures())})
-    parameters = model.parameter_estimates(remove_eq=False)  # rwf's remove.eq = FALSE: the user's == rows too
+    if isinstance(model, OrdinalSEM):
+        parameters = model.parameter_estimates(remove_eq=False, rsquare=True)
+    else:
+        parameters = model.parameter_estimates(remove_eq=False)  # rwf's remove.eq = FALSE: the user's == rows too
     if "exo" not in parameters.columns:  # rwf's parameterEstimates() has lavaan's exo column after rhs (or label)
         after = "label" if "label" in parameters.columns else "rhs"
         parameters.insert(parameters.columns.get_loc(after) + 1, "exo", _exogenous_flags(model, parameters))

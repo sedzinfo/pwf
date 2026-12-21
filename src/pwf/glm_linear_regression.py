@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Python port of R rwf::GLM_LINEAR_REGRESSION.R — plot_scatterplot and
-report_regression. R's version has a larger set of regression-modeling
-functions; this file covers the two ported so far and is meant to be
-extended later.
+Python port of R rwf::GLM_LINEAR_REGRESSION.R: plot_scatterplot and
+report_regression, the two functions rwf's file defines. Both match rwf
+(tests/test_glm_linear_regression.py); the differences are listed below.
 
 Deviations from the R original, by design:
   - ggExtra::ggMarginal (scatter + marginal histograms) has no plotnine
