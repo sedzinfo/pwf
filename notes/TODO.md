@@ -9,6 +9,33 @@ The history of the work is in `notes/handoff_*.md`.
 
 The list below is what still differs from rwf, in a suggested order.
 
+## 0b. rwf's GLM_EFA.R work of 2026-12-20 (21/12)
+
+Ported with tests: `compute_critical_loading`, `compute_parallel_analysis`, `plot_parallel_analysis`,
+`compute_item_checks` and `compute_factor_reliability` (`glm_efa.py`; `_efa.fa_values` gives the
+eigenvalues psych::fa keeps in `values` for a correlation matrix). Their references are the section
+"EFA CRITICAL LOADING, PARALLEL ANALYSIS, ITEM CHECKS AND FACTOR RELIABILITY" of `make_reference.R`.
+Still to port (rwf `TODO.md`, item "pwf"):
+
+- [ ] `report_efa`: help comments on every sheet, the new sheets (eigenvalues, sample size, reliability,
+  score adequacy, the model settings in the call sheet), Kaiser's (1974) MSA labels, adequacy tests on
+  `model$r` with the harmonic N, the green-white-purple color scales, the plots returned instead of printed,
+  and the item checks with `cut` (`item_checks`, `reliability`, `parallel_analysis` in its result).
+- [ ] `model_loadings`: NA instead of "" for blank loadings, and the critical loading rule of
+  `compute_critical_loading` (`_efa.model_loadings` still takes the *nearest* tabled sample size; rwf takes the
+  largest one the data reach: 340 cases give .30 here and .35 in rwf).
+- [ ] `plot_scree`: the `correlation` argument. `plot_loadings`: the `print_plot` argument.
+- [ ] Support for `principal()` models and for correlation matrices without `n.obs` (pwf's `fa()` takes
+  raw data only).
+- [ ] `compute_parallel_analysis`: the random eigenvalues cannot equal rwf's to the digit. pwf has no port of R's
+  random numbers (Mersenne-Twister, `rnorm` by inversion, and psych's `mclapply` with L'Ecuyer streams on
+  Linux), and uses numpy's global generator (`np.random.seed()` repeats a run). The eigenvalues of the data
+  and the other four functions match rwf exactly (to the 3e-4 of the oblimin rotation); the random ones agree
+  to 0.05 with 2000 data sets (test: `test_compute_parallel_analysis_matches_rwf`), and the suggested numbers
+  of factors and components agree. A port of R's generator would close it.
+- [ ] `compute_parallel_analysis` with `fm = "minrank"` or `"alpha"` (one factor) stops, as `fa()` does here
+  and psych does too for alpha. `minrank` works in psych, not here.
+
 ## 1. Options rwf offers that pwf refuses (pwf raises NotImplementedError)
 
 rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops with a message.

@@ -2076,3 +2076,47 @@ ms_fit <- lavaan::sem(ms_cases$latent_mean$model, data = ms_data$ld)
 invisible(capture.output(suppressWarnings(ms_report <- report_cfa(ms_fit))))
 ref("lavaan_ms_report_parameters", data.frame(row = rownames(ms_report$parameters), ms_report$parameters,
                                               check.names = FALSE))
+##########################################################################################
+# EFA CRITICAL LOADING, PARALLEL ANALYSIS, ITEM CHECKS AND FACTOR RELIABILITY
+##########################################################################################
+# self-contained, so the section can be generated alone (the model data are the lavaan_data and lavaan_fiml_data
+# references of the LAVAAN ENGINE section, and the first rows of ocean.csv). The functions are those added to
+# GLM_EFA.R on 2026-12-20; the random eigenvalues of compute_parallel_analysis come from R's random numbers,
+# which pwf cannot repeat: they are stored from 2000 data sets, to test pwf's with a tolerance.
+ref("critical_loading", data.frame(n = c(NA, 1, 32, 49, 50, 59, 60, 96, 100, 349, 350, 351, 2800),
+                                   critical_loading = compute_critical_loading(n = c(NA, 1, 32, 49, 50, 59, 60, 96, 100, 349, 350, 351, 2800))))
+efa_items <- c(paste0("E", 1:5), paste0("N", 1:5))
+efa_ocean <- utils::read.delim(file.path(data_dir, "ocean.csv"), stringsAsFactors = FALSE)
+efa_check_data <- list(
+  complete = efa_ocean[1:500, efa_items],
+  missing = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")),
+  five = efa_ocean[1:1000, unlist(lapply(c("E", "N", "A", "C", "O"), function(trait) paste0(trait, 1:5)))],
+  small = efa_ocean[1:40, efa_items],
+  one = efa_ocean[1:500, paste0("E", 1:5)]
+)
+efa_check_models <- list(
+  complete = list(data = "complete", nfactors = 2, fm = "minres"),
+  missing = list(data = "missing", nfactors = 2, fm = "ml"),
+  five = list(data = "five", nfactors = 5, fm = "minres"),
+  small = list(data = "small", nfactors = 2, fm = "pa"),
+  one = list(data = "one", nfactors = 1, fm = "ml")
+)
+for (case in names(efa_check_models)) {
+  k <- efa_check_models[[case]]
+  model <- suppressWarnings(psych::fa(efa_check_data[[k$data]], nfactors = k$nfactors, rotate = "oblimin", fm = k$fm))
+  checks <- compute_item_checks(model = model)
+  ref(paste0("efa_checks_", case, "_items"), data.frame(item = rownames(checks$items), checks$items))
+  ref(paste0("efa_checks_", case, "_pairs"), checks$residual_pairs)
+  ref(paste0("efa_checks_", case, "_cut"), data.frame(cut = checks$cut))
+  custom <- compute_item_checks(model = model, cut = 0.4, residual_cut = 0.1)
+  ref(paste0("efa_checks_", case, "_items_custom"), data.frame(item = rownames(custom$items), custom$items))
+  ref(paste0("efa_checks_", case, "_pairs_custom"), custom$residual_pairs)
+  ref(paste0("efa_reliability_", case), compute_factor_reliability(model = model))
+  ref(paste0("efa_reliability_", case, "_custom"), compute_factor_reliability(model = model, cut = 0.4))
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(1)
+  parallel <- compute_parallel_analysis(model = model, n_iter = 2000)
+  ref(paste0("efa_parallel_", case), parallel$eigenvalues)
+  ref(paste0("efa_parallel_", case, "_summary"), data.frame(factors = parallel$factors, components = parallel$components, fm = parallel$fm))
+  RNGkind("Mersenne-Twister")
+}

@@ -633,6 +633,47 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     return out
 
 
+def fa_values(r, fm="minres", nfactors=1, smc=True):
+    """
+    The eigenvalues psych::fa keeps in its "values" element, for a correlation matrix and an unrotated
+    solution: those of the correlation matrix with the communalities of the fit in its diagonal.
+    psych::fa.parallel takes them from fa(r, nfactors, rotate = "none", fm, SMC = smc).
+
+    Parameters:
+    r (numpy.ndarray): Correlation matrix.
+    fm (str, optional): Extraction method of fa(). "minchi" is minres, as psych for a matrix without
+        a number of cases. Defaults to "minres".
+    nfactors (int, optional): Number of factors. Defaults to 1.
+    smc (bool, optional): psych's SMC: False starts "pa" and "alpha" from ones, not from the squared
+        multiple correlations; the other methods do not use it. Defaults to True.
+
+    Returns:
+    numpy.ndarray: The eigenvalues, largest first.
+
+    Examples:
+    >>> fa_values(r=np.corrcoef(np.random.normal(size=(100, 4)), rowvar=False), fm="minres")
+    """
+    r = np.array(r, dtype=float)
+    fm = _FM_ALIASES.get(fm, fm)
+    if fm == "minchi":
+        fm = "minres"
+    if fm not in _FM_METHODS or fm == "minrank":
+        raise NotImplementedError(f'fm = "{fm}" is not ported')
+    n = r.shape[0]
+    if fm in ("pa", "alpha"):
+        r_mat = r.copy()
+        if smc and nfactors <= n:
+            np.fill_diagonal(r_mat, _smc(r))
+        elif not smc:
+            np.fill_diagonal(r_mat, 1)
+        iterate = _principal_axis if fm == "pa" else _alpha_factoring
+        return iterate(r, r_mat, nfactors, 0.001, 50, False)[1]
+    psi, loadings = _fit(r, nfactors, fm, np.ones((n, n)))
+    reduced = r.copy()
+    np.fill_diagonal(reduced, np.diag(loadings @ loadings.T))
+    return np.linalg.eigvalsh(reduced)[::-1]
+
+
 def _factor_stats(out, r, model, n, nfactors, n_obs, np_obs, alpha):
     """psych:::factor.stats (fa.stats) of a solution of any method."""
     residual = r - model

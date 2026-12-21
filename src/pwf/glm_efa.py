@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 Python port of R rwf::GLM_EFA.R: scree plots, loading tables and plots,
-residual statistics and the EFA report (report_efa).
+residual statistics and the EFA report (report_efa), plus the critical loading,
+parallel analysis, item checks and factor reliability of 2026-12-20
+(compute_critical_loading, compute_parallel_analysis, plot_parallel_analysis,
+compute_item_checks, compute_factor_reliability).
 
 Models come from fa() (also as _fit_efa), pwf's port of psych::fa with
 its extraction methods (all but "minrank") and its common rotations (see
@@ -19,7 +22,7 @@ import pandas as pd
 from scipy import stats
 from plotnine import (
     ggplot, aes, geom_hline, geom_line, geom_point, geom_tile, geom_text, geom_bar,
-    theme, scale_x_continuous, labs, annotate,
+    theme, scale_x_continuous, scale_color_manual, labs, annotate,
     element_blank, element_text, coord_flip, facet_wrap, lims,
 )
 
@@ -29,14 +32,14 @@ except ImportError:
     from _rcompat import theme_bw
 
 try:
-    from ._efa import fa, model_loadings as _model_loadings
+    from ._efa import fa, fa_values, model_loadings as _model_loadings
     from ._rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                            r_scale_fill_gradient2)
     from .functions_plot import plot_multiplot, report_pdf
     from .functions_strings import str_proper, call_to_string
     from .explore_assumptions import plot_histogram
 except ImportError:
-    from _efa import fa, model_loadings as _model_loadings
+    from _efa import fa, fa_values, model_loadings as _model_loadings
     from _rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                           r_scale_fill_gradient2)
     from functions_plot import plot_multiplot, report_pdf
@@ -112,6 +115,28 @@ def plot_scree(df, base_size=15, title="", color=("#5F2C91", "#5E912C")):
                        label=f"Top line: Kaiser criterion:{kaiser}\nBottom line: Jolliffe criterion:{jolliffe}",
                        ha='right', va='top', size=gg_text_size(base_size / 4))
             + theme(legend_title=element_blank(), legend_position='bottom', axis_title_x=element_blank()))
+##########################################################################################
+# CRITICAL LOADING
+##########################################################################################
+def compute_critical_loading(n):
+    """
+    Smallest factor loading that is significant for a sample size, from the table of Hair et al. (2010):
+    the row of the largest tabled sample size (50, 60, ..., 350) that n reaches, .75 below 50 cases
+    and .30 from 350 cases (port of rwf::compute_critical_loading).
+
+    Parameters:
+    n (int or float or array-like): Sample size, one or more.
+
+    Returns:
+    numpy.ndarray: The critical loading of each sample size; NaN when the sample size is missing.
+
+    Examples:
+    >>> compute_critical_loading(n=[32, 96, 100, 349, 2800])
+    """
+    n = np.atleast_1d(np.asarray(n, dtype=float))
+    rows = np.maximum(1, np.searchsorted(_LOADING_CRITICAL['sample'].to_numpy(), n, side="right"))
+    result = _LOADING_CRITICAL['critical_loading'].to_numpy()[rows - 1]
+    return np.where(np.isnan(n), np.nan, result)
 ##########################################################################################
 # FACTOR PATTERN STRUCTURE MATRIX
 ##########################################################################################
@@ -276,6 +301,224 @@ def compute_residual_stats(model, data=None):
         'critical': [np.nan, np.nan, 0.5],
         'formula': ["sqrt(mean(residuals^2))", "abs(residuals)>0.05", "numberLargeResiduals/nrow(residuals)"],
     })
+##########################################################################################
+# PARALLEL ANALYSIS
+##########################################################################################
+def compute_parallel_analysis(model, n_obs=None, n_iter=20):
+    """
+    Compares the eigenvalues of the correlation matrix of an EFA model with those of random data of
+    the same size, to suggest how many factors and components to keep (port of
+    rwf::compute_parallel_analysis, which calls psych::fa.parallel on model$r).
+
+    The random data come from numpy's global generator: call np.random.seed() first to repeat the
+    results. They are not R's random numbers, so the random eigenvalues agree with rwf's up to the
+    simulation error, not to the digit; the eigenvalues of the data agree exactly.
+
+    Parameters:
+    model (FAResult): A model from fa() / _fit_efa().
+    n_obs (int, optional): Number of cases the correlations come from. Defaults to model.n_obs.
+    n_iter (int, optional): Number of random data sets. Defaults to 20.
+
+    Returns:
+    dict: eigenvalues (DataFrame: number, fa_observed, fa_random, pc_observed, pc_random; the random
+    ones are the 95th percentile), factors and components (the suggested numbers; NaN when the data
+    beat the random data throughout), and fm (the extraction method of the factor eigenvalues:
+    the model's, minres when psych cannot use it).
+
+    Examples:
+    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    >>> compute_parallel_analysis(model=model)
+    """
+    if n_obs is None:
+        n_obs = getattr(model, "n_obs", None)
+    if n_obs is None or pd.isna(n_obs):
+        raise ValueError("the model has no number of observations: give n_obs")
+    fm = model.fm if getattr(model, "fm", None) in ("minres", "uls", "ols", "wls", "gls", "pa", "ml", "minchi",
+                                                    "minrank", "old.min") else "minres"
+    observed = model.r.to_numpy(dtype=float)
+    n_variables = observed.shape[0]
+    pc_observed = np.linalg.eigvalsh(observed)[::-1]
+    fa_observed = fa_values(r=observed, fm=fm, nfactors=1, smc=True)
+    pc_random = np.empty((n_iter, n_variables))
+    fa_random = np.empty((n_iter, n_variables))
+    for i in range(n_iter):
+        simulated = np.corrcoef(np.random.standard_normal((int(n_obs), n_variables)), rowvar=False)
+        pc_random[i] = np.linalg.eigvalsh(simulated)[::-1]
+        fa_random[i] = fa_values(r=simulated, fm=fm, nfactors=1, smc=False)
+    pc_limit = np.quantile(pc_random, .95, axis=0)
+    fa_limit = np.quantile(fa_random, .95, axis=0)
+    eigenvalues = pd.DataFrame({
+        'number': np.arange(1, n_variables + 1),
+        'fa_observed': fa_observed,
+        'fa_random': fa_limit,
+        'pc_observed': pc_observed,
+        'pc_random': pc_limit,
+    })
+
+    def leading(observed_values, limit):  # R: which(!(x > limit))[1] - 1
+        failed = np.flatnonzero(~(observed_values > limit))
+        return int(failed[0]) if len(failed) else np.nan
+
+    return {'eigenvalues': eigenvalues, 'factors': leading(fa_observed, fa_limit),
+            'components': leading(pc_observed, pc_limit), 'fm': fm}
+##########################################################################################
+# PLOT PARALLEL ANALYSIS
+##########################################################################################
+def plot_parallel_analysis(parallel_analysis, base_size=10, title="", color=("#5F2C91", "#5E912C")):
+    """
+    Plots the eigenvalues of the data and of random data from a parallel analysis, for factors and
+    components (port of rwf::plot_parallel_analysis).
+
+    Parameters:
+    parallel_analysis (dict): Result of compute_parallel_analysis().
+    base_size (int, optional): Base font size. Defaults to 10.
+    title (str, optional): Appended to the plot title. Defaults to "".
+    color (tuple, optional): Colors of the factors and the components.
+
+    Returns:
+    plotnine.ggplot
+
+    Examples:
+    >>> parallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))
+    >>> plot_parallel_analysis(parallel_analysis=parallel_analysis)
+    """
+    eigenvalues = parallel_analysis['eigenvalues']
+    rows = len(eigenvalues)
+    long = pd.DataFrame({
+        'number': np.tile(eigenvalues['number'].to_numpy(), 4),
+        'eigenvalue': np.concatenate([eigenvalues['fa_observed'], eigenvalues['fa_random'],
+                                      eigenvalues['pc_observed'], eigenvalues['pc_random']]),
+        'solution': np.repeat(["factors", "components"], 2 * rows),
+        'series': np.tile(np.repeat(["data", "random data (95th percentile)"], rows), 2),
+    })
+
+    def number(value):  # R's paste() writes NA for a missing number
+        return "NA" if pd.isna(value) else str(int(value))
+
+    return (ggplot(long, aes(x='number', y='eigenvalue', color='solution', linetype='series'))
+            + geom_line()
+            + geom_point(size=base_size / 8)
+            + scale_x_continuous(breaks=eigenvalues['number'].tolist())
+            + scale_color_manual(values={'factors': color[0], 'components': color[1]})
+            + labs(x="factor or component", y="eigenvalue", title=f"Parallel analysis {title}",
+                   subtitle=f"suggests {number(parallel_analysis['factors'])} factors and "
+                            f"{number(parallel_analysis['components'])} components")
+            + theme_bw(base_size=base_size)
+            + theme(legend_position='bottom', legend_title=element_blank()))
+##########################################################################################
+# ITEM CHECKS
+##########################################################################################
+def compute_item_checks(model, cut=None, residual_cut=0.05):
+    """
+    Flags the items of an EFA model that are Heywood cases or that load on several factors or on none,
+    and lists the item pairs with large residual correlations (port of rwf::compute_item_checks).
+
+    Parameters:
+    model (FAResult): A model from fa() / _fit_efa().
+    cut (float, optional): Smallest absolute pattern loading that counts as salient. By default the
+        critical loading of Hair et al. (2010) for the sample size (see compute_critical_loading()).
+    residual_cut (float, optional): Smallest absolute residual correlation of the pairs listed.
+        Defaults to 0.05.
+
+    Returns:
+    dict: items (DataFrame indexed by item: primary_factor, primary_loading, secondary_factor,
+    secondary_loading, salient_loadings, cross_loading, no_salient_loading, communality, heywood,
+    largest_residual, largest_residual_with), residual_pairs (DataFrame: item_1, item_2, observed,
+    reproduced, residual; absolute residual above residual_cut, largest first) and cut (the salient
+    loading cut used).
+
+    Examples:
+    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    >>> compute_item_checks(model=model)
+    >>> compute_item_checks(model=model, cut=0.4, residual_cut=0.1)
+    """
+    if cut is None:
+        if getattr(model, "n_obs", None) is None or pd.isna(model.n_obs):
+            raise ValueError("the model has no number of observations: give cut")
+        cut = float(compute_critical_loading(n=model.n_obs)[0])
+    loadings = model.loadings.to_numpy(dtype=float)
+    factors = np.array(model.loadings.columns, dtype=object)
+    observed = model.r.to_numpy(dtype=float)
+    residual = model.residual.to_numpy(dtype=float).copy()
+    np.fill_diagonal(residual, np.nan)
+    names = np.array(model.loadings.index, dtype=object)
+    rows = np.arange(loadings.shape[0])
+    ranked = np.argsort(-np.abs(loadings), axis=1, kind="stable")  # R's order(decreasing = TRUE) keeps ties
+    primary = ranked[:, 0]
+    largest = np.nanargmax(np.abs(residual), axis=1)
+    has_secondary = loadings.shape[1] > 1  # with one factor R's ranked[2] is NA
+    secondary = ranked[:, 1] if has_secondary else None
+    salient_loadings = (np.abs(loadings) >= cut).sum(axis=1)
+    communality = model.communality.to_numpy(dtype=float)
+    items = pd.DataFrame({
+        'primary_factor': factors[primary],
+        'primary_loading': loadings[rows, primary],
+        'secondary_factor': factors[secondary] if has_secondary else np.full(len(rows), np.nan, dtype=object),
+        'secondary_loading': loadings[rows, secondary] if has_secondary else np.full(len(rows), np.nan),
+        'salient_loadings': salient_loadings,
+        'cross_loading': salient_loadings > 1,
+        'no_salient_loading': salient_loadings == 0,
+        'communality': communality,
+        'heywood': communality >= .995,
+        'largest_residual': residual[rows, largest],
+        'largest_residual_with': names[largest],
+    }, index=names)
+    # R's which(upper.tri(), arr.ind = TRUE) runs down the columns
+    row_index, columns = np.triu_indices_from(residual, k=1)
+    order = np.lexsort((row_index, columns))
+    row_index, columns = row_index[order], columns[order]
+    residual_pairs = pd.DataFrame({
+        'item_1': names[row_index],
+        'item_2': names[columns],
+        'observed': observed[row_index, columns],
+        'reproduced': observed[row_index, columns] - residual[row_index, columns],
+        'residual': residual[row_index, columns],
+    })
+    residual_pairs = residual_pairs[residual_pairs['residual'].abs() > residual_cut]
+    residual_pairs = residual_pairs.iloc[np.argsort(-residual_pairs['residual'].abs().to_numpy(),
+                                                    kind="stable")].reset_index(drop=True)
+    return {'items': items, 'residual_pairs': residual_pairs, 'cut': cut}
+##########################################################################################
+# FACTOR RELIABILITY
+##########################################################################################
+def compute_factor_reliability(model, cut=None):
+    """
+    Standardized alpha and omega of the items that load saliently on each factor of an EFA model
+    (port of rwf::compute_factor_reliability). Each item goes to the factor of its largest absolute
+    pattern loading when that loading reaches cut, and items with negative loadings are reversed.
+
+    Parameters:
+    model (FAResult): A model from fa() / _fit_efa().
+    cut (float, optional): Smallest absolute pattern loading that assigns an item to its factor. By
+        default the critical loading for the sample size (see compute_critical_loading()).
+
+    Returns:
+    pandas.DataFrame: One row per factor: factor, items (the number of items assigned to it), alpha,
+    omega (both NaN for fewer than 2 items) and item_names (the items, joined with ", ").
+
+    Examples:
+    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    >>> compute_factor_reliability(model=model)
+    >>> compute_factor_reliability(model=model, cut=0.4)
+    """
+    checks = compute_item_checks(model=model, cut=cut)['items']
+    loadings = model.loadings
+    observed = model.r
+    assigned = (checks['salient_loadings'] > 0).to_numpy()
+    rows = []
+    for factor_name in loadings.columns:
+        items = list(checks.index[assigned & (checks['primary_factor'] == factor_name).to_numpy()])
+        k = len(items)
+        alpha = omega = np.nan
+        if k > 1:
+            lambda_ = loadings.loc[items, factor_name].to_numpy(dtype=float)
+            reflect = np.sign(lambda_)
+            total = float(np.sum(observed.loc[items, items].to_numpy(dtype=float) * np.outer(reflect, reflect)))
+            alpha = k / (k - 1) * (1 - k / total)
+            omega = float(np.sum(np.abs(lambda_)) ** 2 / total)
+        rows.append({'factor': factor_name, 'items': k, 'alpha': alpha, 'omega': omega,
+                     'item_names': ", ".join(items)})
+    return pd.DataFrame(rows)
 ##########################################################################################
 # REPORT EFA
 ##########################################################################################
@@ -446,6 +689,23 @@ if __name__ == "__main__":
 
     print("\n" + "=" * 80, "\ncompute_residual_stats\n", "=" * 80, sep="")
     print(compute_residual_stats(model))
+
+    print("\n" + "=" * 80, "\ncompute_critical_loading\n", "=" * 80, sep="")
+    print(compute_critical_loading(n=[32, 96, 100, 349, 2800]))
+
+    print("\n" + "=" * 80, "\ncompute_parallel_analysis\n", "=" * 80, sep="")
+    np.random.seed(1)
+    parallel_analysis = compute_parallel_analysis(model=model)
+    print(parallel_analysis)
+    plot_parallel_analysis(parallel_analysis=parallel_analysis).save("plot_parallel_analysis_example.png",
+                                                                      verbose=False)
+    print("saved plot_parallel_analysis_example.png")
+
+    print("\n" + "=" * 80, "\ncompute_item_checks\n", "=" * 80, sep="")
+    print(compute_item_checks(model=model))
+
+    print("\n" + "=" * 80, "\ncompute_factor_reliability\n", "=" * 80, sep="")
+    print(compute_factor_reliability(model=model))
 
     print("\n" + "=" * 80, "\nreport_efa\n", "=" * 80, sep="")
     result2 = report_efa(model=model, df=df_sim, print_plot=False if False else None) if False else \

@@ -117,6 +117,41 @@ def compute_standard(vector, mean=0, sd=1, type="z", input="non_standard"):
         raise ValueError(f"Unknown type: {type!r}")
     return result
 ##########################################################################################
+# SCALING
+##########################################################################################
+def compute_scaling(x, min_input=None, max_input=None, min_output=1, max_output=10):
+    """
+    Rescale a numeric vector linearly from its range to a new range:
+    y = min_output + (x - min_input) * (max_output - min_output) / (max_input - min_input).
+
+    Parameters:
+    x (array-like): Numeric values.
+    min_input (float): Minimum of the scale of x; by default the smallest value of x.
+    max_input (float): Maximum of the scale of x; by default the largest value of x.
+    min_output (float): Minimum of the output scale.
+    max_output (float): Maximum of the output scale.
+
+    Returns:
+    numpy.ndarray: The rescaled values (NaN stays NaN).
+
+    Examples:
+    >>> compute_scaling([1, 100, 564], min_input=1, max_input=564, min_output=1, max_output=10)
+    >>> compute_scaling([1, 2, 3, 4, 5], min_input=1, max_input=5, min_output=1, max_output=10)
+    """
+    try:
+        values = np.atleast_1d(np.asarray(x, dtype=float))
+    except (TypeError, ValueError):
+        raise ValueError("x must be numeric")
+    if min_input is None:
+        min_input = np.nanmin(values)
+    if max_input is None:
+        max_input = np.nanmax(values)
+    if not (np.isfinite(min_input) and np.isfinite(max_input)) or max_input <= min_input:
+        raise ValueError("max_input must be larger than min_input, and both finite")
+    if not (np.isfinite(min_output) and np.isfinite(max_output)):
+        raise ValueError("min_output and max_output must be finite")
+    return min_output + (values - min_input) * (max_output - min_output) / (max_input - min_input)
+##########################################################################################
 # COMPUTE DISATTENUATION
 ##########################################################################################
 def compute_disattenuation(variable1, error1, variable2, error2):
@@ -261,6 +296,9 @@ if __name__ == "__main__":
         print(t, "->", np.round(compute_standard(vector, type=t), 3))
     print()
     print(compute_standard(vector, type="all"))
+
+    print("\n" + "=" * 80, "\ncompute_scaling\n", "=" * 80, sep="")
+    print(compute_scaling([1, 100, 564], min_input=1, max_input=564, min_output=1, max_output=10))
 
     print("\n" + "=" * 80, "\ncompute_disattenuation\n", "=" * 80, sep="")
     print(compute_disattenuation(np.random.normal(size=10), np.random.normal(size=10),

@@ -162,3 +162,176 @@ def test_plot_scree_matches_rwf(reference, load_data):
     np.testing.assert_allclose([note["x"], note["y"]], [labels["note_x"], labels["note_y"]], rtol=1e-12)
     with pytest.raises(ValueError, match="'x' must be numeric"):  # R's cor() on text
         glm_efa.plot_scree(load_data("insurance"))
+
+
+# ----------------------------------------------------------------------------------------------------
+# critical loading, parallel analysis, item checks and factor reliability (GLM_EFA.R, 2026-12-20)
+# ----------------------------------------------------------------------------------------------------
+CHECK_MODELS = {
+    "complete": {"data": "complete", "nfactors": 2, "fm": "minres"},
+    "missing": {"data": "missing", "nfactors": 2, "fm": "ml"},
+    "five": {"data": "five", "nfactors": 5, "fm": "minres"},
+    "small": {"data": "small", "nfactors": 2, "fm": "pa"},
+    "one": {"data": "one", "nfactors": 1, "fm": "ml"},
+}
+NA_VALUES = dict(keep_default_na=False, na_values=["NA"])
+
+
+@pytest.fixture(scope="module")
+def check_data():
+    from conftest import DATA_DIR
+    ocean = pd.read_csv(DATA_DIR / "ocean.csv", sep="\t")
+    return {
+        "complete": ocean.iloc[:500][ITEMS],
+        "missing": _load_reference("lavaan_fiml_data"),
+        "five": ocean.iloc[:1000][[f"{trait}{i}" for trait in "ENACO" for i in range(1, 6)]],
+        "small": ocean.iloc[:40][ITEMS],
+        "one": ocean.iloc[:500][[f"E{i}" for i in range(1, 6)]],
+    }
+
+
+@pytest.fixture(scope="module")
+def check_models(check_data):
+    return {case: glm_efa.fa(check_data[k["data"]], nfactors=k["nfactors"], fm=k["fm"], warnings=False)
+            for case, k in CHECK_MODELS.items()}
+
+
+def factor_index(reference, case, labels):
+    """psych's factor labels (MR3, MR4, ...) follow the order of its random rotation starts; the reference's
+    reliability table lists the factors in column order, so a label is compared by its position."""
+    order = reference(f"efa_reliability_{case}", **NA_VALUES)["factor"].tolist()
+    return [None if label is None else order.index(label) for label in labels]
+
+
+def test_compute_critical_loading_matches_rwf(reference):
+    expected = reference("critical_loading")
+    result = glm_efa.compute_critical_loading(n=expected["n"].to_numpy(dtype=float))
+    np.testing.assert_allclose(result, expected["critical_loading"].to_numpy(dtype=float), rtol=1e-12)
+    assert glm_efa.compute_critical_loading(n=100).tolist() == [.55]
+
+
+@pytest.mark.parametrize("case", list(CHECK_MODELS))
+@pytest.mark.parametrize("custom", [False, True])
+def test_compute_item_checks_matches_rwf(reference, check_models, case, custom):
+    model = check_models[case]
+    suffix = "_custom" if custom else ""
+    result = glm_efa.compute_item_checks(model=model, cut=0.4, residual_cut=0.1) if custom else \
+        glm_efa.compute_item_checks(model=model)
+    assert list(result) == ["items", "residual_pairs", "cut"]
+    assert result["cut"] == pytest.approx(0.4 if custom else reference(f"efa_checks_{case}_cut")["cut"][0])
+    expected = reference(f"efa_checks_{case}_items{suffix}", **NA_VALUES)
+    items = result["items"]
+    assert list(items.columns) == list(expected.columns[1:])
+    assert items.index.tolist() == expected["item"].tolist()
+    for column in expected.columns[1:]:
+        got, want = items[column], expected[column]
+        if column.endswith("_factor"):
+            columns = list(model.loadings.columns)
+            mine = [None if pd.isna(v) else columns.index(v) for v in got]
+            theirs = [None if pd.isna(v) else v for v in want]
+            assert mine == factor_index(reference, case, theirs), column
+        elif pd.api.types.is_bool_dtype(want):
+            assert got.tolist() == want.tolist(), column
+        elif pd.api.types.is_numeric_dtype(want):
+            np.testing.assert_allclose(got.to_numpy(dtype=float), want.to_numpy(dtype=float), atol=ATOL,
+                                       err_msg=column)
+        else:
+            assert got.astype(str).tolist() == want.astype(str).tolist(), column
+    expected = reference(f"efa_checks_{case}_pairs{suffix}", **NA_VALUES)
+    pairs = result["residual_pairs"]
+    assert list(pairs.columns) == list(expected.columns)
+    assert len(pairs) == len(expected)
+    assert pairs[["item_1", "item_2"]].values.tolist() == expected[["item_1", "item_2"]].values.tolist()
+    if len(expected):  # no pair above the cut: the reference columns are empty text
+        np.testing.assert_allclose(pairs[["observed", "reproduced", "residual"]].to_numpy(),
+                                   expected[["observed", "reproduced", "residual"]].to_numpy(), atol=ATOL)
+    assert (pairs["residual"].abs() > (0.1 if custom else 0.05)).all()
+    assert pairs["residual"].abs().is_monotonic_decreasing
+
+
+@pytest.mark.parametrize("case", list(CHECK_MODELS))
+@pytest.mark.parametrize("custom", [False, True])
+def test_compute_factor_reliability_matches_rwf(reference, check_models, case, custom):
+    model = check_models[case]
+    suffix = "_custom" if custom else ""
+    result = glm_efa.compute_factor_reliability(model=model, cut=0.4) if custom else \
+        glm_efa.compute_factor_reliability(model=model)
+    expected = reference(f"efa_reliability_{case}{suffix}", **NA_VALUES)
+    assert list(result.columns) == list(expected.columns) == ["factor", "items", "alpha", "omega", "item_names"]
+    assert len(result) == len(expected) == CHECK_MODELS[case]["nfactors"]
+    assert result["items"].tolist() == expected["items"].tolist()
+    assert result["item_names"].tolist() == expected["item_names"].fillna("").tolist()
+    np.testing.assert_allclose(result[["alpha", "omega"]].to_numpy(dtype=float),
+                               expected[["alpha", "omega"]].to_numpy(dtype=float), atol=ATOL)
+    assert result["factor"].tolist() == model.loadings.columns.tolist()
+
+
+def test_compute_factor_reliability_leaves_a_factor_without_items_empty(check_models):
+    result = glm_efa.compute_factor_reliability(model=check_models["complete"], cut=0.99)
+    assert result["items"].tolist() == [0, 0]
+    assert result["alpha"].isna().all() and result["omega"].isna().all()
+    assert result["item_names"].tolist() == ["", ""]
+
+
+def test_item_checks_need_the_number_of_cases_or_a_cut(check_models):
+    model = check_models["complete"]
+    model.n_obs = np.nan
+    try:
+        with pytest.raises(ValueError, match="the model has no number of observations: give cut"):
+            glm_efa.compute_item_checks(model=model)
+        assert glm_efa.compute_item_checks(model=model, cut=0.4)["cut"] == 0.4
+        with pytest.raises(ValueError, match="give n_obs"):
+            glm_efa.compute_parallel_analysis(model=model)
+    finally:
+        model.n_obs = 500
+
+
+@pytest.mark.parametrize("case", list(CHECK_MODELS))
+def test_compute_parallel_analysis_matches_rwf(reference, check_models, case):
+    """The eigenvalues of the data agree with psych's; the random ones (95th percentile of 2000 data sets in
+    rwf, here 2000 of numpy's) agree up to the simulation error, and so do the suggested numbers."""
+    model = check_models[case]
+    np.random.seed(1)
+    result = glm_efa.compute_parallel_analysis(model=model, n_iter=2000)
+    assert list(result) == ["eigenvalues", "factors", "components", "fm"]
+    expected = reference(f"efa_parallel_{case}", **NA_VALUES)
+    summary = reference(f"efa_parallel_{case}_summary", **NA_VALUES).iloc[0]
+    eigenvalues = result["eigenvalues"]
+    assert list(eigenvalues.columns) == list(expected.columns)
+    assert eigenvalues["number"].tolist() == expected["number"].tolist()
+    for column in ["fa_observed", "pc_observed"]:
+        np.testing.assert_allclose(eigenvalues[column].to_numpy(), expected[column].to_numpy(), atol=ATOL,
+                                   err_msg=column)
+    for column in ["fa_random", "pc_random"]:
+        np.testing.assert_allclose(eigenvalues[column].to_numpy(), expected[column].to_numpy(), atol=0.05,
+                                   err_msg=column)
+    assert result["fm"] == summary["fm"] == CHECK_MODELS[case]["fm"]
+    assert result["factors"] == summary["factors"]
+    assert result["components"] == summary["components"]
+
+
+def test_compute_parallel_analysis_is_repeatable_with_a_seed(check_models):
+    model = check_models["complete"]
+    np.random.seed(7)
+    first = glm_efa.compute_parallel_analysis(model=model, n_iter=5)
+    np.random.seed(7)
+    second = glm_efa.compute_parallel_analysis(model=model, n_iter=5, n_obs=model.n_obs)
+    pd.testing.assert_frame_equal(first["eigenvalues"], second["eigenvalues"])
+    # random eigenvalues sum to the number of items, and the 95th percentile is above their mean
+    assert (first["eigenvalues"]["pc_random"].iloc[0] > 1) and first["eigenvalues"]["fa_random"].iloc[0] > 0.5
+
+
+def test_plot_parallel_analysis_draws_both_solutions(check_models):
+    np.random.seed(1)
+    parallel = glm_efa.compute_parallel_analysis(model=check_models["complete"], n_iter=5)
+    p = glm_efa.plot_parallel_analysis(parallel_analysis=parallel, base_size=12, title="T")
+    assert p.labels.get("title", None) == "Parallel analysis T"
+    assert p.labels.get("subtitle", None) == f"suggests {parallel['factors']} factors and {parallel['components']} components"
+    assert (p.labels.get("x", None), p.labels.get("y", None)) == ("factor or component", "eigenvalue")
+    long = p.data
+    assert len(long) == 4 * len(parallel["eigenvalues"])
+    assert sorted(long["solution"].unique()) == ["components", "factors"]
+    assert sorted(long["series"].unique()) == ["data", "random data (95th percentile)"]
+    mine = long[(long["solution"] == "factors") & (long["series"] == "data")]["eigenvalue"].to_numpy()
+    np.testing.assert_allclose(mine, parallel["eigenvalues"]["fa_observed"].to_numpy())
+    p.draw()
