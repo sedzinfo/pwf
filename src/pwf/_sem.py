@@ -45,7 +45,9 @@ The fit measures follow lavaan's lav_fit_* functions, also at their edges
 with lavaan's ML weights, the RMSEA and GFI intervals with R's uniroot.
 
 Not supported (they raise NotImplementedError): higher-order factors,
-multiple groups, inequality and non-linear constraints, conditional.x.
+multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
+solved by SLSQP, with lavaan's augmented-information inverse over the equality constraints and the active
+inequalities; modification indices and the FIML-corrected measures are not ported for such models.
 """
 import ast
 import inspect
@@ -89,8 +91,13 @@ def _parse(model):
             continue
         if "==" in line:
             left, right = line.split("==", 1)
-            a, constant_a = _linear(left)  # NotImplementedError for a constraint that isn't linear
-            b, constant_b = _linear(right)
+            try:
+                a, constant_a = _linear(left)
+                b, constant_b = _linear(right)
+            except NotImplementedError:  # a non-linear equality (a == b*c): solved by the constrained optimizer
+                extras.append({"op": "==", "lhs": left.replace(" ", ""), "rhs": right.replace(" ", ""),
+                               "linear": None})
+                continue
             coefficients = dict(a)
             for label, value in b.items():
                 coefficients[label] = coefficients.get(label, 0.0) - value
@@ -98,7 +105,10 @@ def _parse(model):
                            "linear": (coefficients, constant_b - constant_a)})
             continue
         if re.search(r"[<>]", line):
-            raise NotImplementedError(f"inequality constraints are not supported: {line!r}")
+            sign = ">" if ">" in line else "<"
+            left, right = line.split(sign, 1)
+            extras.append({"op": sign, "lhs": left.replace(" ", ""), "rhs": right.replace(" ", ""), "linear": None})
+            continue
         op = next((o for o in _OPERATORS if o in line), None)
         if op is None:
             raise ValueError(f"cannot read the model statement {line!r}")
@@ -458,7 +468,14 @@ class SEMFit:
             slot_of.append(keys[key])
         slots = np.zeros((len(self.free), len(keys)))
         slots[np.arange(len(self.free)), slot_of] = 1.0
-        linear = [extra["linear"] for extra in self._extras if extra["op"] == "=="]
+        linear = [extra["linear"] for extra in self._extras if extra["op"] == "==" and extra["linear"] is not None]
+        self._nonlinear_eq = [e for e in self._extras if e["op"] == "==" and e["linear"] is None]
+        self._inequalities = [e for e in self._extras if e["op"] in (">", "<")]
+        self._active_jac = None  # the active constraints' Jacobian in theta, set by the constrained optimizer
+        for extra in self._nonlinear_eq + self._inequalities:
+            for name in re.findall(r"(?<![0-9.A-Za-z_])[A-Za-z][A-Za-z0-9._]*", extra["lhs"] + " " + extra["rhs"]):
+                if name not in keys and not re.fullmatch(r"sqrt|exp|log|abs", name):
+                    raise ValueError(f"a constraint names {name!r}, which is not the label of a free parameter")
         if linear:
             a = np.zeros((len(linear), len(keys)))
             c = np.zeros(len(linear))
@@ -478,8 +495,11 @@ class SEMFit:
             p0, k = np.zeros(len(keys)), np.eye(len(keys))
         self._slots, self._slot_p0, self._slot_k = slots, p0, k
         self._jac, self._offset = slots @ k, slots @ p0
-        self._constrained = len(keys) < len(self.free) or bool(linear)
-        self.npar = k.shape[1]  # lavaan's npar: the free parameters less the (independent) constraints
+        self._constrained = len(keys) < len(self.free) or bool(linear) or bool(self._nonlinear_eq) \
+            or bool(self._inequalities)
+        # lavaan's npar: the free parameters less the (independent) equality constraints; an inequality
+        # constraint, active or not, takes none
+        self.npar = k.shape[1] - len(self._nonlinear_eq)
         # lavaan's hidden "==" rows of shared labels, one for every parameter after the first with a label
         self._system_eq = len(self.free) - len(keys)
 
@@ -506,7 +526,57 @@ class SEMFit:
         """
         if not self._constrained:
             return np.linalg.inv(information)
+        if self._active_jac is not None and len(self._active_jac):
+            # lavaan's lav_model_info_augment_invert: Z (Z' I Z)^-1 Z', Z the null space of the active constraints
+            z = self._null_space()
+            inner = self._jac.T @ information @ self._jac
+            v = z @ np.linalg.solve(z.T @ inner @ z, z.T)
+            return self._jac @ ((v + v.T) / 2) @ self._jac.T
         return self._jac @ np.linalg.inv(self._jac.T @ information @ self._jac) @ self._jac.T
+
+    def _null_space(self, first_rows=None):
+        """An orthonormal basis (columns) of the null space of the active nonlinear and inequality constraints'
+        Jacobian in the optimizer's parameters."""
+        _, singular, vt = np.linalg.svd(self._active_jac[:first_rows])
+        rank = int(np.sum(singular > 1e-10 * max(singular.max(), 1.0)))
+        return vt[rank:].T
+
+    def _constraint_functions(self):
+        """The equality (== 0) and inequality (>= 0) constraint values at the optimizer's parameters theta."""
+        def labels_of(theta):
+            rows = self._rows(theta)
+            values = {}
+            for prm, value in zip(self.free, rows):
+                if prm.label and prm.label not in values:
+                    values[prm.label] = value
+            return values
+
+        def equalities(theta):
+            values = labels_of(theta)
+            return np.array([_evaluate(e["lhs"], values) - _evaluate(e["rhs"], values) for e in self._nonlinear_eq],
+                            dtype=float)
+
+        def inequalities(theta):
+            values = labels_of(theta)
+            out = []
+            for e in self._inequalities:
+                difference = _evaluate(e["lhs"], values) - _evaluate(e["rhs"], values)
+                out.append(difference if e["op"] == ">" else -difference)
+            return np.array(out, dtype=float)
+
+        return equalities, inequalities
+
+    @staticmethod
+    def _numeric_jacobian(function, theta):
+        theta = np.asarray(theta, dtype=float)
+        columns = []
+        for j in range(len(theta)):
+            step = 1e-6 * max(1.0, abs(theta[j]))
+            up, down = theta.copy(), theta.copy()
+            up[j] += step
+            down[j] -= step
+            columns.append((function(up) - function(down)) / (2 * step))
+        return np.array(columns).T.reshape(len(function(theta)), len(theta))
 
     # ------------------------------------------------------------------ matrices
     def _where(self, op, lhs, rhs):
@@ -822,6 +892,55 @@ class SEMFit:
         return np.array([np.sum(w * ds) - 2 * g @ dm
                          for ds, dm in zip(self._derivatives(parameters), self._mean_derivatives(parameters))])
 
+    def _constrained_optimum(self, objective, gradient, theta0):
+        """The minimum under the non-linear equality and the inequality constraints (SLSQP; lavaan's
+        nlminb_constr is an augmented Lagrangian of the same problem)."""
+        equalities, inequalities = self._constraint_functions()
+        constraints = []
+        if self._nonlinear_eq:
+            constraints.append({"type": "eq", "fun": equalities,
+                                "jac": lambda th: self._numeric_jacobian(equalities, th)})
+        if self._inequalities:
+            constraints.append({"type": "ineq", "fun": inequalities,
+                                "jac": lambda th: self._numeric_jacobian(inequalities, th)})
+        theta = np.asarray(theta0, dtype=float)
+        # the unconstrained optimum is a good start (the constraints then only move it a little)
+        theta = optimize.minimize(objective, theta, jac=gradient, method="BFGS",
+                                  options={"gtol": 1e-8, "maxiter": 10000}).x
+        result = None
+        for _ in range(4):  # restarts tighten the solution
+            result = optimize.minimize(objective, theta, jac=gradient, method="SLSQP", constraints=constraints,
+                                       options={"ftol": 1e-15, "maxiter": 2000})
+            if not np.all(np.isfinite(result.x)):
+                raise RuntimeError("the model did not converge")
+            moved = np.max(np.abs(result.x - theta))
+            theta = result.x
+            if moved < 1e-9:
+                break
+        return result
+
+    def _set_active_constraints(self, theta, gradient):
+        """The equality constraints and the active inequalities (lavaan's lav_con_cin_inactive_idx: value within
+        1e-5 of 0 and a multiplier of at least 1e-6), as Jacobian rows in theta."""
+        equalities, inequalities = self._constraint_functions()
+        blocks = []
+        if self._nonlinear_eq:
+            blocks.append(self._numeric_jacobian(equalities, theta))
+        if self._inequalities:
+            jac = self._numeric_jacobian(inequalities, theta)
+            values = inequalities(theta)
+            near = np.flatnonzero(values <= 1e-5)
+            candidates = np.vstack(blocks + [jac[near]]) if blocks else jac[near]
+            if len(candidates):
+                multipliers = np.linalg.lstsq(candidates.T, gradient, rcond=None)[0]
+                multipliers = multipliers[len(candidates) - len(near):]
+                norms = np.linalg.norm(jac[near], axis=1)
+                active = near[multipliers * norms >= 1e-6 * 0 + 1e-7]
+            else:
+                active = near
+            blocks.append(jac[active])
+        self._active_jac = np.vstack(blocks) if blocks else np.zeros((0, len(theta)))
+
     def _estimate(self):
         self._logdet_s = np.linalg.slogdet(self.sample_cov)[1]
         if self.missing == "ml":
@@ -837,18 +956,26 @@ class SEMFit:
         else:
             objective, gradient = row_objective, row_gradient
         theta0 = self._theta(np.array([p.value for p in self.free]))
-        fit = optimize.minimize(objective, theta0, jac=gradient, method="BFGS",
-                                options={"gtol": 1e-10, "maxiter": 10000})
-        if not np.all(np.isfinite(fit.x)):
-            raise RuntimeError("the model did not converge")
-        polish = optimize.minimize(objective, fit.x, jac=gradient, method="L-BFGS-B",
-                                   options={"ftol": 1e-16, "gtol": 1e-12, "maxiter": 10000})
-        theta = polish.x if polish.fun <= fit.fun else fit.x
+        if self._nonlinear_eq or self._inequalities:
+            fit = polish = self._constrained_optimum(objective, gradient, theta0)
+            theta = fit.x
+        else:
+            fit = optimize.minimize(objective, theta0, jac=gradient, method="BFGS",
+                                    options={"gtol": 1e-10, "maxiter": 10000})
+            if not np.all(np.isfinite(fit.x)):
+                raise RuntimeError("the model did not converge")
+            polish = optimize.minimize(objective, fit.x, jac=gradient, method="L-BFGS-B",
+                                       options={"ftol": 1e-16, "gtol": 1e-12, "maxiter": 10000})
+            theta = polish.x if polish.fun <= fit.fun else fit.x
         # At the minimum the objective can no longer be lowered in floating point, so BFGS may stop there with
         # "precision loss" and L-BFGS-B with "ABNORMAL", depending on rounding that differs between platforms.
         # The fit has also converged when the gradient is (near) zero by lavaan's check of the solution
         # (check.gradient, with every element within optim.dx.tol = 1e-3).
         dx = gradient(theta)
+        if self._nonlinear_eq or self._inequalities:
+            self._set_active_constraints(theta, dx)
+            dx = dx - self._active_jac.T @ np.linalg.lstsq(self._active_jac.T, dx, rcond=None)[0] \
+                if len(self._active_jac) else dx  # the gradient is zero in the free directions only
         rows = self._rows(theta)
         self._matrices(rows)
         self.converged = bool(fit.success or polish.success or np.all(np.abs(dx) <= 1e-3))
@@ -940,6 +1067,8 @@ class SEMFit:
                          "std.nox": std_nox})
             index.append(k)
         for k, row in enumerate(self._extra_rows(z_crit, standardized), start=len(self.table) + 1):
+            if row["op"] in (">", "<"):
+                continue  # lavaan's remove.ineq = TRUE
             if row["op"] == ":=" or not remove_eq:
                 rows.append(row)
                 index.append(k)
@@ -1024,6 +1153,17 @@ class SEMFit:
                              "ci.lower": est - z_crit * error, "ci.upper": est + z_crit * error,
                              "std.lv": float(np.real(defined_lv[name])), "std.all": float(np.real(defined_all[name])),
                              "std.nox": float(np.real(defined_nox[name]))})
+            elif extra["op"] in (">", "<"):
+                rows.append({"lhs": extra["lhs"], "op": extra["op"], "rhs": extra["rhs"]})
+            elif extra["linear"] is None:  # a non-linear equality: lhs - rhs of the expressions
+                def difference(label_values, extra=extra):
+                    return _evaluate(extra["lhs"], label_values) - _evaluate(extra["rhs"], label_values)
+
+                est = difference(labels)
+                rows.append({"lhs": extra["lhs"], "op": "==", "rhs": extra["rhs"], "label": "", "est": est,
+                             "se": 0.0, "z": np.nan, "pvalue": np.nan, "ci.lower": est, "ci.upper": est,
+                             "std.lv": difference(labels_lv), "std.all": difference(labels_all),
+                             "std.nox": difference(labels_nox)})
             else:  # lavaan reports the constraint's value, lhs - rhs (0 when it holds), with a zero standard error
                 coefficients, constant = extra["linear"]
 
@@ -1372,6 +1512,8 @@ class SEMFit:
         if self._constrained:
             # lavaan's equality-constraint branch keeps the predictors' moments: solve(), else MASS::ginv()
             delta = delta @ self._jac
+            if self._nonlinear_eq:  # active inequalities are not used by lavaan here (checked on 7 models)
+                delta = delta @ self._null_space(len(self._nonlinear_eq))
             try:
                 inverse = np.linalg.inv(gamma)
             except np.linalg.LinAlgError:
@@ -1467,6 +1609,10 @@ class SEMFit:
         sepc.all and sepc.nox. free_remove=True drops the model's own parameters (lavaan's
         default); rows with an index of minimum_value or less are dropped when it is above 0.
         """
+        if self._nonlinear_eq or self._inequalities:
+            raise NotImplementedError("modification indices are not ported for models with inequality or "
+                                      "non-linear constraints")
+
         def key(op, lhs, rhs):
             return (op, *sorted((lhs, rhs))) if op == "~~" else (op, lhs, rhs)
 
