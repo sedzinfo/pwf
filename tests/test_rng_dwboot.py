@@ -49,3 +49,17 @@ def test_report_regression_equals_r(case):
                                ref[["dw.r", "dw.dw"]].to_numpy(float), rtol=1e-9)
     np.testing.assert_allclose(pwf.get_rng().runif(3),
                                _load_reference(f"rng_dwboot_{case}_report_after")["u"].to_numpy(float), rtol=1e-12)
+
+
+def test_degenerate_fits_give_nan_and_keep_r_state():
+    # R (car 3.x): n = 2 saturated fit and n = 1 intercept-only give NaN / NA, and the draw is still made;
+    # runif(1) after set.seed(7) + the call is 0.8937254 (n = 2) and 0.4183893 (n = 1)
+    import pandas as pd
+    import statsmodels.formula.api as smf
+    from pwf.glm_linear_regression import _durbin_watson_test
+    for data, formula, after in [(pd.DataFrame({"x": [1.0, 2.0], "y": [2.0, 1.0]}), "y ~ x", 0.8937254),
+                                 (pd.DataFrame({"y": [2.5]}), "y ~ 1", 0.4183893)]:
+        pwf.set_seed(7)
+        out = _durbin_watson_test(smf.ols(formula, data=data).fit())
+        assert out[["dw.r", "dw.dw", "dw.p"]].isna().all().all()
+        assert abs(pwf.get_rng().runif(1)[0] - after) < 1e-7

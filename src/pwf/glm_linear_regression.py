@@ -319,8 +319,10 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
 
     A saturated fit (residuals exactly 0 in R) or a single observation gives
     NaN for r, dw and p, as car does (the draw is still made, so the generator
-    state afterwards equals R's). Bootstrap statistics that equal the observed
-    one up to rounding noise count as ties, as they are exact ties in R.
+    state afterwards equals R's). Not reproducible: fits with one residual
+    degree of freedom, where every bootstrap DW equals dw up to rounding noise
+    and ``dw < DW`` is decided by that noise (R's own QR gives different noise),
+    so p can differ from R's there; the draws are still R's.
 
     Examples:
     >>> import numpy as np, pandas as pd, statsmodels.formula.api as smf
@@ -347,19 +349,10 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
     beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
     E = Y - X @ beta
-    ss = np.sum(E ** 2, axis=0)
-    # a bootstrap sample the model fits exactly (e.g. all draws equal) is 0/0 = NaN in R, which makes p NaN
-    # (sum() of an NA); here its residuals are rounding noise
-    exact = ss <= 1e-24 * np.maximum(np.sum(Y ** 2, axis=0), 1e-300)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        DW = np.where(exact, np.nan, np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.where(exact, 1.0, ss))
+    DW = np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.sum(E ** 2, axis=0)
 
-    # ties: with few residual degrees of freedom every bootstrap DW equals dw in R; lstsq leaves rounding noise
-    tie = np.isclose(DW, dw, rtol=1e-9, atol=0.0)
-    if np.isnan(DW).any():
-        return pd.DataFrame({"dw.r": [r], "dw.dw": [dw], "dw.p": [np.nan], "dw.alternative": [alternative]})
-    less = (dw < DW) & ~tie
-    greater = (dw > DW) & ~tie
+    less = dw < DW
+    greater = dw > DW
     if alternative == "two.sided":
         p0 = np.mean(less)
         p = 2 * min(p0, 1 - p0)

@@ -2992,3 +2992,33 @@ for (run in r_long_runs) {
   }
 }
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+##########################################################################################
+# CFA ORDINAL REVIEW (residual covariance, modification indices of other models, report shapes)
+##########################################################################################
+rv_items <- c(paste0("E", 1:5), paste0("N", 1:5))
+rv_df <- read.csv(file.path(out_dir, "lavaan_data.csv"))[, rv_items]
+rv_two <- "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5"
+rv_cases <- list(
+  rc = list(model = paste0(rv_two, "; E1 ~~ E2"), data = rv_df, args = list()),
+  rc_theta = list(model = paste0(rv_two, "; E1 ~~ E2"), data = rv_df, args = list(parameterization = "theta")),
+  fixed = list(model = "E =~ E1 + 0.5*E2 + E3 + E4; N =~ N1 + N2 + N3", data = rv_df, args = list()),
+  theta = list(model = "E =~ E1 + E2 + E3 + E4; N =~ N1 + N2 + N3", data = rv_df, args = list(parameterization = "theta")),
+  stdlv = list(model = "E =~ E1 + E2 + E3 + E4; N =~ N1 + N2 + N3", data = rv_df, args = list(std.lv = TRUE)),
+  ulsmv = list(model = rv_two, data = rv_df, args = list(estimator = "ULSMV")),
+  zero_based = list(model = "F =~ E1 + E2 + E3 + E4", data = data.frame(lapply(rv_df[, 1:4], function(x) x - 1)), args = list()),
+  binary = list(model = "F =~ E1 + E2 + E3 + E4", data = data.frame(lapply(rv_df[, 1:4], function(x) as.integer(x > 3))), args = list()))
+rv_shapes <- NULL
+for (case in names(rv_cases)) {
+  spec <- rv_cases[[case]]
+  fit <- do.call(lavaan::cfa, c(list(spec$model, data = spec$data, ordered = TRUE), spec$args))
+  rep <- report_cfa(fit)
+  ref(paste0("cfa_review_", case, "_data"), spec$data)
+  ref(paste0("cfa_review_", case, "_parameters"), rep$parameters)
+  ref(paste0("cfa_review_", case, "_mi"), rep$modification_indices)
+  ref(paste0("cfa_review_", case, "_predict"), rep$predict)
+  ref(paste0("cfa_review_", case, "_fit_names"), data.frame(name = rownames(rep$fit_indices), value = rep$fit_indices$fit))
+  ref(paste0("cfa_review_", case, "_std_theta"), data.frame(row = rownames(rep$standardized_estimates$theta), unclass(rep$standardized_estimates$theta), check.names = FALSE))
+  rv_shapes <- rbind(rv_shapes, data.frame(case = case, parameters = nrow(rep$parameters), mi = nrow(rep$modification_indices),
+                                           fit = nrow(rep$fit_indices), predict_cols = ncol(rep$predict)))
+}
+ref("cfa_review_shapes", rv_shapes)

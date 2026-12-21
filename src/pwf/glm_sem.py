@@ -343,7 +343,7 @@ def report_cfa(model, file=None, w=10, h=10):
     standardized_estimates = model.inspect("std")
     group = pd.DataFrame()
     # rwf's data.frame(model@Data@X, lavaan::predict(model)): the data columns are X1, X2, ... as well
-    data_part = model.data.reset_index(drop=True)
+    data_part = (model.ordered_data if isinstance(model, OrdinalSEM) else model.data).reset_index(drop=True)
     data_part.columns = [f"X{k + 1}" for k in range(data_part.shape[1])]
     predict = pd.concat([data_part, model.predict().reset_index(drop=True)], axis=1)
     call_lines = getattr(model, "r_call", None) or _lavaan_call("sem", None, model.model_syntax, None, model.std_lv,

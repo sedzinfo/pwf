@@ -28,6 +28,8 @@ psych::fa's default "regression".
 
 Also fa_sort (psych::fa.sort) and model_loadings (rwf::model_loadings).
 """
+import functools
+import inspect
 import sys
 import warnings as _warnings
 
@@ -36,10 +38,10 @@ import pandas as pd
 from scipy import optimize, stats
 
 try:
-    from ._rcompat import r_round, r_uniroot
+    from ._rcompat import r_round, r_uniroot, r_label, r_deparse_call
     from ._lbfgsb import r_optim_lbfgsb
 except ImportError:
-    from _rcompat import r_round, r_uniroot
+    from _rcompat import r_round, r_uniroot, r_label, r_deparse_call
     from _lbfgsb import r_optim_lbfgsb
 
 _FM_ALIASES = {"mle": "ml", "MLE": "ml", "ML": "ml"}
@@ -480,18 +482,154 @@ def _rotate(loadings, rotate):
     return gpf_oblique(loadings, method)
 
 
+def _r_mean(x):
+    """R's mean() of doubles: the sum in long double, divided, then refined by the mean of the deviations."""
+    x = np.asarray(x, dtype=np.longdouble)
+    if x.size == 0:
+        return np.nan
+    total = np.sum(x, dtype=np.longdouble) / x.size
+    total += np.sum(x - total, dtype=np.longdouble) / x.size
+    return float(total)
+
+
+def r_harmonic_mean(x):
+    """
+    psych::harmonic.mean(x): 1 / mean(1 / x) with R's mean(), so that 30 equal numbers give 30 and not
+    29.99999999999999 as scipy's hmean() does.
+
+    Examples:
+    >>> r_harmonic_mean(np.full(100, 30.0))
+    30.0
+    """
+    x = np.asarray(x, dtype=float).ravel()
+    with np.errstate(divide="ignore"):
+        inverse = 1 / x
+    inverse = inverse[~np.isnan(inverse)]  # na.rm = TRUE
+    return 1 / _r_mean(inverse)
+
+
+def _r_is_symmetric(values, tol):
+    """R's isSymmetric(): square, and all.equal(x, t(x), tolerance = tol) (mean relative difference)."""
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        return False
+    if not np.array_equal(np.isnan(values), np.isnan(values.T)):
+        return False
+    keep = ~np.isnan(values)
+    target, current = values[keep], values.T[keep]
+    if target.size == 0:
+        return True
+    scale = np.mean(np.abs(target))
+    difference = np.mean(np.abs(target - current))
+    return bool((difference / scale if np.isfinite(scale) and scale > tol else difference) < tol)
+
+
+def is_matrix_input(data):
+    """
+    psych's test for a correlation or covariance matrix: !(isCorrelation(r) | isCovariance(r)) is false, that is a
+    square, symmetric table (psych::isCovariance; a correlation matrix is one too).
+
+    Parameters:
+    data (pandas.DataFrame or numpy.ndarray): The input of fa() or principal().
+
+    Returns:
+    bool: True for a square symmetric table.
+
+    Examples:
+    >>> is_matrix_input(np.array([[1, .3], [.3, 1]]))
+    True
+    >>> is_matrix_input(np.random.normal(size=(10, 3)))
+    False
+    """
+    values = np.asarray(data)
+    if values.ndim != 2 or values.shape[0] != values.shape[1] or not np.issubdtype(values.dtype, np.number):
+        return False
+    tol = 10000 * np.finfo(float).eps if isinstance(data, pd.DataFrame) else 100 * np.finfo(float).eps
+    return _r_is_symmetric(values.astype(float), tol)
+
+
+def _cov2cor(matrix):
+    """stats::cov2cor: the matrix divided by the standard deviations on both sides, with an exact unit diagonal."""
+    scale = 1 / np.sqrt(np.diag(matrix))
+    result = matrix * scale[:, None] * scale[None, :]
+    np.fill_diagonal(result, 1.0)
+    return result
+
+
+# the argument names of psych::fa and psych::principal, in the order match.call() writes them
+_R_NAMES = {"data": "r", "n_obs": "n.obs", "min_err": "min.err", "max_iter": "max.iter",
+            "oblique_scores": "oblique.scores"}
+_FA_FORMALS = ("r", "nfactors", "n.obs", "n.iter", "rotate", "scores", "residuals", "SMC", "covar", "missing",
+               "impute", "min.err", "max.iter", "symmetric", "warnings", "fm", "alpha", "p", "oblique.scores",
+               "np.obs", "use", "cor", "correct", "weight", "n.rotations", "hyper", "smooth", "Grice")
+_PRINCIPAL_FORMALS = ("r", "nfactors", "residuals", "rotate", "n.obs", "covar", "scores", "missing", "impute",
+                      "oblique.scores", "method", "use", "cor", "correct", "weight", "n.rotations", "hyper")
+
+
+def _records_call(function, formals):
+    """
+    Decorator that gives the result the call psych would keep in model$Call: R's deparse() lines of
+    function(r = <data>, nfactors = 2, ...) with the arguments the caller gave, in psych's order. The data
+    is written by the name it has in the calling code ("df" when it has none, as the other call texts of
+    pwf); rwf's call_to_string() then turns the lines into the text of the call sheet.
+    """
+    def decorate(function_):
+        signature = inspect.signature(function_)
+
+        @functools.wraps(function_)
+        def wrapper(*args, **kwargs):
+            result = function_(*args, **kwargs)
+            caller = sys._getframe(1)
+
+            def name_of(value):
+                frame = caller
+                while frame is not None:
+                    found = [k for k, v in {**frame.f_globals, **frame.f_locals}.items()
+                             if v is value and not k.startswith("_")]
+                    if found:
+                        return found[0]
+                    frame = frame.f_back
+                return "df"
+
+            def text(value):
+                if isinstance(value, (pd.DataFrame, np.ndarray)):
+                    return name_of(value)
+                if isinstance(value, str):
+                    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+                return r_label(value)
+
+            given = {_R_NAMES.get(k, k): v for k, v in signature.bind(*args, **kwargs).arguments.items()
+                     if v is not None}
+            result.Call = r_deparse_call(function, [(k, text(given[k])) for k in formals if k in given])
+            return result
+        return wrapper
+    return decorate
+
+
+def _solve(a, b):
+    """solve(a, b), with psych's fallback to the pseudo inverse (and its message) for a singular matrix."""
+    try:
+        return np.linalg.solve(a, b)
+    except np.linalg.LinAlgError:
+        _r_message("In factor.scores, the correlation matrix is singular, the pseudo inverse is  used")
+        return np.linalg.pinv(a) @ b
+
+
 class FAResult:
-    """Result of fa(): psych::fa's main elements, with Python attribute names."""
+    """Result of fa() or principal(): psych's main elements, with Python attribute names."""
 
 
+@_records_call("psych::fa", _FA_FORMALS)
 def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_scores=False, min_err=0.001, max_iter=50,
-       warnings=True):
+       warnings=True, n_obs=None):
     """
     Exploratory factor analysis, as psych::fa(data, nfactors, rotate, fm,
     oblique.scores, min.err, max.iter, residuals = TRUE).
 
     Parameters:
-    data (pandas.DataFrame): Raw data (correlations are computed pairwise).
+    data (pandas.DataFrame or numpy.ndarray): Raw data (correlations are computed pairwise), or a correlation or
+        covariance matrix: psych's test is a square symmetric table (see is_matrix_input()), so a data frame
+        that happens to be square and symmetric is taken as a matrix too. A covariance matrix is turned into a
+        correlation matrix, as psych does. An array has no variable names: V1, V2, ... are used.
     nfactors (int, optional): Number of factors. Defaults to 1.
     rotate (str, optional): "oblimin" (default), "none", "varimax", "Varimax",
         "quartimax", "bentlerT", "geominT", "equamax", "promax", "Promax",
@@ -507,12 +645,17 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     max_iter (int, optional): Iteration limit of "pa" and "alpha". Defaults to 50.
     warnings (bool, optional): psych's warnings: its "maximum iteration
         exceeded" and SMC messages. Defaults to True.
+    n_obs (int, optional): psych's n.obs: the number of cases a correlation matrix comes from; ignored for raw
+        data (the number of rows). Without it a matrix gives n_obs NaN, as psych's NA: the fit statistics that
+        need it (STATISTIC, RMSEA, TLI, CFI, BIC, SABIC) are None, PVAL, EBIC and ESABIC are NaN, and
+        model_loadings() and the functions that need the number of cases stop, as rwf's do.
 
     Returns:
     FAResult: loadings (pattern), Structure, Phi (None for one factor or an
     orthogonal rotation), residual, model, communality, uniquenesses, RMSEA
     (Series: RMSEA, lower, upper, confidence), rms, CFI, TLI, STATISTIC, dof,
-    objective, null_chisq, null_dof, n_obs. Factors are ordered by the
+    objective, null_chisq, null_dof, n_obs (NaN for a matrix without n_obs), Call (the lines psych's
+    model$Call would deparse to, for call_to_string()). For a matrix, np_obs and scores are None. Factors are ordered by the
     variance they explain, as in psych, and labeled by method (ML1, MR1,
     PA1, ...; X1, X2, ... for "ols", whose columns psych leaves unnamed, as
     rwf's tables show them) in that order. psych's labels of the same columns depend on R's random
@@ -525,8 +668,13 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     >>> model = fa(df_ocean[["E1", "E2", "E3", "E4", "E5"]], nfactors=1)
     >>> model.loadings
     >>> fa(df_ocean[["E1", "E2", "E3", "N1", "N2", "N3"]], nfactors=2, fm="pa", rotate="varimax").loadings
+    >>> fa(df_ocean[["E1", "E2", "E3", "E4", "E5"]].corr(), nfactors=1, n_obs=len(df_ocean)).n_obs
     """
     fm = _FM_ALIASES.get(fm, fm)
+    matrix_input = is_matrix_input(data)
+    if matrix_input and fm == "minchi":
+        _r_message("factor method minchi does not make sense unless we know the sample size, minres used instead")
+        fm = "minres"
     if fm == "minrank":
         raise NotImplementedError('fm = "minrank" is not ported (psych\'s glb.algebraic needs the Rcsdp solver)')
     if fm not in _FM_METHODS:
@@ -539,14 +687,26 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
             # psych prints "Specified rotation not found, rotate='none' used" for each start, then fails
             raise ValueError(f"Specified rotation not found: {rotate!r} (psych::fa stops with \"object 'rot.mat' "
                              "not found\")")
+    if matrix_input and not isinstance(data, pd.DataFrame):
+        data = pd.DataFrame(np.asarray(data), columns=[f"V{i + 1}" for i in range(np.asarray(data).shape[1])])
     data = pd.DataFrame(data).apply(pd.to_numeric, errors="coerce")
     names = list(data.columns)
-    r = data.corr().to_numpy()
+    if matrix_input:
+        # psych: no counts of pairs (np.obs NULL), n.obs as given (NA), cov2cor() of the matrix
+        given_matrix = data.to_numpy(dtype=float)
+        r = _cov2cor(given_matrix)
+        np_obs = None
+        n_obs = np.nan if n_obs is None else float(n_obs)
+    else:
+        r = data.corr().to_numpy()
+        # psych counts the pairs of every two variables (used for rms) and takes n.obs as the number of rows
+        mask = data.notna().to_numpy().astype(float)
+        np_obs = mask.T @ mask
+        n_obs = len(data)
+    if np.isnan(r).any():
+        raise ValueError("I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.\n"
+                         "Please drop those variables and try again.")
     n = r.shape[0]
-    # psych counts the pairs of every two variables (used for rms) and takes n.obs as the number of rows
-    mask = data.notna().to_numpy().astype(float)
-    np_obs = mask.T @ mask
-    n_obs = len(data)
 
     e_values = np.linalg.eigvalsh(r)[::-1]
     if fm in ("pa", "alpha"):
@@ -602,7 +762,7 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     out.uniquenesses = pd.Series(np.diag(r - model), index=names)
     out.r = pd.DataFrame(r, index=names, columns=names)
     out.n_obs = n_obs
-    out.np_obs = pd.DataFrame(np_obs, index=names, columns=names)
+    out.np_obs = None if np_obs is None else pd.DataFrame(np_obs, index=names, columns=names)
     out.factors = nfactors
     out.fm = fm
     out.rotation = rotate
@@ -610,17 +770,22 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     out.e_values = e_values
     out.communalities = communalities
     # psych's factor.stats works from the rotated loadings and Phi
-    _factor_stats(out, r, loadings @ (np.eye(nfactors) if phi is None else phi) @ loadings.T, n, nfactors, n_obs,
+    _factor_stats(out, r, loadings @ (np.eye(nfactors) if phi is None else phi) @ loadings.T, nfactors, n_obs,
                   np_obs, alpha)
     out.complexity = pd.Series((loadings ** 2).sum(axis=1) ** 2 / (loadings ** 4).sum(axis=1), index=names)
 
     # factor scores by psych::fa's default, scores = "regression" (Thurstone): W = R^-1 F Phi, or
     # R^-1 F with oblique.scores = TRUE (psych then passes Phi = NULL to factor.scores)
     score_phi = np.eye(nfactors) if (phi is None or oblique_scores) else phi
-    weights = np.linalg.solve(r, loadings @ score_phi)
+    # psych's factor.scores() solves with the matrix it was given: for a matrix input, the correlation or
+    # covariance matrix as it came, and there are no cases to score
+    weights = _solve(given_matrix if matrix_input else r, loadings @ score_phi)
     out.weights = pd.DataFrame(weights, index=names, columns=columns)
-    standardized = (data - data.mean()) / data.std(ddof=1)
-    out.scores = pd.DataFrame(standardized.to_numpy() @ weights, columns=columns, index=data.index)
+    if matrix_input:
+        out.scores = None
+    else:
+        standardized = (data - data.mean()) / data.std(ddof=1)
+        out.scores = pd.DataFrame(standardized.to_numpy() @ weights, columns=columns, index=data.index)
 
     phi_matrix = np.eye(nfactors) if phi is None else phi
     variance = np.diag(phi_matrix @ loadings.T @ loadings) if nfactors > 1 else np.array([np.sum(loadings ** 2)])
@@ -674,47 +839,73 @@ def fa_values(r, fm="minres", nfactors=1, smc=True):
     return np.linalg.eigvalsh(reduced)[::-1]
 
 
-def _factor_stats(out, r, model, n, nfactors, n_obs, np_obs, alpha):
-    """psych:::factor.stats (fa.stats) of a solution of any method."""
+def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
+    """
+    psych:::fa.stats (factor.stats) of a solution of any method: model is the reproduced correlation matrix
+    (the diagonal is ignored). With np_obs (the counts of pairs of raw data) the residual statistics weight each
+    residual by its count and use the harmonic mean of the counts; without it (a matrix) they use n_obs. A
+    missing n_obs (NaN) leaves STATISTIC, RMSEA, TLI, CFI, BIC, SABIC and null_chisq as None (psych's NULL),
+    PVAL, chi, EPVAL, EBIC and ESABIC as NaN.
+    """
+    n = r.shape[0]
+    n_obs = np.nan if n_obs is None else float(n_obs)
+    known = not np.isnan(n_obs)
     residual = r - model
     out.residual = pd.DataFrame(residual, index=out.loadings.index, columns=out.loadings.index)
     dof = n * (n - 1) / 2 - n * nfactors + nfactors * (nfactors - 1) / 2
     out.dof = dof
+    r2 = np.sum(r * r)
+    rstar2 = np.sum(residual * residual)
     off = residual.copy()
     np.fill_diagonal(off, 0)
-    rstar_off = np.sum(off ** 2 * np_obs)
-    harmonic = stats.hmean(np_obs.ravel())
-    out.rms = np.sqrt(rstar_off / (harmonic * n * (n - 1)))
-    chi = rstar_off / 2
+    if np_obs is None:
+        rstar_off = np.sum(off ** 2) / 2
+        r2_off = r2 - np.trace(r)
+        harmonic = n_obs
+        out.rms = np.sqrt(rstar_off / (n * (n - 1)))
+        chi = rstar_off * n_obs
+        crms_scale = 2 * dof
+    else:
+        rstar_off = np.sum(off ** 2 * np_obs)
+        r2_weighted = r * r * np_obs
+        r2_off = np.sum(r2_weighted) - np.trace(r2_weighted)
+        harmonic = r_harmonic_mean(np_obs)
+        out.rms = np.sqrt(rstar_off / (harmonic * n * (n - 1)))
+        chi = rstar_off / 2
+        crms_scale = 2 * harmonic * dof
     out.chi, out.nh = chi, harmonic
     if dof > 0:
-        out.crms = np.sqrt(rstar_off / (2 * harmonic * dof))
+        out.EPVAL = stats.chi2.sf(chi, dof) if not np.isnan(chi) else np.nan
+        out.crms = np.sqrt(rstar_off / crms_scale)
         out.EBIC = chi - dof * np.log(harmonic)
         out.ESABIC = chi - dof * np.log((harmonic + 2) / 24)
     else:
-        out.crms = out.EBIC = out.ESABIC = np.nan
-    r2_weighted = r * r * np_obs
-    out.fit = 1 - np.sum(residual * residual) / np.sum(r * r)
-    out.fit_off = 1 - rstar_off / (np.sum(r2_weighted) - np.trace(r2_weighted))
+        out.EPVAL = out.crms = out.EBIC = out.ESABIC = np.nan
+    out.fit = 1 - rstar2 / r2
+    out.fit_off = 1 - rstar_off / r2_off
     fitted = model.copy()
     np.fill_diagonal(fitted, np.diag(r))
     m_inv_r = np.linalg.solve(fitted, r)
     objective = np.trace(m_inv_r) - np.log(np.linalg.det(m_inv_r)) - n
     out.objective = objective
-    chisq = max(objective * ((n_obs - 1) - (2 * n + 5) / 6 - (2 * nfactors) / 3), 0)
-    out.STATISTIC = chisq
-    out.PVAL = stats.chi2.sf(chisq, dof) if dof > 0 else np.nan
     f0 = np.trace(r) - np.log(np.linalg.det(r)) - n
-    mm = objective / dof if dof else np.nan
-    m0 = f0 * 2 / (n * (n - 1))
-    nm = (n_obs - 1) - (2 * n + 5) / 6 - (2 * nfactors) / 3
     out.null_model = f0
     out.null_dof = n * (n - 1) / 2
+    out.RMSEA = out.TLI = out.CFI = out.BIC = out.SABIC = out.STATISTIC = out.null_chisq = None
+    out.PVAL = np.nan
+    if not known:
+        return
+    nm = (n_obs - 1) - (2 * n + 5) / 6 - (2 * nfactors) / 3
+    chisq = max(objective * nm, 0)
+    out.STATISTIC = chisq
+    out.PVAL = stats.chi2.sf(chisq, dof) if dof > 0 else np.nan
+    with np.errstate(divide="ignore", invalid="ignore"):  # R's Fm / 0 is Inf or NaN
+        mm = np.float64(objective) / np.float64(dof)
+    m0 = f0 * 2 / (n * (n - 1))
     out.null_chisq = f0 * ((n_obs - 1) - (2 * n + 5) / 6)
     out.TLI = (m0 - mm) / (m0 - 1 / nm)
     out.CFI = (max(out.null_chisq - out.null_dof, 0) - max(chisq - dof, 0)) / max(out.null_chisq - out.null_dof, 0)
-    rmsea = lower = upper = np.nan
-    if dof > 0:
+    if dof > 0:  # psych reports no RMSEA, BIC and SABIC for a model without degrees of freedom
         rmsea = np.sqrt(max(chisq / (dof * n_obs) - 1 / (n_obs - 1), 0))
         tail = alpha / 2
         bound = max(n_obs, chisq) + 2 * n_obs
@@ -735,9 +926,9 @@ def _factor_stats(out, r, model, n, nfactors, n_obs, np_obs, alpha):
             upper = np.nan
         if not np.isnan(lower) and lower > rmsea:
             lower = np.nan
-    out.RMSEA = pd.Series({"RMSEA": rmsea, "lower": lower, "upper": upper, "confidence": 1 - alpha})
-    out.BIC = chisq - dof * np.log(n_obs) if dof > 0 else np.nan
-    out.SABIC = chisq - dof * np.log((n_obs + 2) / 24) if dof > 0 else np.nan
+        out.RMSEA = pd.Series({"RMSEA": rmsea, "lower": lower, "upper": upper, "confidence": 1 - alpha})
+        out.BIC = chisq - dof * np.log(n_obs)
+        out.SABIC = chisq - dof * np.log((n_obs + 2) / 24)
 
 
 def fa_sort(loadings):

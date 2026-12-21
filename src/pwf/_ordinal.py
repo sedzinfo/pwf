@@ -25,6 +25,9 @@ try:
 except ImportError:
     from _rcompat import r_optim_bfgs
 
+# the order of lavaan's fitMeasures() of a categorical fit
+_FIT_ORDER = ['npar', 'fmin', 'chisq', 'df', 'pvalue', 'chisq.scaled', 'df.scaled', 'pvalue.scaled', 'chisq.scaling.factor', 'baseline.chisq', 'baseline.df', 'baseline.pvalue', 'baseline.chisq.scaled', 'baseline.df.scaled', 'baseline.pvalue.scaled', 'baseline.chisq.scaling.factor', 'cfi', 'tli', 'cfi.scaled', 'tli.scaled', 'cfi.robust', 'tli.robust', 'nnfi', 'rfi', 'nfi', 'pnfi', 'ifi', 'rni', 'nnfi.scaled', 'rfi.scaled', 'nfi.scaled', 'pnfi.scaled', 'ifi.scaled', 'rni.scaled', 'nnfi.robust', 'rni.robust', 'rmsea', 'rmsea.ci.lower', 'rmsea.ci.upper', 'rmsea.ci.level', 'rmsea.pvalue', 'rmsea.close.h0', 'rmsea.notclose.pvalue', 'rmsea.notclose.h0', 'rmsea.scaled', 'rmsea.ci.lower.scaled', 'rmsea.ci.upper.scaled', 'rmsea.pvalue.scaled', 'rmsea.notclose.pvalue.scaled', 'rmsea.robust', 'rmsea.ci.lower.robust', 'rmsea.ci.upper.robust', 'rmsea.pvalue.robust', 'rmsea.notclose.pvalue.robust', 'rmr', 'rmr_nomean', 'srmr', 'srmr_bentler', 'srmr_bentler_nomean', 'crmr', 'crmr_nomean', 'srmr_mplus', 'srmr_mplus_nomean', 'gfi', 'gfi.ci.lower', 'gfi.ci.upper', 'gfi.ci.level', 'gfi.robust', 'gfi.ci.lower.robust', 'gfi.ci.upper.robust', 'cn_05', 'cn_01', 'gfi_lisrel', 'agfi_lisrel', 'pgfi', 'mfi', 'wrmr']
+
 _SQRT_2PI = np.sqrt(2 * np.pi)
 _INF = np.inf
 
@@ -749,105 +752,166 @@ class OrdinalSEM:
         return {name: float(1 - resid[i, i] / sd_ov[i] ** 2) for i, name in enumerate(self.observed)}
 
     @property
+    def ordered_data(self):
+        """lavaan's model@Data@X of ordered items: each recoded to consecutive integers 1..k (unused categories
+        and a 0 base are removed), one column per observed variable."""
+        return pd.DataFrame({v.name: np.where(np.isnan(v.codes), np.nan, v.codes + 1) for v in self.stats.variables})
+
+    @property
     def sample_cov(self):
         """lavaan's model@SampleStats@cov: the polychoric correlation matrix."""
         return self.stats.cor
 
+    def _full_implied(self, state):
+        """
+        Thresholds and correlations of the latent responses from a full set of parameter matrices (lavaan's
+        extended model: every loading, factor (co)variance, residual (co)variance, scale and threshold may be
+        free). state: lam, psi, toff (residual covariances, zero diagonal), tdiag (residual variances, theta
+        parameterization), scale (delta parameterization) and tau (thresholds in the order of the statistics).
+        """
+        common = state["lam"] @ state["psi"] @ state["lam"].T
+        if self.parameterization == "delta":
+            scale = state["scale"]
+            diag = 1 / scale ** 2 - np.diag(common)
+        else:
+            diag = state["tdiag"]
+            scale = 1 / np.sqrt(np.diag(common) + diag)
+        resid = state["toff"] + np.diag(diag)
+        correlations = np.outer(scale, scale) * (common + resid)
+        owner = np.array([self._ov[name.split("|")[0]] for name in self.stats.th_names])
+        return np.concatenate([state["tau"] * scale[owner], [correlations[i, j] for i, j in self.stats.pairs]])
+
     def modification_indices(self, delta=0.1, alpha=0.05, high_power=0.75, power=True, sort=True,
                              minimum_value=0.0, na_remove=True):
         """
-        lavaan's modificationIndices(fit, standardized = TRUE, cov.std = TRUE, power = TRUE) of a WLSMV fit
-        (delta parameterization, std.all power scale): for each candidate parameter (the loadings of a factor on
-        an indicator the model does not give it, and the residual covariances) the score and expected
-        information of the least squares fit give mi = N g^2 / V, V = I11 - I12 I22^-1 I21 (lavaan's score is
-        (N - 1) / N times the gradient of the DWLS function); mi.scaled divides by u' W Gamma W u, with
-        u = delta_c - Delta I22^-1 Delta' W delta_c (lavaan's lav_test_meat); epc = mi / (N g); sepc.all
-        and the power columns with delta as the tested change.
+        lavaan's modificationIndices(fit, standardized = TRUE, cov.std = TRUE, power = TRUE) of a WLSMV fit,
+        for both parameterizations and std_lv. lavaan frees every parameter of the extended model: for each
+        one, free or fixed (a loading the model does not give the factor, a residual covariance, a loading or
+        variance the user fixed, the scales of the delta parameterization, the residual variances of theta)
+        the score and expected information of the least squares fit give mi = N g^2 / V,
+        V = I11 - I12 I22^-1 I21 (lavaan's score is (N - 1) / N times the gradient of the DWLS function);
+        mi.scaled divides by u' W Gamma W u, u = delta_c - Delta I22^-1 Delta' W delta_c (lav_test_meat);
+        the model's own free parameters have mi = N g^2 / I22 (numerically zero) and mi.scaled NA;
+        epc = mi / (N g); sepc.all and the power columns as lavaan's, with delta the tested change.
+        Rows are in lavaan's unsorted order (model parameters, then the extra loadings, then the residual
+        covariances) and sorted by mi with ties kept in that order, as R's order(decreasing = TRUE).
 
-        Differences from lavaan: lavaan also lists the rows of the model's own free parameters (thresholds,
-        loadings, factor variances and covariances), whose mi is numerical zero (1e-11) and whose mi.scaled
-        is NA; they are left out here. Only the delta parameterization without std_lv is ported.
+        Differences from lavaan: the derivatives of the implied statistics are numerical; the rows of
+        equality-labelled parameters are computed one parameter at a time, and intercept rows (always NA in
+        lavaan) are not listed.
 
         Returns:
-        pandas.DataFrame: lhs, op, rhs, mi, mi.scaled, epc, sepc.all, delta, ncp, power and decision, sorted
-        by mi.
+        pandas.DataFrame: lhs, op, rhs, mi, mi.scaled, epc, sepc.all, delta, ncp, power and decision.
         """
-        if self.parameterization != "delta" or self.std_lv:
-            raise NotImplementedError("modification indices of a categorical fit are ported for the delta "
-                                      "parameterization without std_lv only")
         self._derived_values()
         lam, psi, resid, tau, scale = self._matrices()
         n, p, nth = self.n, self.p, len(self.stats.th)
         weights, gamma = self.weights, self.stats.nacov
-        pairs = self.stats.pairs
         sigma = self.implied()
         residual = self.stats.vector - sigma
         jac = self._jac
         i22 = jac.T @ (weights[:, None] * jac)
-        in_model = {(r["lhs"], r["op"], r["rhs"]) for r in self.table}
-        zero = np.zeros((p, p))
-
-        def correlations(loadings, off):
-            r = loadings @ psi @ loadings.T + off
-            np.fill_diagonal(r, 1.0)
-            return np.array([r[i, j] for i, j in pairs])
-
-        def derivative(function):
-            h = 1e-6
-            return np.concatenate([np.zeros(nth), (function(h) - function(-h)) / (2 * h)])
-
+        delta_param = self.parameterization == "delta"
+        state = {"lam": lam, "psi": psi, "toff": resid - np.diag(np.diag(resid)), "tdiag": np.diag(resid).copy(),
+                 "scale": scale.copy(), "tau": np.array([tau[tuple(name.split("|"))] for name in self.stats.th_names])}
         sd_lv = np.sqrt(np.diag(psi))
         sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
-        candidates = []
+        free = {(r["lhs"], r["op"], r["rhs"]): r["free"] for r in self.table}
+        free.update({(r["rhs"], r["op"], r["lhs"]): r["free"] for r in self.table if r["op"] == "~~"})
+        ov, lv = self._ov, self._lv
+
+        # (order key, lhs, op, rhs, is free, state key, index, sepc.all factor, epc replaced by the estimate)
+        entries = []
+        for r in self.table:
+            if r["op"] == "=~":
+                k, i = lv[r["lhs"]], ov[r["rhs"]]
+                entries.append((0, r["lhs"], "=~", r["rhs"], r["free"], "lam", (i, k), sd_lv[k] / sd_ov[i], False))
+        for t, name in enumerate(self.stats.th_names):
+            a, b = name.split("|")
+            entries.append((1, a, "|", b, True, "tau", t, 1 / sd_ov[ov[a]], False))
+        if not delta_param:
+            for i, name in enumerate(self.observed):
+                entries.append((2, name, "~~", name, free.get((name, "~~", name), False), "tdiag", i,
+                                1 / sd_ov[i] ** 2, True))
+        for k, name in enumerate(self.latent):
+            entries.append((2, name, "~~", name, free.get((name, "~~", name), False), "psi", (k, k), 1 / sd_lv[k] ** 2,
+                            True))
+        for k in range(self.m):
+            for l in range(k + 1, self.m):
+                a, b = self.latent[k], self.latent[l]
+                entries.append((2, a, "~~", b, free.get((a, "~~", b), False), "psi", (k, l),
+                                1 / (sd_lv[k] * sd_lv[l]), False))
+        for r in self.table:
+            if r["op"] == "~~" and r["lhs"] in ov and r["lhs"] != r["rhs"]:
+                i, j = ov[r["lhs"]], ov[r["rhs"]]
+                entries.append((2.5, r["lhs"], "~~", r["rhs"], r["free"], "toff", (i, j),
+                                1 / np.sqrt(resid[i, i] * resid[j, j]), False))
+        if delta_param:
+            for i, name in enumerate(self.observed):
+                entries.append((3, name, "~*~", name, False, "scale", i, 1.0, False))
+        listed = {(e[1], e[2], e[3]) for e in entries} | {(e[3], e[2], e[1]) for e in entries if e[2] == "~~"}
         for k, factor in enumerate(self.latent):
             for i, name in enumerate(self.observed):
-                if (factor, "=~", name) in in_model:
-                    continue
-
-                def function(x, i=i, k=k):
-                    loadings = lam.copy()
-                    loadings[i, k] = x
-                    return correlations(loadings, zero)
-                candidates.append((factor, "=~", name, derivative(function), sd_lv[k] / sd_ov[i]))
+                if (factor, "=~", name) not in listed:
+                    entries.append((4, factor, "=~", name, False, "lam", (i, k), sd_lv[k] / sd_ov[i], False))
         for i in range(p):
             for j in range(i + 1, p):
                 a, b = self.observed[i], self.observed[j]
-                if (a, "~~", b) in in_model or (b, "~~", a) in in_model:
-                    continue
+                if (a, "~~", b) not in listed and (b, "~~", a) not in listed:
+                    entries.append((5, a, "~~", b, False, "toff", (i, j), 1 / np.sqrt(resid[i, i] * resid[j, j]),
+                                    False))
 
-                def function(x, i=i, j=j):
-                    off = zero.copy()
-                    off[i, j] = off[j, i] = x
-                    return correlations(lam, off)
-                candidates.append((a, "~~", b, derivative(function), 1 / np.sqrt(resid[i, i] * resid[j, j])))
+        def derivative(key, index):
+            h = 1e-6
+            values = []
+            for step in (h, -h):
+                changed = {name: value.copy() for name, value in state.items()}
+                if key in ("lam", "psi", "toff"):
+                    i, j = index
+                    changed[key][i, j] += step
+                    if key != "lam":
+                        changed[key][j, i] = changed[key][i, j]
+                else:
+                    changed[key][index] += step
+                values.append(self._full_implied(changed))
+            return (values[0] - values[1]) / (2 * h)
+
+        eps = np.finfo(float).eps ** (1 / 3)
         rows = []
-        for lhs, op, rhs, c, factor in candidates:
+        for order, lhs, op, rhs, is_free, key, index, factor, replace in entries:
+            c = derivative(key, index)
             g = (c @ (weights * residual)) * (n - 1) / n
-            cross = c @ (weights[:, None] * jac)
-            v = c @ (weights * c) - cross @ np.linalg.solve(i22, cross)
-            u = c - jac @ np.linalg.solve(i22, jac.T @ (weights * c))
-            denom = (u * weights) @ gamma @ (weights * u)
-            mi = n * g * g / v if v >= np.finfo(float).eps ** (1 / 3) else np.nan
-            mi_scaled = n * g * g / denom if denom >= np.finfo(float).eps ** (1 / 3) else np.nan
+            if is_free:
+                mi, mi_scaled = n * g * g / (c @ (weights * c)), np.nan
+            else:
+                cross = c @ (weights[:, None] * jac)
+                v = c @ (weights * c) - cross @ np.linalg.solve(i22, cross)
+                u = c - jac @ np.linalg.solve(i22, jac.T @ (weights * c))
+                denom = (u * weights) @ gamma @ (weights * u)
+                mi = n * g * g / v if v >= eps else np.nan
+                mi_scaled = n * g * g / denom if (denom >= eps and v >= eps) else np.nan
             epc = mi / (n * g) if abs(n * g) >= 1e-15 else mi
+            if replace:  # cov.std: variances are standardized from their estimates, not from the epc
+                estimate = (state["tdiag"][index] if key == "tdiag" else psi[index])
+                size = abs(estimate)
+            else:
+                size = abs(epc)
+            sepc = np.sign(epc) * (1.0 if key == "scale" else size * factor)  # lavaan: scales give +-1
             rows.append({"lhs": lhs, "op": op, "rhs": rhs, "mi": mi, "mi.scaled": mi_scaled, "epc": epc,
-                         "sepc.all": np.sign(epc) * abs(epc) * factor, "_fac": factor})
+                         "sepc.all": sepc})
         table = pd.DataFrame(rows)
         if power:
-            table = table.drop(columns="_fac")
-            delta_raw = delta  # lavaan's delta.std "none" here: the parameter change tested is delta itself
             table["delta"] = delta
-            table["ncp"] = (table["mi"] / (table["epc"] ** 2)) * delta_raw ** 2
+            with np.errstate(divide="ignore", invalid="ignore"):
+                table["ncp"] = (table["mi"] / (table["epc"] ** 2)) * delta ** 2
             table["power"] = 1 - scipy.stats.ncx2.cdf(scipy.stats.chi2.ppf(1 - alpha, 1), 1, table["ncp"])
             significant = scipy.stats.chi2.sf(table["mi.scaled"], 1) < alpha
             strong = table["power"] > high_power
-            large = table["epc"].abs() > delta_raw
+            large = table["epc"].abs() > delta
             decision = np.select([~significant & ~strong, significant & ~strong, ~significant & strong,
                                   significant & strong & ~large, significant & strong & large],
                                  ["(i)", "**(m)**", "(nm)", "epc:nm", "*epc:m*"], default="")
             table["decision"] = np.where(table["mi.scaled"].isna(), "", decision)
-        else:
-            table = table.drop(columns="_fac")
         if sort:
             table = table.sort_values("mi", ascending=False, kind="stable")
         if minimum_value > 0:
@@ -1015,7 +1079,8 @@ class OrdinalSEM:
         out.update(self._gfi(chisq, df, nstat))
         out["mfi"] = np.exp(-0.5 * (chisq - df) / (n - 1))
         out["wrmr"] = np.sqrt((n - 1) * self.fdwls / nstat)
-        return pd.Series(out)
+        order = [k for k in _FIT_ORDER if k in out] + [k for k in out if k not in _FIT_ORDER]
+        return pd.Series({k: out[k] for k in order})
 
     def _robust(self, df, base_df):
         """
@@ -1127,6 +1192,12 @@ def check_continuous_estimator(estimator, ordered):
     raise NotImplementedError(f'estimator "{estimator}" is not ported for continuous data: only "ML"')
 
 
+def empty_ordered(ordered):
+    """True for ordered = [] (lavaan: no ordered variables, a continuous fit)."""
+    return ordered is not None and not isinstance(ordered, (bool, str)) and hasattr(ordered, "__len__") \
+        and len(ordered) == 0
+
+
 def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", missing="listwise",
                     frame=None):
     """
@@ -1135,17 +1206,27 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
     indicators raise NotImplementedError.
     """
-    if missing in ("ml", "fiml"):  # lavaan reads "fiml" as "ml"
+    # lavaan lowercases missing; "default" is listwise, "fiml" and "direct" are "ml"
+    missing_value = str(missing).lower()
+    if missing_value in ("ml", "fiml", "direct"):
         raise ValueError('missing = "ml" is not available in the categorical setting (lavaan stops the same way)')
-    if missing != "listwise":
+    if missing_value == "pairwise":
         raise NotImplementedError('with ordered variables only missing = "listwise" is ported (lavaan also has "pairwise")')
+    if missing_value not in ("listwise", "default"):
+        raise ValueError(f'invalid value in missing option: "{missing}"')
     # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem without regressions (checked:
     # same estimates and rows), so they need no check here
+    if not isinstance(data, pd.DataFrame):
+        raise TypeError("data must be a pandas DataFrame with named columns")
     estimator = "WLSMV" if estimator is None else estimator
     if str(estimator).upper() not in ("WLSMV", "ULSMV"):
         raise NotImplementedError('with ordered variables the estimator must be "WLSMV" or "ULSMV"')
     statements, _ = parse_lavaan(model)
     indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+    lost = [n for n in indicators if n not in data.columns]
+    if lost:
+        raise ValueError("some (observed) variables specified in the model are not found in the dataset: "
+                         + " ".join(lost))
     if ordered is not True:
         if isinstance(ordered, str):
             names = [ordered]
@@ -1154,14 +1235,20 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
         else:
             raise TypeError("ordered must be True, the name of a variable or a list of names "
                             "(lavaan: 'ordered argument must be a character vector')")
-        absent = [n for n in names if n not in pd.DataFrame(data).columns]
+        absent = [n for n in names if n not in data.columns]
         if absent:
             warnings.warn("ordered variable(s): " + ", ".join(absent) + " could not be found in the data and will "
                           "be ignored")
         # names that are no indicator of the model are ignored, as lavaan does
-        if not set(indicators) <= set(names):
+        used = [n for n in indicators if n in names]
+        if not used:
+            return None  # nothing to treat as ordered: the caller fits the continuous model, as lavaan
+        if len(used) < len(indicators):
             raise NotImplementedError("ordered must cover every indicator of the model: mixing ordered and "
                                       "continuous indicators is not ported")
+    constant = [n for n in indicators if data[n].nunique() < 2]
+    if constant:
+        raise ValueError("ordered variable(s) has/have only 1 level: " + " ".join(constant))
     data_used = pd.DataFrame(data)
     many = [n for n in indicators if n in data_used.columns and data_used[n].nunique() > 12]
     if many:
