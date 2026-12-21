@@ -1251,7 +1251,11 @@ set.seed(3)  # psych labels the factors after random starts; in this state E1-E5
 model <- psych::fa(ocean[1:500, c(paste0("E", 1:5), paste0("N", 1:5))], nfactors = 2, rotate = "oblimin", fm = "minres")
 for (s in c(TRUE, FALSE)) {
   p <- plot_loadings(model, matrix_type = "structure", sort = s, title = "T")
-  ref(paste0("plot_loadings_barplot_", tolower(s)), data.frame(p$plot_barplot$data, check.names = FALSE))
+  # rwf names the columns factor_name and loading since 2026-12; the references (and pwf's data) keep Factor, Loading
+  bars <- p$plot_barplot$data
+  names(bars)[names(bars) == "factor_name"] <- "Factor"
+  names(bars)[names(bars) == "loading"] <- "Loading"
+  ref(paste0("plot_loadings_barplot_", tolower(s)), data.frame(bars, check.names = FALSE))
   ref(paste0("plot_loadings_axis_", tolower(s)), data.frame(variable = ggplot2::layer_scales(p$plot_barplot)$x$get_limits()))
 }
 # rwf::plot_mtmm: R's collation for the methods and traits (m1, m2, M3), lower-case names, labels
@@ -1743,8 +1747,9 @@ gradient_fills <- gradient_grobs(gradient_tiles, "rect")[[1]]
 gradient_labels <- Filter(function(x) length(x) == length(gradient_fills), gradient_grobs(gradient_tiles, "text"))[[1]]
 ref("plot_loadings_correlation_fills", data.frame(label = gradient_labels, fill = gradient_fills))
 gradient_bars <- ggplot2::ggplot_build(gradient_loadings$plot_barplot)
-ref("plot_loadings_barplot_fills", data.frame(gradient_loadings$plot_barplot$data[, c("variable", "Factor",
-                                                                                      "Loading")],
+ref("plot_loadings_barplot_fills", data.frame(variable = gradient_loadings$plot_barplot$data$variable,
+                                              Factor = gradient_loadings$plot_barplot$data$factor_name,
+                                              Loading = gradient_loadings$plot_barplot$data$loading,
                                               fill = gradient_bars$data[[1]]$fill))
 ##########################################################################################
 # LAVAAN LABELS AND CONSTRAINTS (shared labels, == constraints, := definitions; ML and FIML)

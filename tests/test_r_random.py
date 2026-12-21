@@ -222,3 +222,23 @@ def test_draws_in_pieces_equal_one_draw_every_size(kind):
     r = RRandom(9, kind)
     pieces = np.concatenate([r.runif(k) for k in (1, 599, 600, 601, 2, 1200, 1997)])
     np.testing.assert_array_equal(pieces, whole)
+
+
+def test_qnorm_far_tail_matches_r_4_6():
+    # R >= 4.3 has its own branch for r = sqrt(-log p) > 27 (p below about 2.5e-317); values from R 4.6.2
+    p = [5e-324, 1e-323, 2e-323, 1e-320, 1e-318, 1e-315, 1e-312, 2.5e-317, 2.6e-317]
+    want = [-38.467405617144344, -38.449394480875988, -38.431374914948272, -38.269125343032648,
+            -38.148681370155138, -37.967300351067365, -37.785049894419622, -38.064268816481068,
+            -38.06323912710485]
+    np.testing.assert_array_equal(qnorm(p), want)
+
+
+@pytest.mark.parametrize("n, size, replace", [(0, 1, True), (0, 1, False), (-1, 1, True),
+                                              (4500000000000001, 3, True), (4500000000000001, 3, False)])
+def test_sample_int_invalid_first_argument_like_r(n, size, replace):
+    with pytest.raises(ValueError, match="invalid first argument"):
+        RRandom(1).sample_int(n, size, replace)
+
+
+def test_sample_int_empty_population_with_size_zero_like_r():
+    assert RRandom(1).sample_int(0, 0, True).tolist() == []

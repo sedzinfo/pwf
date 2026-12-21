@@ -9,8 +9,10 @@ compute_item_checks, compute_factor_reliability).
 Models come from fa() (also as _fit_efa), pwf's port of psych::fa with
 its extraction methods (all but "minrank") and its common rotations (see
 pwf._efa), which reproduces psych's loadings, communalities, eigenvalues,
-fit statistics and regression factor scores. Bartlett's test and KMO follow
-psych::cortest.bartlett and psych::KMO. Attribute names with dots in R
+fit statistics and regression factor scores, or from principal(), the port of
+psych::principal; both take raw data or a correlation or covariance matrix, and
+every function here takes either, as rwf's take psych's. Bartlett's test and KMO
+follow psych::cortest.bartlett and psych::KMO. Attribute names with dots in R
 (model$e.values, model$fit.off) use underscores (e_values, fit_off).
 """
 ##########################################################################################
@@ -33,14 +35,16 @@ except ImportError:
     from _rcompat import theme_bw
 
 try:
-    from ._efa import fa, fa_values, critical_loading as _critical_loading, model_loadings as _model_loadings
+    from ._efa import (fa, principal, fa_values, is_matrix_input, score_adequacy, critical_loading as _critical_loading,
+                       model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from ._rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                            r_scale_fill_gradient2)
     from .functions_plot import plot_multiplot, report_pdf
     from .functions_strings import str_proper, call_to_string
     from .explore_assumptions import plot_histogram
 except ImportError:
-    from _efa import fa, fa_values, critical_loading as _critical_loading, model_loadings as _model_loadings
+    from _efa import (fa, principal, fa_values, is_matrix_input, score_adequacy, critical_loading as _critical_loading,
+                      model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from _rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                           r_scale_fill_gradient2)
     from functions_plot import plot_multiplot, report_pdf
@@ -141,9 +145,10 @@ def compute_critical_loading(n):
 ##########################################################################################
 # FACTOR PATTERN STRUCTURE MATRIX
 ##########################################################################################
+# the table of compute_critical_loading(), from the arrays of _efa that apply it (the numbers exist once)
 _LOADING_CRITICAL = pd.DataFrame({
-    'sample': [50, 60, 70, 85, 100, 120, 150, 200, 250, 350],
-    'critical_loading': [.75, .70, .65, .60, .55, .50, .45, .40, .35, .30],
+    'sample': _CRITICAL_SAMPLES.astype(int),
+    'critical_loading': _CRITICAL_LOADINGS,
 })
 
 
@@ -154,15 +159,18 @@ def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     rwf::model_loadings).
 
     Parameters:
-    model (FAResult): A model from fa() / _fit_efa().
+    model (FAResult): A model from fa() / _fit_efa() or principal().
     cut (float, optional): Smallest absolute loading shown. By default the
-        critical loading for the sample size (Stevens' table), as rwf.
+        critical loading for the sample size (Hair et al., 2010: the row of the largest tabled
+        sample size the data reach, see compute_critical_loading()), as rwf; a model without a number
+        of cases (a matrix given to fa() without n_obs) stops with "the model has no number of
+        observations: give cut".
     matrix_type (str, optional): "pattern" (default), "structure" or "all".
     sort (bool, optional): Sort the items. Defaults to True.
 
     Returns:
-    pandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf,
-    the loadings are text when some are blanked and numbers otherwise.
+    pandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf, the loadings are numbers
+    (rounded to 2 decimals) and those below the cut are NaN (R's NA), so the factor columns stay float.
 
     Examples:
     >>> model_loadings(model=model, cut=None, matrix_type="pattern")
@@ -178,12 +186,12 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
     correlation matrix heatmap, plus a per-factor faceted loading bar plot.
 
     Parameters:
-    model: An EFA model from _fit_efa.
+    model: An EFA model from fa() / _fit_efa() or principal().
     matrix_type (str): "pattern" or "structure" (required).
     title (str, optional): Appended to the faceted plot's title. Defaults to "".
     base_size (int, optional): Base font size. Defaults to 10.
-    color (tuple, optional): (low, mid, high) fill colors. Defaults to
-        ("#5E912C", "white", "#5F2C91").
+    color (tuple, optional): (low, mid, high) fill colors: negative loadings and correlations are the first
+        color, positive ones the last. Defaults to ("#5E912C", "white", "#5F2C91").
     sort (bool, optional): Sort loadings by dominant factor. Defaults to True.
     print_plot (bool, optional): Show the plots (rwf prints them). Defaults to True; the plots are
         returned either way.
@@ -251,7 +259,9 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
     plot_barplot = (ggplot(loadings_long, aes('variable', 'AbsLoading', fill='Loading'))
                     + facet_wrap('~Factor', nrow=1)
                     + geom_bar(stat="identity")
-                    + r_scale_fill_gradient2(name="Loading", high=color[0], mid=color[1], low=color[2],
+                    # rwf: scale_fill_gradient2(high = color[3], mid = color[2], low = color[1]): positive loadings
+                    # take the last color (purple), negative ones the first (green)
+                    + r_scale_fill_gradient2(name="Loading", high=color[2], mid=color[1], low=color[0],
                                              midpoint=0)
                     + coord_flip()
                     + labs(y="Loading", x="", title=f"{str_proper(matrix_type)} Matrix {title}")

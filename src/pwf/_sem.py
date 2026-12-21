@@ -250,6 +250,80 @@ def _ncp_interval(x2, df, n, level=0.90):
     return lower, upper
 
 
+def _vmmin(fn, gr, start, maxit=10000, reltol=1e-12, abstol=-np.inf):
+    """
+    R's optim(method = "BFGS") (vmmin in src/appl/optim.c): a quasi-Newton method with a backtracking line search
+    (step reduction 0.2, Armijo constant 1e-4) that restarts from the identity when it stalls. lavaan reaches the
+    optimum of models with a mean structure far from their starting values with it, where a Wolfe line search
+    (scipy's BFGS) can end in a Heywood optimum. Returns the parameters, the objective and the iteration count.
+    """
+    stepredn, acctol, reltest = 0.2, 1e-4, 10.0
+    n = len(start)
+    b = np.array(start, dtype=float)
+    f = fn(b)
+    if not np.isfinite(f):
+        raise ValueError("initial value in vmmin is not finite")
+    fmin = f
+    g = gr(b)
+    gradcount = 1
+    iteration = 1
+    ilast = gradcount
+    count = 0
+    bmat = np.eye(n)
+    while True:
+        if ilast == gradcount:
+            bmat = np.eye(n)
+        x_old, c_old = b.copy(), g.copy()
+        step = -bmat @ g
+        gradproj = step @ g
+        if gradproj < 0:
+            steplength, accpoint = 1.0, False
+            while True:
+                b = x_old + steplength * step
+                count = int(np.sum(reltest + x_old == reltest + b))
+                if count < n:
+                    f = fn(b)
+                    accpoint = bool(np.isfinite(f) and f <= fmin + gradproj * steplength * acctol)
+                    if not accpoint:
+                        steplength *= stepredn
+                if count == n or accpoint:
+                    break
+            enough = f > abstol and abs(f - fmin) > reltol * (abs(fmin) + reltol)
+            if not enough:
+                count = n
+                fmin = f
+            if count < n:
+                fmin = f
+                g = gr(b)
+                gradcount += 1
+                iteration += 1
+                t_vec = steplength * step
+                c_vec = g - c_old
+                d1 = t_vec @ c_vec
+                if d1 > 0:
+                    bc = bmat @ c_vec
+                    d2 = 1.0 + (c_vec @ bc) / d1
+                    bmat = bmat + (d2 * np.outer(t_vec, t_vec) - np.outer(bc, t_vec) - np.outer(t_vec, bc)) / d1
+                else:
+                    ilast = gradcount
+            elif ilast < gradcount:
+                count = 0
+                ilast = gradcount
+        else:
+            count = 0
+            if ilast == gradcount:
+                count = n
+            else:
+                ilast = gradcount
+        if iteration >= maxit:
+            break
+        if gradcount - ilast > 2 * n:
+            ilast = gradcount
+        if count == n and ilast == gradcount:
+            break
+    return b, fmin, iteration
+
+
 def _nfi(x2, df, x2_null, df_null):
     """lavaan's lav_fit_nfi."""
     if df > df_null or np.isclose(x2_null, 0):
@@ -932,6 +1006,10 @@ class SEMFit:
     def _discrepancy(self, theta):
         """lavaan's ML discrepancy, with a mean structure + (ybar - mu)' Sigma^-1 (ybar - mu)."""
         sigma = self.implied(theta)
+        try:  # not positive definite (also by rounding, as with huge variances of opposite signs): infinite
+            np.linalg.cholesky(sigma)
+        except np.linalg.LinAlgError:
+            return np.inf
         sign, logdet = np.linalg.slogdet(sigma)
         if sign <= 0:
             return np.inf
@@ -1022,7 +1100,22 @@ class SEMFit:
             fit = polish = self._constrained_optimum(objective, gradient, theta0)
             theta = fit.x
         else:
-            fit = optimize.minimize(objective, theta0, jac=gradient, method="BFGS",
+            # Far from the optimum (a mean structure with the data far from 0) the quasi-Newton path decides which
+            # optimum is reached, and lavaan's nlminb/BFGS paths cannot be reproduced step by step. So the
+            # candidates are R's own BFGS (vmmin) on lavaan's F and on the discrepancy, and scipy's BFGS; the
+            # lowest objective is polished.
+            candidates = []
+            for scale in (0.5, 1.0):
+                try:
+                    candidates.append(_vmmin(lambda th, s=scale: s * objective(th),
+                                             lambda th, s=scale: s * gradient(th), theta0)[0])
+                except ValueError:
+                    pass
+            candidates.append(optimize.minimize(objective, theta0, jac=gradient, method="BFGS",
+                                                options={"gtol": 1e-10, "maxiter": 10000}).x)
+            values = [objective(c) if np.all(np.isfinite(c)) else np.inf for c in candidates]
+            start_x = candidates[int(np.argmin(values))]
+            fit = optimize.minimize(objective, start_x, jac=gradient, method="BFGS",
                                     options={"gtol": 1e-10, "maxiter": 10000})
             if not np.all(np.isfinite(fit.x)):
                 raise RuntimeError("the model did not converge")

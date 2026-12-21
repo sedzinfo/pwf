@@ -5997,5 +5997,61 @@
     "title": "timestamp_info_df",
     "section": "Examples",
     "text": "Examples\n\ntimestamp_info_df([1718452245, 1704067200])\n\n\n\n\n\n\n\n\nyear\nmonth_n\nday\ndate\ntime\nhour\nminute\nsecond\nday_of_week\nweek_of_year\nmonth\nquarter\n\n\n\n\n0\n2024\n6\n15\n2024-06-15\n14:50:45\n14\n50\n45\nSaturday\n23\nJune\n2\n\n\n1\n2024\n1\n1\n2024-01-01\n02:00:00\n02\n00\n00\nMonday\n00\nJanuary\n1"
+  },
+  {
+    "objectID": "reference/ts_smoothing.html",
+    "href": "reference/ts_smoothing.html",
+    "title": "ts_smoothing",
+    "section": "",
+    "text": "ts_smoothing(\n    df,\n    start=0.01,\n    stop=2,\n    step=0.001,\n    title='',\n    type='kernel',\n    frequency=1,\n)\nA series with a family of smoothed curves, one per smoothing value from start to stop, as rwf::ts_smoothing (matplotlib, drawn as a side effect; returns None). “polynomial” and “linear” draw trend fits instead."
+  },
+  {
+    "objectID": "reference/ts_smoothing.html#parameters",
+    "href": "reference/ts_smoothing.html#parameters",
+    "title": "ts_smoothing",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\narray - like\nThe series.\nrequired\n\n\nstart, stop, step\nfloat\nSmoothing values, R’s seq(start, stop, step). Defaults to .01, 2, .001.\nrequired\n\n\ntitle\nstr\nAdded to the plot title. Defaults to ““.\n''\n\n\ntype\nstr\n“kernel” (R’s ksmooth, normal kernel, default), “default” (running mean of round(value) points, R’s filter), “lowess” (span value), “friedman” (R’s supsmu, span in (0, 1)), “splines” (R’s smooth.spline with spar = value), “polynomial” (cubic trend with and without a cos/sin cycle) or “linear” (linear trend).\n'kernel'\n\n\nfrequency\nint\nCycle length used by “polynomial” (R takes it from the ts). Defaults to 1.\n1"
+  },
+  {
+    "objectID": "reference/ts_smoothing.html#returns",
+    "href": "reference/ts_smoothing.html#returns",
+    "title": "ts_smoothing",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+  },
+  {
+    "objectID": "reference/ts_smoothing.html#examples",
+    "href": "reference/ts_smoothing.html#examples",
+    "title": "ts_smoothing",
+    "section": "Examples",
+    "text": "Examples\n\nts_smoothing(np.sin(np.linspace(0, 20, 200)), start=.05, stop=.5, step=.05, type=\"lowess\")"
+  },
+  {
+    "objectID": "reference/write_txt.html",
+    "href": "reference/write_txt.html",
+    "title": "write_txt",
+    "section": "",
+    "text": "write_txt(input, file=None)\nPrint input. When file is given, the printed output is also appended to “.log”, and the entire accumulated log file is then echoed back to the console — matching R’s sink(append=TRUE) behavior, where repeated calls with the same file keep growing the log and each call re-displays everything written so far, not just the newest addition."
+  },
+  {
+    "objectID": "reference/write_txt.html#parameters",
+    "href": "reference/write_txt.html#parameters",
+    "title": "write_txt",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ninput\n\nAny printable object.\nrequired\n\n\nfile\nstr\nLog filename without extension. When None (default), output goes to the console only. Defaults to None.\nNone"
+  },
+  {
+    "objectID": "reference/write_txt.html#returns",
+    "href": "reference/write_txt.html#returns",
+    "title": "write_txt",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+  },
+  {
+    "objectID": "reference/write_txt.html#examples",
+    "href": "reference/write_txt.html#examples",
+    "title": "write_txt",
+    "section": "Examples",
+    "text": "Examples\n\nwrite_txt(\"hello\")\nwrite_txt(\"hello\", file=\"example\")\n\nhello\nhello"
   }
 ]

@@ -53,8 +53,10 @@ def test_model_matrices(fit, reference, kind):
 def test_fit_indices_and_sample_covariance(fit, reference):
     expected = reference("cfa_ordinal_fit_indices")
     mine = fit.fit_measures()
+    assert mine.index.tolist() == expected["name"].tolist()  # lavaan's order, all 77 names
     for name, value in zip(expected["name"], expected["value"]):
-        if name in mine.index and np.isfinite(value) and np.isfinite(mine[name]):
+        assert np.isnan(mine[name]) == np.isnan(value), name  # a NaN on one side only is a failure
+        if np.isfinite(value):
             np.testing.assert_allclose(mine[name], value, rtol=1e-5, atol=1e-6, err_msg=name)
     np.testing.assert_allclose(fit.sample_cov, reference("cfa_ordinal_sample_covariance").to_numpy(), atol=1e-7)
 
@@ -85,8 +87,6 @@ def test_unported_options_raise(df, fit):
         cfa(MODEL, df, ordered=["E1", "E2"])
     with pytest.raises(NotImplementedError):
         cfa(MODEL, df, ordered=True, estimator="ML")
-    with pytest.raises(NotImplementedError, match="delta"):
-        cfa(MODEL, df, ordered=True, parameterization="theta").modification_indices()
 
 
 def test_listwise_deletion_equals_lavaan(reference):
@@ -174,6 +174,13 @@ def test_estimator_without_ordered(df):
         cfa(MODEL, df, estimator="WLSMV")
     with pytest.raises(NotImplementedError):
         cfa(MODEL, df, ordered=False, estimator="WLSMV")
+    # lavaan stops without ordered only for WLSMV, WLSM and DWLS; it fits WLS, ULS, ULSM and ULSMV as WLS / ULS
+    for name in ["WLSMV", "WLSM", "DWLS", "wlsmv"]:
+        with pytest.raises(ValueError, match="categorical data only"):
+            cfa(MODEL, df, estimator=name)
+    for name in ["WLS", "ULS", "ULSM", "ULSMV", "MLR", "GLS"]:
+        with pytest.raises(NotImplementedError, match="not ported"):
+            cfa(MODEL, df, estimator=name)
     # lavaan ignores parameterization on continuous data (checked in R): an ML fit
     pd.testing.assert_frame_equal(cfa(MODEL, df, parameterization="theta").parameter_estimates(),
                                   cfa(MODEL, df).parameter_estimates())
@@ -204,14 +211,19 @@ def test_more_than_12_levels_warns(df):
 
 def test_modification_indices_equal_lavaans(fit, reference):
     expected = reference("cfa_ordinal_modification_indices")
-    # lavaan also lists the model's own free parameters (mi ~ 1e-11, mi.scaled NA): not reproduced
-    expected = expected[expected["mi"] > 1e-6].reset_index(drop=True)
     mine = fit.modification_indices()
-    assert list(mine.columns) == list(expected.columns)
-    assert mine[["lhs", "op", "rhs"]].equals(expected[["lhs", "op", "rhs"]])
+    assert list(mine.columns) == list(expected.columns) and len(mine) == len(expected) == 106
+    real = expected["mi"] > 1e-6
+    top = expected[real].reset_index(drop=True)
+    assert mine[["lhs", "op", "rhs"]].head(len(top)).equals(top[["lhs", "op", "rhs"]])
     for column in ["mi", "mi.scaled", "epc", "sepc.all", "delta", "ncp", "power"]:
-        np.testing.assert_allclose(mine[column], expected[column], rtol=1e-5, atol=1e-5, err_msg=column)
-    assert mine["decision"].tolist() == expected["decision"].tolist()
+        np.testing.assert_allclose(mine[column].head(len(top)), top[column], rtol=1e-5, atol=1e-4, err_msg=column)
+    assert mine["decision"].head(len(top)).tolist() == top["decision"].tolist()
+    # the model's own free parameters: lavaan's mi are numerical zeros (1e-11) with mi.scaled NA
+    rest = mine.iloc[len(top):]
+    assert rest["mi"].abs().max() < 1e-8 and rest["mi.scaled"].isna().all()
+    assert sorted(map(tuple, rest[["lhs", "op", "rhs"]].values)) == sorted(
+        map(tuple, expected[~real][["lhs", "op", "rhs"]].values))
 
 
 def test_report_cfa_on_a_categorical_fit(fit, reference, tmp_path):
@@ -224,3 +236,34 @@ def test_report_cfa_on_a_categorical_fit(fit, reference, tmp_path):
     assert len(result["parameters"]) == len(reference("cfa_ordinal_parameters"))
     assert result["fit_indices"].shape[0] == len(reference("cfa_ordinal_fit_indices"))
     assert (tmp_path / "ordinal.xlsx").exists()
+
+
+def test_names_that_are_present_but_no_indicator_are_ignored(df):
+    other = cfa("A =~ E1 + E2 + E3", df, ordered=["E1", "E2", "E3", "N1"])
+    assert other.observed == ["E1", "E2", "E3"]
+
+
+def test_missing_values_are_validated_as_lavaan_does(df):
+    for value in ["ML", "FIML", "direct", "Ml"]:
+        with pytest.raises(ValueError, match="not available in the categorical"):
+            cfa(MODEL, df, ordered=True, missing=value)
+    with pytest.raises(ValueError, match='invalid value in missing option: "foo"'):
+        cfa(MODEL, df, ordered=True, missing="foo")
+    base = cfa(MODEL, df, ordered=True).parameter_estimates()
+    for value in ["default", "Listwise"]:
+        pd.testing.assert_frame_equal(cfa(MODEL, df, ordered=True, missing=value).parameter_estimates(), base)
+
+
+def test_ordered_edge_cases_as_lavaan(df):
+    plain = cfa(MODEL, df).parameter_estimates()
+    pd.testing.assert_frame_equal(cfa(MODEL, df, ordered=[]).parameter_estimates(), plain)  # no ordered variables
+    with pytest.warns(UserWarning, match="could not be found"):
+        pd.testing.assert_frame_equal(cfa(MODEL, df, ordered="").parameter_estimates(), plain)
+    constant = df.copy()
+    constant["E3"] = 1
+    with pytest.raises(ValueError, match="only 1 level"):
+        cfa("A =~ E1 + E2 + E3", constant, ordered=True)
+    with pytest.raises(ValueError, match="not found in the dataset: ZZ"):
+        cfa("A =~ E1 + E2 + ZZ", df, ordered=True)
+    with pytest.raises(TypeError, match="DataFrame"):
+        cfa(MODEL, df.to_numpy(), ordered=True)

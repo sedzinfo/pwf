@@ -547,6 +547,34 @@ def is_matrix_input(data):
     return _r_is_symmetric(values.astype(float), tol)
 
 
+def is_correlation(data):
+    """
+    psych::isCorrelation: a square, symmetric table with a product of the diagonal equal to 1 (all.equal) and all
+    values between -1 and 1 (within 10000 * machine epsilon); a covariance matrix is not one.
+
+    Parameters:
+    data (pandas.DataFrame or numpy.ndarray): The table.
+
+    Returns:
+    bool: True for a correlation matrix.
+
+    Examples:
+    >>> is_correlation(np.array([[1, .3], [.3, 1]]))
+    True
+    >>> is_correlation(np.array([[2, .3], [.3, 1]]))
+    False
+    """
+    if not is_matrix_input(data):
+        return False
+    values = np.asarray(data, dtype=float)
+    tol = 10000 * np.finfo(float).eps
+    product = np.prod(np.diag(values))
+    difference = abs(product - 1)  # all.equal(prod(diag(x)), 1): relative to the target when it is not tiny
+    if (difference / abs(product) if abs(product) > 1.5e-8 else difference) >= 1.5e-8:
+        return False
+    return bool(np.nanmin(values) >= -1 - tol and np.nanmax(values) <= 1 + tol)
+
+
 def _cov2cor(matrix):
     """stats::cov2cor: the matrix divided by the standard deviations on both sides, with an exact unit diagonal."""
     scale = 1 / np.sqrt(np.diag(matrix))
@@ -798,6 +826,187 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     return out
 
 
+def _stats_promax(x, m=4):
+    """stats::promax: varimax, then the power target; returns the loadings and the rotation matrix."""
+    rotated, rotmat = r_varimax(x)
+    q = rotated * np.abs(rotated) ** (m - 1)
+    u = np.linalg.lstsq(rotated, q, rcond=None)[0]  # lm.fit(x, Q)$coefficients
+    d = np.diag(np.linalg.inv(u.T @ u))
+    u = u @ np.diag(np.sqrt(d))
+    return rotated @ u, rotmat @ u
+
+
+_PRINCIPAL_ORTHOGONAL = ("varimax", "quartimax", "bentlerT", "geominT", "equamax", "Promax", "promax")
+_PRINCIPAL_OBLIQUE = ("oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ")
+
+
+@_records_call("psych::principal", _PRINCIPAL_FORMALS)
+def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, oblique_scores=True):
+    """
+    Principal components analysis, as psych::principal(data, nfactors, rotate, n.obs, scores, oblique.scores):
+    the eigen decomposition of the correlation matrix, the loadings of the first nfactors components
+    (communalities from the unrotated ones), the rotation, and psych's fit statistics. rwf's EFA functions take its
+    result as they take fa()'s. Like psych's, the result has no model, fm, method, e_values, RMSEA, TLI, CFI, BIC,
+    SABIC, EBIC, ESABIC, crms, nh or np_obs (None).
+
+    Parameters:
+    data (pandas.DataFrame or numpy.ndarray): Raw data (correlations are computed pairwise), or a correlation or
+        covariance matrix (see fa()).
+    nfactors (int, optional): Number of components; 0 or less means all. Defaults to 1.
+    rotate (str, optional): "varimax" (psych's default and stats::varimax), "none", "quartimax", "bentlerT",
+        "geominT", "equamax", "Promax", "promax" (stats::promax here, unlike fa()), "oblimin", "quartimin",
+        "simplimax", "geominQ" or "bentlerQ". As psych, "Varimax" and unknown names are not rotated (with its message,
+        components PC1, PC2, ...); the components are RC1, ... after an orthogonal rotation and TC1, ... after an
+        oblique one. psych's other rotations are not ported.
+    n_obs (int, optional): Number of cases of a matrix; ignored for raw data. Without it n_obs is NaN (see fa()).
+    scores (bool, optional): Compute the component scores of raw data. Defaults to True.
+    oblique_scores (bool, optional): Structure = loadings @ Phi for an oblique rotation. Defaults to True.
+
+    Returns:
+    FAResult: values (the eigenvalues of the correlation matrix), loadings, Structure, Phi, communality (of the
+    unrotated components), uniquenesses, complexity, residual, r, Vaccounted, weights, scores (raw data only), n_obs,
+    rms, fit, fit_off, objective, dof, chi, EPVAL, STATISTIC, PVAL, R2, rotation, factors, Call.
+
+    Examples:
+    >>> model = principal(df_ocean[["E1", "E2", "E3", "N1", "N2", "N3"]], nfactors=2, rotate="varimax")
+    >>> model.loadings
+    """
+    matrix_input = is_matrix_input(data)
+    if matrix_input and not isinstance(data, pd.DataFrame):
+        data = pd.DataFrame(np.asarray(data), columns=[f"V{i + 1}" for i in range(np.asarray(data).shape[1])])
+    data = pd.DataFrame(data).apply(pd.to_numeric, errors="coerce")
+    names = list(data.columns)
+    if matrix_input:
+        r = _cov2cor(data.to_numpy(dtype=float))
+        n_obs = np.nan if n_obs is None else float(n_obs)
+    else:
+        r = data.corr().to_numpy()
+        n_obs = len(data)
+    if np.isnan(r).any():
+        raise ValueError("I am sorry: missing values (NAs) in the correlation matrix do not allow me to continue.\n"
+                         "Please drop those variables and try again.")
+    n = r.shape[0]
+    values, vectors = _r_eigen(r)
+    eigenvalues = values.copy()
+    values = np.where(values < np.finfo(float).eps, np.finfo(float).eps, values)
+    loadings = vectors * np.sqrt(values)
+    if nfactors > 0:
+        loadings = loadings[:, :nfactors]
+    else:
+        nfactors = n
+    communalities = np.sum(loadings ** 2, axis=1)
+    uniquenesses = np.diag(r) - communalities
+    if nfactors > 1:
+        signs = np.sign(loadings.sum(axis=0))
+        signs[signs == 0] = 1
+        loadings = loadings * signs
+    elif loadings.sum() < 0:
+        loadings = -loadings
+    columns = [f"PC{i + 1}" for i in range(nfactors)]
+    phi = None
+    if rotate != "none" and nfactors > 1:
+        if rotate in _PRINCIPAL_ORTHOGONAL:
+            columns = [f"RC{i + 1}" for i in range(nfactors)]
+            if rotate == "varimax":
+                loadings = r_varimax(loadings)[0]
+            elif rotate == "promax":  # stats::promax, then Phi from the rotation matrix
+                loadings, rotmat = _stats_promax(loadings)
+                inverse = np.linalg.inv(rotmat)
+                phi = _cov2cor(inverse @ inverse.T)
+            else:
+                loadings, phi = _rotate(loadings, rotate)
+        elif rotate in _PRINCIPAL_OBLIQUE:
+            columns = [f"TC{i + 1}" for i in range(nfactors)]
+            loadings, phi = _rotate(loadings, rotate)
+        elif rotate in _NOT_PORTED:
+            raise NotImplementedError(f'rotate = "{rotate}" is not ported')
+        else:
+            _r_message("Specified rotation not found, rotate='none' used")
+    if nfactors > 1:  # psych orders by the sum of squares of the rotated loadings, whatever Phi is
+        order = np.argsort(-np.diag(loadings.T @ loadings), kind="stable")
+        loadings, columns = loadings[:, order], [columns[i] for i in order]
+        if phi is not None:
+            phi = phi[np.ix_(order, order)]
+    signs = np.sign(loadings.sum(axis=0))
+    signs[signs == 0] = 1
+    loadings = loadings * signs
+    if phi is not None:
+        phi = np.diag(signs) @ phi @ np.diag(signs)
+    phi_matrix = np.eye(nfactors) if phi is None else phi
+    if phi is None:
+        variance = np.sum(loadings ** 2, axis=0)
+    else:
+        variance = np.diag(phi_matrix @ loadings.T @ loadings)
+    total = np.sum(communalities + uniquenesses)
+    rows = {"SS loadings": variance, "Proportion Var": variance / total}
+    if nfactors > 1:
+        rows.update({"Cumulative Var": np.cumsum(variance / total), "Proportion Explained": variance / variance.sum(),
+                     "Cumulative Proportion": np.cumsum(variance / variance.sum())})
+
+    out = FAResult()
+    out.loadings = pd.DataFrame(loadings, index=names, columns=columns)
+    out.Phi = None if phi is None else pd.DataFrame(phi, index=columns, columns=columns)
+    structure = loadings @ phi if (phi is not None and oblique_scores) else loadings
+    out.Structure = pd.DataFrame(structure, index=names, columns=columns)
+    out.r = pd.DataFrame(r, index=names, columns=names)
+    out.values = eigenvalues
+    out.rotation = rotate
+    out.n_obs = n_obs
+    out.factors = nfactors
+    out.communality = pd.Series(communalities, index=names)
+    out.uniquenesses = pd.Series(uniquenesses, index=names)
+    out.Vaccounted = pd.DataFrame(rows, index=columns).T
+    out.rot_mat = None
+    # psych: factor.stats(r, loadings, Phi, n.obs, fm = "pc") without counts of pairs, and none of its nh, crms,
+    # EBIC, ESABIC, RMSEA, TLI, CFI, BIC and SABIC are copied into the result
+    _factor_stats(out, r, loadings @ phi_matrix @ loadings.T, nfactors, n_obs, None, 0.05)
+    out.complexity = pd.Series((loadings ** 2).sum(axis=1) ** 2 / (loadings ** 4).sum(axis=1), index=names)
+    out.R2 = score_adequacy(loadings, phi, principal_components=True)
+    out.r_scores = None
+    f = loadings if phi is None else loadings @ phi
+    out.weights = pd.DataFrame(np.linalg.pinv(r) @ f, index=names, columns=columns)
+    out.scores = None
+    if scores and not matrix_input:
+        out.weights = pd.DataFrame(_solve(r, structure), index=names, columns=columns)
+        standardized = (data - data.mean()) / data.std(ddof=1)
+        out.scores = pd.DataFrame(standardized.to_numpy() @ out.weights.to_numpy(), columns=columns,
+                                  index=data.index)
+    out.fm = out.method = out.e_values = out.model = out.np_obs = None
+    out.RMSEA = out.TLI = out.CFI = out.BIC = out.SABIC = out.EBIC = out.ESABIC = out.crms = out.nh = None
+    out.null_chisq = None
+    return out
+
+
+def score_adequacy(loadings, phi=None, principal_components=False):
+    """
+    psych's R2 of the factor scores with the factors (psych:::fsi, as factor.stats uses it): the diagonal of
+    pinv(L) L with L = [f Phi, diag(sqrt(1 - rowSums(f^2)))] and f the pattern loadings. A value above 1 becomes
+    .999; for a factor analysis (not principal components), when the product is negative, the values at or
+    below 0 become NaN as psych's NA.
+
+    Parameters:
+    loadings (numpy.ndarray): The pattern loadings.
+    phi (numpy.ndarray, optional): The factor correlations (None for uncorrelated factors).
+    principal_components (bool, optional): psych's factor.stats(fm = "pc") of principal(), which skips the
+        singular-weights rule. Defaults to False.
+
+    Returns:
+    numpy.ndarray: R2 of each factor.
+
+    Examples:
+    >>> score_adequacy(np.array([[.8, .1], [.7, .2], [.1, .9], [.2, .6]]))
+    """
+    f = np.asarray(loadings, dtype=float)
+    h2 = np.minimum((f ** 2).sum(axis=1), 1)
+    fr = f if phi is None else f @ np.asarray(phi, dtype=float)
+    big = np.hstack([fr, np.diag(np.sqrt(1 - h2))])
+    r2 = np.diag(np.linalg.pinv(big) @ big)[:f.shape[1]].copy()
+    r2[np.abs(r2) > 1] = 0.999
+    if not principal_components and np.prod(r2[~np.isnan(r2)]) < 0:
+        r2[r2 <= 0] = np.nan
+    return r2
+
+
 def fa_values(r, fm="minres", nfactors=1, smc=True):
     """
     The eigenvalues psych::fa keeps in its "values" element, for a correlation matrix and an unrotated
@@ -963,12 +1172,12 @@ def critical_loading(n):
 def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     """
     Loadings rounded to 2 decimals, sorted like psych::fa.sort, with values below cut NA
-    (port of rwf::model_loadings for fa() results).
+    (port of rwf::model_loadings for fa() and principal() results).
 
     Parameters:
-    model (FAResult): Result of fa().
+    model (FAResult): Result of fa() or principal().
     cut (float, optional): Smallest absolute loading shown. By default the critical loading for
-        the sample size, as rwf.
+        the sample size, as rwf (it stops when the model has no number of cases).
     matrix_type (str, optional): "pattern" (default), "structure" or "all".
     sort (bool, optional): Sort the items. Defaults to True.
 
@@ -977,7 +1186,7 @@ def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     """
     if cut is None:
         n_obs = getattr(model, "n_obs", None)
-        if n_obs is None or (isinstance(n_obs, float) and np.isnan(n_obs)):
+        if n_obs is None or pd.isna(n_obs):  # a matrix without n_obs: psych's NA
             raise ValueError("the model has no number of observations: give cut")
         cut = float(critical_loading(n_obs)[0])
 

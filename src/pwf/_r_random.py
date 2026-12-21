@@ -104,6 +104,25 @@ def _horner(r: np.ndarray, coef: Sequence[float]) -> np.ndarray:
     return acc
 
 
+def _qnorm_far_tail(lp: float, r: float) -> float:
+    """R's qnorm branch for ``r = sqrt(-log(p)) > 27`` (nmath/qnorm.c, R >= 4.3), as the C code."""
+    if r >= 6.4e8:
+        return r * math.sqrt(2.0)
+    m2pi = 2.0 * math.pi  # R's M_2PI
+    s2 = -(lp * 2.0)
+    x2 = s2 - math.log(m2pi * s2)
+    if r < 36000.0:
+        x2 = s2 - math.log(m2pi * x2) - 2.0 / (2.0 + x2)
+        if r < 840.0:
+            x2 = s2 - math.log(m2pi * x2) + 2 * math.log1p(-(1 - 1 / (4 + x2)) / (2.0 + x2))
+            if r < 109.0:
+                x2 = s2 - math.log(m2pi * x2) + 2 * math.log1p(-(1 - (1 - 5 / (6 + x2)) / (4.0 + x2)) / (2.0 + x2))
+                if r < 55.0:
+                    x2 = s2 - math.log(m2pi * x2) + 2 * math.log1p(
+                        -(1 - (1 - (5 - 9 / (8.0 + x2)) / (6.0 + x2)) / (4.0 + x2)) / (2.0 + x2))
+    return math.sqrt(x2)
+
+
 def qnorm(p: np.ndarray | float) -> np.ndarray:
     """``qnorm(p)`` of R (``qnorm5`` with mu = 0, sigma = 1, lower tail, not log).
 
@@ -140,6 +159,8 @@ def qnorm(p: np.ndarray | float) -> np.ndarray:
         val[near] = _horner(rn, _QT_NUM1) / _horner(rn, _QT_DEN1)
         rf = r[~near] + -5.0
         val[~near] = _horner(rf, _QT_NUM2) / _horner(rf, _QT_DEN2)
+        for i in np.flatnonzero(r > 27.0):  # p < ~2.5e-317 (denormals): R >= 4.3 has its own asymptotic branch
+            val[i] = _qnorm_far_tail(float(lp[i]), float(r[i]))
         res[ok] = np.where(qt[ok] < 0.0, -val, val)
     out[tail] = res
     return out
@@ -587,6 +608,8 @@ class RRandom:
         k = n if size is None else int(size)
         if k < 0:
             raise ValueError("invalid 'size' argument")
+        if n < 0 or n > 4.5e15 or (k > 0 and n == 0):  # R: "invalid first argument"
+            raise ValueError("invalid first argument")
         if not replace and k > n:
             raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")
         if prob is not None:

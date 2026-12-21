@@ -92,6 +92,19 @@ def _pnorm(x):
     return cum
 
 
+# the nodes in R's order of visiting (jj = 1..n): the negative ones from the outside in, then the positive
+# ones from the inside out; the weights follow the same order
+_W_NODES = np.concatenate([-_XLEG, _XLEG[::-1]])
+_W_WEIGHTS = np.concatenate([_ALEG, _ALEG[::-1]])
+_Q_NODES = np.concatenate([-_XLEGQ, _XLEGQ])
+_Q_WEIGHTS = np.concatenate([_ALEGQ, _ALEGQ])
+
+
+def _sequential_sum(terms):
+    """Sum along the last axis from left to right, as the C loop `x += term` does (np.sum adds pairwise)."""
+    return np.cumsum(terms, axis=-1)[..., -1]
+
+
 def _wprob(w, rr, cc):
     """R's wprob: the probability that the range of cc normals (rr ranges) is below w. Arrays of one shape."""
     c1, c2, c3, bb, wlar = -30.0, -50.0, 60.0, 8.0, 3.0
@@ -108,25 +121,20 @@ def _wprob(w, rr, cc):
     blb = qsqz.copy()
     bub = blb + binc
     einsum = np.zeros_like(w_all)
-    cc1 = cc - 1.0
+    cc1 = (cc - 1.0)[:, None]
+    threshold = np.exp(c1 / cc1)
+    wcol = w_all[:, None]
     for wi in range(1, 4):
         step = wi <= wincr  # 2 sub-intervals for w > 3, else 3
-        elsum = np.zeros_like(w_all)
         a, b = 0.5 * (bub + blb), 0.5 * (bub - blb)
-        alive = step.copy()  # R leaves the inner loop at the first node with ac^2 > 60 (ac only grows)
-        for jj in range(1, 13):
-            if jj > 6:
-                j, xx = 12 - jj, _XLEG[12 - jj]
-            else:
-                j, xx = jj - 1, -_XLEG[jj - 1]
-            ac = a + b * xx
-            qexpo = ac * ac
-            alive &= ~(qexpo > c3)
-            rinsum = _pnorm(ac) - _pnorm(ac - w_all)  # (2 pnorm(ac) / 2) - (2 pnorm(ac, w) / 2)
-            ok = alive & (rinsum >= np.exp(c1 / cc1))
-            term = np.where(ok, _ALEG[j] * np.exp(-0.5 * qexpo) * np.where(ok, rinsum, 1.0) ** cc1, 0.0)
-            elsum += term
-        elsum *= ((2.0 * b) * cc) * _M_1_SQRT_2PI
+        ac = a[:, None] + b[:, None] * _W_NODES
+        qexpo = ac * ac
+        # R leaves the inner loop at the first node with ac^2 > 60 (ac only grows along the nodes)
+        alive = ~np.maximum.accumulate(qexpo > c3, axis=1)
+        rinsum = _pnorm(ac) - _pnorm(ac - wcol)  # (2 pnorm(ac)) / 2 - (2 pnorm(ac, w)) / 2
+        ok = alive & (rinsum >= threshold)
+        terms = np.where(ok, (_W_WEIGHTS * np.exp(-0.5 * qexpo)) * np.where(ok, rinsum, 1.0) ** cc1, 0.0)
+        elsum = _sequential_sum(terms) * (((2.0 * b) * cc) * _M_1_SQRT_2PI)
         einsum += np.where(step, elsum, 0.0)
         blb = np.where(step, bub, blb)
         bub = np.where(step, bub + binc, bub)
@@ -160,24 +168,17 @@ def _ptukey_lower(q, rr, cc, df):
         if active.size == 0:
             break
         qa, rra, cca, ul = q[active], rr[active], cc[active], ulen[active]
-        f2lfa, f21a, ff4a = f2lf[active], f21[active], ff4[active]
         twa1 = (2 * i - 1) * ul
-        otsum = np.zeros(active.size)
-        for jj in range(1, 17):
-            if jj > 8:
-                j = jj - 9
-                node = _XLEGQ[j] * ul
-                t1 = (f2lfa + (f21a * np.log(twa1 + node))) - (node + twa1) * ff4a
-                arg = (node + twa1) * 0.5
-            else:
-                j = jj - 1
-                node = _XLEGQ[j] * ul
-                t1 = (f2lfa + (f21a * np.log(twa1 - node))) + (node - twa1) * ff4a
-                arg = (-node + twa1) * 0.5
-            ok = t1 >= eps1
-            if ok.any():
-                wprb = _wprob((qa * np.sqrt(arg))[ok], rra[ok], cca[ok])
-                otsum[ok] += (wprb * _ALEGQ[j]) * np.exp(t1[ok])
+        u = twa1[:, None] + (_Q_NODES * ul[:, None])  # twa1 -/+ node, the argument of R's two branches
+        t1 = (f2lf[active][:, None] + (f21[active][:, None] * np.log(u))) - u * ff4[active][:, None]
+        ok = t1 >= eps1
+        terms = np.zeros_like(t1)
+        if ok.any():
+            qsqz = (qa[:, None] * np.sqrt(u * 0.5))[ok]
+            reps = np.broadcast_to(np.arange(active.size)[:, None], ok.shape)[ok]
+            wprb = _wprob(qsqz, rra[reps], cca[reps])
+            terms[ok] = (wprb * np.broadcast_to(_Q_WEIGHTS, ok.shape)[ok]) * np.exp(t1[ok])
+        otsum = _sequential_sum(terms)
         stop = (i * ul >= 1.0) & (otsum <= eps2)
         ans[active[~stop]] += otsum[~stop]
         active = active[~stop]

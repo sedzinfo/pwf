@@ -10,8 +10,8 @@ from conftest import assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
 
-# R's ptukey and scipy's studentized_range integrate numerically to about 1e-10 (absolute)
-PTUKEY_TOL = {"p": (1e-6, 1e-9)}
+# pwf._ptukey ports R's ptukey; Games-Howell p-values (non-integer df) agree to 2e-9 relative, 4e-13 absolute
+PTUKEY_TOL = {"p": (1e-8, 1e-12)}
 
 
 @pytest.fixture
