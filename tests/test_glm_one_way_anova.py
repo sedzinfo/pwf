@@ -13,10 +13,10 @@ from pwf import glm_one_way_anova as anova  # noqa: E402
 # pwf._ptukey ports R's ptukey; Games-Howell p-values (non-integer df) agree to 2e-9 relative, 4e-13 absolute
 PTUKEY_TOL = {"p": (1e-8, 1e-12)}
 
-# The ptukey port itself agrees with R to ~1e-14 (tests/test_ptukey.py). What is left here is the input of the
-# p-value: t ratios and Satterthwaite df agree to ~1e-9, and in the far tail (p ~ 1e-10) the p-value moves by
-# about q^2 times that (measured: up to 6e-5 relative on p ~ 4e-10).
-FACTORIAL_P_TOL = (1e-4, 1e-9)
+# Unchanged from before the ptukey port (the atol decides for the tiny p-values). The port itself agrees with R to
+# ~1e-14 (tests/test_ptukey.py); the rest is the input of the p-value: t ratios and Satterthwaite df agree to ~1e-9,
+# and at p ~ 1e-10 that moves p by about q^2 times as much (measured: 6e-5 relative on p ~ 4e-10, 5e-15 absolute).
+FACTORIAL_P_TOL = (1e-6, 1e-9)
 
 
 @pytest.fixture

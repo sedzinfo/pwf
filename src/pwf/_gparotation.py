@@ -427,11 +427,15 @@ def psych_bifactor(a, tmat=None, normalize=False, eps=1e-5, maxit=PSYCH_MAXIT):
     Returns:
         GPResult: the rotation (phi is None).
 
+    Raises:
+        ValueError: with fewer than 3 factors, where psych fails.
+
     Examples:
         >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
         >>> psych_bifactor(a).th.shape
         (3, 3)
     """
+    _need_three_factors(np.asarray(a), "bifactor")
     return gp_forth(a, vgq_bimin, tmat, normalize, eps, maxit)
 
 
@@ -449,11 +453,15 @@ def biquartimin(a, tmat=None, normalize=False, eps=1e-5, maxit=PSYCH_MAXIT):
     Returns:
         GPResult: the rotation, with Phi.
 
+    Raises:
+        ValueError: with fewer than 3 factors, where psych fails.
+
     Examples:
         >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
         >>> biquartimin(a).phi.shape
         (3, 3)
     """
+    _need_three_factors(np.asarray(a), "biquartimin")
     return gp_foblq(a, vgq_bimin, tmat, normalize, eps, maxit)
 
 
@@ -533,6 +541,13 @@ def target_rot(x, keys=None):
     u = u @ np.diag(np.sqrt(d))
     ui = np.linalg.inv(u)
     return x @ u, u, ui @ ui.T
+
+
+def _need_three_factors(a, name):
+    """psych's vgQ.bimin drops the first column with L[, -1], which is a vector (no dim) for 2 factors: psych fails."""
+    if a.shape[1] < 3:
+        raise ValueError(f"psych::{name} needs at least 3 factors (psych stops with \"non-numeric matrix extent\" "
+                         "for 2)")
 
 
 def _unusable_target(rotate):

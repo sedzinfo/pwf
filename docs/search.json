@@ -1474,7 +1474,7 @@
     "href": "reference/output_separator.html#returns",
     "title": "output_separator",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone. R’s print() shows each text as [1] “…”; pwf prints the text."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nNone. R’s print() shows each text as [1] “…”; pwf prints the text."
   },
   {
     "objectID": "reference/output_separator.html#examples",
@@ -1502,14 +1502,14 @@
     "href": "reference/outlier_summary.html#returns",
     "title": "outlier_summary",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row, columns abs_z_1.96, abs_z_2.58, abs_z_3.29 (percentage of the non-missing cases beyond each threshold, as rwf’s text, e.g. “5.26 %”)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row, columns abs_z_1.96, abs_z_2.58, abs_z_3.29 (percentage of the non-missing cases beyond each threshold, as rwf’s text, e.g. “5.26 %”)."
   },
   {
     "objectID": "reference/outlier_summary.html#examples",
     "href": "reference/outlier_summary.html#examples",
     "title": "outlier_summary",
     "section": "Examples",
-    "text": "Examples\n\nimport numpy as np\nvector = np.random.normal(size=1000)\noutlier_summary(vector)\n\n\n\n\n\n\n\n\nabs_z_1.96\nabs_z_2.58\nabs_z_3.29\n\n\n\n\n0\n5.4 %\n0.8 %\n0.1 %"
+    "text": "Examples\n\nimport numpy as np\nvector = np.random.normal(size=1000)\noutlier_summary(vector)\n\n\n\n\n\n\n\n\nabs_z_1.96\nabs_z_2.58\nabs_z_3.29\n\n\n\n\n0\n5.2 %\n0.7 %\n0 %"
   },
   {
     "objectID": "reference/observed.html",
@@ -1530,7 +1530,7 @@
     "href": "reference/observed.html#returns",
     "title": "observed",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nint"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nint"
   },
   {
     "objectID": "reference/observed.html#examples",
@@ -1551,14 +1551,14 @@
     "href": "reference/model_loadings.html#parameters",
     "title": "model_loadings",
     "section": "Parameters",
-    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nFAResult\nA model from fa() / _fit_efa().\nrequired\n\n\ncut\nfloat\nSmallest absolute loading shown. By default the critical loading for the sample size (Stevens’ table), as rwf.\nNone\n\n\nmatrix_type\nstr\n“pattern” (default), “structure” or “all”.\n'pattern'\n\n\nsort\nbool\nSort the items. Defaults to True.\nTrue"
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nFAResult\nA model from fa() / _fit_efa() or principal().\nrequired\n\n\ncut\nfloat\nSmallest absolute loading shown. By default the critical loading for the sample size (Hair et al., 2010: the row of the largest tabled sample size the data reach, see compute_critical_loading()), as rwf; a model without a number of cases (a matrix given to fa() without n_obs) stops with “the model has no number of observations: give cut”.\nNone\n\n\nmatrix_type\nstr\n“pattern” (default), “structure” or “all”.\n'pattern'\n\n\nsort\nbool\nSort the items. Defaults to True.\nTrue"
   },
   {
     "objectID": "reference/model_loadings.html#returns",
     "href": "reference/model_loadings.html#returns",
     "title": "model_loadings",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf, the loadings are text when some are blanked and numbers otherwise."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf, the loadings are numbers (rounded to 2 decimals) and those below the cut are NaN (R’s NA), so the factor columns stay float."
   },
   {
     "objectID": "reference/model_loadings.html#examples",
@@ -1586,7 +1586,7 @@
     "href": "reference/min_max_index.html#returns",
     "title": "min_max_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘max_index’: 1-based positions of the max value, ‘min_index’: 1-based positions of the min value} (both numpy arrays), matching R’s 1-based which() indexing."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{‘max_index’: 1-based positions of the max value, ‘min_index’: 1-based positions of the min value} (both numpy arrays), matching R’s 1-based which() indexing."
   },
   {
     "objectID": "reference/min_max_index.html#examples",
@@ -1614,7 +1614,7 @@
     "href": "reference/load_dataset.html#returns",
     "title": "load_dataset",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: The data."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: The data."
   },
   {
     "objectID": "reference/load_dataset.html#examples",
@@ -1642,7 +1642,7 @@
     "href": "reference/list_to_number_string.html#returns",
     "title": "list_to_number_string",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nstr or same type as input\nIf the input is a list or tuple, returns a string representation of the numbers in the list or tuple, with square brackets removed. If the input is not a list or tuple, returns the original value."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nstr or same type as input\nIf the input is a list or tuple, returns a string representation of the numbers in the list or tuple, with square brackets removed. If the input is not a list or tuple, returns the original value."
   },
   {
     "objectID": "reference/list_to_number_string.html#examples",
@@ -1670,7 +1670,7 @@
     "href": "reference/lda.html#returns",
     "title": "lda",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nLDA\nprior, counts, means, scaling (coefficients of the linear discriminants), lev, svd (ratios of between- to within-group standard deviations), N, call and terms; .predict()."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nLDA\nprior, counts, means, scaling (coefficients of the linear discriminants), lev, svd (ratios of between- to within-group standard deviations), N, call and terms; .predict()."
   },
   {
     "objectID": "reference/lda.html#examples",
@@ -1698,7 +1698,7 @@
     "href": "reference/k_sample.html#returns",
     "title": "k_sample",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nf (index/train/test/validation sets per fold “fold1”..”foldk”), index, model_formula, variables, predictors, outcome and xgb."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nf (index/train/test/validation sets per fold “fold1”..”foldk”), index, model_formula, variables, predictors, outcome and xgb."
   },
   {
     "objectID": "reference/k_sample.html#examples",
@@ -1726,7 +1726,7 @@
     "href": "reference/is_int.html#returns",
     "title": "is_int",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nbool"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nbool"
   },
   {
     "objectID": "reference/is_int.html#examples",
@@ -1754,14 +1754,14 @@
     "href": "reference/install_all_packages.html#returns",
     "title": "install_all_packages",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone."
   },
   {
     "objectID": "reference/install_all_packages.html#examples",
     "href": "reference/install_all_packages.html#examples",
     "title": "install_all_packages",
     "section": "Examples",
-    "text": "Examples\n\ninstall_all_packages()\n\n/tmp/ipykernel_548737/194990214.py:1: UserWarning: install_all_packages() has no safe Python equivalent (PyPI has ~500k+ packages; 'install everything available' is not a meaningful pip operation) and will not install anything."
+    "text": "Examples\n\ninstall_all_packages()\n\n/tmp/ipykernel_612542/194990214.py:1: UserWarning: install_all_packages() has no safe Python equivalent (PyPI has ~500k+ packages; 'install everything available' is not a meaningful pip operation) and will not install anything."
   },
   {
     "objectID": "reference/increase_index.html",
@@ -1782,7 +1782,7 @@
     "href": "reference/increase_index.html#returns",
     "title": "increase_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: Shape (blocks, items); three rows for one block, as rwf’s loop over 2:blocks runs twice when blocks is 1."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray: Shape (blocks, items); three rows for one block, as rwf’s loop over 2:blocks runs twice when blocks is 1."
   },
   {
     "objectID": "reference/increase_index.html#examples",
@@ -1810,7 +1810,7 @@
     "href": "reference/get_col_widths.html",
     "title": "get_col_widths",
     "section": "",
-    "text": "get_col_widths(df)\nThis function calculates the maximum width needed for each column in a dataframe including the index.\nThe width of a column is defined as the maximum string length of all entries in that column. This is useful for formatting the dataframe when exporting it to a fixed-width file (like a text file).\n\n\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe DataFrame for which to calculate column widths.\nrequired\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nlist\nA list of integers representing the maximum width of each column, with the index column width as the first element."
+    "text": "get_col_widths(df)\nThis function calculates the maximum width needed for each column in a dataframe including the index.\nThe width of a column is defined as the maximum string length of all entries in that column. This is useful for formatting the dataframe when exporting it to a fixed-width file (like a text file).\n\n\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe DataFrame for which to calculate column widths.\nrequired\n\n\n\n\n\n\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nlist\nA list of integers representing the maximum width of each column, with the index column width as the first element."
   },
   {
     "objectID": "reference/get_col_widths.html#parameters",
@@ -1824,7 +1824,7 @@
     "href": "reference/get_col_widths.html#returns",
     "title": "get_col_widths",
     "section": "",
-    "text": "Name\nType\nDescription\n\n\n\n\n\nlist\nA list of integers representing the maximum width of each column, with the index column width as the first element."
+    "text": "Type\nDescription\n\n\n\n\nlist\nA list of integers representing the maximum width of each column, with the index column width as the first element."
   },
   {
     "objectID": "reference/generate_uniform.html",
@@ -1845,14 +1845,14 @@
     "href": "reference/generate_uniform.html#returns",
     "title": "generate_uniform",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\npandas.DataFrame\nA DataFrame of size nrows x ncols with random uniform values."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\npandas.DataFrame\nA DataFrame of size nrows x ncols with random uniform values."
   },
   {
     "objectID": "reference/generate_uniform.html#examples",
     "href": "reference/generate_uniform.html#examples",
     "title": "generate_uniform",
     "section": "Examples",
-    "text": "Examples\n\ngenerate_uniform(3, 5, mini=0, maxi=10)\n\n\n\n\n\n\n\n\n1\n2\n3\n\n\n\n\n1\n1.05\n2.37\n8.38\n\n\n2\n1.38\n1.84\n7.44\n\n\n3\n8.60\n6.93\n2.09\n\n\n4\n8.68\n2.79\n6.08\n\n\n5\n2.80\n7.52\n1.05"
+    "text": "Examples\n\ngenerate_uniform(3, 5, mini=0, maxi=10)\n\n\n\n\n\n\n\n\n1\n2\n3\n\n\n\n\n1\n4.50\n7.73\n4.29\n\n\n2\n4.61\n8.17\n3.76\n\n\n3\n7.85\n4.78\n0.40\n\n\n4\n3.83\n8.79\n4.36\n\n\n5\n4.06\n2.63\n9.41"
   },
   {
     "objectID": "reference/generate_uniform.html#notes",
@@ -1880,7 +1880,7 @@
     "href": "reference/generate_normal.html#returns",
     "title": "generate_normal",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\npandas.DataFrame\nA DataFrame of size nrows x ncols with random normal values."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\npandas.DataFrame\nA DataFrame of size nrows x ncols with random normal values."
   },
   {
     "objectID": "reference/generate_normal.html#examples",
@@ -1915,14 +1915,14 @@
     "href": "reference/generate_multiple_responce_vector.html#returns",
     "title": "generate_multiple_responce_vector",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nlist of str\nA list containing vector_length strings, where each string represents a response vector. The string will contain a set of selected responses, separated by spaces."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nlist of str\nA list containing vector_length strings, where each string represents a response vector. The string will contain a set of selected responses, separated by spaces."
   },
   {
     "objectID": "reference/generate_multiple_responce_vector.html#examples",
     "href": "reference/generate_multiple_responce_vector.html#examples",
     "title": "generate_multiple_responce_vector",
     "section": "Examples",
-    "text": "Examples\n\ngenerate_multiple_responce_vector(responces=[1,2,3], responded=[1,2], vector_length=3)\n\n\n---------------------------------------------------------------------------\nTypeError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 generate_multiple_responce_vector(responces=[1,2,3], responded=[1,2], vector_length=3)\n\nTypeError: generate_multiple_responce_vector() got an unexpected keyword argument 'vector_length'\n\n\n\n\ngenerate_multiple_responce_vector(responces=range(5), responded=[2, 3], vector_length=2)\n\n\n---------------------------------------------------------------------------\nTypeError                                 Traceback (most recent call last)\nCell In[4], line 1\n----&gt; 1 generate_multiple_responce_vector(responces=range(5), responded=[2, 3], vector_length=2)\n\nTypeError: generate_multiple_responce_vector() got an unexpected keyword argument 'vector_length'"
+    "text": "Examples\n\ngenerate_multiple_responce_vector(responces=[1,2,3], responded=[1,2], vector_length=3)\n\n['[ 3 ]', '[ 2   3 ]', '[ 3   1 ]']\n\n\n\ngenerate_multiple_responce_vector(responces=range(5), responded=[2, 3], vector_length=2)\n\n['[ 2   0 ]', '[ 4   2   0 ]']"
   },
   {
     "objectID": "reference/generate_missing.html",
@@ -1943,7 +1943,7 @@
     "href": "reference/generate_missing.html#returns",
     "title": "generate_missing",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nSame type as df (a numpy array for a list), with missing values per vector or column replaced by NaN; integer columns become floats, text keeps its type. A copy: the input is not modified."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nSame type as df (a numpy array for a list), with missing values per vector or column replaced by NaN; integer columns become floats, text keeps its type. A copy: the input is not modified."
   },
   {
     "objectID": "reference/generate_missing.html#examples",
@@ -1971,7 +1971,7 @@
     "href": "reference/generate_matrix_A.html#returns",
     "title": "generate_matrix_A",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs_per_block * blocks, items * blocks)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs_per_block * blocks, items * blocks)."
   },
   {
     "objectID": "reference/generate_matrix_A.html#examples",
@@ -1999,14 +1999,14 @@
     "href": "reference/generate_factor_exact.html#returns",
     "title": "generate_factor_exact",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nnumpy.ndarray\nA vector with repeated elements from name, with a total length of length."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nnumpy.ndarray\nA vector with repeated elements from name, with a total length of length."
   },
   {
     "objectID": "reference/generate_factor_exact.html#examples",
     "href": "reference/generate_factor_exact.html#examples",
     "title": "generate_factor_exact",
     "section": "Examples",
-    "text": "Examples\n\ngenerate_factor_exact(length=6)\n\narray(['O', 'O', 'O', 'C', 'C', 'C'], dtype='&lt;U1')\n\n\n\ngenerate_factor_exact(name=['X', 'Y', 'Z'], length=9)\n\narray(['X', 'X', 'X', 'Y', 'Y', 'Y', 'Z', 'Z', 'Z'], dtype='&lt;U1')"
+    "text": "Examples\n\ngenerate_factor_exact(length=6)\n\narray(['S', 'S', 'S', 'W', 'W', 'W'], dtype='&lt;U1')\n\n\n\ngenerate_factor_exact(name=['X', 'Y', 'Z'], length=9)\n\narray(['X', 'X', 'X', 'Y', 'Y', 'Y', 'Z', 'Z', 'Z'], dtype='&lt;U1')"
   },
   {
     "objectID": "reference/generate_data.html",
@@ -2027,7 +2027,7 @@
     "href": "reference/generate_data.html#returns",
     "title": "generate_data",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: nrows x ncols of random values, columns named “X1”..”Xncols”. Any other type gives all-missing columns, as in rwf."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: nrows x ncols of random values, columns named “X1”..”Xncols”. Any other type gives all-missing columns, as in rwf."
   },
   {
     "objectID": "reference/generate_data.html#examples",
@@ -2055,7 +2055,7 @@
     "href": "reference/generate_comparisons_matrix.html#returns",
     "title": "generate_comparisons_matrix",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs, items). Fewer than 2 items fail with R’s “subscript out of bounds”, as rwf’s."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs, items). Fewer than 2 items fail with R’s “subscript out of bounds”, as rwf’s."
   },
   {
     "objectID": "reference/generate_comparisons_matrix.html#examples",
@@ -2083,7 +2083,7 @@
     "href": "reference/flatten.html#returns",
     "title": "flatten",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nlist\nFlattened list."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nlist\nFlattened list."
   },
   {
     "objectID": "reference/flatten.html#examples",
@@ -2111,14 +2111,14 @@
     "href": "reference/fit_tirt.html#returns",
     "title": "fit_tirt",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nOrdinalSEM\nThe fitted model (parameter_estimates(), fit_measures(), inspect())."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nOrdinalSEM\nThe fitted model (parameter_estimates(), fit_measures(), inspect())."
   },
   {
     "objectID": "reference/fit_tirt.html#examples",
     "href": "reference/fit_tirt.html#examples",
     "title": "fit_tirt",
     "section": "Examples",
-    "text": "Examples\n\nfit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\nextract_tirt_params(fit)\n\n\n---------------------------------------------------------------------------\nFileNotFoundError                         Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 fit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\n      2 extract_tirt_params(fit)\n\nFileNotFoundError: [Errno 2] No such file or directory: 'tirt_lavaan_model.txt'"
+    "text": "Examples\n\nfit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\nextract_tirt_params(fit)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 fit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\n      2 extract_tirt_params(fit)\n\nNameError: name 'triplets' is not defined"
   },
   {
     "objectID": "reference/extract_tirt_params.html",
@@ -2139,7 +2139,7 @@
     "href": "reference/extract_tirt_params.html#returns",
     "title": "extract_tirt_params",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nlambda (DataFrame indicators x traits), theta_diag, tau and nu (Series by indicator) and Psi (DataFrame traits x traits)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nlambda (DataFrame indicators x traits), theta_diag, tau and nu (Series by indicator) and Psi (DataFrame traits x traits)."
   },
   {
     "objectID": "reference/extract_tirt_params.html#examples",
@@ -2167,7 +2167,7 @@
     "href": "reference/excel_matrix.html#returns",
     "title": "excel_matrix",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nNone"
   },
   {
     "objectID": "reference/excel_matrix.html#examples",
@@ -4526,7 +4526,7 @@
     "href": "reference/extract_components.html#returns",
     "title": "extract_components",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\ncomponents (DataFrame with component, VC, vc_percent) and plot (plotnine.ggplot), as in rwf."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\ncomponents (DataFrame with component, VC, vc_percent) and plot (plotnine.ggplot), as in rwf."
   },
   {
     "objectID": "reference/extract_components.html#examples",
@@ -4554,7 +4554,7 @@
     "href": "reference/fit_irt.html#returns",
     "title": "fit_irt",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nAn rpy2 RS4 mirt model object."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nAn rpy2 RS4 mirt model object."
   },
   {
     "objectID": "reference/fit_irt.html#examples",
@@ -4610,7 +4610,7 @@
     "href": "reference/flatten_list.html#returns",
     "title": "flatten_list",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: All elements combined row-wise. For a dict, a leading “.id” column holds the key each row came from; an unnamed list gets no “.id” column, as in plyr::ldply."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: All elements combined row-wise. For a dict, a leading “.id” column holds the key each row came from; an unnamed list gets no “.id” column, as in plyr::ldply."
   },
   {
     "objectID": "reference/flatten_list.html#examples",
@@ -4638,7 +4638,7 @@
     "href": "reference/generate_correlation_matrix.html#returns",
     "title": "generate_correlation_matrix",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: nrows x ncol(correlation_matrix), columns named after the matrix’s columns when it is a DataFrame (R keeps its colnames), “X1”..”Xn” otherwise. Reproduced correlations approximate the target matrix, with accuracy improving as nrows increases."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: nrows x ncol(correlation_matrix), columns named after the matrix’s columns when it is a DataFrame (R keeps its colnames), “X1”..”Xn” otherwise. Reproduced correlations approximate the target matrix, with accuracy improving as nrows increases."
   },
   {
     "objectID": "reference/generate_correlation_matrix.html#examples",
@@ -4694,14 +4694,14 @@
     "href": "reference/generate_factor_randomized.html#returns",
     "title": "generate_factor_randomized",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nnumpy.ndarray\nA vector of length length, with randomly chosen values from name."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nnumpy.ndarray\nA vector of length length, with randomly chosen values from name."
   },
   {
     "objectID": "reference/generate_factor_randomized.html#examples",
     "href": "reference/generate_factor_randomized.html#examples",
     "title": "generate_factor_randomized",
     "section": "Examples",
-    "text": "Examples\n\ngenerate_factor_randomized(length=6)\n\narray(['B', 'O', 'B', 'O', 'B', 'B'], dtype='&lt;U1')\n\n\n\ngenerate_factor_randomized(name=['X', 'Y', 'Z'], length=9)\n\narray(['Y', 'X', 'Z', 'X', 'X', 'Y', 'X', 'X', 'Y'], dtype='&lt;U1')"
+    "text": "Examples\n\ngenerate_factor_randomized(length=6)\n\narray(['L', 'X', 'L', 'L', 'X', 'L'], dtype='&lt;U1')\n\n\n\ngenerate_factor_randomized(name=['X', 'Y', 'Z'], length=9)\n\narray(['X', 'Y', 'X', 'Y', 'Y', 'Z', 'Y', 'Y', 'Y'], dtype='&lt;U1')"
   },
   {
     "objectID": "reference/generate_matrix_lambda_hat.html",
@@ -4722,7 +4722,7 @@
     "href": "reference/generate_matrix_lambda_hat.html#returns",
     "title": "generate_matrix_lambda_hat",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs_per_block * blocks, items)."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs_per_block * blocks, items)."
   },
   {
     "objectID": "reference/generate_matrix_lambda_hat.html#examples",
@@ -4750,14 +4750,14 @@
     "href": "reference/generate_missing_df.html#returns",
     "title": "generate_missing_df",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\npandas.DataFrame\nThe input DataFrame with randomly generated missing (NaN) values."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\npandas.DataFrame\nThe input DataFrame with randomly generated missing (NaN) values."
   },
   {
     "objectID": "reference/generate_missing_df.html#examples",
     "href": "reference/generate_missing_df.html#examples",
     "title": "generate_missing_df",
     "section": "Examples",
-    "text": "Examples\n\nimport pandas as pd\ndf = pd.DataFrame([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\ngenerate_missing_df(df, p1=0.2, p2=0.8)\n\n\n\n\n\n\n\n\n0\n1\n2\n\n\n\n\n0\n1\nNaN\nNaN\n\n\n1\n4\n5.0\n6.0\n\n\n2\n7\nNaN\n9.0"
+    "text": "Examples\n\nimport pandas as pd\ndf = pd.DataFrame([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\ngenerate_missing_df(df, p1=0.2, p2=0.8)\n\n\n\n\n\n\n\n\n0\n1\n2\n\n\n\n\n0\n1\n2\nNaN\n\n\n1\n4\n5\n6.0\n\n\n2\n7\n8\n9.0"
   },
   {
     "objectID": "reference/generate_missing_df.html#notes",
@@ -4785,7 +4785,7 @@
     "href": "reference/generate_multiple_response_vector.html#returns",
     "title": "generate_multiple_response_vector",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: length strings such as “3, 1”."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nlist of str: length strings such as “3, 1”."
   },
   {
     "objectID": "reference/generate_multiple_response_vector.html#examples",
@@ -4813,7 +4813,7 @@
     "href": "reference/generate_string.html#returns",
     "title": "generate_string",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: vector_length random strings, each nchar characters long."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nlist of str: vector_length random strings, each nchar characters long."
   },
   {
     "objectID": "reference/generate_string.html#examples",
@@ -4862,7 +4862,7 @@
     "href": "reference/get_fwd.html#returns",
     "title": "get_fwd",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nstr\nAbsolute path of the running script, or ““."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nstr\nAbsolute path of the running script, or ““."
   },
   {
     "objectID": "reference/get_fwd.html#examples",
@@ -4883,14 +4883,14 @@
     "href": "reference/get_script_directory.html#returns",
     "title": "get_script_directory",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nstr\nDirectory path ending in “/”."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nstr\nDirectory path ending in “/”."
   },
   {
     "objectID": "reference/get_script_directory.html#examples",
     "href": "reference/get_script_directory.html#examples",
     "title": "get_script_directory",
     "section": "Examples",
-    "text": "Examples\n\nget_script_directory()\n\n'/tmp/pwf_example_rs7rlyak/'"
+    "text": "Examples\n\nget_script_directory()\n\n'/tmp/pwf_example_1idvslhe/'"
   },
   {
     "objectID": "reference/icc_cfa.html",
@@ -4911,7 +4911,7 @@
     "href": "reference/icc_cfa.html#returns",
     "title": "icc_cfa",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat (all arguments single numbers) or numpy.ndarray"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nfloat (all arguments single numbers) or numpy.ndarray"
   },
   {
     "objectID": "reference/icc_cfa.html#examples",
@@ -5016,7 +5016,7 @@
     "href": "reference/install_load.html#returns",
     "title": "install_load",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{package_name: bool}, True if the package was successfully imported, False if importing (even after attempting installation) failed."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{package_name: bool}, True if the package was successfully imported, False if importing (even after attempting installation) failed."
   },
   {
     "objectID": "reference/install_load.html#examples",
@@ -5044,7 +5044,7 @@
     "href": "reference/k_fold.html#returns",
     "title": "k_fold",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nf (index, train, test, x_test, y_test per fold “f1”..”fk”), index (fold of each row, 1..k), model_formula, variables, predictors, outcome and xgb (train, test, evals, watchlist, ytrain, ytest per fold)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nf (index, train, test, x_test, y_test per fold “f1”..”fk”), index (fold of each row, 1..k), model_formula, variables, predictors, outcome and xgb (train, test, evals, watchlist, ytrain, ytest per fold)."
   },
   {
     "objectID": "reference/k_fold.html#examples",
@@ -5072,7 +5072,7 @@
     "href": "reference/key_to_cfa_model.html#returns",
     "title": "key_to_cfa_model",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nstr\nlavaan model specification, one factor definition per line."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nstr\nlavaan model specification, one factor definition per line."
   },
   {
     "objectID": "reference/key_to_cfa_model.html#examples",
@@ -5149,7 +5149,7 @@
     "href": "reference/name_triplet_pairs.html#returns",
     "title": "name_triplet_pairs",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: Length 3 * (number of complete triplets)."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nlist of str: Length 3 * (number of complete triplets)."
   },
   {
     "objectID": "reference/name_triplet_pairs.html#examples",
@@ -5177,7 +5177,7 @@
     "href": "reference/off_diagonal_index.html#returns",
     "title": "off_diagonal_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: length rows and numeric columns x1 (row index i), x2 (column of the diagonal cell, same as x1), x3 (i + 1; length + 1 in the last row, outside the matrix) and x4 (i - 1; 0 in the first row). Indices are 1-based, as in R."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: length rows and numeric columns x1 (row index i), x2 (column of the diagonal cell, same as x1), x3 (i + 1; length + 1 in the last row, outside the matrix) and x4 (i - 1; 0 in the first row). Indices are 1-based, as in R."
   },
   {
     "objectID": "reference/off_diagonal_index.html#examples",
@@ -5205,7 +5205,7 @@
     "href": "reference/output_compare_model_logistic.html#returns",
     "title": "output_compare_model_logistic",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row with columns “X^2”, “df”, “p”."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row with columns “X^2”, “df”, “p”."
   },
   {
     "objectID": "reference/output_compare_model_logistic.html#examples",
@@ -5233,7 +5233,7 @@
     "href": "reference/padNA.html#returns",
     "title": "padNA",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: rowsneeded rows, same columns as df."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: rowsneeded rows, same columns as df."
   },
   {
     "objectID": "reference/padNA.html#examples",

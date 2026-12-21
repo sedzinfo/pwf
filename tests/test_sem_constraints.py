@@ -122,3 +122,56 @@ def test_latent_means_far_from_the_start_match_lavaan(case, model, data):
     parameters = parameters[parameters["op"] != "r2"]
     np.testing.assert_allclose(parameters["est"].to_numpy(float), reference["est"].to_numpy(float), rtol=1e-4,
                                atol=1e-5)
+
+
+# ---------------------------------------------------------------- how simple bounds, inequalities and equalities mix
+COMBOS = {
+    "simple_active": "a < 0.5",
+    "simple_inactive": "a < 5",
+    "nonsimple_active": "a > b",
+    "nonsimple_inactive": "a < b + 5",
+    "lineq_simple_act": "a == b; a < 0.4",
+    "lineq_simple_inact": "a == b; a < 5",
+    "lineq_simple_act2": "c == e; c > 1.2",
+    "nleq_simple_act": "a == b*c; e > 1.1",
+    "nleq_simple_inact": "a == b*c; e > 0.1",
+    "nleq_simple_act2": "a == b*c; b > 0.7",
+    "nonsimple_simple": "b > a; e > 1.1",
+    "nonsimple_lineq": "b > a; c == e",
+    "nonsimple_nleq": "b > a; a == c*e",
+    "nonsimple_simple_lineq": "b > a; e > 1.1; c == e",
+    "two_simple": "a < 0.5; e > 1.1",
+    "two_simple_nleq": "a < 0.5; e > 1.1; b == c*c",
+}
+
+
+@pytest.mark.parametrize("case", COMBOS)
+def test_constraint_combinations_match_lavaan(case):
+    """lavaan's simple bounds (one label against a constant) are box bounds of its optimizer when an equality or
+    a non-simple inequality is present: then they stay out of the augmented information (their parameter keeps its
+    se), and a non-linear equality next to nothing but simple bounds is not credited in df."""
+    fit = _sem.sem(BASE + COMBOS[case], _load_reference("sem_constraints_data"))
+    expected = _load_reference(f"sem_combo_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    for measure in ["npar", "df", "chisq"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-5), measure
+    reference = _load_reference(f"sem_combo_{case}_parameters")
+    parameters = fit.parameter_estimates()
+    parameters = parameters[parameters["op"] != "r2"]
+    for column in ["est", "se"]:
+        # SLSQP against lavaan's nlminb.constr: estimates agree to about 5e-5, standard errors to 1e-5
+        np.testing.assert_allclose(parameters[column].to_numpy(float), reference[column].to_numpy(float), rtol=1e-4,
+                                   atol=2e-5, err_msg=column)
+
+
+def test_equality_with_active_inequality_on_incomplete_data():
+    fit = _sem.sem("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; a == b; a < 0.1",
+                   _load_reference("lavaan_fiml_data"), missing="ml")
+    reference = _load_reference("sem_combo_fiml_eq_ineq_parameters")
+    parameters = fit.parameter_estimates()
+    parameters = parameters[parameters["op"] != "r2"]
+    for column in ["est", "se"]:
+        np.testing.assert_allclose(parameters[column].to_numpy(float), reference[column].to_numpy(float), rtol=1e-4,
+                                   atol=1e-5, err_msg=column)
+    assert fit.fit_measures()["rmsea.pvalue.robust"] == pytest.approx(
+        _load_reference("sem_combo_fiml_eq_ineq_fit").set_index("measure")["value"]["rmsea.pvalue.robust"], rel=1e-4)

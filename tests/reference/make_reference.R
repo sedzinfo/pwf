@@ -2165,6 +2165,9 @@ for (kind in c("unstandardized_estimates", "standardized_estimates")) {
 methods_data <- list(
   complete = utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))],
   missing = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+# psych names the factors after its random rotation starts: with a seed, the labels of the item_checks, reliability and
+# score_adequacy files do not depend on the sections that ran before (the tests read the order from the files)
+set.seed(2026)
 for (data_case in names(methods_data)) {
   model <- psych::fa(methods_data[[data_case]], nfactors = 2, rotate = "oblimin", fm = "minres")
   report <- report_efa(model, methods_data[[data_case]])
@@ -3193,7 +3196,116 @@ for (case in names(sem_combo_cases)) {
 # the same on incomplete data and with random predictors
 sem_combo_fiml_data <- read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
 fit <- suppressWarnings(lavaan::cfa(paste("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5;",
-                                          "a == b; a < 0.4"), data = sem_combo_fiml_data, missing = "ml"))
+                                          "a == b; a < 0.1"), data = sem_combo_fiml_data, missing = "ml"))
 ref("sem_combo_fiml_eq_ineq_parameters", lavaan::parameterEstimates(fit))
 fm <- lavaan::fitMeasures(fit)
 ref("sem_combo_fiml_eq_ineq_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
+
+##########################################################################################
+# GPA ROTATIONS (target, pst, bifactor, biquartimin, varimin, cluster; psych::fa(rotate = ...); src/pwf/_gparotation.py)
+##########################################################################################
+# Unrotated minres loadings of two data sets (psych::bfi items 1:25 and Harman74, 2 to 4 factors), rotated with GPArotation
+# and psych functions: every file gparotation_<criterion>.csv is long: case, block (loadings, th, phi, summary), row, V1..V4.
+# summary: V1 = f (last row of Table), V2 = iterations, V3 = convergence, V4 = rows of Table. gparotation_input.csv holds
+# the unrotated loadings, the targets and the weights; gparotation_fa_<rotate>_<n.rotations>.csv the psych::fa results.
+# psych must be attached (not only loaded): psych::bifactor and biquartimin call GPArotation with method "bimin", and
+# GPArotation finds vgQ.bimin only on the search path.
+suppressPackageStartupMessages(library(psych))
+gp_pad <- function(m, width = 4) {
+  m <- unclass(as.matrix(m)); dimnames(m) <- NULL
+  out <- matrix(NA_real_, nrow(m), width); out[, seq_len(ncol(m))] <- m
+  colnames(out) <- paste0("V", seq_len(width)); out
+}
+gp_block <- function(case, block, m) {
+  if (is.null(m)) return(NULL)
+  data.frame(case = case, block = block, row = seq_len(nrow(as.matrix(m))), gp_pad(m), stringsAsFactors = FALSE)
+}
+gp_summary <- function(case, res) {
+  tab <- res$Table
+  gp_block(case, "summary", matrix(c(tab[nrow(tab), 2], tab[nrow(tab), 1], as.numeric(res$convergence), nrow(tab)), 1))
+}
+gp_pack <- function(case, res) {
+  rbind(gp_block(case, "loadings", res$loadings), gp_block(case, "th", res$Th), gp_block(case, "phi", res$Phi),
+        gp_summary(case, res))
+}
+gp_data <- list(bfi = cor(psych::bfi[, 1:25], use = "pairwise"), har = cov2cor(datasets::Harman74.cor$cov))
+gp_n <- c(bfi = 2000, har = 145)
+gp_cases <- list()
+gp_input <- NULL
+for (ds in names(gp_data)) for (k in 2:4) {
+  case <- paste0(ds, "_", k)
+  u <- unclass(psych::fa(gp_data[[ds]], k, n.obs = gp_n[[ds]], rotate = "none", fm = "minres")$loadings)
+  main <- max.col(abs(stats::varimax(u)$loadings), ties.method = "first")
+  hit <- outer(seq_len(nrow(u)), seq_len(k), function(i, j) main[i] == j)
+  tgt_part <- ifelse(hit, NA_real_, 0)
+  tgt_full <- ifelse(hit, 1, 0)
+  w <- ifelse(hit, 0, 1)
+  set.seed(100 + k)
+  start <- qr.Q(qr(matrix(rnorm(k^2), k, k)))
+  gp_cases[[case]] <- list(u = u, tgt_part = tgt_part, tgt_full = tgt_full, w = w, pst_target = matrix(0, nrow(u), k), start = start)
+  gp_input <- rbind(gp_input, gp_block(case, "unrotated", u), gp_block(case, "target_partial", tgt_part),
+                    gp_block(case, "target_full", tgt_full), gp_block(case, "w", w), gp_block(case, "start", start))
+}
+ref("gparotation_input", gp_input)
+gp_run <- list(
+  targetT = function(g) GPArotation::targetT(g$u, Target = g$tgt_part),
+  targetQ = function(g) GPArotation::targetQ(g$u, Target = g$tgt_part),
+  targetT_full = function(g) GPArotation::targetT(g$u, Target = g$tgt_full),
+  targetQ_full = function(g) GPArotation::targetQ(g$u, Target = g$tgt_full),
+  pstT = function(g) GPArotation::pstT(g$u, W = g$w, Target = g$pst_target),
+  pstQ = function(g) GPArotation::pstQ(g$u, W = g$w, Target = g$pst_target),
+  bifactorT = function(g) GPArotation::bifactorT(g$u),
+  bifactorQ = function(g) GPArotation::bifactorQ(g$u),
+  psych_bifactor = function(g) psych::bifactor(g$u),
+  psych_biquartimin = function(g) psych::biquartimin(g$u),
+  psych_varimin = function(g) psych::varimin(g$u),
+  gpa_varimin = function(g) GPArotation::varimin(g$u),
+  psych_TargetQ = function(g) psych::TargetQ(g$u, Target = list(g$tgt_full)),
+  targetT_normalize = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, normalize = TRUE),
+  targetQ_normalize = function(g) GPArotation::targetQ(g$u, Target = g$tgt_part, normalize = TRUE),
+  bifactorQ_normalize = function(g) GPArotation::bifactorQ(g$u, normalize = TRUE),
+  pstT_normalize = function(g) GPArotation::pstT(g$u, W = g$w, Target = g$pst_target, normalize = TRUE),
+  targetT_start = function(g) GPArotation::targetT(g$u, Tmat = g$start, Target = g$tgt_part),
+  targetQ_start = function(g) GPArotation::targetQ(g$u, Tmat = g$start, Target = g$tgt_part),
+  bifactorT_start = function(g) GPArotation::bifactorT(g$u, Tmat = g$start),
+  targetT_maxit = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, maxit = 5, eps = 1e-12))
+for (crit in names(gp_run)) {
+  out <- NULL
+  for (case in names(gp_cases)) {
+    # psych's bimin criterion needs 3 or more factors (L[, -1] drops to a vector with 2: "non-numeric matrix extent")
+    res <- tryCatch(suppressWarnings(gp_run[[crit]](gp_cases[[case]])), error = function(e) { cat("failed:", crit, case, conditionMessage(e), "\n"); NULL })
+    if (!is.null(res)) out <- rbind(out, gp_pack(case, res))
+  }
+  ref(paste0("gparotation_", crit), out)
+}
+# cluster: stats::varimax, then psych::target.rot (what psych::fa does for rotate = "cluster")
+out <- NULL
+for (case in names(gp_cases)) {
+  vm <- stats::varimax(gp_cases[[case]]$u)$loadings
+  tr <- psych::target.rot(vm)
+  out <- rbind(out, gp_block(case, "loadings", tr$loadings), gp_block(case, "th", tr$rotmat), gp_block(case, "phi", tr$Phi),
+               gp_block(case, "keys", psych::factor2cluster(vm)))
+}
+ref("gparotation_cluster", out)
+# psych::fa(rotate = <each>) on the same matrices: one start (n.rotations = 1) and psych's default of 20 starts
+gp_fa_rotates <- c("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin", "varimin", "cluster")
+for (nrot in c(1, 20)) for (rot in gp_fa_rotates) {
+  out <- NULL
+  for (case in names(gp_cases)) {
+    ds <- sub("_.*", "", case); k <- ncol(gp_cases[[case]]$u)
+    args <- list(gp_data[[ds]], k, n.obs = gp_n[[ds]], rotate = rot, fm = "minres", n.rotations = nrot)
+    if (rot %in% c("targetT", "TargetT", "targetQ")) args$Target <- gp_cases[[case]]$tgt_full
+    if (rot == "TargetQ") args$Target <- list(gp_cases[[case]]$tgt_full)
+    set.seed(1)
+    n_warn <- 0
+    junk <- utils::capture.output(type = "message", res <- withCallingHandlers(
+      tryCatch(do.call(psych::fa, args), error = function(e) NULL),
+      warning = function(w) { n_warn <<- n_warn + 1; invokeRestart("muffleWarning") }))
+    if (is.null(res)) { cat("fa failed:", case, rot, nrot, "\n"); next }
+    out <- rbind(out, gp_block(case, "loadings", res$loadings), gp_block(case, "phi", res$Phi),
+                 gp_block(case, "rot_mat", res$rot.mat), gp_block(case, "structure", res$Structure),
+                 gp_block(case, "communality", res$communality), gp_block(case, "uniquenesses", res$uniquenesses),
+                 gp_block(case, "complexity", res$complexity), gp_block(case, "warnings", n_warn))
+  }
+  ref(paste0("gparotation_fa_", rot, "_", nrot), out)
+}

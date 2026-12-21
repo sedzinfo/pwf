@@ -190,10 +190,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 8%">
-<col style="width: 6%">
-<col style="width: 75%">
-<col style="width: 8%">
+<col style="width: 3%">
+<col style="width: 2%">
+<col style="width: 90%">
+<col style="width: 3%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -207,13 +207,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>model</td>
 <td>FAResult</td>
-<td>A model from fa() / _fit_efa().</td>
+<td>A model from fa() / _fit_efa() or principal().</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>cut</td>
 <td>float</td>
-<td>Smallest absolute loading shown. By default the critical loading for the sample size (Stevens’ table), as rwf.</td>
+<td>Smallest absolute loading shown. By default the critical loading for the sample size (Hair et al., 2010: the row of the largest tabled sample size the data reach, see compute_critical_loading()), as rwf; a model without a number of cases (a matrix given to fa() without n_obs) stops with “the model has no number of observations: give cut”.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -235,13 +235,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 5%">
-<col style="width: 5%">
-<col style="width: 89%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
@@ -249,15 +247,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td></td>
-<td>pandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf, the loadings are text when some are blanked and numbers otherwise.</td>
+<td>pandas.DataFrame: Columns Matrix, variable and one per factor. As in rwf, the loadings are numbers (rounded to 2 decimals) and those below the cut are NaN (R’s NA), so the factor columns stay float.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="78edbbf9" class="cell" data-execution_count="2">
+<div id="5915a89a" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model_loadings(model<span class="op">=</span>model, cut<span class="op">=</span><span class="va">None</span>, matrix_type<span class="op">=</span><span class="st">"pattern"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-error">
 <div class="ansi-escaped-output">
@@ -270,7 +267,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source b39ffaeb9743 -->
+<!-- source 36739a509337 -->
 
 
 </section>

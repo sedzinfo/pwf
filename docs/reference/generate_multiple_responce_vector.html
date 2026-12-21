@@ -233,20 +233,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 4%">
-<col style="width: 6%">
-<col style="width: 88%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>list of str</td>
 <td>A list containing <code>vector_length</code> strings, where each string represents a response vector. The string will contain a set of selected responses, separated by spaces.</td>
 </tr>
@@ -255,33 +252,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="e768b952" class="cell" data-execution_count="2">
+<div id="4cd8d4c4" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>generate_multiple_responce_vector(responces<span class="op">=</span>[<span class="dv">1</span>,<span class="dv">2</span>,<span class="dv">3</span>], responded<span class="op">=</span>[<span class="dv">1</span>,<span class="dv">2</span>], vector_length<span class="op">=</span><span class="dv">3</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">TypeError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> generate_multiple_responce_vector(responces=[<span class="ansi-green-fg">1</span>,<span class="ansi-green-fg">2</span>,<span class="ansi-green-fg">3</span>], responded=[<span class="ansi-green-fg">1</span>,<span class="ansi-green-fg">2</span>], vector_length=<span class="ansi-green-fg">3</span>)
-
-<span class="ansi-red-fg">TypeError</span>: generate_multiple_responce_vector() got an unexpected keyword argument 'vector_length'</pre>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>['[ 3 ]', '[ 2   3 ]', '[ 3   1 ]']</code></pre>
 </div>
 </div>
-</div>
-<div id="6b495fa3" class="cell" data-execution_count="4">
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>generate_multiple_responce_vector(responces<span class="op">=</span><span class="bu">range</span>(<span class="dv">5</span>), responded<span class="op">=</span>[<span class="dv">2</span>, <span class="dv">3</span>], vector_length<span class="op">=</span><span class="dv">2</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">TypeError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[4]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> generate_multiple_responce_vector(responces=range(<span class="ansi-green-fg">5</span>), responded=[<span class="ansi-green-fg">2</span>, <span class="ansi-green-fg">3</span>], vector_length=<span class="ansi-green-fg">2</span>)
-
-<span class="ansi-red-fg">TypeError</span>: generate_multiple_responce_vector() got an unexpected keyword argument 'vector_length'</pre>
+<div id="47e8b2b5" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>generate_multiple_responce_vector(responces<span class="op">=</span><span class="bu">range</span>(<span class="dv">5</span>), responded<span class="op">=</span>[<span class="dv">2</span>, <span class="dv">3</span>], vector_length<span class="op">=</span><span class="dv">2</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<pre><code>['[ 2   0 ]', '[ 4   2   0 ]']</code></pre>
 </div>
 </div>
-</div>
-<!-- source c541f52c4025 -->
+<!-- source 6c5d0fa22cc3 -->
 
 
 </section>

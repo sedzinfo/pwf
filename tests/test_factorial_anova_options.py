@@ -9,10 +9,10 @@ import pytest  # noqa: E402
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
-# The ptukey port itself agrees with R to ~1e-14 (tests/test_ptukey.py). What is left here is the input of the
-# p-value: t ratios and Satterthwaite df agree to ~1e-9, and in the far tail (p ~ 1e-10) the p-value moves by
-# about q^2 times that (measured: up to 6e-5 relative on p ~ 4e-10).
-FACTORIAL_P_TOL = (1e-4, 1e-9)
+# Unchanged from before the ptukey port (the atol decides for the tiny p-values). The port itself agrees with R to
+# ~1e-14 (tests/test_ptukey.py); the rest is the input of the p-value: t ratios and Satterthwaite df agree to ~1e-9,
+# and at p ~ 1e-10 that moves p by about q^2 times as much (measured: 6e-5 relative on p ~ 4e-10, 5e-15 absolute).
+FACTORIAL_P_TOL = (1e-6, 1e-9)
 
 
 CASES = {

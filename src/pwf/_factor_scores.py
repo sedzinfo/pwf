@@ -78,18 +78,34 @@ def _eigen(x):
     return values[order].real, vectors[:, order].real
 
 
+def _r_diag(values):
+    """
+    R's diag(x) for a vector. A vector of length one is not a diagonal of one value: diag(5.3) is the 5 x 5
+    identity (as.integer(x) is the size). psych's matSqrt() and invMatSqrt() build their eigenvalue matrix with
+    it, so for one factor the result is the identity of size trunc(value): 1 x 1 only for a value in [1, 2),
+    and R then stops with "non-conformable arguments" for any other (diag(0.5) is empty, diag(2.5) is 2 x 2).
+    """
+    values = np.asarray(values, dtype=float)
+    if values.size == 1:
+        size = int(values[0])
+        if size != 1:
+            raise ValueError("non-conformable arguments (R's diag() of a single value makes an identity of that size)")
+        return np.eye(1)
+    return np.diag(values)
+
+
 def _mat_sqrt(x):
     """psych::matSqrt: negative eigenvalues become eps before the square root."""
     values, vectors = _eigen(x)
     values = np.where(values < 0, _EPS, values)
-    return vectors @ np.diag(np.sqrt(values)) @ vectors.T
+    return vectors @ _r_diag(np.sqrt(values)) @ vectors.T
 
 
 def _inv_mat_sqrt(x):
     """psych::invMatSqrt: eigenvalues below eps become 100 * eps before the inverse square root."""
     values, vectors = _eigen(x)
     values = np.where(values < _EPS, 100 * _EPS, values)
-    return vectors @ np.diag(1 / np.sqrt(values)) @ vectors.T
+    return vectors @ _r_diag(1 / np.sqrt(values)) @ vectors.T
 
 
 def _pinv(x):

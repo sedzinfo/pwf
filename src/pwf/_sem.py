@@ -1247,7 +1247,7 @@ class SEMFit:
                 out.append(value / (scale(lhs, kind, residual) * scale(rhs, kind, residual)))
         return tuple(out)
 
-    def parameter_estimates(self, level=0.95, remove_eq=True):
+    def parameter_estimates(self, level=0.95, remove_eq=True, remove_ineq=True):
         """
         lavaan::parameterEstimates(fit, standardized = TRUE, rsquare = TRUE): the parameters, the defined
         parameters (:=, with delta-method standard errors, and standardized as their expressions of the
@@ -1269,13 +1269,17 @@ class SEMFit:
                          "ci.upper": prm.value + z_crit * se, "std.lv": std_lv, "std.all": std_all,
                          "std.nox": std_nox})
             index.append(k)
-        for k, row in enumerate(self._extra_rows(z_crit, standardized), start=len(self.table) + 1):
-            if row["op"] in (">", "<"):
-                continue  # lavaan's remove.ineq = TRUE
-            if row["op"] == ":=" or not remove_eq:
+        position = len(self.table) + 1
+        for row in self._extra_rows(z_crit, standardized):
+            if row["op"] in (">", "<") and remove_ineq:
+                continue  # lavaan's remove.ineq = TRUE: the rows are gone and the row names stay consecutive
+            if row["op"] in (":=", ">", "<") or not remove_eq:
                 rows.append(row)
-                index.append(k)
+                index.append(position)
+            position += 1
         first_r2 = len(self.table) + len(self._extras) + self._system_eq + 1
+        if remove_ineq:
+            first_r2 -= len(self._inequalities)
         for k, (name, value) in enumerate(self.rsquare().items(), start=first_r2):
             rows.append({"lhs": name, "op": "r2", "rhs": name, "label": "", "est": value, "se": np.nan, "z": np.nan,
                          "pvalue": np.nan, "ci.lower": np.nan, "ci.upper": np.nan, "std.lv": np.nan,
@@ -1343,14 +1347,15 @@ class SEMFit:
         if names:
             jacobian = self._definition_jacobian(names)
             variances = np.diag(jacobian @ self.vcov @ jacobian.T)
-            se = dict(zip(names, np.sqrt(np.clip(variances, 0, None))))
+            # a defined parameter with no variance (its parts are constrained equal) has no standard error
+            se = dict(zip(names, np.where(variances > 1e-12, np.sqrt(np.clip(variances, 0, None)), np.nan)))
         labels, labels_lv, labels_all, labels_nox = (self._label_values(v) for v in (values, std_lv, std_all, std_nox))
         rows = []
         for extra in self._extras:
             if extra["op"] == ":=":
                 name = extra["lhs"]
                 est, error = float(np.real(estimates[name])), se[name]
-                z = est / error if error > 0 else np.nan
+                z = est / error if error > 0 else np.nan  # NaN error: no z
                 rows.append({"lhs": name, "op": ":=", "rhs": extra["rhs"], "label": name, "est": est, "se": error,
                              "z": z, "pvalue": 2 * stats.norm.sf(abs(z)) if error > 0 else np.nan,
                              "ci.lower": est - z_crit * error, "ci.upper": est + z_crit * error,
