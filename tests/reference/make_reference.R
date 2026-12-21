@@ -4240,3 +4240,14 @@ for (model in names(spring_models)) {
 }
 ref("plot_cfa_spring_coordinates", do.call(rbind, spring_rows))
 ref("plot_cfa_spring_next_runif", do.call(rbind, spring_next))
+##########################################################################################
+# EXCEL ROW NAME AND DATE (a row name "" and a Date column through rwf::excel_generic_format; excel_rowname_date.xlsx)
+##########################################################################################
+excel_rowname_date_df <- data.frame(d = as.Date(c("2020-01-01", NA, "2020-03-05")), x = c(1.5, 2, 3),
+                                    row.names = c("a", "", "c"))
+excel_rowname_date_wb <- openxlsx::createWorkbook()  # excel_generic_format on a sheet written with the row names
+openxlsx::addWorksheet(excel_rowname_date_wb, "m")
+openxlsx::writeData(excel_rowname_date_wb, sheet = "m", x = excel_rowname_date_df, colNames = TRUE, rowNames = TRUE)
+excel_generic_format(excel_rowname_date_df, excel_rowname_date_wb, sheet = "m")
+openxlsx::saveWorkbook(excel_rowname_date_wb, file.path(out_dir, "excel_rowname_date.xlsx"), overwrite = TRUE)
+cat("wrote excel_rowname_date.xlsx\n")

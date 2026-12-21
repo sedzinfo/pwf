@@ -389,10 +389,7 @@ def report_cfa(model, file=None, w=10, h=10):
         filename = f"{file}.xlsx"
         if os.path.exists(filename):
             os.remove(filename)
-        # strings_to_formulas off: the op column holds the text "=~", which xlsxwriter would store as a formula
-        # (shown as Err:510); openxlsx, as rwf's, writes it as text
-        with pd.ExcelWriter(filename, engine="xlsxwriter",
-                            engine_kwargs={"options": {"strings_to_formulas": False}}) as writer:
+        with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:  # the op cells ("=~") stay text: _write_sheet
             excel_critical_value(r_squared, writer, sheet="R_Squared")  # rwf: the names are row names
             excel_critical_value(fit_indices, writer, sheet="Fit_Indices")
             excel_critical_value(parameters, writer, sheet="Parameters")

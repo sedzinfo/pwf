@@ -60,3 +60,22 @@ def test_excel_generic_format_matches_rwf(tmp_path, load_data):
         fe.excel_generic_format(data, workbook, sheet="sheet", title="Generic",
                                 comment={"age": "Age note", "region": "Region note"}, numFmt="#0.0")
     assert_workbook_matches(path, REFERENCE_DIR / "excel_generic.xlsx")
+
+
+def test_text_that_looks_like_a_formula_stays_text(tmp_path):
+    """openxlsx writes lavaan's "=~" as text. xlsxwriter's write(), which pandas uses, would store it as a formula
+    (Err:510 in a spreadsheet), also in a writer the caller made the default way; row names included."""
+    import openpyxl
+    frame = pd.DataFrame({"op": ["=~", "~~", "{=A1}", "a"], "value": [1.5, 2.5, 3.5, 4.5]},
+                         index=["=x", "r2", "r3", "r4"])
+    path = tmp_path / "formulas.xlsx"
+    with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+        fe.excel_critical_value(frame, workbook, sheet="critical")
+        fe.excel_matrix(frame, workbook, sheet="matrix")
+        fe.excel_generic_format(frame, workbook, sheet="generic")
+    for sheet in openpyxl.load_workbook(path).worksheets:
+        names = [sheet.cell(row, 1) for row in range(2, 6)]
+        ops = [sheet.cell(row, 2) for row in range(2, 6)]
+        assert [c.value for c in names] == ["=x", "r2", "r3", "r4"], sheet.title
+        assert [c.value for c in ops] == ["=~", "~~", "{=A1}", "a"], sheet.title
+        assert all(c.data_type == "s" for c in names + ops), sheet.title

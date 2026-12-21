@@ -90,6 +90,17 @@ def _write_num_error(worksheet, row, col, cell_format=None):
     worksheet.write_formula(row, col, "#NUM!", cell_format, "#NUM!")
 
 
+def _looks_like_formula(value):
+    """
+    A text that xlsxwriter's write() stores as a formula by default: one that starts with "=", or "{=...}".
+
+    Examples:
+    >>> [_looks_like_formula(v) for v in ["=~", "~~", "{=A1}", "", 1.0]]
+    [True, False, True, False, False]
+    """
+    return isinstance(value, str) and (value.startswith("=") or (value.startswith("{=") and value.endswith("}")))
+
+
 def _write_sheet(df, workbook, sheet):
     """
     openxlsx::addWorksheet + writeData(rowNames = TRUE): the row names are a
@@ -106,13 +117,15 @@ def _write_sheet(df, workbook, sheet):
     worksheet = workbook.sheets[sheet]
     # openxlsx writes the header of the row names as the text "" (a shared string), pandas leaves A1 blank
     worksheet.write_string(0, 0, "")
-    # an empty row name is a text cell "" in openxlsx (writeData rowNames), pandas leaves it blank
-    for row in np.flatnonzero(np.array([str(label) == "" for label in frame.index], dtype=bool)) + 1:
-        worksheet.write_string(row, 0, "")
+    # an empty row name is a text cell "" in openxlsx (writeData rowNames), pandas leaves it blank; and a row
+    # name that looks like a formula stays text (see the text columns below)
+    for row, label in enumerate(out.iloc[:, 0], start=1):
+        if label == "" or _looks_like_formula(label):
+            worksheet.write_string(row, 0, label)
     # openxlsx writes Inf and -Inf as the error cell #NUM!, pandas writes the text "inf"; and a "" in a text
     # column as a text cell (shared string ""), where pandas leaves the cell empty. NA stays empty in both.
-    for k, column in enumerate(frame.columns, start=1):
-        values = frame[column]
+    for k in range(1, frame.shape[1] + 1):
+        values = frame.iloc[:, k - 1]  # by position: a repeated column name would give a frame
         if pd.api.types.is_datetime64_any_dtype(values):
             # openxlsx writes a Date as its plain serial number (no date format); NaT stays empty
             serial = (values - pd.Timestamp("1899-12-30")).dt.total_seconds().to_numpy(dtype=float) / 86400
@@ -121,6 +134,10 @@ def _write_sheet(df, workbook, sheet):
         elif not pd.api.types.is_numeric_dtype(values):
             for row in np.flatnonzero(values.astype(object).map(lambda value: isinstance(value, str) and value == "")) + 1:
                 worksheet.write_string(row, k, "")
+            # a text such as lavaan's operator "=~" is text in openxlsx; xlsxwriter's write() (pandas) makes a
+            # formula of it (LibreOffice shows Err:510), unless the writer was made with strings_to_formulas off
+            for row in np.flatnonzero(values.astype(object).map(_looks_like_formula)) + 1:
+                worksheet.write_string(row, k, values.iat[row - 1])
         if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values):
             infinite = np.isinf(pd.to_numeric(values, errors="coerce").to_numpy(dtype=float))
             for row in np.flatnonzero(infinite) + 1:

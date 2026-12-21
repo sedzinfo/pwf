@@ -22,6 +22,9 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
    - still open from the optimizer verifier (handoff file, `semfix:verify-optimizer`): ordinary fits are 3-6x
      slower since the candidate search; start it only when the first BFGS optimum looks like a Heywood case or
      did not converge. Its minor findings need lavaan's nlminb or its `rescale_data` of badly scaled data;
+   - pwf stops at a worse optimum on `cfa("E =~ E1 + a*E2 + a*E3 + E4; N =~ N1 + b*N2 + b*N3 + N4",
+     lavaan_data)`: chisq 902.91, with the variance of N running away to 1421. lavaan reaches 894.53 (an improper
+     solution, both latent variances negative). Found 21/12 evening, not investigated;
    - the constraint verifier's findings (`semfix:verify-constraints`: `<=` and `>=`, a constraint on a `:=`
      parameter, npar and df next to simple bounds, active bounds on shared labels, NA p values on active bounds,
      modification indices of constrained models) and the FIML verifier's two minor ones are not fixed;
@@ -45,22 +48,22 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
    of the handoff file; its verifier found that it breaks `principal()`'s two `_rotate` calls and the
    nfactors = 1 / rotate = "none" path unless `rot_mat = None` is set first.
 4. Categorical CFA: three verifiers finished (handoff file); the fix round was stopped.
-5. Graphics: point sizes, line widths and the `plot_cfa_gg` margin done and verified twice (section 3 can go
-   once the suite is green). Excel error cells (#NUM!, ""): implemented, verified once, fix round stopped.
+5. Graphics: what is left is in section 3. Excel error cells (#NUM!, ""): implemented, verified once, fix round
+   stopped.
 6. R random numbers, follow-up: `report_alpha` (2-item scale crash, unidim and goodfit columns): verification
-   stopped. igraph's `layout_with_fr` port (`_igraph_layout.py`): the hook into `plot_cfa_gg(layout =
-   "spring")` is not applied.
+   stopped.
 7. `tag_pos`: port of OpenNLP 1.5.3 (`_opennlp.py`, models from R's openNLPdata or downloaded once into
    ~/.cache/pwf/opennlp): implemented, first verification done, fix round stopped.
 8. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`; built once, its verification stopped.
-   `site/index.html` and `site/site_libs/` went into a "todo" commit by accident (build output) and are deleted
-   in the working tree. GitHub Pages for `docs/` has to be switched on in the repository settings.
+   GitHub Pages for `docs/` has to be switched on in the repository settings.
 9. Duplicates to merge: `_sem._vmmin` and `_rcompat.r_optim_bfgs` (both R's vmmin); `_rcompat.r_mixedsort_key`
    (fixed 21/12 for signs, decimals and exponents, 300 R cases in `tests/test_rcompat_mixedsort.py`) and
    `functions_train_test._gtools_mixedorder`; the RNG helpers `_r_sample`, `_r_cov_pairwise` and
    `_r_eigen_symmetric` of `functions_generate_data.py` could move into `_r_random.py`.
 10. Decisions for the user: a native IRT port (only if wanted); `fm = "minrank"` (needs an SDP solver); the
-    unused `not_ported` parameter of `tests/_lavaan_checks.py`; the NLTK extra once `tag_pos` no longer needs it.
+    unused `not_ported` parameter of `tests/_lavaan_checks.py`; the NLTK extra once `tag_pos` no longer needs it;
+    the `graph` extra of `pyproject.toml` (networkx, pydot) and its mention in README.md: nothing in pwf imports
+    them since `plot_cfa_gg(layout = "spring")` is igraph's `layout_with_fr` (21/12 evening).
 11. rwf's `TODO.md` item "pwf" is out of date: update it when the EFA work above is finished.
 
 ## 0b. rwf's GLM_EFA.R work of 2026-12-20 (21/12)
@@ -126,26 +129,25 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   such a character as two, R as one). `ml_nlp._nltk()` and the `nltk` extra in pyproject.toml are now unused by
   `tag_pos`; remove them if nothing else needs NLTK.
 
-## 3. Graphics details not yet compared with ggplot2
+## 3. Graphics: ggplot2's sizes at the other call sites
 
-- [ ] **Point sizes**
-  - plotnine draws a point (size + stroke) × √π points wide.
-  - ggplot2 works from a font size of size × 2.845 + stroke × 1.89 points.
-  - The two have never been compared, so points may be a little smaller or larger than rwf's. If they
-    differ, add a `gg_point_size` helper beside `gg_text_size` and `gg_linewidth`.
-- [ ] **Default line widths**: plotnine's are about 17% thinner than ggplot2's. Explicit widths already go
-  through `gg_linewidth`.
-- [ ] **Plot margin of `plot_cfa_gg`**: ggplot2's 20 pt margin isn't set, because plotnine's margins are
-  fractions of the figure.
+- [ ] `gg_point_size`, `gg_linewidth` and `gg_theme_lines` (`_rcompat.py`, measured against R on 21/12) are
+  applied only in `glm_anova_plot.py` and `plot_cfa_gg`. The geom_point, geom_line and theme_bw calls of
+  explore_assumptions, explore_descriptives (a mapped size), explore_time_series, functions_train_test,
+  glm_correlation, glm_efa (R sizes in mm passed as points), glm_irt, glm_irt_t, glm_linear_regression,
+  glm_logistic_regression, glm_reliability and ml_xgboost still draw plotnine's sizes: points up to 13% small,
+  lines 17% thin.
+- [ ] `plot_cfa_gg`: the left and right whitespace is wider than R's (about 6 pt at 10x4 inch, 2 pt at 7x5),
+  probably from the node and label sizes, not the margin (handoff file, `graphics:verify1-r2`).
 
 ## 4. Known differences that stay (accepted, documented in the code)
 
 - Random numbers: pwf draws R's own numbers (`src/pwf/_r_random.py`; `pwf.set_seed(s)` is `set.seed(s)`), so
   after the same seed the `generate_*` functions, `generate_missing`, `k_fold`, `k_sample`, the bootstraps of
-  `report_alpha`, `compute_kruskal_wallis_test` and `compute_friedman_test`, and `report_regression`'s
-  Durbin-Watson bootstrap equal rwf's. What still differs:
-  - still drawn with numpy (being ported on 21/12): `simulate_data` and `simulate_cfa_fit`,
-    `compute_parallel_analysis`, and the "spring" layout of `plot_cfa_gg`;
+  `report_alpha`, `compute_kruskal_wallis_test` and `compute_friedman_test`, `report_regression`'s
+  Durbin-Watson bootstrap, and `plot_cfa_gg(layout = "spring")` equal rwf's. What still differs:
+  - still drawn with numpy: `compute_parallel_analysis` (section 0, item 3). `simulate_data` and
+    `simulate_cfa_fit` draw R's numbers since 21/12, not verified yet (section 0, item 2);
   - `simulate_correlation_from_sample` (MASS::mvrnorm) equals R only when both use the reference LAPACK, because
     the signs of the eigenvectors change the numbers (R itself changes with OpenBLAS or MKL);
   - `report_alpha` with mc.cores > 1: psych's `mclapply` streams are not ported (rwf's own example sets
