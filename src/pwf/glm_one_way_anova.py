@@ -725,6 +725,11 @@ def _mlm_univariate_tests(design, white_adjust, type=3):
         coef = xtx_inv @ x.T @ z
         residuals = z - x @ coef
         error = residuals.T @ residuals
+        if not design.within and error[0, 0] < np.sqrt(np.finfo(float).eps):
+            # car::Anova.lm (ez's path for between-only designs) stops on a vanishing residual sum of squares,
+            # in absolute terms: a DV scaled down by 1e-5 stops too, and so does a covariate diff that leaves
+            # only rounding noise (diff = a within covariate, no within factor)
+            raise ValueError("residual sum of squares is 0 (within rounding error)")
         p = z.shape[1]
         if white_adjust and not design.within:
             leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)

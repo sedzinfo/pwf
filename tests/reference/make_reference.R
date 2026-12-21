@@ -2906,7 +2906,9 @@ anova_error_cases <- list(
   covariate_only = list(df = "mixed", args = list(within_covariates = "WC")),
   type1_balanced_between = list(df = "balanced", args = list(between = c("A", "B"), type = 1)),
   type1_balanced_between_one = list(df = "balanced", args = list(between = "A", type = 1)),
-  covariate_one_level = list(df = "onelevel", args = list(within = "W", within_covariates = "WC"))
+  covariate_one_level = list(df = "onelevel", args = list(within = "W", within_covariates = "WC")),
+  # no within factor: the difference scores are rounding noise and car::Anova.lm stops on the vanishing RSS
+  diff_covariate_between_only = list(df = "mixed", args = list(between = "B", within_covariates = "WC", diff = "WC"))
 )
 anova_error_dfs <- list(mixed = anova_mixed, within = anova_within, balanced = anova_unb_balanced, onelevel = anova_one_level)
 anova_error_messages <- vapply(names(anova_error_cases), function(case) {
@@ -2930,7 +2932,8 @@ for (seed in c(1, 123)) {
 }
 # ptukey: nmeans 2 to 50, df 2 to 1e5 and Inf, q from tiny to the far tail, both tails (17 digits, as text)
 ptukey_grid <- expand.grid(nmeans = c(2, 3, 4, 7, 10, 20, 50),
-                           df = c(2, 2.5, 3, 5, 10, 30, 100, 101, 500, 801, 2000, 5001, 1e4, 25000, 25001, 1e5, Inf),
+                           df = c(2, 2.5, 3, 5, 10, 30, 100, 101, 154, 230, 250, 500, 801, 2000, 3685, 4345, 5001,
+                                  8122, 8713, 1e4, 14979, 15297, 24999, 25000, 25001, 1e5, Inf),
                            q = c(1e-6, 0.01, 0.3, 1, 2, 3, 3.5, 5, 8, 12, 25, 60), nranges = 1)
 ptukey_ranges <- expand.grid(nmeans = c(3, 10), df = c(5, 50, Inf), q = c(0.5, 2, 4, 8), nranges = c(2, 3, 6))
 ptukey_grid <- rbind(ptukey_grid, ptukey_ranges)
@@ -3268,7 +3271,7 @@ gp_run <- list(
   targetT_start = function(g) GPArotation::targetT(g$u, Tmat = g$start, Target = g$tgt_part),
   targetQ_start = function(g) GPArotation::targetQ(g$u, Tmat = g$start, Target = g$tgt_part),
   bifactorT_start = function(g) GPArotation::bifactorT(g$u, Tmat = g$start),
-  targetT_maxit = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, maxit = 2, eps = 1e-12))
+  targetT_maxit = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, maxit = 5, eps = 1e-12))
 for (crit in names(gp_run)) {
   out <- NULL
   for (case in names(gp_cases)) {
@@ -3309,3 +3312,375 @@ for (nrot in c(1, 20)) for (rot in gp_fa_rotates) {
   }
   ref(paste0("gparotation_fa_", rot, "_", nrot), out)
 }
+##########################################################################################
+# EFA PRINCIPAL AND MATRIX INPUT 2026-12-21 (psych::principal; psych::fa on correlation and covariance matrices; rwf's EFA functions on them)
+##########################################################################################
+# self-contained: the data of the EFA METHODS section (lavaan_data.csv, lavaan_fiml_data.csv). psych rotates from one
+# start here (n.rotations = 1), as pwf does; principal() has no random starts. Files: principal_* and efa_matrix_*.
+pm_data <- list(
+  complete = utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))],
+  missing = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+set.seed(2026)
+# the scores of 500 cases are stored for a few models only, and r for the covariance inputs only (to keep the files small)
+pm_scores_keys <- c("principal|complete|2|varimax", "principal|complete|2|oblimin", "principal|complete|2|promax",
+                    "principal|missing|2|varimax", "principal|complete|1|varimax", "principal|complete|2|oblimin|structure")
+pm_value <- function(x) if (is.null(x)) NA_real_ else as.numeric(unname(x))[1]
+pm_long <- function(model, key) {
+  block <- function(part, x) {
+    if (is.null(x)) return(NULL)
+    x <- as.matrix(unclass(x))
+    data.frame(model = key, part = part, row = rep(seq_len(nrow(x)), ncol(x)),
+               column = rep(seq_len(ncol(x)), each = nrow(x)), value = as.vector(x))
+  }
+  # a statistic that psych leaves NULL is marked by present = 0 (its value is then NA)
+  stat_names <- c("rms", "crms", "lower", "upper", "TLI", "CFI", "STATISTIC", "dof", "objective", "BIC", "SABIC", "EBIC",
+                  "ESABIC", "fit", "fit.off", "null.chisq", "null.dof", "null.model", "n.obs", "nh", "chi", "EPVAL",
+                  "PVAL", "RMSEA")
+  values <- vapply(stat_names, function(nm) {
+    x <- if (nm %in% c("lower", "upper")) model$RMSEA[nm] else if (nm == "RMSEA") model$RMSEA["RMSEA"] else model[[nm]]
+    pm_value(x)
+  }, numeric(1))
+  present <- vapply(stat_names, function(nm) {
+    !is.null(if (nm %in% c("lower", "upper", "RMSEA")) model$RMSEA else model[[nm]])
+  }, numeric(1))
+  rbind(block("loadings", model$loadings), block("Structure", model$Structure), block("Phi", model$Phi),
+        block("weights", model$weights), block("Vaccounted", model$Vaccounted), block("communality", model$communality),
+        block("uniquenesses", model$uniquenesses), block("complexity", model$complexity),
+        block("values", model$values), block("e.values", model$e.values), block("residual", model$residual),
+        block("r", if (grepl("cov", key)) model$r), block("R2", model$R2),
+        block("scores", if (key %in% pm_scores_keys) model$scores), block("model", model$model),
+        data.frame(model = key, part = "stats", row = seq_along(stat_names), column = 1, value = unname(values)),
+        data.frame(model = key, part = "present", row = seq_along(stat_names), column = 1, value = unname(present)))
+}
+pm_columns <- function(model, key) {
+  data.frame(model = key, columns = paste(colnames(model$loadings), collapse = ","),
+             rotation = model$rotation, fm = if (is.null(model$fm)) NA else model$fm,
+             method = if (is.null(model$method)) NA else model$method, factors = model$factors)
+}
+pm_models <- list()
+pm_rows <- list()
+pm_cols <- list()
+pm_add <- function(key, model) {
+  pm_models[[key]] <<- model
+  pm_rows[[key]] <<- pm_long(model, key)
+  pm_cols[[key]] <<- pm_columns(model, key)
+}
+# principal() on raw data: every rotation psych's principal() and pwf share, and the ones that fall back to no rotation
+rotations <- c("none", "varimax", "Varimax", "quartimax", "bentlerT", "geominT", "equamax", "promax", "Promax",
+               "oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ", "foo")
+for (nfactors in 2:3) {
+  for (rotate in rotations) {
+    pm_add(paste("principal", "complete", nfactors, rotate, sep = "|"),
+           suppressMessages(suppressWarnings(psych::principal(pm_data$complete, nfactors = nfactors, rotate = rotate))))
+  }
+}
+for (rotate in c("varimax", "promax", "oblimin")) {
+  pm_add(paste("principal", "missing", 2, rotate, sep = "|"),
+         suppressMessages(suppressWarnings(psych::principal(pm_data$missing, nfactors = 2, rotate = rotate))))
+}
+pm_add("principal|complete|1|varimax", psych::principal(pm_data$complete, nfactors = 1))
+pm_add("principal|complete|1|oblimin", psych::principal(pm_data$complete, nfactors = 1, rotate = "oblimin"))
+pm_add("principal|complete|2|varimax|noscores", psych::principal(pm_data$complete, nfactors = 2, scores = FALSE))
+pm_add("principal|complete|2|oblimin|structure", psych::principal(pm_data$complete, nfactors = 2, rotate = "oblimin",
+                                                                  oblique.scores = FALSE))
+# a correlation matrix and a covariance matrix of the complete data, with and without n.obs
+pm_cor <- stats::cor(pm_data$complete)
+pm_cov <- stats::cov(pm_data$complete)
+pm_cor_missing <- stats::cor(pm_data$missing, use = "pairwise")
+for (rotate in c("varimax", "oblimin", "promax")) {
+  pm_add(paste("principal", "cor", 2, rotate, sep = "|"), psych::principal(pm_cor, nfactors = 2, rotate = rotate))
+  pm_add(paste("principal", "corN", 2, rotate, sep = "|"), psych::principal(pm_cor, nfactors = 2, rotate = rotate, n.obs = 500))
+}
+pm_add("principal|cov|2|varimax", psych::principal(pm_cov, nfactors = 2))
+pm_add("principal|covN|2|varimax", psych::principal(pm_cov, nfactors = 2, n.obs = 500))
+# psych::fa on matrices: every extraction method, with the numbers of cases, without them, and from a covariance matrix
+for (fm in c("minres", "uls", "wls", "gls", "ml", "pa", "alpha", "minchi")) {
+  for (nfactors in 1:2) {
+    for (input in c("cor", "corN", "cov", "covN")) {
+      x <- if (input %in% c("cor", "corN")) pm_cor else pm_cov
+      n_obs <- if (input %in% c("corN", "covN")) 500 else NA
+      model <- tryCatch(suppressMessages(suppressWarnings(psych::fa(x, nfactors = nfactors, fm = fm, rotate = "oblimin",
+                                                                    n.obs = n_obs, n.rotations = 1, oblique.scores = TRUE))),
+                        error = function(e) NULL)
+      if (!is.null(model)) pm_add(paste("fa", input, nfactors, fm, sep = "|"), model)
+    }
+  }
+}
+pm_add("fa|corN_missing|2|ml", suppressWarnings(psych::fa(pm_cor_missing, nfactors = 2, fm = "ml", rotate = "oblimin",
+                                                          n.obs = 300, n.rotations = 1)))
+for (rotate in c("varimax", "promax", "none", "geominQ")) {
+  pm_add(paste("fa", "corN", 2, "minres", rotate, sep = "|"),
+         suppressMessages(suppressWarnings(psych::fa(pm_cor, nfactors = 2, rotate = rotate, n.obs = 500, n.rotations = 1))))
+}
+ref("principal_long", do.call(rbind, unname(pm_rows)))
+ref("principal_columns", do.call(rbind, unname(pm_cols)))
+# rwf's EFA functions on principal() models and on matrices: the tables, or the error they stop with
+pm_functions <- list(
+  model_loadings_default = function(m, df) model_loadings(m),
+  model_loadings_cut = function(m, df) model_loadings(m, cut = 0.3, matrix_type = "all", sort = FALSE),
+  item_checks_items = function(m, df) { x <- compute_item_checks(m); data.frame(item = rownames(x$items), x$items) },
+  item_checks_pairs = function(m, df) compute_item_checks(m, cut = 0.4)$residual_pairs,
+  item_checks_cut = function(m, df) data.frame(cut = compute_item_checks(m, cut = NULL)$cut),
+  reliability = function(m, df) compute_factor_reliability(m, cut = 0.4),
+  reliability_default = function(m, df) compute_factor_reliability(m),
+  residual_stats = function(m, df) compute_residual_stats(m),
+  parallel_default = function(m, df) { set.seed(1); compute_parallel_analysis(m, n_iter = 5)$eigenvalues[, c("number", "fa_observed", "pc_observed")] })
+pm_report_parts <- c("residual_stats", "determinant_test", "bartlett_test", "kmo_test", "loadings", "correlations",
+                     "fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
+                     "reliability", "score_adequacy", "weights", "call")
+pm_errors <- NULL
+pm_keys <- NULL
+pm_function_cases <- list(
+  "fa_cor" = list(model = "fa|cor|2|minres", df = pm_cor), "fa_corN" = list(model = "fa|corN|2|minres", df = pm_cor),
+  "fa_covN" = list(model = "fa|covN|2|ml", df = pm_cov), "fa_cov_pa" = list(model = "fa|cov|2|pa", df = pm_cov),
+  "fa_corN_one" = list(model = "fa|corN|1|minres", df = pm_cor),
+  "fa_corN_varimax" = list(model = "fa|corN|2|minres|varimax", df = pm_cor),
+  "fa_corN_none" = list(model = "fa|corN|2|minres|none", df = pm_cor),
+  "fa_corN_missing" = list(model = "fa|corN_missing|2|ml", df = pm_cor_missing),
+  "principal_raw" = list(model = "principal|complete|2|varimax", df = pm_data$complete),
+  "principal_raw_oblimin" = list(model = "principal|complete|2|oblimin", df = pm_data$complete),
+  "principal_raw_one" = list(model = "principal|complete|1|varimax", df = pm_data$complete),
+  "principal_missing" = list(model = "principal|missing|2|promax", df = pm_data$missing),
+  "principal_cor" = list(model = "principal|cor|2|varimax", df = pm_cor),
+  "principal_corN" = list(model = "principal|corN|2|oblimin", df = pm_cor),
+  "principal_cov" = list(model = "principal|cov|2|varimax", df = pm_cov))
+for (case in names(pm_function_cases)) {
+  k <- pm_function_cases[[case]]
+  model <- pm_models[[k$model]]
+  for (fn in names(pm_functions)) {
+    got <- tryCatch(suppressWarnings(pm_functions[[fn]](model, k$df)), error = function(e) e)
+    if (inherits(got, "error")) {
+      pm_errors <- rbind(pm_errors, data.frame(case = case, what = fn, message = conditionMessage(got)))
+    } else {
+      ref(paste0("efa_matrix_", case, "_", fn), data.frame(got, check.names = FALSE))
+    }
+  }
+  withCallingHandlers({
+    report <- tryCatch(report_efa(model, k$df), error = function(e) e)
+  }, warning = function(w) {
+    pm_errors <<- rbind(pm_errors, data.frame(case = case, what = "report_efa warning", message = conditionMessage(w)))
+    invokeRestart("muffleWarning")
+  })
+  if (inherits(report, "error")) {
+    pm_errors <- rbind(pm_errors, data.frame(case = case, what = "report_efa", message = conditionMessage(report)))
+    next
+  }
+  pm_keys <- rbind(pm_keys, data.frame(case = case, position = seq_along(names(report)), key = names(report),
+                                       is_null = vapply(report, is.null, logical(1))))
+  for (part in pm_report_parts) {
+    if (!is.null(report[[part]])) ref(paste0("efa_matrix_", case, "_report_", part), data.frame(report[[part]], check.names = FALSE))
+  }
+  ref(paste0("efa_matrix_", case, "_report_plots"), data.frame(plot = names(report$plots)))
+}
+ref("efa_matrix_errors", pm_errors)
+ref("efa_matrix_report_keys", pm_keys)
+# the call text of the call sheet: psych's match.call() deparsed, spaces removed (the data is df, as in the tests)
+call_texts <- local({
+  df <- pm_data$complete
+  cor_matrix <- pm_cor
+  call_models <- list(
+    psych::fa(df, nfactors = 2),
+    psych::fa(df, nfactors = 2, rotate = "varimax", fm = "ml", oblique.scores = TRUE),
+    psych::fa(df, 3, fm = "pa", rotate = "promax", oblique.scores = TRUE, min.err = 1e-04, max.iter = 100),
+    psych::fa(cor_matrix, nfactors = 2, n.obs = 500, fm = "ols"),
+    psych::fa(df, 1),
+    psych::principal(df, nfactors = 2, rotate = "promax"),
+    psych::principal(cor_matrix, 2, n.obs = 500, scores = FALSE, oblique.scores = FALSE))
+  vapply(call_models, call_to_string, character(1))
+})
+ref("efa_call_text", data.frame(case = seq_along(call_texts), call = call_texts))
+# the Excel files of report_efa: sheets, comments, number formats, fills and conditional formats (the colour scales
+# of the loadings and the correlations among them), compared by xlsx_summary() of tests/conftest.py. The
+# random parallel analysis makes that sheet and the sheet names of the models with random starts unusable: the
+# models here have one start (n.rotations = 1) or none.
+cf_cases <- list(
+  fa_2 = list(model = psych::fa(pm_data$complete, nfactors = 2, n.rotations = 1), df = pm_data$complete, scores = TRUE),
+  fa_3_promax = list(model = psych::fa(pm_data$complete, nfactors = 3, rotate = "promax", fm = "ml"), df = pm_data$complete),
+  fa_1 = list(model = psych::fa(pm_data$complete, nfactors = 1), df = pm_data$complete),
+  fa_2_varimax = list(model = psych::fa(pm_data$missing, nfactors = 2, rotate = "varimax"), df = pm_data$missing),
+  fa_corN = list(model = pm_models[["fa|corN|2|minres"]], df = pm_cor),
+  fa_cor = list(model = pm_models[["fa|cor|2|minres"]], df = pm_cor),
+  principal_raw = list(model = pm_models[["principal|complete|2|varimax"]], df = pm_data$complete, scores = TRUE),
+  principal_oblimin = list(model = pm_models[["principal|complete|2|oblimin"]], df = pm_data$complete))
+for (case in names(cf_cases)) {
+  k <- cf_cases[[case]]
+  file <- file.path(tempdir(), paste0("efa_report_", case))
+  suppressWarnings(report_efa(k$model, k$df, file = file, scores = isTRUE(k$scores)))
+  file.copy(paste0(file, ".xlsx"), file.path(out_dir, paste0("efa_report_", case, ".xlsx")), overwrite = TRUE)
+}
+# a model with a loading above 1 (a Heywood case): the value axis of plot_loadings stretches to the largest loading
+heywood_model <- suppressWarnings(psych::fa(pm_data$complete, nfactors = 2, rotate = "oblimin", n.rotations = 1))
+heywood_model$loadings[1, 1] <- 1.23
+heywood_model$Structure[1, 1] <- 1.23
+for (matrix_type in c("pattern", "structure")) {
+  heywood_plot <- plot_loadings(heywood_model, matrix_type, print_plot = FALSE)$plot_barplot
+  heywood_build <- ggplot2::ggplot_build(heywood_plot)
+  ref(paste0("efa_heywood_axis_", matrix_type), data.frame(
+    min = heywood_build$layout$panel_params[[1]]$x.range[1], max = heywood_build$layout$panel_params[[1]]$x.range[2],
+    largest = max(abs(heywood_plot$data$loading))))
+}
+ref("efa_heywood_loadings", data.frame(model_loadings(heywood_model, cut = 0, matrix_type = "all")))
+##########################################################################################
+# SIMULATE DATA DEFAULTS AND simulate_cfa_fit UNDER A SEED
+##########################################################################################
+# lavaan::simulateData with unspecified values (loadings and variances 1, regressions 0), several groups, return.type
+# "cov", and some edge models; rwf::simulate_cfa_fit under set.seed for both branches (model_sim and df). rwf runs its
+# sample sizes with future.apply (future.seed = TRUE): one L'Ecuyer stream per sample size, and two draws of the
+# session generator used up.
+sem_simdata_extra_edge <- list(
+  edge_variance = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; F ~~ 2*F",
+  edge_higher = "F1 =~ a1 + a2 + a3; F2 =~ b1 + b2 + b3; G =~ 0.7*F1 + 0.6*F2",
+  edge_orthogonal = "F =~ x1 + x2 + x3; G =~ y1 + y2 + y3; F ~~ 0.4*G",
+  edge_intercepts = "F =~ x1 + x2 + x3; x1 ~ 0.5*1; F ~ 0.2*1",
+  edge_indicator_cov = "F =~ x1 + x2 + x3; x1 ~~ 0.3*x2",
+  edge_latent_predictor = "F =~ x1 + x2 + x3; y ~ 0.5*F"
+)
+suppressWarnings({
+  ref("sem_simdata_extra_defaults_data", lavaan::simulateData("F =~ x1 + x2 + x3; G =~ y1 + y2 + y3; G ~ F",
+                                                              sample.nobs = 100, seed = 11))
+  groups_model <- "F =~ 1*x1 + 0.7*x2 + 0.5*x3"
+  ref("sem_simdata_extra_groups_data", lavaan::simulateData(groups_model, sample.nobs = c(30, 20), seed = 5))
+  ref("sem_simdata_extra_cov_data", lavaan::simulateData(groups_model, sample.nobs = 40, seed = 5, return.type = "cov"))
+  for (case in names(sem_simdata_extra_edge)) {
+    ref(paste0("sem_simdata_extra_", case, "_data"), lavaan::simulateData(
+      sem_simdata_extra_edge[[case]], model.type = "cfa", orthogonal = case == "edge_orthogonal",
+      sample.nobs = 60, seed = 9))
+  }
+})
+# simulate_cfa_fit: the fit table, the data its plots show (remove_nc of the table: every plot is observations
+# against one of its columns) and the plots' names, as R draws them
+cfa_fit_model_sim <- "F =~ 1*X1 + 0.8*X2 + 0.6*X3 + 0.9*X4"
+cfa_fit_model <- "F =~ X1 + X2 + X3 + X4"
+cfa_fit_dump <- function(name, result) {
+  ref(paste0("sem_simdata_extra_cfafit_", name), result[[1]])
+  ref(paste0("sem_simdata_extra_cfafit_", name, "_plot_data"), remove_nc(
+    result[[1]], remove_rows = TRUE, aggressive = FALSE, remove_cols = TRUE, remove_zero_variance = TRUE))
+  ref(paste0("sem_simdata_extra_cfafit_", name, "_plot_names"), data.frame(plot = names(result[[2]])))
+}
+set.seed(2026)
+cfa_fit_sim <- suppressWarnings(simulate_cfa_fit(model_sim = cfa_fit_model_sim, model = cfa_fit_model, minnobs = 100,
+                                                 maxnobs = 300, stepping = 100))
+cfa_fit_dump("sim", cfa_fit_sim)
+ref("sem_simdata_extra_cfafit_sim_after", data.frame(next_runif = runif(1)))
+cfa_fit_df <- suppressWarnings(lavaan::simulateData(cfa_fit_model_sim, sample.nobs = 200, seed = 3))
+ref("sem_simdata_extra_cfafit_df_input", cfa_fit_df)
+set.seed(2026)
+cfa_fit_resampled <- suppressWarnings(simulate_cfa_fit(df = cfa_fit_df, model = cfa_fit_model, minnobs = 100,
+                                                       maxnobs = 300, stepping = 100))
+cfa_fit_dump("df", cfa_fit_resampled)
+ref("sem_simdata_extra_cfafit_df_after", data.frame(next_runif = runif(1)))
+##########################################################################################
+# SEM HIGHER-ORDER EXTRA MODELS (two second-order factors, a third-order chain, regressions on and of higher-order factors, mean structure; simulated data)
+##########################################################################################
+# population of the data: six first-order factors of three indicators (v1..v18) under two second-order factors, three
+# outcome indicators (y1..y3) of a factor that depends on one of them, and an observed predictor x
+sem_higher_pop <- paste(
+  paste0("f", 1:6, " =~ ", 0.8, "*v", seq(1, 16, 3), " + 0.7*v", seq(2, 17, 3), " + 0.6*v", seq(3, 18, 3), collapse = "; "),
+  "g1 =~ 1*f1 + 0.7*f2 + 0.6*f3; g2 =~ 1*f4 + 0.8*f5 + 0.5*f6; g1 ~~ 0.4*g1; g2 ~~ 0.5*g2; g1 ~~ 0.3*g2",
+  "f1 ~~ 0.3*f1; f2 ~~ 0.3*f2; f3 ~~ 0.3*f3; f4 ~~ 0.3*f4; f5 ~~ 0.3*f5; f6 ~~ 0.3*f6",
+  "w =~ 1*y1 + 0.8*y2 + 0.7*y3; w ~ 0.4*g1; w ~~ 0.5*w; x ~~ 1*x; g1 ~ 0.4*x; f2 ~ 0.3*x",
+  sep = "; ")
+set.seed(2026)
+sem_higher_data <- lavaan::simulateData(sem_higher_pop, sample.nobs = 400, std.lv = FALSE, auto.fix.first = FALSE)
+sem_higher_data <- sem_higher_data[, c(paste0("v", 1:18), paste0("y", 1:3), "x")]
+ref("sem_higher_extra_data", sem_higher_data)
+sem_higher_first <- paste0("f", 1:6, " =~ ", "v", seq(1, 16, 3), " + v", seq(2, 17, 3), " + v", seq(3, 18, 3), collapse = "; ")
+sem_higher_extra_cases <- list(
+  two = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6", sep = "; "), args = list()),
+  two_stdlv = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6", sep = "; "), args = list(std.lv = TRUE)),
+  two_ms = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6", sep = "; "), args = list(meanstructure = TRUE)),
+  third = list(model = paste(sem_higher_first, "g1 =~ f1 + f2; g2 =~ f3 + f4; g3 =~ f5 + f6; h =~ g1 + g2 + g3", sep = "; "), args = list()),
+  third_ms = list(model = paste(sem_higher_first, "g1 =~ f1 + f2; g2 =~ f3 + f4; g3 =~ f5 + f6; h =~ g1 + g2 + g3", sep = "; "), args = list(meanstructure = TRUE)),
+  on_higher = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; w =~ y1 + y2 + y3; w ~ g1", sep = "; "), args = list()),
+  from_x = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; g1 ~ x", sep = "; "), args = list()),
+  first_on_x = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; f2 ~ x", sep = "; "), args = list(meanstructure = TRUE)),
+  higher_regress = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; g2 ~ g1", sep = "; "), args = list())
+)
+for (case in names(sem_higher_extra_cases)) {
+  spec <- sem_higher_extra_cases[[case]]
+  fit <- do.call(lavaan::sem, c(list(model = spec$model, data = sem_higher_data), spec$args))
+  name <- paste0("sem_higher_extra_", case)
+  ref(paste0(name, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0(name, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+  rs <- lavaan::lavInspect(fit, "rsquare")
+  ref(paste0(name, "_rsquare"), data.frame(variable = names(rs), r2 = as.numeric(rs)))
+  ref(paste0(name, "_predict"), data.frame(unclass(lavaan::lavPredict(fit))))
+  ref(paste0(name, "_modindices"), suppressWarnings(lavaan::modificationIndices(fit, sort. = FALSE)))
+  long <- function(est) do.call(rbind, lapply(names(est), function(m) {
+    x <- unclass(est[[m]])
+    if (is.null(dim(x))) x <- matrix(x, ncol = 1, dimnames = list(names(x), "1"))
+    data.frame(matrix = m, row = rep(rownames(x), ncol(x)), col = rep(colnames(x), each = nrow(x)), value = as.numeric(x))
+  }))
+  ref(paste0(name, "_inspect_est"), long(lavaan::lavInspect(fit, "est")))
+  ref(paste0(name, "_inspect_std"), long(lavaan::lavInspect(fit, "std")))
+}
+##########################################################################################
+# SEM HIGHER-ORDER PLOT COORDINATES (rwf::plot_cfa_gg on the higher-order model: nodes, edges and labels of the tree and circle layouts)
+##########################################################################################
+sem_higher_plot_model <- "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; g =~ visual + textual + speed"
+sem_higher_plot_fit <- lavaan::cfa(sem_higher_plot_model, data = lavaan::HolzingerSwineford1939)
+sem_higher_plot_rows <- list()
+for (layout in c("tree", "circle")) for (what in c("std", "est")) {
+  b <- ggplot2::ggplot_build(suppressMessages(rwf::plot_cfa_gg(sem_higher_plot_fit, what = what, layout = layout)))
+  for (k in seq_along(b$data)) {
+    x <- b$data[[k]]
+    for (column in intersect(c("x", "y", "xend", "yend", "xmin", "xmax", "ymin", "ymax", "label"), names(x)))
+      sem_higher_plot_rows[[length(sem_higher_plot_rows) + 1]] <- data.frame(layout = layout, what = what, layer = k,
+        row = seq_len(nrow(x)), column = column, value = as.character(x[[column]]))
+  }
+}
+ref("sem_higher_plot_coordinates", do.call(rbind, sem_higher_plot_rows))
+##########################################################################################
+# IGRAPH FRUCHTERMAN-REINGOLD LAYOUT (igraph::layout_with_fr(g, niter = 1000) after set.seed(): plain graphs and the graphs plot_cfa_gg builds)
+##########################################################################################
+# Coordinates with 17 significant digits, and the next runif(1) (the generator state afterwards), for 3 seeds.
+fr_edges <- list(
+  path6 = list(n = 6, e = rbind(c(1, 2), c(2, 3), c(3, 4), c(4, 5), c(5, 6))),
+  star7 = list(n = 7, e = rbind(c(1, 2), c(1, 3), c(1, 4), c(1, 5), c(1, 6), c(1, 7))),
+  disconnected = list(n = 8, e = rbind(c(1, 2), c(2, 3), c(4, 5), c(6, 7))),
+  one_node = list(n = 1, e = matrix(0, 0, 2)),
+  two_nodes_edge = list(n = 2, e = rbind(c(1, 2))),
+  two_nodes_none = list(n = 2, e = matrix(0, 0, 2))
+)
+# the graph exactly as plot_cfa_gg builds it (GLM_SEM.R, "3. Compute node layout")
+fr_cfa_graph <- function(model) {
+  fit <- lavaan::cfa(model, data = lavaan::HolzingerSwineford1939)
+  pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
+  latent_vars <- unique(pe$lhs[pe$op == "=~"])
+  observed_vars <- unique(pe$rhs[pe$op == "=~"])
+  all_nodes <- unique(c(latent_vars, observed_vars))
+  node_df <- data.frame(name = all_nodes, is_lat = all_nodes %in% latent_vars, stringsAsFactors = FALSE)
+  edge_list <- pe[pe$op %in% c("=~", "~"), c("lhs", "rhs"), drop = FALSE]
+  edge_list <- edge_list[edge_list$lhs %in% all_nodes & edge_list$rhs %in% all_nodes, ]
+  igraph::graph_from_data_frame(d = edge_list, directed = TRUE, vertices = node_df)
+}
+fr_cfa_models <- list(
+  cfa_one_factor = "g =~ x1 + x2 + x3 + x4 + x5 + x6",
+  cfa_three_factors = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9",
+  cfa_residual_covariances = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; x1 ~~ x4; x2 ~~ x5; x7 ~~ x8",
+  cfa_higher_order = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; g =~ visual + textual + speed",
+  cfa_regression = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; textual ~ visual; speed ~ visual + textual"
+)
+fr_graphs <- list()
+for (nm in names(fr_edges)) {
+  g <- if (nrow(fr_edges[[nm]]$e)) igraph::make_graph(as.vector(t(fr_edges[[nm]]$e)), n = fr_edges[[nm]]$n, directed = TRUE) else igraph::make_empty_graph(fr_edges[[nm]]$n, directed = TRUE)
+  fr_graphs[[nm]] <- g
+}
+for (nm in names(fr_cfa_models)) fr_graphs[[nm]] <- fr_cfa_graph(fr_cfa_models[[nm]])
+fr_rows <- list(); fr_edge_rows <- list(); fr_next <- list()
+for (nm in names(fr_graphs)) {
+  g <- fr_graphs[[nm]]
+  el <- igraph::as_edgelist(g, names = FALSE)
+  fr_edge_rows[[nm]] <- data.frame(graph = nm, n = igraph::vcount(g), edge = seq_len(nrow(el)), from = el[, 1] - 1L, to = el[, 2] - 1L)
+  if (!nrow(el)) fr_edge_rows[[nm]] <- data.frame(graph = nm, n = igraph::vcount(g), edge = NA_integer_, from = NA_integer_, to = NA_integer_)
+  for (s in c(1, 42, 2026)) {
+    set.seed(s)
+    co <- igraph::layout_with_fr(g, niter = 1000)
+    nx <- runif(1)
+    fr_rows[[length(fr_rows) + 1]] <- data.frame(graph = nm, seed = s, vertex = seq_len(nrow(co)) - 1L,
+      x = sprintf("%.17g", co[, 1]), y = sprintf("%.17g", co[, 2]), next_runif = sprintf("%.17g", nx))
+  }
+}
+ref("igraph_fr_edges", do.call(rbind, fr_edge_rows))
+ref("igraph_fr_coordinates", do.call(rbind, fr_rows))

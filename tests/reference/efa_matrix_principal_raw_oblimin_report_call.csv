@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::principal(r=pm_data$complete,nfactors=nfactors,rotate=rotate)","principal components","oblimin",2,NA,"cor"

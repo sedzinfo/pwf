@@ -11,6 +11,8 @@ from pwf import _gparotation as gp
 
 CASES = [f"{ds}_{k}" for ds in ("bfi", "har") for k in (2, 3, 4)]
 ATOL = 1e-10
+# Note: R itself is unstable at about 1e-5 for oblique runs of more than ~100 iterations (1e-15 noise in the input
+# changes its iteration count), so a NEW oblique case needing many iterations may need a looser atol (about 1e-4).
 
 
 def _long(name):
@@ -51,7 +53,7 @@ RUNS = {
     "targetT_start": lambda g: gp.target_t(g["unrotated"], g["target_partial"], tmat=g["start"]),
     "targetQ_start": lambda g: gp.target_q(g["unrotated"], g["target_partial"], tmat=g["start"]),
     "bifactorT_start": lambda g: gp.bifactor_t(g["unrotated"], tmat=g["start"]),
-    "targetT_maxit": lambda g: gp.target_t(g["unrotated"], g["target_partial"], maxit=2, eps=1e-12),
+    "targetT_maxit": lambda g: gp.target_t(g["unrotated"], g["target_partial"], maxit=5, eps=1e-12),
 }
 TWO_FACTOR_FAILS = ("psych_bifactor", "psych_biquartimin")  # psych's vgQ.bimin needs 3 or more factors
 
@@ -99,8 +101,10 @@ def test_every_reference_case_converges_except_the_maxit_one():
 
 
 def test_maxit_reference_is_not_converged():
-    for blocks in _long("gparotation_targetT_maxit").values():
-        assert blocks["summary"][0][1] == 2 and blocks["summary"][0][2] == 0
+    # With maxit = 5 five of the six cases stop at the limit; har_2 happens to converge on its 5th step in R too.
+    flags = {case: blocks["summary"][0][1:3] for case, blocks in _long("gparotation_targetT_maxit").items()}
+    assert all(iterations == 5 for iterations, _ in flags.values())
+    assert sorted(case for case, (_, converged) in flags.items() if converged == 1) == ["har_2"]
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -243,3 +247,18 @@ def test_factor2cluster_drops_empty_clusters_and_keeps_signs():
     keys = gp.factor2cluster(np.array([[.8, .1, .0], [.1, -.7, .0], [.6, .2, .1]]))
     assert keys.tolist() == [[1, 0], [0, -1], [1, 0]]
     assert gp.factor2cluster(np.array([[.2, .1], [.1, .15]]), cut=.18).shape == (2, 1)
+
+
+@pytest.mark.parametrize("rotate", ("bifactor", "biquartimin"))
+def test_random_start_rotations_warn_when_n_rotations_is_above_one(inputs, rotate):
+    """psych keeps the best of n.rotations random starts for these; pwf starts from the identity, so it must say so."""
+    a = inputs["bfi_3"]["unrotated"]
+    with pytest.warns(UserWarning, match="random starts"):
+        gp.rotate_psych(a, rotate, n_rotations=20)
+
+
+@pytest.mark.parametrize("rotate", ("bifactor", "biquartimin", "varimin", "cluster"))
+def test_target_with_a_rotation_that_has_no_target_raises_like_psych(inputs, rotate):
+    a = inputs["bfi_3"]["unrotated"]
+    with pytest.raises(TypeError, match="unused argument"):
+        gp.rotate_psych(a, rotate, target=inputs["bfi_3"]["target_full"])

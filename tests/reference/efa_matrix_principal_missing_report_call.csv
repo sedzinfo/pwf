@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::principal(r=pm_data$missing,nfactors=2,rotate=rotate)","principal components","promax",2,NA,"cor"

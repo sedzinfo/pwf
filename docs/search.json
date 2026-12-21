@@ -403,7 +403,7 @@
     "href": "reference/score_tirt_pattern.html#returns",
     "title": "score_tirt_pattern",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray (pandas.Series named by trait when lambda_ is a DataFrame, as R’s named vector): MAP trait estimates, from a port of R’s optim(method = “BFGS”), so they stop where rwf’s do."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nnumpy.ndarray (pandas.Series named by trait when lambda_ is a DataFrame, as R’s named vector): MAP trait estimates, from a port of R’s optim(method = “BFGS”), so they stop where rwf’s do."
   },
   {
     "objectID": "reference/score_tirt_pattern.html#examples",
@@ -431,7 +431,7 @@
     "href": "reference/round_dataframe.html#returns",
     "title": "round_dataframe",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Same structure as df with numeric columns transformed according to type."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Same structure as df with numeric columns transformed according to type."
   },
   {
     "objectID": "reference/round_dataframe.html#examples",
@@ -494,7 +494,7 @@
     "href": "reference/report_ttests.html#returns",
     "title": "report_ttests",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per comparison with DV, IV, level1, level2, n1, n2, t, df, p, CI_l, CI_u, alternative, method, mean1, mean2, sd1, sd2, sd_pooled, d, r, k_squared[bartlett], df[bartlett], p[bartlett], bonferroni_p and significant (“TRUE”/“FALSE”)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row per comparison with DV, IV, level1, level2, n1, n2, t, df, p, CI_l, CI_u, alternative, method, mean1, mean2, sd1, sd2, sd_pooled, d, r, k_squared[bartlett], df[bartlett], p[bartlett], bonferroni_p and significant (“TRUE”/“FALSE”)."
   },
   {
     "objectID": "reference/report_ttests.html#examples",
@@ -634,7 +634,7 @@
     "href": "reference/report_hlr.html#returns",
     "title": "report_hlr",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: dv, model, fixed, random, call, Model, df, AIC, BIC, logLik, Test, L.Ratio and p.value for every model of every outcome."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: dv, model, fixed, random, call, Model, df, AIC, BIC, logLik, Test, L.Ratio and p.value for every model of every outcome."
   },
   {
     "objectID": "reference/report_hlr.html#examples",
@@ -774,14 +774,14 @@
     "href": "reference/remove_user_packages.html#returns",
     "title": "remove_user_packages",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str or None: The list of installed third-party package names that would be removed, if confirm=True; otherwise None."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nlist of str or None: The list of installed third-party package names that would be removed, if confirm=True; otherwise None."
   },
   {
     "objectID": "reference/remove_user_packages.html#examples",
     "href": "reference/remove_user_packages.html#examples",
     "title": "remove_user_packages",
     "section": "Examples",
-    "text": "Examples\n\nremove_user_packages()\nremove_user_packages(confirm=True)\n\n/tmp/ipykernel_562035/2136614482.py:1: UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).\n\n\nWould remove 160 packages (not actually uninstalling):\n  annotated-types\n  anyio\n  argon2-cffi\n  argon2-cffi-bindings\n  arrow\n  asttokens\n  async-lru\n  attrs\n  babel\n  beartype\n  beautifulsoup4\n  black\n  certifi\n  cffi\n  charset-normalizer\n  click\n  cloudpickle\n  colorama\n  comm\n  contourpy\n  cycler\n  debugpy\n  defusedxml\n  et_xmlfile\n  executing\n  fastjsonschema\n  fonttools\n  formulaic\n  fqdn\n  griffe\n  griffecli\n  griffelib\n  h11\n  httpcore2\n  httpx2\n  idna\n  importlib_metadata\n  importlib_resources\n  iniconfig\n  interface_meta\n  ipykernel\n  ipython\n  ipython_pygments_lexers\n  ipywidgets\n  isoduration\n  jedi\n  Jinja2\n  joblib\n  json5\n  jsonpointer\n  jsonschema\n  jsonschema-specifications\n  jupyter\n  jupyter_builder\n  jupyter_client\n  jupyter-console\n  jupyter_core\n  jupyter-events\n  jupyter-lsp\n  jupyter_server\n  jupyter_server_terminals\n  jupyterlab\n  jupyterlab_pygments\n  jupyterlab_server\n  jupyterlab_widgets\n  kiwisolver\n  lark\n  lazy-importer\n  markdown-it-py\n  MarkupSafe\n  matplotlib\n  matplotlib-inline\n  mdurl\n  mistune\n  mizani\n  mypy_extensions\n  narwhals\n  nbclient\n  nbconvert\n  nbformat\n  nest-asyncio2\n  networkx\n  nltk\n  notebook\n  notebook_shim\n  numpy\n  nvidia-nccl-cu13\n  openpyxl\n  packaging\n  pandas\n  pandocfilters\n  parso\n  pathspec\n  patsy\n  pexpect\n  pillow\n  pip\n  platformdirs\n  plotnine\n  pluggy\n  plum-dispatch\n  prometheus_client\n  prompt_toolkit\n  psutil\n  ptyprocess\n  pure_eval\n  pwf\n  pycparser\n  pydantic\n  pydantic_core\n  pydot\n  Pygments\n  pyparsing\n  pytest\n  python-dateutil\n  python-json-logger\n  pytokens\n  PyYAML\n  pyzmq\n  quartodoc\n  referencing\n  regex\n  requests\n  rfc3339-validator\n  rfc3986-validator\n  rfc3987-syntax\n  rich\n  rpds-py\n  scikit-learn\n  scipy\n  seaborn\n  Send2Trash\n  six\n  soupsieve\n  sphobjinv\n  spylls\n  stack-data\n  statsmodels\n  tabulate\n  terminado\n  threadpoolctl\n  tornado\n  tqdm\n  traitlets\n  truststore\n  turbohtml\n  typing_extensions\n  typing-inspection\n  tzdata\n  uri-template\n  urllib3\n  watchdog\n  wcwidth\n  webcolors\n  websocket-client\n  widgetsnbextension\n  wrapt\n  xgboost\n  xlsxwriter\n  zipp\n\n\n['annotated-types',\n 'anyio',\n 'argon2-cffi',\n 'argon2-cffi-bindings',\n 'arrow',\n 'asttokens',\n 'async-lru',\n 'attrs',\n 'babel',\n 'beartype',\n 'beautifulsoup4',\n 'black',\n 'certifi',\n 'cffi',\n 'charset-normalizer',\n 'click',\n 'cloudpickle',\n 'colorama',\n 'comm',\n 'contourpy',\n 'cycler',\n 'debugpy',\n 'defusedxml',\n 'et_xmlfile',\n 'executing',\n 'fastjsonschema',\n 'fonttools',\n 'formulaic',\n 'fqdn',\n 'griffe',\n 'griffecli',\n 'griffelib',\n 'h11',\n 'httpcore2',\n 'httpx2',\n 'idna',\n 'importlib_metadata',\n 'importlib_resources',\n 'iniconfig',\n 'interface_meta',\n 'ipykernel',\n 'ipython',\n 'ipython_pygments_lexers',\n 'ipywidgets',\n 'isoduration',\n 'jedi',\n 'Jinja2',\n 'joblib',\n 'json5',\n 'jsonpointer',\n 'jsonschema',\n 'jsonschema-specifications',\n 'jupyter',\n 'jupyter_builder',\n 'jupyter_client',\n 'jupyter-console',\n 'jupyter_core',\n 'jupyter-events',\n 'jupyter-lsp',\n 'jupyter_server',\n 'jupyter_server_terminals',\n 'jupyterlab',\n 'jupyterlab_pygments',\n 'jupyterlab_server',\n 'jupyterlab_widgets',\n 'kiwisolver',\n 'lark',\n 'lazy-importer',\n 'markdown-it-py',\n 'MarkupSafe',\n 'matplotlib',\n 'matplotlib-inline',\n 'mdurl',\n 'mistune',\n 'mizani',\n 'mypy_extensions',\n 'narwhals',\n 'nbclient',\n 'nbconvert',\n 'nbformat',\n 'nest-asyncio2',\n 'networkx',\n 'nltk',\n 'notebook',\n 'notebook_shim',\n 'numpy',\n 'nvidia-nccl-cu13',\n 'openpyxl',\n 'packaging',\n 'pandas',\n 'pandocfilters',\n 'parso',\n 'pathspec',\n 'patsy',\n 'pexpect',\n 'pillow',\n 'pip',\n 'platformdirs',\n 'plotnine',\n 'pluggy',\n 'plum-dispatch',\n 'prometheus_client',\n 'prompt_toolkit',\n 'psutil',\n 'ptyprocess',\n 'pure_eval',\n 'pwf',\n 'pycparser',\n 'pydantic',\n 'pydantic_core',\n 'pydot',\n 'Pygments',\n 'pyparsing',\n 'pytest',\n 'python-dateutil',\n 'python-json-logger',\n 'pytokens',\n 'PyYAML',\n 'pyzmq',\n 'quartodoc',\n 'referencing',\n 'regex',\n 'requests',\n 'rfc3339-validator',\n 'rfc3986-validator',\n 'rfc3987-syntax',\n 'rich',\n 'rpds-py',\n 'scikit-learn',\n 'scipy',\n 'seaborn',\n 'Send2Trash',\n 'six',\n 'soupsieve',\n 'sphobjinv',\n 'spylls',\n 'stack-data',\n 'statsmodels',\n 'tabulate',\n 'terminado',\n 'threadpoolctl',\n 'tornado',\n 'tqdm',\n 'traitlets',\n 'truststore',\n 'turbohtml',\n 'typing_extensions',\n 'typing-inspection',\n 'tzdata',\n 'uri-template',\n 'urllib3',\n 'watchdog',\n 'wcwidth',\n 'webcolors',\n 'websocket-client',\n 'widgetsnbextension',\n 'wrapt',\n 'xgboost',\n 'xlsxwriter',\n 'zipp']"
+    "text": "Examples\n\nremove_user_packages()\nremove_user_packages(confirm=True)\n\n/tmp/ipykernel_626685/2136614482.py:1: UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).\n\n\nWould remove 160 packages (not actually uninstalling):\n  annotated-types\n  anyio\n  argon2-cffi\n  argon2-cffi-bindings\n  arrow\n  asttokens\n  async-lru\n  attrs\n  babel\n  beartype\n  beautifulsoup4\n  black\n  certifi\n  cffi\n  charset-normalizer\n  click\n  cloudpickle\n  colorama\n  comm\n  contourpy\n  cycler\n  debugpy\n  defusedxml\n  et_xmlfile\n  executing\n  fastjsonschema\n  fonttools\n  formulaic\n  fqdn\n  griffe\n  griffecli\n  griffelib\n  h11\n  httpcore2\n  httpx2\n  idna\n  importlib_metadata\n  importlib_resources\n  iniconfig\n  interface_meta\n  ipykernel\n  ipython\n  ipython_pygments_lexers\n  ipywidgets\n  isoduration\n  jedi\n  Jinja2\n  joblib\n  json5\n  jsonpointer\n  jsonschema\n  jsonschema-specifications\n  jupyter\n  jupyter_builder\n  jupyter_client\n  jupyter-console\n  jupyter_core\n  jupyter-events\n  jupyter-lsp\n  jupyter_server\n  jupyter_server_terminals\n  jupyterlab\n  jupyterlab_pygments\n  jupyterlab_server\n  jupyterlab_widgets\n  kiwisolver\n  lark\n  lazy-importer\n  markdown-it-py\n  MarkupSafe\n  matplotlib\n  matplotlib-inline\n  mdurl\n  mistune\n  mizani\n  mypy_extensions\n  narwhals\n  nbclient\n  nbconvert\n  nbformat\n  nest-asyncio2\n  networkx\n  nltk\n  notebook\n  notebook_shim\n  numpy\n  nvidia-nccl-cu13\n  openpyxl\n  packaging\n  pandas\n  pandocfilters\n  parso\n  pathspec\n  patsy\n  pexpect\n  pillow\n  pip\n  platformdirs\n  plotnine\n  pluggy\n  plum-dispatch\n  prometheus_client\n  prompt_toolkit\n  psutil\n  ptyprocess\n  pure_eval\n  pwf\n  pycparser\n  pydantic\n  pydantic_core\n  pydot\n  Pygments\n  pyparsing\n  pytest\n  python-dateutil\n  python-json-logger\n  pytokens\n  PyYAML\n  pyzmq\n  quartodoc\n  referencing\n  regex\n  requests\n  rfc3339-validator\n  rfc3986-validator\n  rfc3987-syntax\n  rich\n  rpds-py\n  scikit-learn\n  scipy\n  seaborn\n  Send2Trash\n  six\n  soupsieve\n  sphobjinv\n  spylls\n  stack-data\n  statsmodels\n  tabulate\n  terminado\n  threadpoolctl\n  tornado\n  tqdm\n  traitlets\n  truststore\n  turbohtml\n  typing_extensions\n  typing-inspection\n  tzdata\n  uri-template\n  urllib3\n  watchdog\n  wcwidth\n  webcolors\n  websocket-client\n  widgetsnbextension\n  wrapt\n  xgboost\n  xlsxwriter\n  zipp\n\n\n['annotated-types',\n 'anyio',\n 'argon2-cffi',\n 'argon2-cffi-bindings',\n 'arrow',\n 'asttokens',\n 'async-lru',\n 'attrs',\n 'babel',\n 'beartype',\n 'beautifulsoup4',\n 'black',\n 'certifi',\n 'cffi',\n 'charset-normalizer',\n 'click',\n 'cloudpickle',\n 'colorama',\n 'comm',\n 'contourpy',\n 'cycler',\n 'debugpy',\n 'defusedxml',\n 'et_xmlfile',\n 'executing',\n 'fastjsonschema',\n 'fonttools',\n 'formulaic',\n 'fqdn',\n 'griffe',\n 'griffecli',\n 'griffelib',\n 'h11',\n 'httpcore2',\n 'httpx2',\n 'idna',\n 'importlib_metadata',\n 'importlib_resources',\n 'iniconfig',\n 'interface_meta',\n 'ipykernel',\n 'ipython',\n 'ipython_pygments_lexers',\n 'ipywidgets',\n 'isoduration',\n 'jedi',\n 'Jinja2',\n 'joblib',\n 'json5',\n 'jsonpointer',\n 'jsonschema',\n 'jsonschema-specifications',\n 'jupyter',\n 'jupyter_builder',\n 'jupyter_client',\n 'jupyter-console',\n 'jupyter_core',\n 'jupyter-events',\n 'jupyter-lsp',\n 'jupyter_server',\n 'jupyter_server_terminals',\n 'jupyterlab',\n 'jupyterlab_pygments',\n 'jupyterlab_server',\n 'jupyterlab_widgets',\n 'kiwisolver',\n 'lark',\n 'lazy-importer',\n 'markdown-it-py',\n 'MarkupSafe',\n 'matplotlib',\n 'matplotlib-inline',\n 'mdurl',\n 'mistune',\n 'mizani',\n 'mypy_extensions',\n 'narwhals',\n 'nbclient',\n 'nbconvert',\n 'nbformat',\n 'nest-asyncio2',\n 'networkx',\n 'nltk',\n 'notebook',\n 'notebook_shim',\n 'numpy',\n 'nvidia-nccl-cu13',\n 'openpyxl',\n 'packaging',\n 'pandas',\n 'pandocfilters',\n 'parso',\n 'pathspec',\n 'patsy',\n 'pexpect',\n 'pillow',\n 'pip',\n 'platformdirs',\n 'plotnine',\n 'pluggy',\n 'plum-dispatch',\n 'prometheus_client',\n 'prompt_toolkit',\n 'psutil',\n 'ptyprocess',\n 'pure_eval',\n 'pwf',\n 'pycparser',\n 'pydantic',\n 'pydantic_core',\n 'pydot',\n 'Pygments',\n 'pyparsing',\n 'pytest',\n 'python-dateutil',\n 'python-json-logger',\n 'pytokens',\n 'PyYAML',\n 'pyzmq',\n 'quartodoc',\n 'referencing',\n 'regex',\n 'requests',\n 'rfc3339-validator',\n 'rfc3986-validator',\n 'rfc3987-syntax',\n 'rich',\n 'rpds-py',\n 'scikit-learn',\n 'scipy',\n 'seaborn',\n 'Send2Trash',\n 'six',\n 'soupsieve',\n 'sphobjinv',\n 'spylls',\n 'stack-data',\n 'statsmodels',\n 'tabulate',\n 'terminado',\n 'threadpoolctl',\n 'tornado',\n 'tqdm',\n 'traitlets',\n 'truststore',\n 'turbohtml',\n 'typing_extensions',\n 'typing-inspection',\n 'tzdata',\n 'uri-template',\n 'urllib3',\n 'watchdog',\n 'wcwidth',\n 'webcolors',\n 'websocket-client',\n 'widgetsnbextension',\n 'wrapt',\n 'xgboost',\n 'xlsxwriter',\n 'zipp']"
   },
   {
     "objectID": "reference/remove_nc.html",
@@ -914,7 +914,7 @@
     "href": "reference/random_anova.html#returns",
     "title": "random_anova",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nRandomAnova\nanova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value, Pr(&gt;F); F tests use expected-mean-square denominators with Satterthwaite degrees of freedom) and var_comps (Series of variance components, Residuals last)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nRandomAnova\nanova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value, Pr(&gt;F); F tests use expected-mean-square denominators with Satterthwaite degrees of freedom) and var_comps (Series of variance components, Residuals last)."
   },
   {
     "objectID": "reference/random_anova.html#examples",
@@ -970,7 +970,7 @@
     "href": "reference/proportion_accurate.html#returns",
     "title": "proportion_accurate",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: cm_diagonal, cm_off_diagonal, kappa_unweighted, kappa_linear, kappa_squared."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: cm_diagonal, cm_off_diagonal, kappa_unweighted, kappa_linear, kappa_squared."
   },
   {
     "objectID": "reference/proportion_accurate.html#examples",
@@ -1026,7 +1026,7 @@
     "href": "reference/plot_ts.html#returns",
     "title": "plot_ts",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: The plot; its data has rwf’s columns date and value."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: The plot; its data has rwf’s columns date and value."
   },
   {
     "objectID": "reference/plot_ts.html#examples",
@@ -1054,7 +1054,7 @@
     "href": "reference/plot_separability.html#returns",
     "title": "plot_separability",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: The plot."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: The plot."
   },
   {
     "objectID": "reference/plot_separability.html#examples",
@@ -1082,14 +1082,14 @@
     "href": "reference/plot_scatterplot.html#returns",
     "title": "plot_scatterplot",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“x_y”: seaborn.axisgrid.JointGrid or None}, one per pair. None when a pair has fewer than 2 complete-case observations."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“x_y”: seaborn.axisgrid.JointGrid or None}, one per pair. None when a pair has fewer than 2 complete-case observations."
   },
   {
     "objectID": "reference/plot_scatterplot.html#examples",
     "href": "reference/plot_scatterplot.html#examples",
     "title": "plot_scatterplot",
     "section": "Examples",
-    "text": "Examples\n\nplot_scatterplot(df=df_insurance[[\"age\", \"bmi\", \"charges\"]], coord_equal=True)\n\n{'age_bmi': &lt;seaborn.axisgrid.JointGrid at 0x7704163438f0&gt;,\n 'age_charges': &lt;seaborn.axisgrid.JointGrid at 0x770416343b30&gt;,\n 'bmi_charges': &lt;seaborn.axisgrid.JointGrid at 0x7703d51b7740&gt;}"
+    "text": "Examples\n\nplot_scatterplot(df=df_insurance[[\"age\", \"bmi\", \"charges\"]], coord_equal=True)\n\n{'age_bmi': &lt;seaborn.axisgrid.JointGrid at 0x7d7d2cd28560&gt;,\n 'age_charges': &lt;seaborn.axisgrid.JointGrid at 0x7d7c97172570&gt;,\n 'bmi_charges': &lt;seaborn.axisgrid.JointGrid at 0x7d7c971f7500&gt;}"
   },
   {
     "objectID": "reference/plot_response_frequencies.html",
@@ -1138,14 +1138,14 @@
     "href": "reference/plot_parallel_analysis.html#returns",
     "title": "plot_parallel_analysis",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_parallel_analysis.html#examples",
     "href": "reference/plot_parallel_analysis.html#examples",
     "title": "plot_parallel_analysis",
     "section": "Examples",
-    "text": "Examples\n\nparallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))\nplot_parallel_analysis(parallel_analysis=parallel_analysis)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 parallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))\n      2 plot_parallel_analysis(parallel_analysis=parallel_analysis)\n\nNameError: name 'fa' is not defined"
+    "text": "Examples\n\nparallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))\nplot_parallel_analysis(parallel_analysis=parallel_analysis)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 parallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))\n      2 plot_parallel_analysis(parallel_analysis=parallel_analysis)\n\nNameError: name 'df_sim' is not defined"
   },
   {
     "objectID": "reference/plot_oneway_diagnostics.html",
@@ -1222,7 +1222,7 @@
     "href": "reference/plot_mtmm.html#returns",
     "title": "plot_mtmm",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_mtmm.html#examples",
@@ -3189,7 +3189,7 @@
     "href": "reference/check_heywood.html#returns",
     "title": "check_heywood",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nhas_issues (bool), issues (dict of DataFrames or a message) and converged (bool)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nhas_issues (bool), issues (dict of DataFrames or a message) and converged (bool)."
   },
   {
     "objectID": "reference/check_heywood.html#examples",
@@ -3217,7 +3217,7 @@
     "href": "reference/cfa_icc_index.html#returns",
     "title": "cfa_icc_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“index_vector”: 1D numpy.ndarray, “index_matrix”: 2D numpy.ndarray of shape (nitems/nfactors, nfactors)}. As rwf’s, one factor gives twice nitems indices (its loop over 2:nfactors runs twice), and nitems not a multiple of nfactors fractional ones."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“index_vector”: 1D numpy.ndarray, “index_matrix”: 2D numpy.ndarray of shape (nitems/nfactors, nfactors)}. As rwf’s, one factor gives twice nitems indices (its loop over 2:nfactors runs twice), and nitems not a multiple of nfactors fractional ones."
   },
   {
     "objectID": "reference/cfa_icc_index.html#examples",
@@ -3245,7 +3245,7 @@
     "href": "reference/cdff.html#returns",
     "title": "cdff",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“summary”: one-row DataFrame with COLUMNS, ROWS, TOTAL, EMPTY, null, NAN, na, INF, FIN, FACTOR; “check”: one row per column with NAMES, EMPTY, null, na, NOT_NA, NAN, INF, FIN, RANGE, MEAN, MEDIAN, SD, MIN, MAX, MODE, TYPE, CLASS, FACTOR and optionally UNIQUES, LEVELS}."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“summary”: one-row DataFrame with COLUMNS, ROWS, TOTAL, EMPTY, null, NAN, na, INF, FIN, FACTOR; “check”: one row per column with NAMES, EMPTY, null, na, NOT_NA, NAN, INF, FIN, RANGE, MEAN, MEDIAN, SD, MIN, MAX, MODE, TYPE, CLASS, FACTOR and optionally UNIQUES, LEVELS}."
   },
   {
     "objectID": "reference/cdff.html#examples",
@@ -3273,7 +3273,7 @@
     "href": "reference/call_to_string.html#returns",
     "title": "call_to_string",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nstr\nThe call, spaces removed."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nstr\nThe call, spaces removed."
   },
   {
     "objectID": "reference/call_to_string.html#examples",
@@ -3301,7 +3301,7 @@
     "href": "reference/biserial.html#returns",
     "title": "biserial",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per y variable and one column per x variable, as psych."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row per y variable and one column per x variable, as psych."
   },
   {
     "objectID": "reference/biserial.html#examples",
@@ -3315,7 +3315,7 @@
     "href": "index.html",
     "title": "pwf",
     "section": "",
-    "text": "Python working functions: statistics, psychometrics and machine-learning reports. pwf is a port of the R package rwf, which is the original: functions, arguments and output columns keep rwf’s names, and the test suite checks pwf’s results against rwf’s (and against the R packages rwf uses: lavaan, psych, car, MASS, nlme, mixlm, irr, pROC, thurstonianIRT). No R installation is needed to use pwf.\n\n\n\n\n\nDownload Python 3.11 or newer from python.org, for Windows, macOS or Linux, and run the installer. On Windows, tick Add python.exe to PATH on its first screen.\n\n\n\nAn editor makes Python easier to use. It is optional, and both are free, from Posit:\n\nPositron, which runs Python and R\nRStudio Desktop, which runs Python through the reticulate package\n\n\n\n\npwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: Terminal &gt; New Terminal). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python:\npython -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # macOS and Linux\n\n\npip install \"pwf @ git+https://github.com/sedzinfo/pwf.git\"         # core\npip install \"pwf[full] @ git+https://github.com/sedzinfo/pwf.git\"   # plus text analysis, xgboost and path diagrams\nThis needs Git. Without Git, install the zip of the main branch:\npip install https://github.com/sedzinfo/pwf/archive/refs/heads/main.zip\n\n\n\nThis repository keeps no files in Git LFS, so a plain clone has everything:\ngit clone https://github.com/sedzinfo/pwf.git\ncd pwf\npip install -e .            # core: numpy, pandas, scipy, statsmodels, plotnine, ...\npip install -e \".[full]\"    # plus text analysis (nltk, spylls), xgboost and path diagrams (networkx, pydot)\npip install -e \".[dev]\"     # plus pytest and pdoc\nWith -e, changes to the clone take effect without installing again.\n\n\n\npwf needs no R, except glm_irt (mirt’s IRT models), which runs R’s mirt package through rpy2: install R, run install.packages(\"mirt\") in R, and pip install rpy2.\n\n\n\n\n\nfrom pwf.datasets import load_dataset\nfrom pwf.glm_correlation import report_correlation\nfrom pwf.glm_sem import cfa\n\ndf_insurance = load_dataset(\"insurance\")\nreport_correlation(df_insurance[[\"age\", \"bmi\", \"charges\"]], scatterplot=False)[\"r_lower\"]\nEvery module also runs as a script with worked examples, e.g. python -m pwf.glm_logistic_regression.\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nexplore_assumptions\nOutlier plots (plot_outlier), normality tests (report_normality_tests), Q-Q plots\n\n\nexplore_descriptives\ncompute_descriptives, compute_aggregate, frequency and response tables, cross tables, mosaic plots\n\n\nexplore_time_series\nplot_ts, plot_acf, ts_smoothing, compute_moving_average\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nglm_means\nt and Wilcoxon tests (report_ttests, report_wtests), Cohen’s d, Wilcoxon r\n\n\nglm_one_way_anova\nPort of GLM_ANOVA.R: Kruskal-Wallis, Friedman, one-way tests, post hoc tests, report_oneway, report_factorial_anova, report_manova, compute_aov_es\n\n\nglm_anova_plot\nplot_oneway, plot_interaction, plot_oneway_diagnostics\n\n\nglm_correlation\nreport_correlation (psych::corr.test), tetrachoric, polychoric, polyserial, biserial, report_choric_serial, power curves\n\n\nglm_linear_regression\nreport_regression (R’s lm view of a statsmodels fit), plot_scatterplot\n\n\nglm_logistic_regression\nreport_logistic (R’s glm.fit replica), plot_logistic_model, output_compare_model_logistic\n\n\nglm_lda\nlda (MASS::lda) and report_lda\n\n\nglm_hlr\nreport_hlr: multilevel model comparisons (nlme)\n\n\nglm_efa\nExploratory factor analysis: fa (psych::fa), report_efa, scree plots\n\n\nglm_sem\nCFA and SEM (cfa, sem, report_cfa, path diagrams, simulate_cfa_fit)\n\n\nglm_validity\ncompute_efa_cfa\n\n\nglm_reliability\nreport_alpha, variance components (random_anova, extract_components), MTMM plots\n\n\nglm_irt_t\nThurstonian IRT: comparison matrices, recoding, ICCs, MAP scoring, fit_tirt, extract_tirt_params, check_heywood\n\n\nglm_irt_u\nUnidimensional IRT: theta, ability, item information\n\n\nglm_irt\nmirt models (still calls R through rpy2: pip install rpy2 and R with mirt)\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nml_nlp\nText cleaning, stopwords, part-of-speech tagging, text similarity, spelling statistics\n\n\nml_xgboost\nreport_xgboost, plot_trees_xgboost\n\n\nfunctions_train_test\nROC curves, confusion matrices, cut-point search, k-fold and train/test/validation splits, scaling and dummy coding\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\ndatasets\nload_dataset(\"insurance\"): rwf’s datasets (df_insurance, …) and example data\n\n\nfunctions\nData frame and vector helpers (round_dataframe, change_data_type, remove_nc, dotnames, …)\n\n\nfunctions_cdf\nData frame checks (cdf, cdff)\n\n\nfunctions_environment\nget_fwd, combine_files, write_txt, …\n\n\nfunctions_excel\nFormatted Excel output (report_dataframe, excel_critical_value, excel_matrix, excel_confusion_matrix)\n\n\nfunctions_generate_data\nSynthetic data, correlation matrices, missing values\n\n\nfunctions_keys, functions_recode, functions_matrix, functions_mathematical, functions_statistical, functions_strings, functions_unix_time, functions_plot\nThe matching rwf helper files\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\n_sem\nlavaan-compatible CFA/SEM: ML with listwise deletion or FIML, labels with equality constraints and defined parameters (:=), standard errors, standardized solutions, fit measures, modification indices, factor scores\n\n\n_ordinal\nlavaan-compatible models of ordered indicators: thresholds, polychoric correlations and their asymptotic covariance, WLSMV and ULSMV with labels and linear constraints, robust standard errors and fit measures\n\n\n_efa\npsych::fa (minres and ml, oblimin rotation, factor statistics)\n\n\n_rcompat\nR behavior the ports depend on (column positions, as.character, make.names, p.adjust, abbreviate, mixedsort, …)\n\n\n\n\n\n\nfunctions_generic (older generators), functions_timestamp, helper (statsmodels’ moment conversions), plot_corrplot (heat map of a data frame’s correlations; see glm_correlation.plot_corrplot for rwf’s), download_nltk_data. functions_train_test_full is a deprecated alias of functions_train_test.\n\n\n\n\nsrc/pwf/          the package (one module per rwf R file) and src/pwf/data (the datasets)\ntests/            pytest suite; tests/reference holds rwf's outputs as CSV\ntests/reference/make_reference.R   regenerates them (needs R with rwf, lavaan, psych, thurstonianIRT, ...)\n\n\n\npip install -e \".[dev]\"\npytest\nmake reference RSCRIPT=\"C:/Program Files/R/R-4.6.2/bin/Rscript.exe\"   # regenerate the R references\nGitHub runs the tests on every push to main and on pull requests (.github/workflows/main.yml): on Ubuntu with Python 3.11, 3.12 and 3.13 and on Windows with 3.13, against pwf installed as a package (not in editable mode). It also builds the source archive and the wheel and checks them as PyPI would. The R references are committed, so the runners need no R; for the spelling test the workflow downloads the en_US dictionary of R’s hunspell package from CRAN.\n\n\n\nThis site is the help pages: one page per function, with its examples run when the site is built.\nThe docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them as a website with pdoc: make docs (writes docs/) or make docs-serve.\n\n\n\nGPL-3.0-or-later, as rwf (pwf translates GPL R code from lavaan, psych, GPArotation, mixlm and nortest)."
+    "text": "Python working functions: statistics, psychometrics and machine-learning reports. pwf is a port of the R package rwf, which is the original: functions, arguments and output columns keep rwf’s names, and the test suite checks pwf’s results against rwf’s (and against the R packages rwf uses: lavaan, psych, car, MASS, nlme, mixlm, irr, pROC, thurstonianIRT). No R installation is needed to use pwf.\n\n\n\n\n\nDownload Python 3.11 or newer from python.org, for Windows, macOS or Linux, and run the installer. On Windows, tick Add python.exe to PATH on its first screen.\n\n\n\nAn editor makes Python easier to use. It is optional, and both are free, from Posit:\n\nPositron, which runs Python and R\nRStudio Desktop, which runs Python through the reticulate package\n\n\n\n\npwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: Terminal &gt; New Terminal). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python:\npython -m venv .venv\n.venv\\Scripts\\activate          # Windows\nsource .venv/bin/activate       # macOS and Linux\n\n\npip install \"pwf @ git+https://github.com/sedzinfo/pwf.git\"         # core\npip install \"pwf[full] @ git+https://github.com/sedzinfo/pwf.git\"   # plus text analysis, xgboost and path diagrams\nThis needs Git. Without Git, install the zip of the main branch:\npip install https://github.com/sedzinfo/pwf/archive/refs/heads/main.zip\n\n\n\nThis repository keeps no files in Git LFS, so a plain clone has everything:\ngit clone https://github.com/sedzinfo/pwf.git\ncd pwf\npip install -e .            # core: numpy, pandas, scipy, statsmodels, plotnine, ...\npip install -e \".[full]\"    # plus text analysis (nltk, spylls), xgboost and path diagrams (networkx, pydot)\npip install -e \".[dev]\"     # plus pytest and pdoc\nWith -e, changes to the clone take effect without installing again.\n\n\n\npwf needs no R, except glm_irt (mirt’s IRT models), which runs R’s mirt package through rpy2: install R, run install.packages(\"mirt\") in R, and pip install rpy2.\n\n\n\n\n\nfrom pwf.datasets import load_dataset\nfrom pwf.glm_correlation import report_correlation\nfrom pwf.glm_sem import cfa\n\ndf_insurance = load_dataset(\"insurance\")\nreport_correlation(df_insurance[[\"age\", \"bmi\", \"charges\"]], scatterplot=False)[\"r_lower\"]\nEvery module also runs as a script with worked examples, e.g. python -m pwf.glm_logistic_regression.\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nexplore_assumptions\nOutlier plots (plot_outlier), normality tests (report_normality_tests), Q-Q plots\n\n\nexplore_descriptives\ncompute_descriptives, compute_aggregate, frequency and response tables, cross tables, mosaic plots\n\n\nexplore_time_series\nplot_ts, plot_acf, ts_smoothing, compute_moving_average\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nglm_means\nt and Wilcoxon tests (report_ttests, report_wtests), Cohen’s d, Wilcoxon r\n\n\nglm_one_way_anova\nPort of GLM_ANOVA.R: Kruskal-Wallis, Friedman, one-way tests, post hoc tests, report_oneway, report_factorial_anova, report_manova, compute_aov_es\n\n\nglm_anova_plot\nplot_oneway, plot_interaction, plot_oneway_diagnostics\n\n\nglm_correlation\nreport_correlation (psych::corr.test), tetrachoric, polychoric, polyserial, biserial, report_choric_serial, power curves\n\n\nglm_linear_regression\nreport_regression (R’s lm view of a statsmodels fit), plot_scatterplot\n\n\nglm_logistic_regression\nreport_logistic (R’s glm.fit replica), plot_logistic_model, output_compare_model_logistic\n\n\nglm_lda\nlda (MASS::lda) and report_lda\n\n\nglm_hlr\nreport_hlr: multilevel model comparisons (nlme)\n\n\nglm_efa\nExploratory factor analysis: fa (psych::fa), report_efa, scree plots\n\n\nglm_sem\nCFA and SEM (cfa, sem, report_cfa, path diagrams, simulate_cfa_fit)\n\n\nglm_validity\ncompute_efa_cfa\n\n\nglm_reliability\nreport_alpha, variance components (random_anova, extract_components), MTMM plots\n\n\nglm_irt_t\nThurstonian IRT: comparison matrices, recoding, ICCs, MAP scoring, fit_tirt, extract_tirt_params, check_heywood\n\n\nglm_irt_u\nUnidimensional IRT: theta, ability, item information\n\n\nglm_irt\nmirt models (still calls R through rpy2: pip install rpy2 and R with mirt)\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\nml_nlp\nText cleaning, stopwords, part-of-speech tagging, text similarity, spelling statistics\n\n\nml_xgboost\nreport_xgboost, plot_trees_xgboost\n\n\nfunctions_train_test\nROC curves, confusion matrices, cut-point search, k-fold and train/test/validation splits, scaling and dummy coding\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\ndatasets\nload_dataset(\"insurance\"): rwf’s datasets (df_insurance, …) and example data\n\n\nfunctions\nData frame and vector helpers (round_dataframe, change_data_type, remove_nc, dotnames, …)\n\n\nfunctions_cdf\nData frame checks (cdf, cdff)\n\n\nfunctions_environment\nget_fwd, combine_files, write_txt, …\n\n\nfunctions_excel\nFormatted Excel output (report_dataframe, excel_critical_value, excel_matrix, excel_confusion_matrix)\n\n\nfunctions_generate_data\nSynthetic data, correlation matrices, missing values\n\n\nfunctions_keys, functions_recode, functions_matrix, functions_mathematical, functions_statistical, functions_strings, functions_unix_time, functions_plot\nThe matching rwf helper files\n\n\n\n\n\n\n\n\n\n\n\n\n\nModule\nContents\n\n\n\n\n_sem\nlavaan-compatible CFA/SEM: ML with listwise deletion or FIML, labels with equality constraints and defined parameters (:=), standard errors, standardized solutions, fit measures, modification indices, factor scores\n\n\n_ordinal\nlavaan-compatible models of ordered indicators: thresholds, polychoric correlations and their asymptotic covariance, WLSMV and ULSMV with labels and linear constraints, robust standard errors and fit measures\n\n\n_efa\npsych::fa (minres and ml, oblimin rotation, factor statistics)\n\n\n_rcompat\nR behavior the ports depend on (column positions, as.character, make.names, p.adjust, abbreviate, mixedsort, …)\n\n\n\n\n\n\nfunctions_generic (older generators), functions_timestamp, helper (statsmodels’ moment conversions), plot_corrplot (heat map of a data frame’s correlations; see glm_correlation.plot_corrplot for rwf’s), download_nltk_data. functions_train_test_full is a deprecated alias of functions_train_test.\n\n\n\n\nsrc/pwf/          the package (one module per rwf R file) and src/pwf/data (the datasets)\ntests/            pytest suite; tests/reference holds rwf's outputs as CSV\ntests/reference/make_reference.R   regenerates them (needs R with rwf, lavaan, psych, thurstonianIRT, ...)\n\n\n\npip install -e \".[dev]\"\npytest\nmake reference RSCRIPT=\"C:/Program Files/R/R-4.6.2/bin/Rscript.exe\"   # regenerate the R references\nGitHub runs the tests on every push to main and on pull requests (.github/workflows/main.yml): on Ubuntu with Python 3.11, 3.12 and 3.13 and on Windows with 3.13, against pwf installed as a package (not in editable mode). It also builds the source archive and the wheel and checks them as PyPI would. The R references are committed, so the runners need no R; for the spelling test the workflow downloads the en_US dictionary of R’s hunspell package from CRAN.\n\n\n\nThis site is the help pages: one page per function, with its examples run when the site is built.\nThe docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them as a website with pdoc: make docs (writes docs/) or make docs-serve.\nThe help pages, one per function with its examples run, are at https://sedzinfo.github.io/pwf/ (built with make site; see site/README.md).\n\n\n\nGPL-3.0-or-later, as rwf (pwf translates GPL R code from lavaan, psych, GPArotation, mixlm and nortest)."
   },
   {
     "objectID": "index.html#what-it-does",
@@ -3364,7 +3364,7 @@
     "href": "index.html#documentation",
     "title": "pwf",
     "section": "",
-    "text": "This site is the help pages: one page per function, with its examples run when the site is built.\nThe docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them as a website with pdoc: make docs (writes docs/) or make docs-serve."
+    "text": "This site is the help pages: one page per function, with its examples run when the site is built.\nThe docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them as a website with pdoc: make docs (writes docs/) or make docs-serve.\nThe help pages, one per function with its examples run, are at https://sedzinfo.github.io/pwf/ (built with make site; see site/README.md)."
   },
   {
     "objectID": "index.html#license",
@@ -3392,14 +3392,14 @@
     "href": "reference/c_bind.html#returns",
     "title": "c_bind",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One column per column across all inputs, padded with NaN rows to the length of the longest input. Column names follow “” for single-column inputs and “_” for multi-column inputs."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One column per column across all inputs, padded with NaN rows to the length of the longest input. Column names follow “” for single-column inputs and “_” for multi-column inputs."
   },
   {
     "objectID": "reference/c_bind.html#examples",
     "href": "reference/c_bind.html#examples",
     "title": "c_bind",
     "section": "Examples",
-    "text": "Examples\n\nimport numpy as np\nc_bind(a=np.random.normal(size=10), b=np.random.normal(size=13))\n\n\n\n\n\n\n\n\na\nb\n\n\n\n\n0\n-0.208270\n0.614833\n\n\n1\n0.813207\n1.071321\n\n\n2\n0.700238\n-0.774294\n\n\n3\n-1.432336\n0.367028\n\n\n4\n-0.116495\n-0.926927\n\n\n5\n0.729620\n-0.245887\n\n\n6\n-1.021646\n0.905070\n\n\n7\n-0.419653\n1.479199\n\n\n8\n-1.762729\n1.094554\n\n\n9\n0.472102\n-0.176050\n\n\n10\nNaN\n0.627367\n\n\n11\nNaN\n-1.920853\n\n\n12\nNaN\n0.804586"
+    "text": "Examples\n\nimport numpy as np\nc_bind(a=np.random.normal(size=10), b=np.random.normal(size=13))\n\n\n\n\n\n\n\n\na\nb\n\n\n\n\n0\n-0.308170\n0.763500\n\n\n1\n-0.256210\n0.496779\n\n\n2\n-1.920639\n0.030322\n\n\n3\n-0.534677\n1.287059\n\n\n4\n0.643528\n1.729586\n\n\n5\n0.343892\n0.926631\n\n\n6\n-0.883291\n0.236558\n\n\n7\n-1.288039\n-0.522494\n\n\n8\n-0.292099\n-0.023595\n\n\n9\n0.384656\n0.445884\n\n\n10\nNaN\n0.739299\n\n\n11\nNaN\n-1.304680\n\n\n12\nNaN\n-0.518232"
   },
   {
     "objectID": "reference/cdf.html",
@@ -3420,7 +3420,7 @@
     "href": "reference/cdf.html#returns",
     "title": "cdf",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“summary”: one-row DataFrame, “check”: one row per column}, as cdff."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“summary”: one-row DataFrame, “check”: one row per column}, as cdff."
   },
   {
     "objectID": "reference/cdf.html#examples",
@@ -3462,7 +3462,7 @@
     "href": "reference/change_data_type.html#returns",
     "title": "change_data_type",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Same shape as df with column types converted."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Same shape as df with column types converted."
   },
   {
     "objectID": "reference/change_data_type.html#examples",
@@ -3490,7 +3490,7 @@
     "href": "reference/check_integer.html#returns",
     "title": "check_integer",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nbool"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nbool"
   },
   {
     "objectID": "reference/check_integer.html#examples",
@@ -3658,7 +3658,7 @@
     "href": "reference/compute_confidence_interval.html#returns",
     "title": "compute_confidence_interval",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nHalf-width of the 95% CI."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nfloat\nHalf-width of the 95% CI."
   },
   {
     "objectID": "reference/compute_confidence_interval.html#examples",
@@ -4582,7 +4582,7 @@
     "href": "reference/fixed.html#returns",
     "title": "fixed",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n_FixedPattern\npattern, tagged for literal matching."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n_FixedPattern\npattern, tagged for literal matching."
   },
   {
     "objectID": "reference/fixed.html#examples",
@@ -4666,7 +4666,7 @@
     "href": "reference/generate_factor.html#returns",
     "title": "generate_factor",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame or pandas.Series: Categorical columns “X1”..”Xncols”, nrows x ncols, with categories in the order of vector (or a single Series when ncols=1)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame or pandas.Series: Categorical columns “X1”..”Xncols”, nrows x ncols, with categories in the order of vector (or a single Series when ncols=1)."
   },
   {
     "objectID": "reference/generate_factor.html#examples",
@@ -4841,7 +4841,7 @@
     "href": "reference/generate_unique_comparisons_index.html#returns",
     "title": "generate_unique_comparisons_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns i1 and i2, one row per pair (none for one item). As rwf’s matrix, the row names (index) are the pairs’ places in the items x items grid rwf builds them from: 2, 3, 6 for 3 items."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Columns i1 and i2, one row per pair (none for one item). As rwf’s matrix, the row names (index) are the pairs’ places in the items x items grid rwf builds them from: 2, 3, 6 for 3 items."
   },
   {
     "objectID": "reference/generate_unique_comparisons_index.html#examples",
@@ -5569,14 +5569,14 @@
     "href": "reference/plot_qq.html#returns",
     "title": "plot_qq",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{column: plotnine.ggplot}."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\ndict\n{column: plotnine.ggplot}."
   },
   {
     "objectID": "reference/plot_qq.html#examples",
     "href": "reference/plot_qq.html#examples",
     "title": "plot_qq",
     "section": "Examples",
-    "text": "Examples\n\nplot_qq(df_insurance[[\"age\", \"bmi\"]])\n\n{'age': &lt;plotnine.ggplot.ggplot object at 0x7626d5b57a70&gt;,\n 'bmi': &lt;plotnine.ggplot.ggplot object at 0x7626d4f72210&gt;}"
+    "text": "Examples\n\nplot_qq(df_insurance[[\"age\", \"bmi\"]])\n\n{'age': &lt;plotnine.ggplot.ggplot object at 0x7aacb3668c20&gt;,\n 'bmi': &lt;plotnine.ggplot.ggplot object at 0x7aacb20d3020&gt;}"
   },
   {
     "objectID": "reference/plot_roc.html",
@@ -5681,7 +5681,7 @@
     "href": "reference/polychoric.html#returns",
     "title": "polychoric",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nrho (DataFrame of correlations), tau (DataFrame of thresholds, one row per item) and n_obs (number of rows), psych’s rho, tau and n.obs."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nrho (DataFrame of correlations), tau (DataFrame of thresholds, one row per item) and n_obs (number of rows), psych’s rho, tau and n.obs."
   },
   {
     "objectID": "reference/polychoric.html#examples",
@@ -5793,14 +5793,14 @@
     "href": "reference/random_string.html#returns",
     "title": "random_string",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nlist of str\nA list containing vector_length random strings, each of length string_length."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\nlist of str\nA list containing vector_length random strings, each of length string_length."
   },
   {
     "objectID": "reference/random_string.html#examples",
     "href": "reference/random_string.html#examples",
     "title": "random_string",
     "section": "Examples",
-    "text": "Examples\n\nrandom_string(vector_length=5, string_length=4)\n\n['UMIE', 'EILO', 'RCGS', 'BKZQ', 'YZCY']\n\n\n\nrandom_string(name='abc123', vector_length=3, string_length=6)\n\n['bb312a', '2cbc1a', 'ccc1c1']"
+    "text": "Examples\n\nrandom_string(vector_length=5, string_length=4)\n\n['ESRR', 'WIVP', 'AXUZ', 'WSSR', 'EHKG']\n\n\n\nrandom_string(name='abc123', vector_length=3, string_length=6)\n\n['bca312', '31b223', 'ba1b3a']"
   },
   {
     "objectID": "reference/rank_df_to_binary.html",
@@ -6577,7 +6577,7 @@
     "href": "reference/str_sub.html#returns",
     "title": "str_sub",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nSame type as x."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nSame type as x."
   },
   {
     "objectID": "reference/str_sub.html#examples",

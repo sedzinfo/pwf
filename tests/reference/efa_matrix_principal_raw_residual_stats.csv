@@ -1,0 +1,4 @@
+"residual_statistics","value","critical","formula"
+"Root Mean Squared Residual",0.0837125436096437,NA,"sqrt(mean(residuals^2))"
+"Number of absolute residuals > 0.05",24,NA,"abs(residuals)>0.05"
+"Proportion of absolute residuals > 0.05",0.533333333333333,0.5,"numberLargeResiduals/nrow(residuals)"

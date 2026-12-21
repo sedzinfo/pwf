@@ -1,0 +1,2 @@
+"n","x_squared[model]","df[model]","p[model]","RMSEA","lower","upper","confidence","RMS","CRMS","TLI","CFI","BIC","SABIC","EBIC","ESABIC","fit","fit.off"
+500,213.80183155681,26,1.95933310620918e-31,NA,NA,NA,NA,0.0591937072567536,NA,NA,NA,NA,NA,NA,NA,0.857361119707685,0.967298449759349

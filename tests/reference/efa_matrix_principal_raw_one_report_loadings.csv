@@ -1,0 +1,23 @@
+"Matrix","variable","PC1","type","row.names.model.Vaccounted."
+"Pattern","E3",0.77,NA,NA
+"Pattern","E5",0.75,NA,NA
+"Pattern","E1",0.7,NA,NA
+"Pattern","E4",-0.7,NA,NA
+"Pattern","E2",-0.63,NA,NA
+"Pattern","N1",-0.56,NA,NA
+"Pattern","N3",-0.51,NA,NA
+"Pattern","N2",0.48,NA,NA
+"Pattern","N4",0.38,NA,NA
+"Pattern","N5",-0.33,NA,NA
+"Structure","E3",0.77,NA,NA
+"Structure","E5",0.75,NA,NA
+"Structure","E1",0.7,NA,NA
+"Structure","E4",-0.7,NA,NA
+"Structure","E2",-0.63,NA,NA
+"Structure","N1",-0.56,NA,NA
+"Structure","N3",-0.51,NA,NA
+"Structure","N2",0.48,NA,NA
+"Structure","N4",0.38,NA,NA
+"Structure","N5",-0.33,NA,NA
+NA,NA,3.59215177628023,"variance accounted","SS loadings"
+NA,NA,0.359215177628023,"variance accounted","Proportion Var"

@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::principal(r=pm_cov,nfactors=2)","principal components","varimax",2,NA,"cor"

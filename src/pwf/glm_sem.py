@@ -388,6 +388,34 @@ def report_cfa(model, file=None, w=10, h=10):
 ##########################################################################################
 # SIMULATE CFA FROM COEFFICIENTS
 ##########################################################################################
+def _future_seeds(count):
+    """
+    The per-element seeds of future.apply::future_lapply(future.seed = TRUE) after set.seed(s): the stream is the
+    L'Ecuyer-CMRG state that RNGkind("L'Ecuyer-CMRG") would give (the session generator's own state when it is
+    that kind), element i takes nextRNGSubStream of it and the stream moves on with nextRNGStream. The session
+    generator is left as R leaves it: two draws further, which the two next_random_seed() calls of
+    future_lapply and make_rng_seeds use up.
+    """
+    try:
+        from ._r_random import RRandom, get_rng, next_rng_stream, next_rng_substream
+    except ImportError:
+        from _r_random import RRandom, get_rng, next_rng_stream, next_rng_substream
+    rng = get_rng()
+    if rng.kind == "L'Ecuyer-CMRG":
+        stream = rng.random_seed
+    else:
+        scratch = RRandom()
+        scratch.random_seed = rng.random_seed
+        stream = scratch.rng_kind("L'Ecuyer-CMRG").random_seed
+    seeds = []
+    for _ in range(count):
+        seeds.append(next_rng_substream(stream))
+        stream = next_rng_stream(stream)
+    rng.sample_int(1, 1)
+    rng.sample_int(1, 1)
+    return seeds
+
+
 def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=1000, stepping=10,
                      file=None, w=10, h=10):
     """
@@ -396,6 +424,14 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     come either from model_sim (lavaan syntax with fixed values, simulated
     with simulate_data) or from df (resampled from its correlations with
     simulate_correlation_from_sample).
+
+    The draws are R's, as rwf's: rwf runs the sample sizes with future.apply
+    (future.seed = TRUE), which gives every sample size its own L'Ecuyer-CMRG
+    stream (nextRNGSubStream of the stream before it, the first from the
+    session generator's first draw) and uses up two draws of the session
+    generator. After pwf.set_seed(s) the results equal those of
+    set.seed(s); simulate_cfa_fit(...) in R, the session generator
+    included. The sizes still run one after another.
 
     Parameters:
     model_sim (str, optional): Model with fixed values, e.g. "F =~ 1*x1 + 0.8*x2".
@@ -413,19 +449,33 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     against sample size)].
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)
     >>> model_sim = "LATENT =~ 1*X1 + 0.5*X2 + 1.5*X3 + 1.5*X4 + X5"
     >>> model = "LATENT =~ X1 + X2 + X3 + X4 + X5"
     >>> result = simulate_cfa_fit(model_sim=model_sim, model=model, minnobs=50, maxnobs=300, stepping=100)
     """
+    try:
+        from ._r_random import get_rng
+    except ImportError:
+        from _r_random import get_rng
+    sizes = list(range(minnobs, maxnobs + 1, stepping))
+    rng = get_rng()
+    seeds = _future_seeds(len(sizes))
+    session = rng.random_seed  # R's workers draw from their own streams, the session generator is untouched
     rows = []
-    for nobs in range(minnobs, maxnobs + 1, stepping):
-        if model_sim is not None:
-            sim = simulate_data(model_sim, sample_nobs=nobs, orthogonal=True)
-        else:
-            sim = simulate_correlation_from_sample(df, nrows=nobs)
-        row = {"observations": nobs}
-        row.update(cfa(model, sim).fit_measures())
-        rows.append(row)
+    try:
+        for nobs, seed in zip(sizes, seeds):
+            rng.random_seed = seed
+            if model_sim is not None:
+                sim = simulate_data(model_sim, sample_nobs=nobs, orthogonal=True, model_type="cfa")
+            if df is not None:  # as rwf, df wins when both are given (model_sim's draws are still used up)
+                sim = simulate_correlation_from_sample(df, nrows=nobs)
+            row = {"observations": nobs}
+            row.update(cfa(model, sim).fit_measures())
+            rows.append(row)
+    finally:
+        rng.random_seed = session
     sim_results = pd.DataFrame(rows)
     plot_data = remove_nc(sim_results, remove_rows=True, aggressive=False, remove_cols=True,
                           remove_zero_variance=True)

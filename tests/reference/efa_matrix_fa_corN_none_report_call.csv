@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=pm_cor,nfactors=2,n.obs=500,rotate=rotate,,n.rotations=1)","minres","none",2,"regression","cor"

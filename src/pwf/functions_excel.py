@@ -106,11 +106,19 @@ def _write_sheet(df, workbook, sheet):
     worksheet = workbook.sheets[sheet]
     # openxlsx writes the header of the row names as the text "" (a shared string), pandas leaves A1 blank
     worksheet.write_string(0, 0, "")
+    # an empty row name is a text cell "" in openxlsx (writeData rowNames), pandas leaves it blank
+    for row in np.flatnonzero(np.array([str(label) == "" for label in frame.index], dtype=bool)) + 1:
+        worksheet.write_string(row, 0, "")
     # openxlsx writes Inf and -Inf as the error cell #NUM!, pandas writes the text "inf"; and a "" in a text
     # column as a text cell (shared string ""), where pandas leaves the cell empty. NA stays empty in both.
     for k, column in enumerate(frame.columns, start=1):
         values = frame[column]
-        if not pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_datetime64_any_dtype(values):
+        if pd.api.types.is_datetime64_any_dtype(values):
+            # openxlsx writes a Date as its plain serial number (no date format); NaT stays empty
+            serial = (values - pd.Timestamp("1899-12-30")).dt.total_seconds().to_numpy(dtype=float) / 86400
+            for row in np.flatnonzero(~np.isnan(serial)) + 1:
+                worksheet.write_number(row, k, float(serial[row - 1]))
+        elif not pd.api.types.is_numeric_dtype(values):
             for row in np.flatnonzero(values.astype(object).map(lambda value: isinstance(value, str) and value == "")) + 1:
                 worksheet.write_string(row, k, "")
         if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values):

@@ -611,6 +611,15 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         raise ValueError(f"rotate = {rotate!r} is not one of {ROTATE_VALUES}")
     if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None:
         raise _unusable_target(rotate)
+    if target is not None and rotate not in ("targetT", "TargetT", "targetQ", "TargetQ"):
+        # psych passes Target through ... and these four functions have no such argument.
+        raise TypeError(f'unused argument (Target = ...): psych::fa(rotate = "{rotate}") does not take a Target')
+    if n_rotations > 1 and rotate in ("bifactor", "biquartimin"):
+        # Not ported: psych keeps the best of n.rotations random starts; the identity start can land on another
+        # local solution (measured: biquartimin loadings off by up to 0.74, bifactor factor order permuted).
+        _warnings.warn(f'rotate = "{rotate}" with n_rotations = {n_rotations}: psych keeps the best of '
+                       f'{n_rotations} random starts, pwf rotates from the identity only, so the result can differ '
+                       'from R. Use n_rotations = 1 to compare exactly.')
     if n_rotations > 1 and rotate in ("targetT", "TargetT", "targetQ"):
         _warnings.warn("The requested transformaton failed, Promax was used instead as an oblique transformation")
         phi = None

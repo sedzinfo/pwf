@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=x,nfactors=nfactors,n.obs=n_obs,rotate=""oblimin"",,fm=fm,oblique.scores=TRUE,n.rotations=1)","ml","oblimin",2,"regression","cor"

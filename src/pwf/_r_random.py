@@ -35,6 +35,9 @@ afterwards is R's state.
 from __future__ import annotations
 
 import math
+import os
+import time
+import warnings
 from typing import Sequence
 
 import numpy as np
@@ -127,16 +130,24 @@ def qnorm(p: np.ndarray | float) -> np.ndarray:
     """``qnorm(p)`` of R (``qnorm5`` with mu = 0, sigma = 1, lower tail, not log).
 
     Wichura's algorithm AS 241, with the operations in the order of R's C code,
-    so the result is the same double. ``p`` must lie strictly in (0, 1) or be 0 or 1.
+    so the result is the same double, elementwise, in the shape of ``p`` (a scalar gives a
+    1-element array). Values outside [0, 1] and NaN give NaN, as in R.
+
+    Examples
+    --------
+    >>> qnorm(np.array([[0.5, 0.975], [1e-10, 0.0]])).round(6).tolist()
+    [[0.0, 1.959964], [-6.361341, -inf]]
     """
     p = np.atleast_1d(np.asarray(p, dtype=float))
+    shape = p.shape
+    p = p.ravel()  # the tail branch indexes by flat position; 2-D input needs the shape put back at the end
     q = p - 0.5
     out = np.empty_like(p)
     central = np.abs(q) <= 0.425
     if central.all():
         r = 0.180625 - q * q
         out[:] = q * _horner(r, _QC_NUM) / _horner(r, _QC_DEN)
-        return out
+        return out.reshape(shape)
     if central.any():
         qc = q[central]
         r = 0.180625 - qc * qc
@@ -163,7 +174,7 @@ def qnorm(p: np.ndarray | float) -> np.ndarray:
             val[i] = _qnorm_far_tail(float(lp[i]), float(r[i]))
         res[ok] = np.where(qt[ok] < 0.0, -val, val)
     out[tail] = res
-    return out
+    return out.reshape(shape)
 
 
 def _mat_vec(a: Sequence[Sequence[int]], s: Sequence[int], m: int) -> list[int]:
@@ -318,8 +329,9 @@ class RRandom:
     Parameters
     ----------
     seed : int, optional
-        If given, ``set_seed(seed)`` is called. Without it the generator must be
-        seeded before use.
+        If given, ``set_seed(seed)`` is called. Without it the generator seeds itself
+        from the clock and the process id the first time it is used, as R does
+        (``Randomize``), so its stream is a valid R stream that differs from run to run.
     kind : str
         ``"Mersenne-Twister"`` (R's default) or ``"L'Ecuyer-CMRG"``; normal.kind
         is always "Inversion" and sample.kind "Rejection", R's defaults since 3.6.
@@ -394,7 +406,7 @@ class RRandom:
         """
         if kind not in _KIND_CODE:
             raise ValueError(f"kind must be one of {list(_KIND_CODE)}")
-        self._require_seed()
+        self._ensure_seed()
         u = float(self._unif(1)[0])
         self.kind = kind
         self._init(int(u * 4294967295.0))
@@ -403,7 +415,7 @@ class RRandom:
     @property
     def random_seed(self) -> list[int]:
         """``.Random.seed``: the kind code followed by the generator state, as signed ints."""
-        self._require_seed()
+        self._ensure_seed()
         if self.kind == _LECUYER:
             return [_SEED_CODE[_LECUYER]] + [_to_int32(v) for v in self._lec]
         st = self._bg.state["state"]
@@ -423,9 +435,17 @@ class RRandom:
             raise ValueError("unsupported .Random.seed")
         self._seeded = True
 
-    def _require_seed(self) -> None:
+    @staticmethod
+    def _time_seed() -> int:
+        """``TimeToSeed`` of RNG.c: nanoseconds shifted left 16 xor seconds, xor pid shifted left 16 (32 bits)."""
+        ns = time.time_ns()
+        seed = (((ns % 1_000_000_000) << 16) ^ (ns // 1_000_000_000)) & 0xFFFFFFFF
+        return seed ^ ((os.getpid() << 16) & 0xFFFFFFFF)
+
+    def _ensure_seed(self) -> None:
+        """R's ``GetRNGstate`` without a ``.Random.seed``: ``Randomize(kind)`` = ``RNG_Init(kind, TimeToSeed())``."""
         if not self._seeded:
-            raise RuntimeError("call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible")
+            self._init(self._time_seed())
 
     # ------------------------------------------------------------------ uniforms
     def _lec_stream(self, n: int) -> np.ndarray:
@@ -458,10 +478,10 @@ class RRandom:
 
     def _unif(self, n: int) -> np.ndarray:
         """``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""
-        self._require_seed()
         n = int(n)
         if n <= 0:
             return np.empty(0)
+        self._ensure_seed()  # R seeds from the clock when it first needs a number, not for a zero-length request
         if self.kind == _LECUYER:
             x = self._lec_stream(n) * _NORMC
         else:
@@ -474,19 +494,103 @@ class RRandom:
             x[1.0 - x <= 0.0] = 1.0 - 0.5 * _I2_32M1
         return x
 
-    def runif(self, n: int, min: float = 0.0, max: float = 1.0) -> np.ndarray:
-        """``runif(n, min, max)``: ``min + (max - min) * unif_rand()`` (R_FINITE bounds)."""
-        u = self._unif(int(n))
-        if min == max:
-            return np.full(int(n), float(min))
-        return min + (max - min) * u
+    @staticmethod
+    def _vec_size(n) -> int:
+        """The count of a random function: ``length(n)`` if ``n`` has length other than 1, else
+        ``asVecSize(n)`` as random.c; R's error ``invalid arguments`` for NaN, infinite, negative or non-numeric."""
+        if n is None:
+            raise ValueError("invalid arguments")
+        arr = np.asarray(n)
+        if arr.size != 1:
+            return int(arr.size)
+        try:
+            d = float(arr.reshape(-1)[0])
+        except (TypeError, ValueError):
+            raise ValueError("invalid arguments") from None
+        if not math.isfinite(d) or d < 0 or d > 4.5e15:
+            raise ValueError("invalid arguments")
+        return int(d)  # truncated, as R: rnorm(2.7) has 2 values, rnorm(0.5) none
 
-    def rnorm(self, n: int, mean: float = 0.0, sd: float = 1.0) -> np.ndarray:
-        """``rnorm(n, mean, sd)``: normal.kind "Inversion" (``norm_rand`` of snorm.c).
+    @staticmethod
+    def _recycled(x, n: int) -> np.ndarray | None:
+        """Parameter ``x`` as floats recycled to length ``n`` (R's ``x[i %% length(x)]``); None if it has length 0."""
+        a = np.asarray(x, dtype=float).reshape(-1)
+        if a.size == 0:
+            return None
+        return a if a.size == n else a[np.arange(n) % a.size]
 
-        Each draw uses two uniforms: ``u = (int)(BIG * u1) + u2`` then ``qnorm(u / BIG)``.
+    def runif(self, n, min=0.0, max=1.0) -> np.ndarray:
+        """``runif(n, min, max)`` of R, element by element as runif.c.
+
+        An element with a non-finite bound or ``max < min`` is NaN (one warning ``NAs produced``) and
+        draws nothing; ``min == max`` gives ``min`` and draws nothing; every other element draws one
+        uniform. ``n`` may be an array (then its length is used), ``min`` and ``max`` are recycled, and a
+        zero-length bound gives NA for all, as in R.
+
+        Examples
+        --------
+        >>> RRandom(1).runif(2, [0, 5], [1, 5]).round(7).tolist()   # set.seed(1); runif(2, c(0, 5), c(1, 5))
+        [0.2655087, 5.0]
         """
-        n = int(n)
+        n = self._vec_size(n)
+        if n == 0:
+            return np.empty(0)
+        lo, hi = self._recycled(min, n), self._recycled(max, n)
+        if lo is None or hi is None:
+            warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
+            return np.full(n, np.nan)
+        with np.errstate(invalid="ignore"):
+            bad = ~(np.isfinite(lo) & np.isfinite(hi)) | (hi < lo)
+            same = ~bad & (lo == hi)
+        draw = ~(bad | same)
+        out = np.full(n, np.nan)
+        out[same] = lo[same]
+        k = int(draw.sum())
+        if k:
+            out[draw] = lo[draw] + (hi[draw] - lo[draw]) * self._unif(k)
+        if bad.any():
+            warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
+        return out
+
+    def rnorm(self, n, mean=0.0, sd=1.0) -> np.ndarray:
+        """``rnorm(n, mean, sd)``: normal.kind "Inversion" (``norm_rand`` of snorm.c), element by element as rnorm.c.
+
+        An element with a NaN mean or a NaN, infinite or negative ``sd`` is NaN (one warning ``NAs
+        produced``); ``sd == 0`` or an infinite mean gives the mean; neither draws. Every other element
+        draws two uniforms: ``u = (int)(BIG * u1) + u2`` then ``qnorm(u / BIG)``. ``n`` may be an array
+        (then its length is used), ``mean`` and ``sd`` are recycled, and a zero-length argument gives NA for
+        all with no draw, as in R.
+
+        Examples
+        --------
+        >>> RRandom(1).rnorm(3, [0, 5, 0], [1, 0, 1]).round(7).tolist()  # set.seed(1); rnorm(3, c(0, 5, 0), c(1, 0, 1))
+        [-0.6264538, 5.0, 0.1836433]
+        """
+        n = self._vec_size(n)
+        if n == 0:
+            return np.empty(0)
+        mu, sg = self._recycled(mean, n), self._recycled(sd, n)
+        if mu is None or sg is None:
+            warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
+            return np.full(n, np.nan)
+        with np.errstate(invalid="ignore"):
+            bad = np.isnan(mu) | ~np.isfinite(sg) | (sg < 0.0)
+            const = ~bad & ((sg == 0.0) | ~np.isfinite(mu))
+        draw = ~(bad | const)
+        out = np.full(n, np.nan)
+        out[const] = mu[const]
+        k = int(draw.sum())
+        if k:
+            z = self._norm(k)
+            z *= sg[draw]
+            z += mu[draw]
+            out[draw] = z
+        if bad.any():
+            warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
+        return out
+
+    def _norm(self, n: int) -> np.ndarray:
+        """``norm_rand()`` n times (two uniforms each)."""
         out = np.empty(n)
         for top in range(0, n, _SUPER):  # uniforms in big blocks (the L'Ecuyer lanes like long runs) ...
             mt = min(_SUPER, n - top)
@@ -498,8 +602,6 @@ class RRandom:
                 v += u2
                 v /= _BIG
                 out[top + lo:top + lo + m] = qnorm(v)
-        out *= sd
-        out += mean
         return out
 
     # ------------------------------------------------------------------ sample
@@ -604,11 +706,24 @@ class RRandom:
         >>> RRandom(1).sample_int(10, 3).tolist()       # set.seed(1); sample.int(10, 3)
         [9, 4, 7]
         """
-        n = int(n)
-        k = n if size is None else int(size)
-        if k < 0:
-            raise ValueError("invalid 'size' argument")
-        if n < 0 or n > 4.5e15 or (k > 0 and n == 0):  # R: "invalid first argument"
+        dn = float(n)
+        if math.isnan(dn):
+            raise ValueError("missing value where TRUE/FALSE needed")  # R's message for sample.int(NaN)
+        if dn < 0 or dn > 4.5e15:  # also infinite: R "invalid first argument"
+            raise ValueError("invalid first argument")
+        n = int(dn)  # truncated, as R: sample.int(2.7) is sample.int(2)
+        if size is None:
+            k = n
+        else:
+            ds = float(size)
+            if math.isnan(ds):
+                raise ValueError("vector size cannot be NA/NaN")
+            if math.isinf(ds):
+                raise ValueError("vector size cannot be infinite")
+            k = int(ds)
+            if k < 0:
+                raise ValueError("invalid 'size' argument")
+        if k > 0 and n == 0:
             raise ValueError("invalid first argument")
         if not replace and k > n:
             raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")

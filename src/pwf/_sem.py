@@ -357,10 +357,11 @@ class SEMFit:
         self.model_syntax = model
         self.std_lv = std_lv
         latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
-        indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
-        if any(name in latent for name in indicators):
-            raise NotImplementedError("higher-order factors (latent variables measured by latent variables) are not "
-                                      "supported")
+        measured = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+        # higher-order factors: a latent variable on the right of =~ is lavaan's lv.y (it keeps only a residual
+        # variance and no covariances with the other first-order factors); the observed indicators are the rest
+        higher = [v for v in latent if v in measured]
+        indicators = [v for v in measured if v not in latent]
         regressions = [s for s in statements if s["op"] == "~"]
         eqs_y = list(dict.fromkeys(s["lhs"] for s in regressions))
         eqs_x = list(dict.fromkeys(s["rhs"] for s in regressions))
@@ -385,7 +386,7 @@ class SEMFit:
         self.latent, self.observed = latent, observed
         self.ov_x, self.fixed_x = ov_x, fixed_x
         self.endogenous = [v for v in eqs_y if v in latent]
-        lv_x = [v for v in latent if v not in eqs_y]  # lavaan's lv.x: latent variables that depend on nothing
+        lv_x = [v for v in latent if v not in eqs_y and v not in higher]  # lavaan's lv.x: latent variables that depend on nothing
         # lavaan's lv.y and ov.y: outcomes that predict nothing; their residuals covary (auto.cov.y)
         pure_y = [v for v in latent if v in eqs_y and v not in eqs_x]
         pure_y += [v for v in observed if v in eqs_y and v not in eqs_x and v not in indicators]
@@ -975,6 +976,8 @@ class SEMFit:
         for prm in self.free:
             if prm.op == "=~" and (prm.lhs, prm.rhs) in fabin:
                 prm.value = fabin[(prm.lhs, prm.rhs)]
+            elif prm.op == "=~" and prm.rhs not in ov:  # a higher-order loading: lavaan's start 1
+                prm.value = 1.0
             elif prm.op == "=~":
                 ref = marker.get(prm.lhs)
                 if ref is not None and ref != prm.rhs:
@@ -2143,47 +2146,148 @@ def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed
     return [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
 
 
-def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None):
+def _simulate_population(model):
     """
-    Normal data from a model with fixed values, as lavaan::simulateData(model, model.type =
-    "cfa", return.type = "data.frame"): unspecified variances are 1, everything else not given
-    is 0, so latent variables are uncorrelated unless covariances are written. Draws use numpy,
-    so values differ from R's for the same seed.
+    The population moments lavaan::simulateData draws from, for lavaan syntax with values: names of the
+    observed variables (lavaan's order: indicators, outcomes, predictors, then variables only in covariances or
+    intercepts), their covariance matrix and their mean vector.
+
+    Unspecified parameters take the defaults of lav_data_simulate_sl: loadings and variances 1, regressions 0
+    (with lavaan's warning), covariances and intercepts 0. Observed variables that are no indicators are dummy
+    latent variables (lambda 1, no residual), exactly lavaan's LISREL representation, so Sigma = Lambda
+    (I - B)^-1 Psi (I - B)^-T Lambda' + Theta and mu = nu + Lambda (I - B)^-1 alpha.
+    """
+    statements = _parse(model)[0]
+    latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
+    indicators = [v for v in dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~") if v not in latent]
+    regressions = [s for s in statements if s["op"] == "~"]
+    ov_y = [v for v in dict.fromkeys(s["lhs"] for s in regressions) if v not in latent and v not in indicators]
+    ov_x = [v for v in dict.fromkeys(s["rhs"] for s in regressions)
+            if v not in latent and v not in indicators and v not in ov_y]
+    covariances = [s for s in statements if s["op"] == "~~"]
+    named = [s["lhs"] for s in covariances] + [s["rhs"] for s in covariances]
+    named += [s["lhs"] for s in statements if s["op"] == "~1"]
+    observed = list(dict.fromkeys(indicators + ov_y + ov_x + [v for v in named if v not in latent]))
+    if any(s[side] in indicators for s in regressions for side in ("lhs", "rhs")):
+        raise NotImplementedError("a regression of or on an indicator of a latent variable is not supported")
+    dummies = [v for v in observed if v not in indicators]
+    eta = latent + dummies
+    lv, ov = {v: i for i, v in enumerate(eta)}, {v: i for i, v in enumerate(observed)}
+    m, p = len(eta), len(observed)
+    lam, theta, psi, beta = np.zeros((p, m)), np.zeros((p, p)), np.zeros((m, m)), np.zeros((m, m))
+    nu, alpha = np.zeros(p), np.zeros(m)
+    for v in dummies:
+        lam[ov[v], lv[v]] = 1.0
+    for v in indicators:
+        theta[ov[v], ov[v]] = 1.0
+    for v in eta:  # every variance not given is 1
+        psi[lv[v], lv[v]] = 1.0
+    unspecified_regression = False
+    for s in statements:
+        lhs, op, rhs, fixed = s["lhs"], s["op"], s["rhs"], s["fixed"]
+        if op == "=~":
+            value = 1.0 if fixed is None else fixed
+            if rhs in lv:  # a latent variable on the right: a higher-order factor
+                beta[lv[rhs], lv[lhs]] = value
+            else:
+                lam[ov[rhs], lv[lhs]] = value
+        elif op == "~":
+            if fixed is None:
+                unspecified_regression = True
+            beta[lv[lhs], lv[rhs]] = 0.0 if fixed is None else fixed
+        elif op == "~1":
+            value = 0.0 if fixed is None else fixed
+            if lhs in indicators:
+                nu[ov[lhs]] = value
+            else:
+                alpha[lv[lhs]] = value
+        elif lhs in indicators and rhs in indicators:
+            if fixed is not None or lhs == rhs:
+                theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = 1.0 if fixed is None else fixed
+        elif lhs in indicators or rhs in indicators:
+            raise NotImplementedError("a covariance between an indicator and another kind of variable is not supported")
+        elif fixed is not None or lhs == rhs:
+            psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = 1.0 if fixed is None else fixed
+    if unspecified_regression:
+        warnings.warn("some regression coefficients are unspecified and will be set to zero")
+    c = np.linalg.inv(np.eye(m) - beta)
+    sigma = lam @ c @ psi @ c.T @ lam.T + theta
+    mu = nu + lam @ c @ alpha
+    return observed, (sigma + sigma.T) / 2, mu
+
+
+def _lav_mvrnorm(n, mu, sigma, rng):
+    """
+    lavaan's lav_mvrnorm (method "eigen") on R's generator: matrix(rnorm(n * p), n, p) %*% R + mu, the matrix
+    filled by column, R the symmetric square root of sigma from its eigen decomposition.
+    """
+    p = len(mu)
+    values, vectors = np.linalg.eigh(sigma)
+    root = vectors @ (vectors.T * np.sqrt(np.maximum(values, 0.0))[:, None])
+    z = rng.rnorm(n * p).reshape((n, p), order="F")
+    return z @ root.T + mu
+
+
+def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_type="sem", return_type="data.frame"):
+    """
+    Normal data from a model with fixed values: R's lavaan::simulateData(model, model.type, return.type,
+    sample.nobs, orthogonal, seed) with lavaan's defaults. Every parameter the syntax gives no value is
+    1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept,
+    so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are
+    written. Observed variables may be regressed on each other and on latent variables. The columns are
+    lavaan's: indicators, outcomes, predictors. The draws are R's (lav_mvrnorm on rnorm), from pwf's session
+    generator: after pwf.set_seed(s) the data equal those of set.seed(s); simulateData(...) in R. With seed
+    given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal
+    simulateData(..., seed = seed) and the generator is left in R's state.
+
+    Not supported (lavaan's skewness, kurtosis, ov.var, standardized, empirical, mass, ordered variables with
+    thresholds, multilevel models and return.fit): a TypeError, or NotImplementedError for the syntax.
 
     Parameters:
     model (str): lavaan syntax with fixed values, e.g. "F =~ 1*x1 + 0.8*x2 + 0.5*x3".
-    sample_nobs (int, optional): Number of rows. R's sample.nobs. Defaults to 500.
-    orthogonal (bool, optional): Accepted for compatibility; latent variables are already
-        uncorrelated unless the model gives covariances.
-    seed (int, optional): Seed of the random generator.
+    sample_nobs (int or list of int, optional): Number of rows, R's sample.nobs. A list gives one group
+        per number (rows stacked, a column "group" of 1, 2, ...), all with the same moments, as lavaan
+        does with a model that has no group-specific values. Defaults to 500.
+    orthogonal (bool, optional): R's orthogonal. It only stops lavaan adding covariances among latent
+        variables, which are 0 when unspecified anyway, so it changes nothing here. Defaults to False.
+    seed (int, optional): Seeds the session generator (set.seed(seed)) before drawing. Without it the
+        draws continue the session generator, so call pwf.set_seed(s) first.
+    model_type (str, optional): R's model.type ("cfa", "sem" or "growth"). lavaan's simulateData does not pass it
+        on, so it changes nothing. Defaults to "sem".
+    return_type (str, optional): "data.frame" (a DataFrame), "matrix" (a DataFrame of the same values, R's
+        matrix with column names) or "cov" (the sample covariance matrix, divisor n - 1, of each group). Defaults to
+        "data.frame".
 
     Returns:
-    pandas.DataFrame: One column per observed variable.
+    pandas.DataFrame: One column per observed variable (and group), or the covariance matrix.
 
     Examples:
-    >>> simulate_data("F =~ 1*x1 + 0.5*x2 + 1.5*x3", sample_nobs=200, seed=1)
+    >>> import pwf
+    >>> pwf.set_seed(1)
+    >>> data = simulate_data("F =~ 1*x1 + 0.5*x2 + 1.5*x3", sample_nobs=200)
+    >>> list(data.columns), data.shape
+    (['x1', 'x2', 'x3'], (200, 3))
+    >>> simulate_data("y ~ 0.5*x", sample_nobs=5, seed=1).columns.tolist()
+    ['y', 'x']
     """
-    statements = [(s["lhs"], s["op"], s["rhs"], s["fixed"]) for s in _parse(model)[0]]
-    latent = list(dict.fromkeys(s[0] for s in statements if s[1] == "=~"))
-    names = list(dict.fromkeys(n for s in statements for n in (s[0], s[2])))
-    observed = list(dict.fromkeys([s[2] for s in statements if s[1] == "=~"] + [n for n in names if n not in latent]))
-    ov, lv = {v: i for i, v in enumerate(observed)}, {v: i for i, v in enumerate(latent)}
-    lam, th = np.zeros((len(observed), len(latent))), np.eye(len(observed))
-    psi, beta = np.eye(len(latent)), np.zeros((len(latent), len(latent)))
-    for lhs, op, rhs, fixed in statements:
-        value = 0.0 if fixed is None else fixed
-        if op == "=~":
-            lam[ov[rhs], lv[lhs]] = value
-        elif op == "~":
-            if lhs not in lv or rhs not in lv:
-                raise NotImplementedError("regressions are supported among latent variables only")
-            beta[lv[lhs], lv[rhs]] = value
-        elif lhs in ov:
-            th[ov[lhs], ov[rhs]] = th[ov[rhs], ov[lhs]] = value if fixed is not None else th[ov[lhs], ov[rhs]]
-        else:
-            psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = value if fixed is not None else psi[lv[lhs], lv[rhs]]
-    c = np.linalg.inv(np.eye(len(latent)) - beta)
-    sigma = lam @ c @ psi @ c.T @ lam.T + th
-    rng = np.random.default_rng(seed)
-    data = rng.multivariate_normal(np.zeros(len(observed)), sigma, size=sample_nobs)
-    return pd.DataFrame(data, columns=observed)
+    if model_type not in ("sem", "cfa", "growth"):
+        raise ValueError('model_type must be "sem", "cfa" or "growth"')
+    if return_type not in ("data.frame", "matrix", "cov"):
+        raise ValueError('return_type must be "data.frame", "matrix" or "cov"')
+    try:
+        from ._r_random import get_rng, set_seed
+    except ImportError:
+        from _r_random import get_rng, set_seed
+    if seed is not None:
+        set_seed(seed)
+    groups = [int(n) for n in np.atleast_1d(sample_nobs)]
+    observed, sigma, mu = _simulate_population(model)
+    parts = [pd.DataFrame(_lav_mvrnorm(n, mu, sigma, get_rng()), columns=observed) for n in groups]
+    if return_type == "cov":
+        covariances = [part.cov() for part in parts]
+        return covariances[0] if len(parts) == 1 else covariances
+    if len(parts) == 1:
+        return parts[0]
+    data = pd.concat(parts, ignore_index=True)
+    data["group"] = np.repeat(np.arange(1, len(parts) + 1), groups)
+    return data

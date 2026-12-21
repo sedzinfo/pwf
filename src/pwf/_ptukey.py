@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Port of R's ptukey (src/nmath/ptukey.c, with its wprob helper) as a vectorized
-numpy function. The Tukey p-values of emmeans come from this function, and
-scipy's studentized_range differs from it by up to 1e-7 (relative) and is slow.
+Port of R's ptukey (src/nmath/ptukey.c, with its wprob helper) as a
+numpy function, vectorized over q, nmeans, df and nranges (lower_tail and log_p are scalars, as in R).
+The Tukey p-values of emmeans come from this function, and scipy's studentized_range differs from it by up to 1e-7 (relative) and is slow.
 
 The constants, limits and branches are R's own: Gauss-Legendre quadrature, a
 12 point rule for the range probability (wprob) and a 16 point rule over up to
@@ -45,6 +45,34 @@ _PP = (0.21589853405795699, 0.1274011611602473639, 0.022235277870649807, 0.00142
        2.9112874951168792e-5, 0.02307344176494017303)
 _PQ = (1.28426009614491121, 0.468238212480865118, 0.0659881378689285515, 0.00378239633202758244,
        7.29751555083966205e-5)
+
+
+_ALGMCS = (0.1666389480451863247205729650822, -0.1384948176067563840732986059135e-4,
+           0.9810825646924729426157171547487e-8, -0.1809129475572494194263306266719e-10,
+           0.6221098041892605227126015543416e-13)
+_M_LN_SQRT_2PI = 0.918938533204672741780329736406
+
+
+def _lgamma(x):
+    """R's lgammafn(x) for x > 0 (vectorized). Above 10 it is R's own formula (Stirling plus lgammacor, a
+    Chebyshev series), bit-identical to R; scipy's gammaln differs there by an ulp, which is up to 7e-12 relative
+    in ptukey, where f2lf is large and cancels. Up to 10 R uses a Chebyshev series for gamma that is not ported
+    (scipy's gammaln is within an ulp of it, about 2e-15 absolute)."""
+    x = np.asarray(x, dtype=float)
+    out = gammaln(x)
+    big = x > 10.0
+    if big.any():
+        xb = x[big]
+        t = (10.0 / xb) * (10.0 / xb) * 2.0 - 1.0  # lgammacor: Chebyshev argument
+        twox = t * 2.0
+        b0 = b1 = b2 = 0.0
+        for i in range(1, 6):
+            b2 = b1
+            b1 = b0
+            b0 = twox * b1 - b2 + _ALGMCS[5 - i]
+        corr = ((b0 - b2) * 0.5) / xb
+        out[big] = _M_LN_SQRT_2PI + (xb - 0.5) * np.log(xb) - xb + corr
+    return out
 
 
 def _pnorm(x):
@@ -157,7 +185,7 @@ def _ptukey_lower(q, rr, cc, df):
         return out
     q, rr, cc, df = q[idx], rr[idx], cc[idx], df[idx]
     f2 = df * 0.5
-    f2lf = ((f2 * np.log(df)) - (df * _M_LN2)) - gammaln(f2)
+    f2lf = ((f2 * np.log(df)) - (df * _M_LN2)) - _lgamma(f2)
     f21 = f2 - 1.0
     ff4 = df * 0.25
     ulen = np.where(df <= 100, 1.0, np.where(df <= 800, 0.5, np.where(df <= 5000, 0.25, 0.125)))

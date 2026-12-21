@@ -1,0 +1,8 @@
+"case","call"
+1,"psych::fa(r=df,nfactors=2)"
+2,"psych::fa(r=df,nfactors=2,rotate=""varimax"",fm=""ml"",,oblique.scores=TRUE)"
+3,"psych::fa(r=df,nfactors=3,rotate=""promax"",min.err=1e-04,,max.iter=100,fm=""pa"",oblique.scores=TRUE)"
+4,"psych::fa(r=cor_matrix,nfactors=2,n.obs=500,fm=""ols"")"
+5,"psych::fa(r=df,nfactors=1)"
+6,"psych::principal(r=df,nfactors=2,rotate=""promax"")"
+7,"psych::principal(r=cor_matrix,nfactors=2,n.obs=500,scores=FALSE,,oblique.scores=FALSE)"

@@ -78,3 +78,14 @@ def test_diagonal_inf_is_an_error(tmp_path):
     cells = raw_cells(path)["d"]
     assert cells["B2"] == ("e", "#NUM!") and cells["C3"] == ("e", "#NUM!")
     assert cells["A1"] == ("s", "")
+
+
+def test_empty_row_name_and_date_column_match_rwf(tmp_path):
+    """A row name "" is a text cell "", a Date is its plain serial number (rwf: writeData + excel_generic_format).
+    Reference: excel_rowname_date.xlsx, written by rwf from the same frame (see the scratch recipe in the report)."""
+    df = pd.DataFrame({"d": pd.to_datetime(["2020-01-01", None, "2020-03-05"]), "x": [1.5, 2, 3]},
+                      index=["a", "", "c"])
+    path = tmp_path / "rn.xlsx"
+    with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+        fe.excel_generic_format(df, workbook, sheet="m")
+    assert raw_cells(path) == raw_cells(REFERENCE_DIR / "excel_rowname_date.xlsx")

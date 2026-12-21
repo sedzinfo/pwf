@@ -174,6 +174,8 @@ ERROR_CASES = {
     "type1_balanced_between": ("balanced", dict(between=["A", "B"], type=1)),
     "type1_balanced_between_one": ("balanced", dict(between=["A"], type=1)),
     "covariate_one_level": ("onelevel", dict(within=["W"], within_covariates=["WC"])),
+    # car::Anova.lm stops on a residual sum of squares below sqrt(eps): the difference scores are rounding noise
+    "diff_covariate_between_only": ("mixed", dict(between=["B"], within_covariates=["WC"], diff="WC")),
 }
 ERROR_DATA = {"mixed": "anova_mixed_data", "within": "anova_within_data", "balanced": "anova_balanced_data",
               "onelevel": "anova_onelevel_data"}

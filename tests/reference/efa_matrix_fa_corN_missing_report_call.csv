@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=pm_cor_missing,nfactors=2,n.obs=300,rotate=""oblimin"",,fm=""ml"",n.rotations=1)","ml","oblimin",2,"regression","cor"

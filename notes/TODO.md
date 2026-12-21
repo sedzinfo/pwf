@@ -81,11 +81,16 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 
 ## 4. Known differences that stay (accepted, documented in the code)
 
-- Anything random differs from R, because R and numpy draw different numbers:
-  - the folds of `k_fold` and `k_sample`;
-  - simulated data;
-  - bootstraps;
-  - the "spring" layout.
+- Random numbers: pwf draws R's own numbers (`src/pwf/_r_random.py`; `pwf.set_seed(s)` is `set.seed(s)`), so
+  after the same seed the `generate_*` functions, `generate_missing`, `k_fold`, `k_sample`, `report_alpha`'s
+  bootstrap and `report_regression`'s Durbin-Watson bootstrap equal rwf's. What still differs:
+  - still drawn with numpy (being ported on 21/12): `simulate_data` and `simulate_cfa_fit`, the bootstraps of
+    `compute_kruskal_wallis_test` and `compute_friedman_test`, `compute_parallel_analysis`, and the "spring"
+    layout of `plot_cfa_gg`;
+  - `simulate_correlation_from_sample` (MASS::mvrnorm) equals R only when both use the reference LAPACK, because
+    the signs of the eigenvectors change the numbers (R itself changes with OpenBLAS or MKL);
+  - `report_alpha` with mc.cores > 1: psych's `mclapply` streams are not ported (rwf's own example sets
+    `options(mc.cores = 1)` for a reproducible run).
 - `psych::fa` names its factors after random starts in R, so tests compare loadings by position.
 - `psych::fa` rotates from 20 starts (the identity and 19 random ones from R's random numbers) and keeps the
   one with most loadings below .15; pwf rotates from the identity only. Usually the two give the same
@@ -135,6 +140,9 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 - Not copied, because rwf's result is wrong:
   - `str_trim_df`, which turns numbers into text and NA into "NA", drops the columns of an all-numeric data
     frame, and garbles long text.
+  - `compute_item_checks()` and `report_efa()` stop on every `psych::fa(fm = "ols")` model ("arguments imply
+    differing number of rows: 0, 6"), because psych leaves the factor columns of ols loadings unnamed and
+    `colnames(loadings)[primary]` is NULL. pwf names them X1, X2, ... and runs (rwf `TODO.md`, 21/12).
 
 ## 6. Housekeeping
 

@@ -1,7 +1,7 @@
 /* pwf help site: a few rules on top of Quarto's flatly theme */
 
 /* never scroll the page sideways: wide tables, code and outputs scroll inside their own box */
-html, body { max-width: 100%; overflow-x: hidden; }
+html, body { max-width: 100%; }
 img, svg, video { max-width: 100%; height: auto; }
 .cell-output-display, .cell-output-stdout, .cell-output-stderr, .cell-output-error,
 .quarto-figure, table:not(.dataframe) { max-width: 100%; }
@@ -17,3 +17,14 @@ p, li, td, th, h1, h2, h3, code { overflow-wrap: break-word; }
 /* function pages: the title is a function name */
 h1.title, .quarto-title h1 { overflow-wrap: anywhere; }
 .doc-section-parameters + table td:first-child, .doc-section-returns + table td:first-child { font-family: var(--bs-font-monospace); }
+
+/* phones: tighter tables, so that less of a parameter table has to scroll sideways */
+@media (max-width: 576px) {
+  main table { font-size: 0.8rem; }
+  main table th, main table td { padding: 0.25rem 0.4rem; }
+  .cell-output-display table.dataframe { font-size: 0.72rem; }
+}
+
+/* a long description must not shrink to a sliver: the table scrolls inside its box instead */
+.doc-section-parameters table td:nth-child(3), .doc-section-returns table td:nth-child(2) { min-width: 13rem; }
+.doc-section-parameters table td:nth-child(2) { min-width: 6rem; }
