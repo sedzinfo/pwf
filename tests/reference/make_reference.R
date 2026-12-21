@@ -3998,3 +3998,135 @@ ref("cfa_scale_factor_rev_thresholds", data.frame(name = names(lavaan::coef(lava
 # An improper solution (x1 gets a negative residual variance): lavPredict gives NaN for every case.
 sr_heywood <- suppressWarnings(lavaan::cfa("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; x1 ~~ x2", data = sr_data, ordered = TRUE))
 ref("cfa_scale_heywood_predict", suppressWarnings(as.data.frame(lavaan::lavPredict(sr_heywood))))
+##########################################################################################
+# GTOOLS MIXEDSORT
+##########################################################################################
+# gtools::mixedsort of random texts made of digits, signs, points, e and letters (numbers with a sign, decimals
+# and exponents, text pieces), one row per element: the case, the input in its order and the sorted output; and
+# cdf()'s MIN and MAX of text columns, which come from mixedsort. Text pieces are collated, so run this in an
+# English UTF-8 locale (R sorts with ICU there; the C locale orders "+", "-" and "." differently).
+set.seed(20261221)
+ms_alphabet <- c(as.character(0:9), "-", ".", "e", "a", "b", "x", "+")
+ms_rows <- list()
+for (ms_case in 1:300) {
+  ms_n <- sample(2:8, 1)
+  ms_v <- unique(vapply(1:ms_n, function(i) paste(sample(ms_alphabet, sample(1:5, 1), replace = TRUE), collapse = ""), ""))
+  ms_rows[[ms_case]] <- data.frame(case = ms_case, input = ms_v, sorted = gtools::mixedsort(ms_v))
+}
+ref("gtools_mixedsort", do.call(rbind, ms_rows))
+ms_df <- data.frame(a = c("-2", "-1", "0", "1", "2", "10", "9", NA),
+                    b = factor(c("x-1", "x-10", "x2", "x", "a", "B", "b", "A")),
+                    c = c("2.", "2", "-.5", "1e3", "", "z", "Z", "-x"), stringsAsFactors = FALSE)
+ref("gtools_mixedsort_cdf", cdf(ms_df)$check[, c("NAMES", "MIN", "MAX")])
+##########################################################################################
+# RNG ALPHA EDGE CASES (rwf::report_alpha through psych::alpha: 2 and 3 items, NA, reversed keys, degenerate resamples, R's errors)
+##########################################################################################
+# Every case runs under set.seed(seed) with options(mc.cores = 1); the data are written too (long format: case, row,
+# column, value; "NA" is NA), the four result tables, the error (NA when none), the warnings in order and the
+# generator state afterwards (3 runif). The last 60 cases are random small data (n 3-30, 2-6 items, 2-5 categories, NA,
+# reversals, bootstrap of 1-25 draws): most have a degenerate resample or a singular correlation matrix. Three of them
+# (s003, s013, s016) are left out: their correlation matrix is exactly singular and R's own answer depends on the
+# BLAS (the sign of a rounding error of 1e-16). The same holds for cases with nsub <= nvar, which are not here.
+rng_alphaedge_op <- options(mc.cores = 1)
+rng_alphaedge_mk <- function(n, p, k = 5, rho = .6, na = 0, seed = 1) {
+  set.seed(seed); z <- rnorm(n); m <- sapply(1:p, function(j) rho * z + sqrt(1 - rho^2) * rnorm(n))
+  d <- as.data.frame(apply(m, 2, function(v) as.integer(cut(v, quantile(v, seq(0, 1, length = k + 1)), include.lowest = TRUE))))
+  names(d) <- paste0("X", 1:p)
+  if (na > 0) { set.seed(seed + 100); m <- as.matrix(d); m[sample(length(m), na)] <- NA; d <- as.data.frame(m) }
+  d }
+rng_alphaedge_cases <- list()
+rng_alphaedge_add <- function(name, df, key = NULL, seed = 1, n.iter = 1, reverse = NULL, mini = NULL, maxi = NULL, cumulative = FALSE, questions = NULL)
+  rng_alphaedge_cases[[name]] <<- list(df = df, key = key, seed = seed, n.iter = n.iter, reverse = reverse, mini = mini, maxi = maxi, cumulative = cumulative, questions = questions)
+rng_alphaedge_bin <- function(n, p, seed, na = 0) { set.seed(seed); d <- as.data.frame(matrix(rbinom(n * p, 1, .5), n, p)); names(d) <- paste0("X", 1:p); if (na) { m <- as.matrix(d); m[sample(n * p, na)] <- NA; d <- as.data.frame(m) }; d }
+rng_alphaedge_big <- rng_alphaedge_mk(300, 6, k = 5, na = 120, seed = 11, rho = .4)
+rng_alphaedge_d6 <- rng_alphaedge_mk(40, 6, na = 0); rng_alphaedge_d6na <- rng_alphaedge_mk(40, 6, na = 15, seed = 3)
+rng_alphaedge_add("two_items", rng_alphaedge_d6[, 1:2]); rng_alphaedge_add("two_items_na", rng_alphaedge_d6na[, 1:2]); rng_alphaedge_add("two_items_cum", rng_alphaedge_d6[, 1:2], cumulative = TRUE)
+rng_alphaedge_add("two_items_boot", rng_alphaedge_d6[, 1:2], n.iter = 6, seed = 5); rng_alphaedge_add("two_items_na_boot", rng_alphaedge_d6na[, 1:2], n.iter = 6, seed = 6)
+rng_alphaedge_add("two_items_rev", rng_alphaedge_d6[, 1:2], reverse = list(dimension = c(1, -1)), n.iter = 3)
+rng_alphaedge_add("three_items", rng_alphaedge_d6[, 1:3], n.iter = 5, seed = 2); rng_alphaedge_add("three_items_na", rng_alphaedge_d6na[, 1:3], n.iter = 5, seed = 3)
+rng_alphaedge_add("three_items_na_rev", rng_alphaedge_d6na[, 1:3], reverse = list(dimension = c(-1, 1, 1)), mini = 1, maxi = 5, n.iter = 4, seed = 4)
+rng_alphaedge_add("rev_empirical", rng_alphaedge_d6[, 1:4], reverse = list(dimension = c(1, -1, 1, -1)), n.iter = 3)
+rng_alphaedge_add("six_two_scales", rng_alphaedge_d6na, key = list(a = c("X1", "X2"), b = c("X3", "X4", "X5"), c = "X6"), n.iter = 4, seed = 8)
+rng_alphaedge_add("negative_items", transform(rng_alphaedge_d6[, 1:4], X2 = 6 - X2), n.iter = 1)
+rng_alphaedge_add("questions", rng_alphaedge_d6[, 1:3], questions = list(dimension = c("q one", "q two", "q three")))
+rng_alphaedge_add("const_item", transform(rng_alphaedge_d6[, 1:4], X3 = 3L), n.iter = 3, seed = 3)
+rng_alphaedge_add("const_item_two", transform(rng_alphaedge_d6[, 1:3], X3 = 3L), n.iter = 1)
+rng_alphaedge_add("const_two_of_three", transform(rng_alphaedge_d6[, 1:3], X2 = 2L, X3 = 3L), n.iter = 1)
+rng_alphaedge_add("all_na_item", transform(rng_alphaedge_d6[, 1:4], X4 = NA_integer_), n.iter = 1)
+rng_alphaedge_add("n1", rng_alphaedge_d6[1, 1:3]); rng_alphaedge_add("n2", rng_alphaedge_d6[1:2, 1:3]); rng_alphaedge_add("n3", rng_alphaedge_d6[1:3, 1:3]); rng_alphaedge_add("n3_boot", rng_alphaedge_d6[1:3, 1:3], n.iter = 6, seed = 1)
+rng_alphaedge_add("n2_two_items", rng_alphaedge_d6[1:2, 1:2]); rng_alphaedge_add("n3_two_items", rng_alphaedge_d6[1:3, 1:2]); rng_alphaedge_add("n3_two_boot", rng_alphaedge_d6[1:3, 1:2], n.iter = 6)
+rng_alphaedge_add("bin5x3_boot", rng_alphaedge_bin(5, 3, 1), n.iter = 30, seed = 1)
+rng_alphaedge_add("bin6x4_boot", rng_alphaedge_bin(6, 4, 2), n.iter = 30, seed = 2)
+rng_alphaedge_add("bin5x5_boot", rng_alphaedge_bin(5, 5, 3), n.iter = 30, seed = 3)
+rng_alphaedge_add("bin4x5_boot", rng_alphaedge_bin(4, 5, 4), n.iter = 30, seed = 4)
+rng_alphaedge_add("bin8x4na_boot", rng_alphaedge_bin(8, 4, 5, na = 6), n.iter = 30, seed = 5)
+rng_alphaedge_add("bin5x3na_boot", rng_alphaedge_bin(5, 3, 6, na = 3), n.iter = 30, seed = 6)
+rng_alphaedge_add("bin5x2_boot", rng_alphaedge_bin(5, 2, 7), n.iter = 30, seed = 7)
+rng_alphaedge_add("bin6x2na_boot", rng_alphaedge_bin(6, 2, 8, na = 3), n.iter = 30, seed = 8)
+rng_alphaedge_add("ord10x4_boot", rng_alphaedge_mk(10, 4, k = 3, seed = 9), n.iter = 30, seed = 9)
+rng_alphaedge_add("ord8x6na_boot", rng_alphaedge_mk(8, 6, k = 3, na = 8, seed = 10), n.iter = 30, seed = 10)
+rng_alphaedge_add("short_keys", rng_alphaedge_d6[, 1:4], reverse = list(dimension = 2), n.iter = 3)
+rng_alphaedge_add("short_keys_two", rng_alphaedge_d6[, 1:4], reverse = list(dimension = c(2, 4)), mini = 1, maxi = 5)
+rng_alphaedge_add("reverse_one_scale_only", rng_alphaedge_d6, key = list(a = c("X1", "X2", "X3"), b = c("X4", "X5", "X6")), reverse = list(a = c(1, -1, 1)), n.iter = 3)
+rng_alphaedge_add("questions_short", rng_alphaedge_d6[, 1:4], questions = list(dimension = c("a", "b")))
+rng_alphaedge_add("questions_other_scale", rng_alphaedge_d6[, 1:3], key = list(a = c("X1", "X2", "X3")), questions = list(zz = c("a", "b", "c")))
+rng_alphaedge_add("questions_long", rng_alphaedge_d6[, 1:3], questions = list(dimension = c("a", "b", "c", "d")))
+rng_alphaedge_add("questions_double", rng_alphaedge_d6[, 1:3], questions = list(dimension = c("a", "b", "c", "d", "e", "f")))
+rng_alphaedge_add("missing_column", rng_alphaedge_d6[, 1:3], key = list(a = c("X1", "X2", "Z9")))
+rng_alphaedge_add("big_na_boot", rng_alphaedge_big, n.iter = 50, seed = 4)
+rng_alphaedge_add("big_two_scales_rev", rng_alphaedge_big, key = list(a = c("X1", "X2", "X3"), b = c("X4", "X5", "X6")), reverse = list(a = c(1, -1, 1), b = c(1, 1, -1)), mini = 1, maxi = 5, n.iter = 20, seed = 5, cumulative = TRUE)
+rng_alphaedge_add("bad_and_good_scales", transform(rng_alphaedge_d6, X1 = 2L), key = list(a = c("X1", "X2", "X3", "X4"), b = c("X5", "X6")), n.iter = 4, seed = 6)
+rng_alphaedge_add("one_item_scale_only", rng_alphaedge_d6, key = list(a = "X1"))
+rng_alphaedge_add("nonint_values", transform(rng_alphaedge_d6[, 1:3], X1 = X1 + .5, X2 = X2 * 1.1), n.iter = 3)
+rng_alphaedge_add("const_double", transform(rng_alphaedge_d6[, 1:4], X3 = 0.1), n.iter = 1)
+rng_alphaedge_add("large_values", transform(rng_alphaedge_d6[, 1:3], X1 = X1 * 500L), reverse = list(dimension = c(1, 1, 1)))
+rng_alphaedge_add("nsub_eq_nvar_boot", rng_alphaedge_d6[1:3, 1:3], n.iter = 5)
+local({
+set.seed(2026)
+for (i in 1:60) {
+  n <- sample(c(3:8, 10, 15, 30), 1); p <- sample(2:6, 1); k <- sample(2:5, 1)
+  na <- if (runif(1) < .4) sample(1:max(1, floor(n * p / 4)), 1) else 0
+  d <- if (runif(1) < .5) rng_alphaedge_mk(n, p, k = k, na = na, seed = i, rho = runif(1, .1, .9)) else { m <- matrix(sample(1:k, n * p, TRUE), n, p); d <- as.data.frame(m); names(d) <- paste0("X", 1:p); if (na) { mm <- as.matrix(d); mm[sample(length(mm), na)] <- NA; d <- as.data.frame(mm) }; d }
+  rev <- if (runif(1) < .3) list(dimension = sample(c(1, -1), p, TRUE)) else NULL
+  rng_alphaedge_add(sprintf("s%03d", i), d, n.iter = sample(c(1, 1, 5, 25), 1), seed = i, reverse = rev, cumulative = runif(1) < .2)
+}
+})
+for (nm in c("s003", "s013", "s016")) rng_alphaedge_cases[[nm]] <- NULL
+rng_alphaedge_long <- function(case, df) {
+  if (is.null(df) || !nrow(df)) return(NULL)
+  do.call(rbind, lapply(names(df), function(col)
+    data.frame(case = case, row = seq_len(nrow(df)), column = col, value = as.character(df[[col]]),
+               stringsAsFactors = FALSE)))
+}
+# the arguments of each case as text: name=v1,v2;name=v1,v2 (questions: v1|v2), empty for NULL
+rng_alphaedge_text <- function(x, sep = ",") {
+  if (is.null(x)) return("")
+  paste(names(x), vapply(x, function(v) paste(v, collapse = sep), ""), sep = "=", collapse = ";")
+}
+rng_alphaedge_out <- list(args = list(), data = list(), result_total = list(), result_boot = list(), result_item_statistics = list(),
+                          result_dropped = list(), status = list(), warnings = list(), nextu = list())
+for (nm in names(rng_alphaedge_cases)) {
+  cs <- rng_alphaedge_cases[[nm]]
+  warns <- character(); err <- NA_character_; val <- NULL
+  set.seed(cs$seed)
+  invisible(capture.output(val <- tryCatch(withCallingHandlers(
+    do.call(report_alpha, list(df = cs$df, key = cs$key, questions = cs$questions, reverse = cs$reverse, mini = cs$mini,
+                               maxi = cs$maxi, n.iter = cs$n.iter, cumulative = cs$cumulative)),
+    warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") },
+    message = function(m) invokeRestart("muffleMessage")),
+    error = function(e) { err <<- conditionMessage(e); NULL })))
+  rng_alphaedge_out$args[[nm]] <- data.frame(
+    case = nm, seed = cs$seed, n_iter = cs$n.iter, cumulative = cs$cumulative,
+    mini = if (is.null(cs$mini)) NA else cs$mini, maxi = if (is.null(cs$maxi)) NA else cs$maxi,
+    key = rng_alphaedge_text(cs$key), reverse = rng_alphaedge_text(cs$reverse),
+    questions = rng_alphaedge_text(cs$questions, "|"), stringsAsFactors = FALSE)
+  rng_alphaedge_out$data[[nm]] <- rng_alphaedge_long(nm, cs$df)
+  for (part in c("result_total", "result_boot", "result_item_statistics", "result_dropped"))
+    rng_alphaedge_out[[part]][[nm]] <- rng_alphaedge_long(nm, if (is.null(val)) NULL else val[[part]])
+  rng_alphaedge_out$status[[nm]] <- data.frame(case = nm, error = err, stringsAsFactors = FALSE)
+  if (length(warns)) rng_alphaedge_out$warnings[[nm]] <- data.frame(case = nm, order = seq_along(warns), text = warns,
+                                                                   stringsAsFactors = FALSE)
+  rng_alphaedge_out$nextu[[nm]] <- data.frame(case = nm, u = runif(3))
+}
+for (part in names(rng_alphaedge_out)) ref(paste0("rng_alphaedge_", part), do.call(rbind, rng_alphaedge_out[[part]]))
+options(rng_alphaedge_op)

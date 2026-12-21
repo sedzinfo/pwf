@@ -294,10 +294,14 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
         # the default matrix carries the column names of generate_data(), so nrows = 1 gets its artefact name
         columns = [_R_ONE_COLUMN_NAME] if nrows == 1 else None
     if isinstance(correlation_matrix, pd.DataFrame):
-        columns = list(correlation_matrix.columns)
-    elif np.ndim(correlation_matrix) == 2 and np.shape(correlation_matrix)[0] == 1 and columns is None:
+        # a frame numbered 0, 1, ... has no names of its own, as an R matrix without colnames
+        columns = None if correlation_matrix.columns.equals(pd.RangeIndex(correlation_matrix.shape[1])) \
+            else list(correlation_matrix.columns)
+    correlation_matrix = np.atleast_2d(np.asarray(correlation_matrix, dtype=float))  # chol(4) is a 1 x 1 matrix
+    if correlation_matrix.size == 0:
+        raise ValueError("'a' must have dims > 0")  # R's chol() of an empty matrix
+    if columns is None and correlation_matrix.shape[0] == 1:
         columns = ["t.r."]  # R's data.frame(t(r)) of a one-column matrix without column names
-    correlation_matrix = np.asarray(correlation_matrix, dtype=float)
 
     # numpy's cholesky returns lower-triangular L (L @ L.T = Sigma), the
     # transpose of R's chol() upper-triangular convention (t(U) %*% U = Sigma)
@@ -481,7 +485,9 @@ def generate_missing(df, missing=5):
     Returns:
     Same type as `df` (a numpy array for a list), with `missing` values per
     vector or column replaced by NaN; integer columns become floats, text
-    keeps its type. A copy: the input is not modified.
+    and factors keep their type, logical columns stay TRUE/FALSE (as
+    objects). A column name that occurs twice always writes to its first
+    column, as rwf's loop over names(df). A copy: the input is not modified.
 
     Examples:
     >>> import numpy as np
@@ -490,20 +496,29 @@ def generate_missing(df, missing=5):
     >>> generate_missing(pwf.get_rng().rnorm(10), missing=5)
     >>> generate_missing(generate_data(nrows=10, ncols=2), missing=5)
     """
+    def with_missing_type(column):
+        """The column's type able to hold NA: factors stay factors, logicals stay TRUE/FALSE (object here,
+        pandas' bool cannot hold NaN), whole numbers become floats."""
+        if isinstance(column.dtype, pd.CategoricalDtype):
+            return column
+        return column.astype(float) if column.dtype.kind in "iu" else column.astype(object)
+
     if isinstance(df, pd.DataFrame):
         result = df.copy()
         n = len(result)
-        for j in range(result.shape[1]):
+        names = list(result.columns)
+        for name in names:
             idx = get_rng().sample_int(n, missing) - 1
-            column = result.iloc[:, j].copy()
-            column = column.astype(float) if column.dtype.kind in "iub" else column.astype(object)
+            # rwf loops over names(df) and writes df[rows, name]: a repeated name always reaches its first column
+            j = names.index(name)
+            column = with_missing_type(result.iloc[:, j].copy())
             column.iloc[idx] = np.nan
-            result.isetitem(j, column.infer_objects())
+            result.isetitem(j, column if isinstance(column.dtype, pd.CategoricalDtype) else column.infer_objects())
         return result
     if isinstance(df, pd.Series):
-        result = df.astype(float) if df.dtype.kind in "iub" else df.astype(object)
+        result = with_missing_type(df)
         result.iloc[get_rng().sample_int(len(result), missing) - 1] = np.nan
-        return result.infer_objects()
+        return result if isinstance(result.dtype, pd.CategoricalDtype) else result.infer_objects()
     arr = np.array(df)
     if arr.ndim > 1:
         # R: a matrix has dim, so the data-frame branch runs on names(df) = NULL:

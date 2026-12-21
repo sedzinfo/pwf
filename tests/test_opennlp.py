@@ -97,3 +97,15 @@ def test_find_model_uses_the_environment_folder_and_explains_a_failure(tmp_path,
             _opennlp.find_model("en-pos-maxent.bin")
     finally:
         _opennlp.find_model.cache_clear()
+
+
+@pytest.mark.parametrize("value, expected", [(123.5, "123.5/CD"), (5, "5/CD"), (float("nan"), "NA/NNP"), (None, "NA/NNP")])
+def test_tag_pos_scalar_number_or_na(value, expected):
+    # rwf (verified): tag_pos(123.5) is "123.5/CD", tag_pos(NA_character_) is "NA/NNP"
+    assert ml_nlp.tag_pos(value)["POStagged"] == expected
+
+
+def test_damaged_model_file_gives_clear_error(tmp_path):
+    (tmp_path / "en-token.bin").write_bytes(b"junk")
+    with pytest.raises(RuntimeError, match="not a valid zip"):
+        _opennlp._read_zip(str(tmp_path / "en-token.bin"))

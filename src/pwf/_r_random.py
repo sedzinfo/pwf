@@ -539,15 +539,17 @@ class RRandom:
         if lo is None or hi is None:
             warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
             return np.full(n, np.nan)
-        with np.errstate(invalid="ignore"):
+        with np.errstate(invalid="ignore"):  # NaN comparisons
             bad = ~(np.isfinite(lo) & np.isfinite(hi)) | (hi < lo)
             same = ~bad & (lo == hi)
         draw = ~(bad | same)
         out = np.full(n, np.nan)
         out[same] = lo[same]
         k = int(draw.sum())
+        self._ensure_seed()  # R's GetRNGstate runs for any n > 0, also when no element draws
         if k:
-            out[draw] = lo[draw] + (hi[draw] - lo[draw]) * self._unif(k)
+            with np.errstate(over="ignore"):  # hi - lo may overflow to Inf, as in C, which is silent
+                out[draw] = lo[draw] + (hi[draw] - lo[draw]) * self._unif(k)
         if bad.any():
             warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
         return out
@@ -580,10 +582,12 @@ class RRandom:
         out = np.full(n, np.nan)
         out[const] = mu[const]
         k = int(draw.sum())
+        self._ensure_seed()  # R's GetRNGstate runs for any n > 0, also when no element draws
         if k:
             z = self._norm(k)
-            z *= sg[draw]
-            z += mu[draw]
+            with np.errstate(over="ignore"):  # mu + sd * z may overflow to Inf, as in C, which is silent
+                z *= sg[draw]
+                z += mu[draw]
             out[draw] = z
         if bad.any():
             warnings.warn("NAs produced", RuntimeWarning, stacklevel=2)
@@ -709,14 +713,14 @@ class RRandom:
         dn = float(n)
         if math.isnan(dn):
             raise ValueError("missing value where TRUE/FALSE needed")  # R's message for sample.int(NaN)
-        if math.isinf(dn) and dn > 0:  # R coerces an infinite n to integer first, which warns, then fails
-            warnings.warn("NAs introduced by coercion to integer range", RuntimeWarning, stacklevel=2)
         if dn < 0 or dn > 4.5e15:  # also infinite: R "invalid first argument"
             raise ValueError("invalid first argument")
         n = int(dn)  # truncated, as R: sample.int(2.7) is sample.int(2)
         if size is None:
             k = n
         else:
+            if isinstance(size, (bool, np.bool_)):  # R: a logical size is "invalid 'size' argument"
+                raise ValueError("invalid 'size' argument")
             ds = float(size)
             if math.isnan(ds):
                 raise ValueError("vector size cannot be NA/NaN")
@@ -731,6 +735,7 @@ class RRandom:
             raise ValueError("cannot take a sample larger than the population when 'replace = FALSE'")
         if prob is not None:
             return self._prob_sample(n, k, bool(replace), prob)
+        self._ensure_seed()  # R: GetRNGstate once the arguments are valid, also for size 0
         if not replace and n > 1e7 and k <= n / 2:
             # hashed: draw with replacement and redraw the repeats; each round draws as many as are missing
             out = np.empty(0, dtype=np.int64)
@@ -757,6 +762,9 @@ class RRandom:
         the sequence ``x`` (list, array or pandas object) are returned in the sampled order.
         A single number below 1, or a single string, is a vector of one element, as in R.
         """
+        if x is None:  # R: sample(NULL) is NULL (it still seeds, via sample.int(0))
+            self.sample_int(0, size, replace, prob)
+            return np.empty(0)
         if np.isscalar(x) and not isinstance(x, str) and float(x) >= 1:
             return self.sample_int(int(x), size, replace, prob)
         arr = np.atleast_1d(np.asarray(x))
@@ -767,9 +775,11 @@ class RRandom:
     def _prob_sample(self, n: int, size: int, replace: bool, prob: Sequence[float]) -> np.ndarray:
         """``do_sample`` with ``prob``: ProbSampleReplace, Walker alias (more than 200 probabilities
         with ``n * p > 0.1``) or ProbSampleNoReplace of random.c."""
+        prob = np.atleast_1d(prob)  # a single number is a vector of one, as in R
         if len(prob) != n:
             raise ValueError("incorrect number of probabilities")
         p = _fixup_prob(prob, size, replace)
+        self._ensure_seed()  # R seeds after FixupProb, so its errors leave the generator unseeded
         out = np.empty(size, dtype=np.int64)
         if replace:
             nc = sum(1 for v in p if n * v > 0.1)

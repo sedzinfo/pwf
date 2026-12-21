@@ -140,7 +140,8 @@ def find_model(name):
             return os.path.join(r_dir, name)
     cache = _cache_dir()
     tried.append(cache)
-    if os.path.isfile(os.path.join(cache, name)):
+    # a damaged cached file (not a zip) is replaced by a fresh download
+    if zipfile.is_zipfile(os.path.join(cache, name)):
         return os.path.join(cache, name)
     try:
         return _download(name, cache)
@@ -254,6 +255,9 @@ def _log(value):
 
 
 def _read_zip(path):
+    if not zipfile.is_zipfile(path):
+        raise RuntimeError(f"OpenNLP model file {path} is not a valid zip file; delete it "
+                           f"(if it is in ~/.cache/pwf/opennlp, pwf downloads a fresh copy) or fix PWF_OPENNLP_MODELS.")
     with zipfile.ZipFile(path) as archive:
         entries = {name: archive.read(name) for name in archive.namelist()}
     manifest = {}

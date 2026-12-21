@@ -710,12 +710,12 @@ def _kappa2(observed, predicted, weight):
     weights = w[np.abs(np.subtract.outer(np.arange(nc), np.arange(nc)))]
 
     def total(x):
-        return np.longdouble(np.sum(np.asarray(x, dtype=np.longdouble)))
+        return float(np.sum(np.asarray(x, dtype=np.longdouble)))  # R's sum() adds in long double, returns a double
 
     agree = total(table * weights) / ns
     expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / ns
     chance = total(expected * weights) / ns
-    return float((agree - chance) / (1 - chance))
+    return (agree - chance) / (1 - chance)
 
 
 def proportion_accurate(observed, predicted):

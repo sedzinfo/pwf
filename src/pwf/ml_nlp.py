@@ -218,6 +218,7 @@ def tag_pos(text):
 
     Parameters:
     text (str or list of str): Text; several strings are joined with new lines.
+    A single number or None/NaN (R's NA) is read as the text "123.5" or "NA".
 
     Returns:
     dict: POStagged (one string of "word/TAG" pairs) and POStags (list of tags).
@@ -234,7 +235,9 @@ def tag_pos(text):
     """
     from . import _opennlp
     # NLP::as.String pastes the vector with new lines; NA becomes "NA" as in paste()
-    s = "\n".join("NA" if _is_na(value) else str(value) for value in _as_list(text))
+    # rwf also accepts a single number or NA (not only text), so a scalar is wrapped like a string
+    values = [text] if isinstance(text, str) or text is None or np.isscalar(text) else _as_list(text)
+    s = "\n".join("NA" if _is_na(value) else str(value) for value in values)
     if any(ord(char) > 0xFFFF for char in s):
         raise ValueError("tag_pos: characters above U+FFFF (emoji) are not supported: rwf cannot handle them either")
     # offsets are Java offsets; below U+FFFF they are also R's character positions

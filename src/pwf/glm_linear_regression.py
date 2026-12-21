@@ -280,7 +280,8 @@ def _anova_lm(lm):
         df = int(np.sum(assign == k))
         ss = float(np.sum(effects[assign == k] ** 2))
         rows.append([df, ss, ss / df])
-    table = pd.DataFrame(rows, columns=["Df", "Sum Sq", "Mean Sq"], index=lm["labels"][start:])
+    # float even with no term rows (an intercept-only model), or the empty object columns break the F tail
+    table = pd.DataFrame(rows, columns=["Df", "Sum Sq", "Mean Sq"], index=lm["labels"][start:], dtype=float)
     table["F value"] = table["Mean Sq"] / (ss_residual / df_residual)
     table["Pr(>F)"] = scipy.stats.f.sf(table["F value"], table["Df"], df_residual)
     residuals = pd.DataFrame([[df_residual, ss_residual, ss_residual / df_residual, np.nan, np.nan]],
@@ -290,10 +291,21 @@ def _anova_lm(lm):
 # OUTLIER TEST (internal, mirrors car::outlierTest.lm)
 ##########################################################################################
 def _outlier_test(model, cutoff=0.05, n_max=10):
-    """Bonferroni-corrected outlier test on externally studentized residuals, as car::outlierTest."""
+    """Bonferroni-corrected outlier test on externally studentized residuals, as car::outlierTest.
+
+    With no studentized residual at all (a saturated fit, or one residual df: n = 1, n = 2 with an
+    intercept only) the table is empty with ``signif`` False, as car's. With one residual df R's own
+    ``rstudent`` is 0 or NaN by the last bit of ``lm.influence`` (0/0 against x/0 in its ``sigma``), so
+    R returns, by the data, either that empty table or rows of NA; pwf gives the empty table always.
+    """
     influence = model.get_influence()
-    rstudent = pd.Series(influence.resid_studentized_external, index=model.model.data.row_labels).dropna()
+    with np.errstate(all="ignore"):  # statsmodels divides by the zero residual df of these fits
+        rstudent = pd.Series(influence.resid_studentized_external, index=model.model.data.row_labels).dropna()
     n = len(rstudent)
+    if n == 0:
+        return pd.DataFrame({"rstudent": pd.Series(dtype=float), "p": pd.Series(dtype=float),
+                             "bonf.p": pd.Series(dtype=float), "signif": pd.Series(dtype=bool),
+                             "cutoff": pd.Series(dtype=float)})
     p = pd.Series(2 * _tdist.sf(np.abs(rstudent), model.df_resid - 1), index=rstudent.index)
     bp = n * p
     order = [i for i in bp.sort_values(kind="stable").index if bp[i] <= cutoff]
