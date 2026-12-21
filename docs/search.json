@@ -1334,7 +1334,7 @@
     "href": "reference/plot_duplicate_y_axis.html#returns",
     "title": "plot_duplicate_y_axis",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nmatplotlib.figure.Figure: p1 drawn anew with the second axis, which gets the room p2’s axis takes, between the panel and a legend on the right, as rwf’s added gtable columns (rwf draws it on the current device and returns NULL). p1 and p2 are left as they are."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nmatplotlib.figure.Figure: p1 drawn anew with the second axis, which gets the room p2’s axis takes, between the panel and a legend on the right, as rwf’s added gtable columns (rwf draws it on the current device and returns NULL). p1 and p2 are left as they are."
   },
   {
     "objectID": "reference/plot_duplicate_y_axis.html#examples",
@@ -1362,7 +1362,7 @@
     "href": "reference/plot_corrplot.html#returns",
     "title": "plot_corrplot",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_corrplot.html#examples",
@@ -1390,7 +1390,7 @@
     "href": "reference/plot_confusion.html#returns",
     "title": "plot_confusion",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: The plot. The tiles have rwf’s colors, from ggplot2’s scale_fill_continuous(low = “#fafaff”) (high “#56B1F7”, interpolated in Lab as ggplot2 does; plotnine would interpolate in RGB), given in a “fill” column. Unlike rwf, the observed classes are at the bottom: plotnine can’t put the x axis on top."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: The plot. The tiles have rwf’s colors, from ggplot2’s scale_fill_continuous(low = “#fafaff”) (high “#56B1F7”, interpolated in Lab as ggplot2 does; plotnine would interpolate in RGB), given in a “fill” column. Unlike rwf, the observed classes are at the bottom: plotnine can’t put the x axis on top."
   },
   {
     "objectID": "reference/plot_confusion.html#examples",
@@ -1418,7 +1418,7 @@
     "href": "reference/plot_cfa.html#returns",
     "title": "plot_cfa",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“_“: plotnine.ggplot}, e.g. ”circle_estimates”, “tree_standard_estimates”, “spring_parameters_with_equality_constraints” (spelled as rwf spells it). Combinations that fail are skipped with a printed message."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“_“: plotnine.ggplot}, e.g. ”circle_estimates”, “tree_standard_estimates”, “spring_parameters_with_equality_constraints” (spelled as rwf spells it). Combinations that fail are skipped with a printed message."
   },
   {
     "objectID": "reference/plot_cfa.html#examples",
@@ -1446,7 +1446,7 @@
     "href": "reference/plot_acf.html#returns",
     "title": "plot_acf",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: The plot; its data has rwf’s columns index, type and value."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: The plot; its data has rwf’s columns index, type and value."
   },
   {
     "objectID": "reference/plot_acf.html#examples",
@@ -5261,7 +5261,7 @@
     "href": "reference/plot_boxplot.html#returns",
     "title": "plot_boxplot",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot, captioned “Observations= n” (the number of rows)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot, captioned “Observations= n” (the number of rows)."
   },
   {
     "objectID": "reference/plot_boxplot.html#examples",
@@ -5289,7 +5289,7 @@
     "href": "reference/plot_cfa_gg.html#returns",
     "title": "plot_cfa_gg",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_cfa_gg.html#examples",
@@ -5317,7 +5317,7 @@
     "href": "reference/plot_confusion_extended.html#returns",
     "title": "plot_confusion_extended",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: The plot."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: The plot."
   },
   {
     "objectID": "reference/plot_confusion_extended.html#examples",
@@ -5345,14 +5345,14 @@
     "href": "reference/plot_crosstable.html#returns",
     "title": "plot_crosstable",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n“first_second” -&gt; plotnine.ggplot, with data columns variable1, variable2, Frequency."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n“first_second” -&gt; plotnine.ggplot, with data columns variable1, variable2, Frequency."
   },
   {
     "objectID": "reference/plot_crosstable.html#examples",
     "href": "reference/plot_crosstable.html#examples",
     "title": "plot_crosstable",
     "section": "Examples",
-    "text": "Examples\n\nplot_crosstable(df=df_insurance, factor_index=[\"sex\", \"smoker\", \"region\"])\n\n{'smoker_sex': &lt;plotnine.ggplot.ggplot object at 0x737cffd12c00&gt;,\n 'region_sex': &lt;plotnine.ggplot.ggplot object at 0x737cf9ddcf50&gt;,\n 'region_smoker': &lt;plotnine.ggplot.ggplot object at 0x737cf9dd6f60&gt;}"
+    "text": "Examples\n\nplot_crosstable(df=df_insurance, factor_index=[\"sex\", \"smoker\", \"region\"])\n\n{'smoker_sex': &lt;plotnine.ggplot.ggplot object at 0x730f668b0170&gt;,\n 'region_sex': &lt;plotnine.ggplot.ggplot object at 0x730f20fb6f60&gt;,\n 'region_smoker': &lt;plotnine.ggplot.ggplot object at 0x730f20f85b80&gt;}"
   },
   {
     "objectID": "reference/plot_histogram.html",
@@ -5373,14 +5373,14 @@
     "href": "reference/plot_histogram.html#returns",
     "title": "plot_histogram",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{column: plotnine.ggplot}. As rwf, a single numeric column is keyed and labeled ““."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{column: plotnine.ggplot}. As rwf, a single numeric column is keyed and labeled ““."
   },
   {
     "objectID": "reference/plot_histogram.html#examples",
     "href": "reference/plot_histogram.html#examples",
     "title": "plot_histogram",
     "section": "Examples",
-    "text": "Examples\n\nplot_histogram(df_insurance[[\"age\", \"bmi\"]])\n\n{'age': &lt;plotnine.ggplot.ggplot object at 0x73778fabacc0&gt;,\n 'bmi': &lt;plotnine.ggplot.ggplot object at 0x7377cf873a70&gt;}"
+    "text": "Examples\n\nplot_histogram(df_insurance[[\"age\", \"bmi\"]])\n\n{'age': &lt;plotnine.ggplot.ggplot object at 0x731c177304a0&gt;,\n 'bmi': &lt;plotnine.ggplot.ggplot object at 0x731cb047d4f0&gt;}"
   },
   {
     "objectID": "reference/plot_interaction.html",

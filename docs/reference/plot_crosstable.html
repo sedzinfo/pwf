@@ -268,20 +268,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 7%">
-<col style="width: 7%">
-<col style="width: 84%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>“first_second” -&gt; plotnine.ggplot, with data columns variable1, variable2, Frequency.</td>
 </tr>
@@ -290,38 +287,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="99c6c704" class="cell" data-execution_count="2">
+<div id="a3365d86" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>plot_crosstable(df<span class="op">=</span>df_insurance, factor_index<span class="op">=</span>[<span class="st">"sex"</span>, <span class="st">"smoker"</span>, <span class="st">"region"</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>{'smoker_sex': &lt;plotnine.ggplot.ggplot object at 0x737cffd12c00&gt;,
- 'region_sex': &lt;plotnine.ggplot.ggplot object at 0x737cf9ddcf50&gt;,
- 'region_smoker': &lt;plotnine.ggplot.ggplot object at 0x737cf9dd6f60&gt;}</code></pre>
+<pre><code>{'smoker_sex': &lt;plotnine.ggplot.ggplot object at 0x730f668b0170&gt;,
+ 'region_sex': &lt;plotnine.ggplot.ggplot object at 0x730f20fb6f60&gt;,
+ 'region_smoker': &lt;plotnine.ggplot.ggplot object at 0x730f20f85b80&gt;}</code></pre>
 </div>
 </div>
-<div id="5d60b524" class="cell" data-execution_count="3">
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="plot_crosstable_files/figure-html/cell-4-output-1.png" width="385" height="275" class="figure-img"></p>
-</figure>
-</div>
-</div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="plot_crosstable_files/figure-html/cell-4-output-2.png" width="385" height="275" class="figure-img"></p>
-</figure>
-</div>
-</div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="plot_crosstable_files/figure-html/cell-4-output-3.png" width="385" height="275" class="figure-img"></p>
-</figure>
-</div>
-</div>
-</div>
-<!-- source d2d10be574fe -->
+<!-- source 29ae727a4092 -->
 
 
 </section>

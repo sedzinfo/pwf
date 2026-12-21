@@ -173,3 +173,11 @@ def test_fa_scores_argument(case, method):
     if "scores" in expected:
         np.testing.assert_allclose(np.asarray(result.scores, dtype=float), expected["scores"], rtol=1e-9, atol=1e-10)
     np.testing.assert_allclose(result.R2, expected["R2"][0][:nf], rtol=1e-9, atol=1e-10)
+
+
+def test_one_factor_anderson_stops_as_psych_does():
+    # psych's invMatSqrt builds diag(1 / sqrt(v)) of a single value: an identity of that size, so R stops
+    # ("non-conformable arguments") for this loading (no reference file exists, psych::factor.scores errors)
+    assert not (REFERENCE_DIR / "factor_scores_one_Anderson.csv").exists()
+    with pytest.raises(ValueError, match="non-conformable"):
+        factor_scores(_data("data"), _one_factor_loadings(), method="Anderson")

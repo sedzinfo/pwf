@@ -1361,8 +1361,13 @@ class SEMFit:
                              "ci.lower": est - z_crit * error, "ci.upper": est + z_crit * error,
                              "std.lv": float(np.real(defined_lv[name])), "std.all": float(np.real(defined_all[name])),
                              "std.nox": float(np.real(defined_nox[name]))})
-            elif extra["op"] in (">", "<"):
-                rows.append({"lhs": extra["lhs"], "op": extra["op"], "rhs": extra["rhs"]})
+            elif extra["op"] in (">", "<"):  # only with remove_ineq = False: the value of lhs - rhs
+                est = _evaluate(extra["lhs"], labels) - _evaluate(extra["rhs"], labels)
+                rows.append({"lhs": extra["lhs"], "op": extra["op"], "rhs": extra["rhs"], "label": "", "est": est,
+                             "se": 0.0, "z": np.nan, "pvalue": np.nan, "ci.lower": est, "ci.upper": est,
+                             "std.lv": _evaluate(extra["lhs"], labels_lv) - _evaluate(extra["rhs"], labels_lv),
+                             "std.all": _evaluate(extra["lhs"], labels_all) - _evaluate(extra["rhs"], labels_all),
+                             "std.nox": _evaluate(extra["lhs"], labels_nox) - _evaluate(extra["rhs"], labels_nox)})
             elif extra["linear"] is None:  # a non-linear equality: lhs - rhs of the expressions
                 def difference(label_values, extra=extra):
                     return _evaluate(extra["lhs"], label_values) - _evaluate(extra["rhs"], label_values)
