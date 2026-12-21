@@ -80,6 +80,16 @@ def _r_rows(df):
     return frame
 
 
+def _write_num_error(worksheet, row, col, cell_format=None):
+    """
+    The cell openxlsx writes for Inf and -Inf: the error #NUM! (t="e"). xlsxwriter has no plain error
+    cell, so it is a formula cell whose formula is the error literal and whose cached value is #NUM!:
+    Excel, LibreOffice, openpyxl and pandas all read it as the error #NUM!.
+    NaN is not written like this: in pandas it is the missing value, which rwf writes as an empty cell.
+    """
+    worksheet.write_formula(row, col, "#NUM!", cell_format, "#NUM!")
+
+
 def _write_sheet(df, workbook, sheet):
     """
     openxlsx::addWorksheet + writeData(rowNames = TRUE): the row names are a
@@ -93,6 +103,20 @@ def _write_sheet(df, workbook, sheet):
     out = frame.copy()
     out.insert(0, "", [str(label) for label in frame.index], allow_duplicates=True)
     out.to_excel(workbook, sheet_name=sheet, index=False)
+    worksheet = workbook.sheets[sheet]
+    # openxlsx writes the header of the row names as the text "" (a shared string), pandas leaves A1 blank
+    worksheet.write_string(0, 0, "")
+    # openxlsx writes Inf and -Inf as the error cell #NUM!, pandas writes the text "inf"; and a "" in a text
+    # column as a text cell (shared string ""), where pandas leaves the cell empty. NA stays empty in both.
+    for k, column in enumerate(frame.columns, start=1):
+        values = frame[column]
+        if not pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_datetime64_any_dtype(values):
+            for row in np.flatnonzero(values.astype(object).map(lambda value: isinstance(value, str) and value == "")) + 1:
+                worksheet.write_string(row, k, "")
+        if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values):
+            infinite = np.isinf(pd.to_numeric(values, errors="coerce").to_numpy(dtype=float))
+            for row in np.flatnonzero(infinite) + 1:
+                _write_num_error(worksheet, row, k)
     return frame
 
 
@@ -161,7 +185,8 @@ def excel_generic_format(df, workbook, sheet="output", title=None, comment=None,
         style = _column_style(frame[column])
         worksheet.set_column(k, k, widths[k] + 2, {"whole": whole, "decimal": content}.get(style))
     if not isinstance(frame.columns, pd.MultiIndex) and not isinstance(frame.index, pd.MultiIndex):
-        worksheet.write_row(0, 0, [""] + [str(column) for column in frame.columns], header)
+        for k, name in enumerate([""] + [str(column) for column in frame.columns]):
+            worksheet.write_string(0, k, name, header)  # also "" in A1: a text cell, as openxlsx
     worksheet.freeze_panes(1, 1)
     if title is not None:
         worksheet.write_comment(0, 0, str(title), {"author": "pwf", "visible": False})
@@ -230,6 +255,8 @@ def _write_value(worksheet, row, col, value, cell_format):
         worksheet.write_blank(row, col, None, cell_format)
     elif isinstance(value, (bool, np.bool_)):
         worksheet.write_boolean(row, col, bool(value), cell_format)
+    elif isinstance(value, (float, np.floating)) and np.isinf(value):
+        _write_num_error(worksheet, row, col, cell_format)
     elif isinstance(value, (int, float, np.integer, np.floating)):
         worksheet.write_number(row, col, float(value), cell_format)
     else:

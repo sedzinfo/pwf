@@ -36,8 +36,8 @@ def test_parameters_match_lavaan(fits, case):
     result = result[result["op"] != "r2"]
     assert result[["lhs", "op", "rhs"]].to_numpy().tolist() == expected[["lhs", "op", "rhs"]].to_numpy().tolist()
     for column in ["est", "se", "std.lv", "std.all"]:
-        np.testing.assert_allclose(result[column].to_numpy(float), expected[column].to_numpy(float), rtol=1e-4,
-                                   atol=1e-5, err_msg=column)
+        np.testing.assert_allclose(result[column].to_numpy(float), expected[column].to_numpy(float), rtol=1e-5,
+                                   atol=1e-6, err_msg=column)
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -50,7 +50,7 @@ def test_fit_measures_match_lavaan(fits, case):
             assert np.isnan(got[measure]), measure
         else:
             noise = 1e-5 if measure in RESIDUAL_MEASURES else 1e-10
-            assert got[measure] == pytest.approx(value, rel=2e-4, abs=noise), measure
+            assert got[measure] == pytest.approx(value, rel=1e-5, abs=noise), measure
 
 
 def test_degrees_of_freedom():
@@ -77,3 +77,23 @@ def test_unknown_label_in_constraint():
         _sem.sem(BASE + "a > z", data)
     with pytest.raises(ValueError, match="not the label of a free parameter"):
         _sem.sem(BASE + "a == z*z", data)
+
+
+# ---------------------------------------------------------------- a free latent mean with a fixed intercept
+LATMEAN_BASE = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; "
+LATMEAN = {"one": "x1 ~ 0*1; visual ~ 1", "two": "x1 ~ 0*1; x4 ~ 0*1; visual ~ 1; textual ~ 1"}
+
+
+@pytest.mark.parametrize("case", LATMEAN)
+def test_latent_mean_optimum_matches_lavaan(case):
+    """Starting the latent mean at 0 ended in a Heywood optimum (chisq 135.78 instead of 85.31)."""
+    fit = _sem.sem(LATMEAN_BASE + LATMEAN[case], _load_reference("sem_latmean_data"))
+    expected = _load_reference(f"sem_latmean_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    for measure in ["chisq", "df", "cfi", "rmsea", "logl", "aic"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-5), measure
+    parameters = fit.parameter_estimates()
+    reference = _load_reference(f"sem_latmean_{case}_parameters")
+    parameters = parameters[parameters["op"] != "r2"]
+    np.testing.assert_allclose(parameters["est"].to_numpy(float), reference["est"].to_numpy(float), rtol=1e-4,
+                               atol=1e-5)

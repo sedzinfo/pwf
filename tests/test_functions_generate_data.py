@@ -1,5 +1,6 @@
 """
-rwf's generators are random, so only what does not depend on the draws is compared
+rwf's generators are random: the exact draws (values and generator state after) are compared
+in tests/test_rng_gendata.py. Here only what does not depend on the draws is compared
 with R: shapes, column names, types, factor levels, the pools values are drawn
 from, and the fully deterministic outputs (balanced factors, the default target
 correlation matrix).
@@ -7,6 +8,8 @@ correlation matrix).
 import numpy as np
 import pandas as pd
 import pytest
+
+import pwf
 
 from conftest import assert_matches_reference
 from pwf import functions_generate_data as fg
@@ -37,7 +40,7 @@ def _structure(call, x):
 
 
 def test_structures_match_rwf(reference):
-    np.random.seed(12345)
+    pwf.set_seed(12345)
     rows = [
         _structure("generate_data_normal", fg.generate_data(nrows=10, ncols=5)),
         _structure("generate_data_uniform", fg.generate_data(nrows=10, ncols=5, min=1, max=5, type="uniform")),
@@ -69,7 +72,7 @@ def test_balanced_factors_match_rwf(reference):
 
 @pytest.mark.parametrize("row", range(4))
 def test_uniform_pools_match_rwf(reference, row):
-    np.random.seed(row)
+    pwf.set_seed(row)
     expected = reference("generate_data_uniform_pool").iloc[row]
     data = fg.generate_data(nrows=200, ncols=5, min=expected["min"], max=expected["max"], type="uniform")
     values = sorted(np.unique(data.to_numpy()))
@@ -80,22 +83,22 @@ def test_default_target_correlation_matrix_matches_rwf(reference):
     target = fg._default_correlation_matrix(4)
     assert_matches_reference(pd.DataFrame(target, columns=[f"V{i}" for i in range(1, 5)]),
                              reference("generate_data_default_target"))
-    np.random.seed(1)
+    pwf.set_seed(1)
     assert fg.generate_correlation_matrix(nrows=10).shape == (10, 10)  # positive definite, as in R
 
 
 def test_correlation_matrix_reproduces_target():
-    np.random.seed(2)
+    pwf.set_seed(2)
     target = np.array([[1, .7], [.7, 1]])
     data = fg.generate_correlation_matrix(target, nrows=20000)
     np.testing.assert_allclose(data.corr().to_numpy(), target, atol=0.02)
     # the earlier, correctly spelled argument name still works
-    np.random.seed(2)
+    pwf.set_seed(2)
     pd.testing.assert_frame_equal(fg.generate_correlation_matrix(correlation_matrix=target, nrows=20000), data)
 
 
 def test_multiple_response_vector_matches_rwf_pools(reference):
-    np.random.seed(3)
+    pwf.set_seed(3)
     mr = fg.generate_multiple_response_vector(responses=["a", "b", "c"], responded=2, length=200)
     pieces = [s.split(", ") for s in mr]
     assert sorted({p for row in pieces for p in row}) == reference("generate_data_multiple_response")["value"].tolist()
@@ -104,7 +107,7 @@ def test_multiple_response_vector_matches_rwf_pools(reference):
 
 
 def test_generate_missing_keeps_types():
-    np.random.seed(4)
+    pwf.set_seed(4)
     result = fg.generate_missing(pd.DataFrame({"a": [1, 2, 3, 4], "b": list("abcd")}), missing=2)
     assert result.isna().sum().tolist() == [2, 2]
     assert set(result["b"].dropna()) <= set("abcd")
@@ -115,6 +118,6 @@ def test_generate_missing_keeps_types():
 
 
 def test_generate_string_shape():
-    np.random.seed(5)
+    pwf.set_seed(5)
     strings = fg.generate_string(nchar=10, vector_length=4)
     assert len(strings) == 4 and all(len(s) == 10 and s.isalnum() for s in strings)

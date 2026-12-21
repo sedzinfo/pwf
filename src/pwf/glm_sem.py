@@ -191,7 +191,12 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
                   "eq": "Parameters with Equality Constraints"}[what]
     edge_font = gg_text_size(edge_label_size)
 
-    p = (ggplot()
+    try:
+        from ._rcompat import gg_ggplot_with_margin
+    except ImportError:
+        from _rcompat import gg_ggplot_with_margin
+    # rwf's theme(plot.margin = margin(20, 20, 20, 20)): 20 pt, worked out from the figure size when drawn
+    p = (gg_ggplot_with_margin(20)
          + geom_segment(data=edge_df, mapping=aes(x="x_from", y="y_from", xend="x_to", yend="y_to"),
                         colour="#555a6b", size=gg_linewidth(0.55),
                         arrow=arrow(length=gg_unit_pt(6), type="closed", ends="last"))

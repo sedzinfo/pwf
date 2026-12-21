@@ -21,9 +21,14 @@ Deviations from the R original, by design:
     matching psych::alpha()'s own bootstrap procedure — including its
     apparent quirk of labeling the bootstrap table's 6th column "ase"
     while actually storing the raw Feldt Q value there (unlike the
-    point-estimate "ase", which is sqrt(Q/n)). This is a randomized
-    procedure in both R and here, so exact bootstrap CI values won't
-    reproduce run-to-run in either language, only converge similarly.
+    point-estimate "ase", which is sqrt(Q/n)). Each iteration draws one
+    sample.int(nsub, replace = TRUE) from pwf's session generator, so the
+    bootstrap is reproducible with pwf.set_seed(s) and equals rwf after
+    set.seed(s) when R runs psych::alpha serially (options(mc.cores = 1)),
+    generator state afterwards included. With R's default mc.cores the
+    forked workers reseed themselves (not reproducible even in R); the
+    L'Ecuyer-CMRG variant (worker j takes iterations j, j + cores, ... on
+    next_rng_substream() streams) is not implemented.
   - extract_components takes a model from random_anova() (Python only), a
     balanced random-effects ANOVA with variance components from the expected
     mean squares and Satterthwaite F tests, which reproduces
@@ -47,6 +52,8 @@ import re
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+from pwf._r_random import get_rng
 from plotnine import (
     ggplot, aes, geom_tile, geom_text, facet_grid, labs, theme,
     element_rect, element_blank, element_line, element_text, scale_fill_brewer,
@@ -273,7 +280,16 @@ def plot_mtmm(df, key, method, subject, title=""):
 ##########################################################################################
 def _smc(R):
     """Squared multiple correlation of each variable regressed on the rest of R."""
-    return 1 - 1 / np.diag(np.linalg.inv(R))
+    # psych::smc inverts with Pinv (SVD pseudo-inverse), so a singular bootstrap
+    # correlation matrix (tiny n) gives numbers instead of an error.
+    if not np.all(np.isfinite(R)):
+        # zero-variance resample: psych's NA branch ends with NaN for G6 here
+        return np.full(R.shape[0], np.nan)
+    u, d, vt = np.linalg.svd(R)
+    keep = d > max(np.sqrt(np.finfo(float).eps) * d[0], 0)
+    r_inv = (vt.T[:, keep] * (1 / d[keep])) @ u[:, keep].T
+    # psych::smc then sets smcs > 1 to 1 and smcs < 0 to 0
+    return np.clip(1 - 1 / np.diag(r_inv), 0.0, 1.0)
 ##########################################################################################
 # ALPHA STATS (internal, mirrors psych::alpha's alpha.1(C,R) helper)
 ##########################################################################################
@@ -288,8 +304,9 @@ def _alpha_stats(C, R):
     g6 = 1 - (n - smc_r.sum()) / sumR
     av_r = (sumR - n) / (n * (n - 1))
     lower = R[np.tril_indices(n, k=-1)]
-    var_r = np.var(lower, ddof=1)
-    med_r = np.median(lower)
+    lower = lower[~np.isnan(lower)]  # psych: var/median with na.rm = TRUE
+    var_r = np.var(lower, ddof=1) if lower.size > 1 else np.nan
+    med_r = np.median(lower) if lower.size else np.nan
     sn = n * av_r / (1 - av_r)
     q = (2 * n ** 2 / ((n - 1) ** 2 * (sumC ** 3))) * \
         (sumC * (np.trace(C @ C) + trC ** 2) - 2 * (trC * np.sum(C @ C)))
@@ -457,9 +474,11 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
     if n_iter > 1:
         boot_rows = []
         for _ in range(n_iter):
-            xi = df.sample(n=nsub, replace=True)
+            xi = df.iloc[get_rng().sample_int(nsub, replace=True) - 1]  # x[sample.int(nsub, replace = TRUE), ]
             Ci = xi.cov(ddof=1).to_numpy()
-            Ri = xi.corr().to_numpy()
+            # psych: R <- cov2cor(C); xi.corr() would be pairwise and differ with NA
+            sd_i = np.sqrt(np.diag(Ci))
+            Ri = Ci / np.outer(sd_i, sd_i)
             s = _alpha_stats(Ci, Ri)
             boot_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
                                "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"],
@@ -494,14 +513,18 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         Excel report. Defaults to None.
     cumulative (bool, optional): If True, scale scores are row sums
         instead of row means. Defaults to False.
-    n_iter (int, optional): Bootstrap iterations for alpha's CI. 1
-        (default) skips the bootstrap.
+    n_iter (int, optional): Bootstrap iterations for alpha's CI (rwf: psych's
+        n.iter). 1 (default) skips the bootstrap. The draws come from pwf's
+        session generator (pwf.set_seed), one sample.int(nsub, replace = TRUE)
+        per iteration, scale after scale in the order of `key`: equal to rwf
+        after set.seed() with options(mc.cores = 1).
 
     Returns:
     dict: result_total, result_boot, result_item_statistics, result_dropped.
 
     Examples:
     >>> import numpy as np, pandas as pd
+    >>> import pwf
     >>> from functions_generate_data import generate_correlation_matrix
     >>> np.random.seed(12345)
     >>> corr = np.full((6, 6), .5)
@@ -510,6 +533,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     ...                   columns=["X1", "X2", "X3", "X4", "X5", "X6"])
     >>> key = {"f1": ["X1", "X2", "X3"], "f2": ["X4", "X5", "X6"]}
     >>> report_alpha(df=df, key=key, cumulative=True, n_iter=1)
+    >>> pwf.set_seed(12345)   # the bootstrap draws, as set.seed() before rwf's n.iter
     >>> report_alpha(df=df, key=key, reverse={"f1": [1, 1, 1], "f2": [1, 1, 1]}, n_iter=2)
     >>> report_alpha(df=df, key=key, n_iter=2, file="alpha")
     """

@@ -23,10 +23,11 @@ Matches rwf (tests/test_functions_train_test.py):
     by frequency) with rwf's column names.
 
 Differences from rwf: plotnine cannot put an x axis on top, so the
-confusion plots keep it below; k_fold/k_sample draw with numpy's random
-generator (R's draws cannot be reproduced) and take the model formula as
-a string ("y ~ x1 + x2"); recode_scale_dummy does not reproduce rwf's
-error when several categorical columns have the same number of levels.
+confusion plots keep it below; k_fold/k_sample take the model formula as
+a string ("y ~ x1 + x2") (their draws are R's: pwf.set_seed(s) first gives
+the folds of set.seed(s) in R, and leaves the generator in R's state);
+recode_scale_dummy does not reproduce rwf's error when several categorical
+columns have the same number of levels.
 functions_train_test_full is a deprecated alias of this module.
 """
 ##########################################################################################
@@ -43,6 +44,10 @@ from plotnine import (
     scale_x_reverse, scale_linetype_manual, coord_fixed, theme_minimal,
 )
 
+try:
+    from ._r_random import get_rng
+except ImportError:
+    from _r_random import get_rng
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
     from ._rcompat import theme_bw
 except ImportError:
@@ -315,6 +320,8 @@ def _dmatrix(frame, predictors, outcome):
 
 def _r_cut_labels(n, k):
     """R's cut(1:n, breaks = k, labels = FALSE): k equal-width bins of 1..n, numbered 1..k."""
+    if k < 2:  # cut(): "invalid number of intervals", before any random draw in k_fold
+        raise ValueError("invalid number of intervals")
     values = np.arange(1, n + 1)
     low, high = values.min(), values.max()
     width = high - low
@@ -327,7 +334,9 @@ def _r_cut_labels(n, k):
 def k_fold(df, model_formula, k=10):
     """
     k-fold cross-validation sets, as rwf::k_fold: rows are put in k
-    folds at random (R's sample of cut(1:n, k)) and each fold is once the
+    folds at random (R's sample of cut(1:n, k), drawn from pwf.get_rng(), so
+    pwf.set_seed(s) first gives the folds of set.seed(s) in R; k = 1 fails
+    as in R, "invalid number of intervals") and each fold is once the
     test set and the rest the training set, with xgboost DMatrix objects
     for each (characters as their factor codes, R's data.matrix).
 
@@ -343,13 +352,16 @@ def k_fold(df, model_formula, k=10):
     ytest per fold).
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)
     >>> folds = k_fold(df_insurance, "charges ~ age + bmi", k=5)
     """
     outcome, predictors = _formula_variables(model_formula)
     outcome = outcome[0]
     variables = [outcome] + predictors
     df = df[variables]
-    index = np.random.permutation(_r_cut_labels(len(df), k))
+    # sample(cut(1:n, k)) = x[sample.int(n)]: one full permutation drawn from the session's generator
+    index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
     rows = np.arange(len(df))
     fold = {"index": {}, "train": {}, "test": {}, "x_test": {}, "y_test": {}}
     xgb = {}
@@ -378,9 +390,13 @@ def k_sample(df, model_formula, k=1):
     train and the rest, and the rest halved into test and validation,
     with xgboost DMatrix objects for each.
 
-    As in rwf, a fold of fewer than 3 rows fails (R's split() leaves no
-    test or validation half). Not copied: in a fold of one row j, rwf's
-    sample(j) draws from the rows 1..j.
+    The draws are R's (from pwf.get_rng(), so pwf.set_seed(s) first gives
+    the splits of set.seed(s) in R): the fold index of the rows when
+    k > 1, then one sample(which(index == i)) per fold. As in rwf, a fold
+    of fewer than 3 rows fails (R's split() leaves no test or validation
+    half). Copied: in a fold of one row j, rwf's sample(j) draws a
+    permutation of the rows 1..j, so that fold holds j rows (and fails
+    for j < 4); a fold with no rows draws nothing and fails.
 
     Parameters:
     df (pandas.DataFrame): Data.
@@ -392,6 +408,8 @@ def k_sample(df, model_formula, k=1):
     index, model_formula, variables, predictors, outcome and xgb.
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)
     >>> samples = k_sample(df_insurance, "charges ~ age + bmi")
     """
     def halves(values):
@@ -409,18 +427,25 @@ def k_sample(df, model_formula, k=1):
     outcome = outcome[0]
     variables = [outcome] + predictors
     df = df[variables]
-    index = np.random.permutation(_r_cut_labels(len(df), k)) if k > 1 else np.ones(len(df), dtype=int)
+    if k > 1:
+        index = _r_cut_labels(len(df), k)[get_rng().sample_int(len(df)) - 1]
+    else:  # rep(1, n): R draws nothing
+        index = np.ones(len(df), dtype=int)
     rows = np.arange(len(df))
     fold = {"index": {"train": {}, "test": {}, "validation": {}}, "train": {}, "test": {}, "validation": {},
             "x_test": {}, "y_test": {}, "x_validation": {}, "y_validation": {}}
     xgb = {}
     for i in range(1, k + 1):
         name = f"fold{i}"
-        train_rows, rest = halves(np.random.permutation(rows[index == i]))
+        # R's sample(which(index == i)), with 1-based rows; a lone row j (python int) is sample(j) = a
+        # permutation of 1..j, as R's trap; no rows draw nothing
+        in_fold = rows[index == i] + 1
+        drawn = get_rng().sample(int(in_fold[0]) if len(in_fold) == 1 else in_fold)
+        train_rows, rest = halves(drawn)
         test_rows, validation_rows = halves(rest)
         for part, part_rows in [("train", train_rows), ("test", test_rows), ("validation", validation_rows)]:
-            fold["index"][part][name] = part_rows + 1
-            fold[part][name] = df.iloc[part_rows]
+            fold["index"][part][name] = part_rows
+            fold[part][name] = df.iloc[part_rows - 1]
         train, test, validation = fold["train"][name], fold["test"][name], fold["validation"][name]
         fold["x_test"][name], fold["y_test"][name] = test[predictors], test[outcome]
         fold["x_validation"][name], fold["y_validation"][name] = validation[predictors], validation[outcome]

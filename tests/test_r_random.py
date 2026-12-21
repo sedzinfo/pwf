@@ -145,3 +145,80 @@ def test_session_generator_follows_set_seed():
     assert get_rng().runif(2).tolist() == RRandom(1, kind="L'Ecuyer-CMRG").runif(2).tolist()
     set_seed(1, kind="Mersenne-Twister")
     assert get_rng().kind == "Mersenne-Twister"
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Long runs against R (make_reference.R, "R RANDOM LONG RUNS"): every step-th value and the whole .Random.seed
+# afterwards, so that the bulk code paths (numpy MT19937, L'Ecuyer lanes, blocks of rejection sampling) are
+# held to R's numbers and to R's state, and take not one uniform too many or too few.
+# ---------------------------------------------------------------------------------------------------------
+def _w(n):
+    """The prob weights of the reference: zeros and many ties (make_reference.R: r_long_w)."""
+    return ((np.arange(1, n + 1) * 7919) % 13).astype(float)
+
+
+_LONG = {
+    "runif": (61, lambda r: r.runif(int(1e5))),
+    "rnorm": (61, lambda r: r.rnorm(int(1e5))),
+    "runif3m": (1009, lambda r: r.runif(int(3e6))),
+    "rnorm22m": (1009, lambda r: r.rnorm(int(2.2e6))),
+    "rep10": (31, lambda r: r.sample_int(10, int(1e5), replace=True)),
+    "rep1": (31, lambda r: r.sample_int(1, int(1e5), replace=True)),
+    "rep1000": (31, lambda r: r.sample_int(1000, int(1e5), replace=True)),
+    "rep1024": (31, lambda r: r.sample_int(1024, int(1e5), replace=True)),
+    "rep1025": (31, lambda r: r.sample_int(1025, int(1e5), replace=True)),
+    "rep65537": (31, lambda r: r.sample_int(65537, int(1e5), replace=True)),
+    "rep1e9": (31, lambda r: r.sample_int(int(1e9), int(1e5), replace=True)),
+    "rep5e9": (31, lambda r: r.sample_int(int(5e9), int(1e5), replace=True)),  # above 2^31
+    "rep2p40": (31, lambda r: r.sample_int(2 ** 40 + 3, int(1e5), replace=True)),
+    "rep4e15": (31, lambda r: r.sample_int(int(4e15), int(1e5), replace=True)),  # near R's limit 2^52
+    "perm1e5": (31, lambda r: r.sample_int(int(1e5))),
+    "perm2000": (1, lambda r: r.sample_int(2000)),
+    "part1e5": (31, lambda r: r.sample_int(int(1e5), int(3e4))),
+    "part33": (1, lambda r: r.sample_int(33, 20)),
+    "hash1.2e7": (31, lambda r: r.sample_int(int(1.2e7), int(1e5))),  # R's hashed sample2
+    "hash5e9": (31, lambda r: r.sample_int(int(5e9), int(1e5))),
+    "hash_dups": (31, lambda r: r.sample_int(int(1.0000001e7), int(3e5))),  # about 4500 repeats are redrawn
+    "probrep50": (31, lambda r: r.sample_int(50, int(1e5), True, _w(50))),
+    "probrep199": (31, lambda r: r.sample_int(199, int(1e5), True, _w(199))),  # below the Walker threshold
+    "walker1000": (31, lambda r: r.sample_int(1000, int(1e5), True, _w(1000))),
+    "walker1025": (31, lambda r: r.sample_int(1025, int(1e5), True, _w(1025))),
+    "probnorep300": (1, lambda r: r.sample_int(300, 276, False, _w(300))),
+    "probnorep2000": (1, lambda r: r.sample_int(2000, 1846, False, _w(2000))),
+}
+_LONG_ONCE = {"runif3m", "rnorm22m", "rep1", "rep4e15", "hash_dups", "probnorep2000"}  # on the first seed of a kind only
+_LONG_RUNS = [("mt", "Mersenne-Twister", 1), ("mt", "Mersenne-Twister", 42), ("mt", "Mersenne-Twister", -7),
+              ("lec", "L'Ecuyer-CMRG", 123), ("lec", "L'Ecuyer-CMRG", -5)]
+_LONG_PARAMS = [pytest.param(short, kind, seed, case, id=f"{short}_{case}_s{seed}")
+                for short, kind, seed in _LONG_RUNS for case in _LONG
+                if not (case in _LONG_ONCE and seed not in (1, 123))]
+
+
+@pytest.mark.parametrize("short,kind,seed,case", _LONG_PARAMS)
+def test_long_runs_equal_r_with_state(short, kind, seed, case):
+    step, call = _LONG[case]
+    name = f"r_random_long_{short}_{case}_s{str(seed).replace('-', 'm')}"
+    r = RRandom(seed, kind)
+    got = call(r)
+    ref = pd.read_csv(REF / f"{name}.csv", dtype={"value": str})["value"]
+    if got.dtype.kind == "f":
+        np.testing.assert_array_equal(got[::step], ref.astype(float).to_numpy())
+    else:
+        np.testing.assert_array_equal(got[::step], ref.astype(np.int64).to_numpy())
+    assert r.random_seed == _ints(f"{name}_seed").tolist()  # R's .Random.seed after the call
+
+
+def test_unif_index_with_size_equals_single_calls():
+    a, b = RRandom(3), RRandom(3)
+    one = [a.unif_index(1000) for _ in range(500)]
+    assert b.unif_index(1000, 500).tolist() == one
+    assert a.random_seed == b.random_seed
+
+
+@pytest.mark.parametrize("kind", ["Mersenne-Twister", "L'Ecuyer-CMRG"])
+def test_draws_in_pieces_equal_one_draw_every_size(kind):
+    # the L'Ecuyer lanes start at 600 draws; pieces on both sides of it must continue one stream
+    whole = RRandom(9, kind).runif(5000)
+    r = RRandom(9, kind)
+    pieces = np.concatenate([r.runif(k) for k in (1, 599, 600, 601, 2, 1200, 1997)])
+    np.testing.assert_array_equal(pieces, whole)

@@ -464,6 +464,15 @@ def generate_multiple_responce_vector(responces=range(4),responded=range(4),vect
 ##########################################################################################
 # GENERATE CORRELATION MATRIX
 ##########################################################################################
+def _generate_data_module():
+    """functions_generate_data, imported on first use (it imports nothing from this module)."""
+    try:
+        from . import functions_generate_data as module
+    except ImportError:
+        import functions_generate_data as module
+    return module
+
+
 def generate_correlation_matrix(correlation_matrix,nrows=1000):
     """
     Generate a DataFrame with correlated data based on a given correlation matrix.
@@ -477,6 +486,12 @@ def generate_correlation_matrix(correlation_matrix,nrows=1000):
         the off-diagonal elements represent pairwise correlations between the variables.
     nrows : int, optional, default=1000
         The number of rows (samples) to generate. Each row represents a sample of correlated variables.
+
+    Notes
+    -----
+    Delegates to functions_generate_data.generate_correlation_matrix (rwf's algorithm: Cholesky factor
+    times rnorm draws), so after pwf.set_seed(s) the values equal R's after set.seed(s). Only the
+    column labels (0..n-1) and the default nrows differ from that function.
 
     Returns
     -------
@@ -497,7 +512,10 @@ def generate_correlation_matrix(correlation_matrix,nrows=1000):
     3  0.03  0.68
     4  0.79  1.13
     """
-    mydata=pd.DataFrame(np.random.multivariate_normal(mean=np.repeat(0,len(correlation_matrix)),cov=correlation_matrix,size=nrows))
+    # delegates to the rwf port, which draws R's random numbers (pwf.set_seed); the column
+    # labels stay 0..n-1 as before
+    mydata=_generate_data_module().generate_correlation_matrix(np.asarray(correlation_matrix,dtype=float),nrows=nrows)
+    mydata.columns=range(mydata.shape[1])
     return mydata
 ##########################################################################################
 # SIMULATE CORRELATION FROM SAMPLE
@@ -514,6 +532,12 @@ def simulate_correlation_from_sample(cordata,nrows=1000):
     nrows : int, optional, default=1000
         The number of rows (samples) to generate. Each row will represent a sample of the data with the same mean
         and covariance structure as the provided sample data.
+
+    Notes
+    -----
+    Delegates to functions_generate_data.simulate_correlation_from_sample (MASS::mvrnorm on R's
+    random numbers: after pwf.set_seed(s) equal to R's after set.seed(s), given the same LAPACK).
+    Only the column labels (0..n-1) and the default nrows differ from that function.
 
     Returns
     -------
@@ -534,7 +558,10 @@ def simulate_correlation_from_sample(cordata,nrows=1000):
     3  1.929354  2.096974
     4  3.051563  1.982198
     """
-    mydata=pd.DataFrame(np.random.multivariate_normal(mean=np.array(cordata.mean()),cov=cordata.cov(),size=nrows))
+    # delegates to the rwf port (MASS::mvrnorm on R's random numbers, pwf.set_seed); the column
+    # labels stay 0..n-1 as before
+    mydata=_generate_data_module().simulate_correlation_from_sample(cordata,nrows=nrows)
+    mydata.columns=range(mydata.shape[1])
     return mydata
 ##########################################################################################
 # DISPLAY LOWER DIAGONAL

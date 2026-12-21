@@ -19,7 +19,7 @@ the ends), "kernel" R's ksmooth with the normal kernel, "lowess"
 R's lowess (_rcompat.r_lowess, a port of clowess; f is not capped at 1, as
 R's). "friedman" is R's supsmu (_supsmu.supsmu, a port of Friedman's Fortran
 in ppr.f) and "splines" R's smooth.spline with spar = value
-(_smooth_spline.smooth_spline, a port of sbart.c and friends); both match R to rounding.
+(_smooth_spline.smooth_spline, a port of sbart.c and friends); supsmu matches R to about 1e-13; smooth.spline to 1e-10 in the fit (1e-11 measured over 64 cases, spar up to 2, and GCV searches).
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -241,6 +241,7 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
         sweep = _r_seq(start, stop, step)
         n = len(sweep)
         colors = plt.cm.hsv(np.linspace(0, max(1, n - 1) / n, n + 1))
+        spline_cache = {}  # the penalty matrix and X'WX are the same for every spar
         for i, value in enumerate(sweep):
             color = colors[i + 1]
             if type == "default" and round(value) >= 1:
@@ -252,7 +253,7 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
             elif type == "friedman" and 0 < value < 1:
                 ax.plot(*r_supsmu(t, series, span=value), color=color, linewidth=1)  # rwf: supsmu(time(df), df, span = i)
             elif type == "splines":
-                fit = r_smooth_spline(t, series, spar=value)  # rwf: smooth.spline(time(df), df, spar = i), any spar
+                fit = r_smooth_spline(t, series, spar=value, _cache=spline_cache, _fit_only=True)  # rwf: smooth.spline(time(df), df, spar = i), any spar
                 ax.plot(fit["x"], fit["y"], color=color, linewidth=1)
     if type == "polynomial":
         wk = t / frequency - (t / frequency).mean()

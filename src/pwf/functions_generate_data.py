@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Python port of R rwf::FUNCTIONS_GENERATE_DATA.R. Random draws use numpy's
-global RNG (np.random.seed() makes them reproducible); the values differ from
-R's, but the shapes, column names, types and every deterministic part match
-rwf (checked in tests/test_functions_generate_data.py).
+Python port of R rwf::FUNCTIONS_GENERATE_DATA.R. Random draws come from
+pwf's R-compatible generator (pwf.get_rng(), seeded by pwf.set_seed()), called
+in the same order as rwf's R code, so after pwf.set_seed(s) the values, and the
+generator state afterwards, equal those of set.seed(s) and the rwf function
+(checked in tests/test_rng_gendata.py; the shapes, names and types in
+tests/test_functions_generate_data.py). The one exception is the eigenvectors
+of simulate_correlation_from_sample: they equal R's only with the same LAPACK
+(see that function).
 
 Note: `functions_generic.py` already has differently-shaped versions of
 several of these ideas (generate_normal/generate_uniform instead of a
@@ -21,14 +25,32 @@ functions_generic.py versions if both are wildcard-imported together.
 import string
 import numpy as np
 import pandas as pd
+import scipy.linalg
 
 try:
     from ._rcompat import r_colon as _r_colon  # R's start:end
+    from ._r_random import get_rng, set_seed
 except ImportError:
     from _rcompat import r_colon as _r_colon
+    from _r_random import get_rng, set_seed
 ##########################################################################################
 # GENERATE RANDOM NUMBERS
 ##########################################################################################
+def _r_sample_pool(x):
+    """The pool R's sample(x) draws from: 1..x when x is a single number >= 1, else x itself."""
+    x = list(np.atleast_1d(x))
+    if len(x) == 1 and isinstance(x[0], (int, float, np.integer, np.floating)) and x[0] >= 1:
+        return list(range(1, int(x[0]) + 1))
+    return x
+
+
+def _r_sample(x, size, replace=False):
+    """R's sample(x, size, replace) on the session's generator, as an array: sample.int on the
+    pool of _r_sample_pool (so a single number n >= 1 means 1..n) and the pool indexed."""
+    pool = np.asarray(_r_sample_pool(x))
+    return pool[get_rng().sample_int(len(pool), size, replace) - 1]
+
+
 def generate_data(nrows=10, ncols=5, mean=0, sd=1, min=1, max=5, type="normal"):
     """
     Generate a data frame of random numbers, normally or uniformly
@@ -55,15 +77,22 @@ def generate_data(nrows=10, ncols=5, mean=0, sd=1, min=1, max=5, type="normal"):
     "X1".."Xncols". Any other type gives all-missing columns, as in rwf.
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)  # as set.seed(1) in R: the draws equal rwf's
     >>> generate_data(nrows=10, ncols=5, mean=0, sd=1, type="normal")
     >>> generate_data(nrows=10, ncols=5, min=1, max=5, type="uniform")
     """
     columns = [f"X{i+1}" for i in range(ncols)]
     if type == "normal":
-        data = np.random.normal(loc=mean, scale=sd, size=(nrows, ncols))
+        # one rnorm(nrows) per column, in column order, as rwf's sapply
+        data = np.empty((nrows, ncols))
+        for j in range(ncols):
+            data[:, j] = get_rng().rnorm(nrows, mean, sd)
     elif type == "uniform":
-        pool = _r_sample_pool(_r_colon(min, max))
-        data = np.random.choice(np.asarray(pool), size=(nrows, ncols), replace=True)
+        pool = np.asarray(_r_sample_pool(_r_colon(min, max)))
+        data = np.empty((nrows, ncols), dtype=pool.dtype)
+        for j in range(ncols):
+            data[:, j] = pool[get_rng().sample_int(len(pool), nrows, True) - 1]
     else:
         data = np.full((nrows, ncols), np.nan)
     return pd.DataFrame(data, columns=columns)
@@ -93,6 +122,8 @@ def generate_factor(vector=None, nrows=2, ncols=10, type="random"):
     Series when ncols=1).
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(3)
     >>> generate_factor(vector=list("ABCDE"), ncols=5, nrows=10, type="random")
     >>> generate_factor(vector=list("ABCDE"), ncols=5, nrows=10, type="balanced")
     >>> generate_factor(vector=list("ABCDE"), ncols=1, nrows=10, type="balanced")
@@ -105,7 +136,7 @@ def generate_factor(vector=None, nrows=2, ncols=10, type="random"):
         if type == "balanced":
             col = np.repeat(vector, nrows // len(vector))
         else:
-            col = np.random.choice(vector, size=nrows, replace=True)
+            col = _r_sample(vector, nrows, True)
         data[f"X{j+1}"] = pd.Categorical(col, categories=vector)
 
     result = pd.DataFrame(data)
@@ -129,23 +160,17 @@ def generate_string(vector=None, vector_length=1, nchar=5):
     list of str: `vector_length` random strings, each `nchar` characters long.
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(4)
     >>> generate_string(nchar=10)
     >>> generate_string(nchar=10, vector_length=10)
     """
     if vector is None:
         vector = list(string.ascii_uppercase + string.ascii_lowercase + string.digits)
-    return ["".join(np.random.choice(vector, size=nchar, replace=True)) for _ in range(vector_length)]
+    return ["".join(_r_as_character(v) for v in _r_sample(vector, nchar, True)) for _ in range(vector_length)]
 ##########################################################################################
 # GENERATE MULTIPLE RESPONSE VECTOR
 ##########################################################################################
-def _r_sample_pool(x):
-    """The pool R's sample(x) draws from: 1..x when x is a single number >= 1, else x itself."""
-    x = list(np.atleast_1d(x))
-    if len(x) == 1 and isinstance(x[0], (int, float, np.integer, np.floating)) and x[0] >= 1:
-        return list(range(1, int(x[0]) + 1))
-    return x
-
-
 def _r_as_character(value):
     """R's as.character for a scalar, for whole numbers: 2.0 -> "2"."""
     if isinstance(value, (float, np.floating)) and float(value).is_integer():
@@ -158,8 +183,9 @@ def generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 
     Simulate a multiple-response survey item (port of
     rwf::generate_multiple_response_vector): each element is a comma-separated
     string of distinct responses, drawn without replacement, with how many
-    responses drawn from `responded`. Draws use numpy's global RNG, so
-    np.random.seed() makes them reproducible (the values differ from R's).
+    responses drawn from `responded`. Draws come from pwf.get_rng(): after
+    pwf.set_seed(s) they equal R's after set.seed(s) (per element first the
+    inner sample(responded, 1), then sample(responses, n)).
 
     Parameters:
     responses (sequence, optional): Possible responses. Defaults to 1..4. As
@@ -172,6 +198,8 @@ def generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 
     list of str: length strings such as "3, 1".
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(5)
     >>> generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 5), length=10)
     >>> generate_multiple_response_vector(responses=["a", "b", "c"], responded=[1, 2], length=5)
     """
@@ -179,8 +207,9 @@ def generate_multiple_response_vector(responses=range(1, 5), responded=range(1, 
     responded = _r_sample_pool(responded)
     result = []
     for _ in range(length):
-        n = np.random.choice(responded)
-        drawn = np.random.choice(len(responses), size=n, replace=False)
+        # R forces the inner sample(responded, 1) first, then sample(responses, n)
+        n = int(responded[get_rng().sample_int(len(responded), 1)[0] - 1])
+        drawn = get_rng().sample_int(len(responses), n) - 1
         result.append(", ".join(_r_as_character(responses[i]) for i in drawn))
     return result
 
@@ -199,7 +228,10 @@ def _default_correlation_matrix(n):
     nrows = n, min = 0.1, max = 1, type = "uniform"))) with a unit diagonal.
     R's 0.1:1 is the single value 0.1, so every off-diagonal cell is 0.1.
     """
-    m = np.full((n, n), 0.1)
+    # R draws n*n values from the one-element pool, one unif_rand each, so the draws are made
+    # even though every value is 0.1 (they keep the stream in step with R's)
+    m = generate_data(ncols=n, nrows=n, min=0.1, max=1, type="uniform").to_numpy(dtype=float)
+    m = np.tril(m) + np.tril(m, -1).T  # symmetric_matrix(): lower triangle copied up
     np.fill_diagonal(m, 1)
     return m
 
@@ -224,6 +256,8 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
     with accuracy improving as nrows increases.
 
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(6)
     >>> df = pd.DataFrame([[1, .999], [.999, 1]])
     >>> data = generate_correlation_matrix(df.to_numpy(), nrows=100)
     >>> data.corr()
@@ -238,12 +272,116 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
     # — using the wrong one would silently reproduce the wrong correlations.
     L = np.linalg.cholesky(correlation_matrix)
     nvars = L.shape[0]
-    z = np.random.normal(size=(nvars, nrows))
+    # rnorm(nvars * nrows) fills matrix(nrow = nvars, ncol = nrows) column by column
+    z = get_rng().rnorm(nvars * nrows).reshape((nvars, nrows), order="F")
     r = L @ z
     return pd.DataFrame(r.T, columns=columns or [f"X{i+1}" for i in range(nvars)])
 ##########################################################################################
 # SIMULATE DATA FROM SAMPLE
 ##########################################################################################
+def _r_cov_pairwise(x):
+    """
+    R's cov(x, use = "pairwise.complete.obs"): for each pair the means over the rows where both
+    are present, then sum((x - mx) * (y - my)) / (n - 1), accumulated in extended precision as
+    cov.c does. The last bits matter: the signs of LAPACK's eigenvectors (and so every simulated
+    number) depend on them, and numpy's/pandas' covariance differs from R's in the last bit.
+    """
+    x = np.asarray(x, dtype=float)
+    p = x.shape[1]
+    ok = ~np.isnan(x)
+    out = np.full((p, p), np.nan)
+    for i in range(p):
+        for j in range(i + 1):
+            both = ok[:, i] & ok[:, j]
+            nobs = int(both.sum())
+            if nobs < 2:
+                continue
+            xi = x[both, i].astype(np.longdouble)
+            xj = x[both, j].astype(np.longdouble)
+            xm = np.longdouble(0)
+            ym = np.longdouble(0)
+            for v in xi:  # sequential sums, as R's loop
+                xm += v
+            for v in xj:
+                ym += v
+            xm /= nobs
+            ym /= nobs
+            total = np.longdouble(0)
+            for a, b in zip(xi - xm, xj - ym):
+                total += a * b
+            out[i, j] = out[j, i] = float(total / (nobs - 1))
+    return out
+
+
+_REFERENCE_LAPACK = []  # cache: [] = not looked for yet, [None] = not found, [(lapack, blas)] = loaded
+
+
+def _reference_lapack():
+    """The system's reference LAPACK (and the reference BLAS it must call), or None.
+
+    The signs of the eigenvectors that dsyevr returns depend on the BLAS under it: R built on the
+    reference BLAS/LAPACK (the Debian/Ubuntu `libblas3` + `liblapack3` packages) gives different signs
+    from the OpenBLAS that numpy/scipy carry. The reference BLAS is loaded first and globally, so that
+    the reference LAPACK calls it and not another BLAS already in the process.
+    """
+    if not _REFERENCE_LAPACK:
+        found = None
+        try:
+            import ctypes
+            import glob
+            blas = sorted(glob.glob("/usr/lib/*/blas/libblas.so.3"))
+            lapack = sorted(glob.glob("/usr/lib/*/lapack/liblapack.so.3"))
+            if blas and lapack:
+                blas_lib = ctypes.CDLL(blas[0], mode=ctypes.RTLD_GLOBAL)
+                found = (ctypes.CDLL(lapack[0]), blas_lib)
+        except OSError:
+            found = None
+        _REFERENCE_LAPACK.append(found)
+    return _REFERENCE_LAPACK[0]
+
+
+def _r_eigen_symmetric(a):
+    """
+    R's eigen(a, symmetric = TRUE): LAPACK dsyevr (jobz "V", range "A", uplo "L", abstol 0) and the
+    values in decreasing order. Calls the system's reference LAPACK when there is one (the same
+    numbers as R on the reference BLAS/LAPACK) and scipy's dsyevr otherwise; the eigenvectors are
+    only determined up to sign, and the sign is what the LAPACK build decides, so they equal R's
+    only with the same LAPACK (R's own change with OpenBLAS or MKL).
+    """
+    import ctypes
+    a = np.asfortranarray(a, dtype=float).copy()
+    n = a.shape[0]
+    libs = _reference_lapack()
+    if libs is not None:
+        lapack = libs[0]
+        c_int, c_double = ctypes.c_int, ctypes.c_double
+        jobz, rng, uplo = ctypes.c_char(b"V"), ctypes.c_char(b"A"), ctypes.c_char(b"L")
+        values = np.zeros(n)
+        vectors = np.zeros((n, n), order="F")
+        isuppz = np.zeros(2 * n, dtype=np.int32)
+        m, info = c_int(0), c_int(0)
+        args = [ctypes.byref(jobz), ctypes.byref(rng), ctypes.byref(uplo), ctypes.byref(c_int(n)),
+                a.ctypes.data_as(ctypes.c_void_p), ctypes.byref(c_int(n)), ctypes.byref(c_double(0)),
+                ctypes.byref(c_double(0)), ctypes.byref(c_int(0)), ctypes.byref(c_int(0)),
+                ctypes.byref(c_double(0)), ctypes.byref(m), values.ctypes.data_as(ctypes.c_void_p),
+                vectors.ctypes.data_as(ctypes.c_void_p), ctypes.byref(c_int(n)),
+                isuppz.ctypes.data_as(ctypes.c_void_p)]
+
+        def call(work, lwork, iwork, liwork):
+            lapack.dsyevr_(*args, work, ctypes.byref(c_int(lwork)), iwork, ctypes.byref(c_int(liwork)),
+                           ctypes.byref(info), 1, 1, 1)
+
+        query_work, query_iwork = c_double(0), c_int(0)
+        call(ctypes.byref(query_work), -1, ctypes.byref(query_iwork), -1)
+        work = np.zeros(int(query_work.value))
+        iwork = np.zeros(query_iwork.value, dtype=np.int32)
+        call(work.ctypes.data_as(ctypes.c_void_p), len(work), iwork.ctypes.data_as(ctypes.c_void_p), len(iwork))
+        if info.value == 0:
+            return values[::-1], vectors[:, ::-1]
+    values, vectors = scipy.linalg.eigh(a, lower=True, driver="evr")
+    return values[::-1], vectors[:, ::-1]
+
+
 def simulate_correlation_from_sample(cordata, nrows=10):
     """
     Simulate data that preserves the correlation structure of an input
@@ -259,15 +397,38 @@ def simulate_correlation_from_sample(cordata, nrows=10):
     pandas.DataFrame: nrows x ncol(cordata), with simulated values whose
     correlation structure approximates that of cordata.
 
+    Notes:
+    Follows MASS::mvrnorm on pwf's R generator, so after pwf.set_seed(s) the values equal R's after
+    set.seed(s). The covariance is R's cov(use = "pairwise.complete.obs") to the last bit and the
+    eigendecomposition is LAPACK's dsyevr; the sign of each eigenvector (and so the numbers) equals
+    R's only with the same LAPACK: pwf uses the system's reference LAPACK when it is installed
+    (the one R uses with the Debian/Ubuntu libblas3 + liblapack3 packages) and scipy's otherwise.
+    R itself gives other signs on OpenBLAS or MKL. The shapes and the distribution are the same
+    either way.
+
     Examples:
+    >>> import pwf
+    >>> pwf.set_seed(7)
     >>> correlation_matrix = generate_correlation_matrix(nrows=100)
     >>> correlation_matrix.corr()
     >>> simulate_correlation_from_sample(correlation_matrix, nrows=1000).corr()
     """
     cordata = pd.DataFrame(cordata)
-    cov = cordata.cov()
+    values_in = cordata.to_numpy(dtype=float)
+    cov = pd.DataFrame(_r_cov_pairwise(values_in), index=cordata.columns, columns=cordata.columns)
     means = cordata.mean()
-    sim = np.random.multivariate_normal(mean=means.to_numpy(), cov=cov.to_numpy(), size=nrows)
+    # MASS::mvrnorm: eigen(Sigma, symmetric = TRUE), X <- matrix(rnorm(p * n), n),
+    # t(mu + V %*% diag(sqrt(pmax(ev, 0))) %*% t(X))
+    p = cov.shape[0]
+    values, vectors = _r_eigen_symmetric(cov.to_numpy())
+    x = get_rng().rnorm(nrows * p).reshape((nrows, p), order="F")
+    sim = means.to_numpy() + x @ np.diag(np.sqrt(np.maximum(values, 0))) @ vectors.T
+    if nrows == 1:
+        # R: mvrnorm(1, ...) drops to a vector, so data.frame() gives p rows x 1 column
+        # (row names = variable names, R's deparsed column name).
+        return pd.DataFrame(
+            {"MASS..mvrnorm.nrows..Sigma...cordata_cov..mu...cordata_means.": sim[0]},
+            index=cordata.columns)
     return pd.DataFrame(sim, columns=cordata.columns)
 ##########################################################################################
 # SIMULATE MISSING DATA
@@ -292,14 +453,16 @@ def generate_missing(df, missing=5):
 
     Examples:
     >>> import numpy as np
-    >>> generate_missing(np.random.normal(size=10), missing=5)
+    >>> import pwf
+    >>> pwf.set_seed(8)
+    >>> generate_missing(pwf.get_rng().rnorm(10), missing=5)
     >>> generate_missing(generate_data(nrows=10, ncols=2), missing=5)
     """
     if isinstance(df, pd.DataFrame):
         result = df.copy()
         n = len(result)
         for j in range(result.shape[1]):
-            idx = np.random.choice(n, size=missing, replace=False)
+            idx = get_rng().sample_int(n, missing) - 1
             column = result.iloc[:, j].copy()
             column = column.astype(float) if column.dtype.kind in "iub" else column.astype(object)
             column.iloc[idx] = np.nan
@@ -307,18 +470,24 @@ def generate_missing(df, missing=5):
         return result
     if isinstance(df, pd.Series):
         result = df.astype(float) if df.dtype.kind in "iub" else df.astype(object)
-        result.iloc[np.random.choice(len(result), size=missing, replace=False)] = np.nan
+        result.iloc[get_rng().sample_int(len(result), missing) - 1] = np.nan
         return result.infer_objects()
     arr = np.array(df)
+    if arr.ndim > 1:
+        # R: a matrix has dim, so the data-frame branch runs on names(df) = NULL:
+        # nothing is sampled and the matrix comes back unchanged.
+        return arr.copy()
     arr = arr.astype(float) if arr.dtype.kind in "iufb" else arr.astype(object)
-    idx = np.random.choice(len(arr), size=missing, replace=False)
+    idx = get_rng().sample_int(len(arr), missing) - 1
     arr[idx] = np.nan
     return arr
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################
 if __name__ == "__main__":
-    np.random.seed(42)
+    np.random.seed(42)  # only for numpy demo data; the generate_* functions draw from pwf's generator
+    import pwf
+    pwf.set_seed(42)
 
     print("=" * 80, "\ngenerate_data\n", "=" * 80, sep="")
     print(generate_data(nrows=5, ncols=3, mean=0, sd=1, type="normal"))

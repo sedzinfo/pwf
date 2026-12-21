@@ -22,6 +22,14 @@ GPL-3 like pwf:
 Supported: the R defaults (Mersenne-Twister, "Inversion", "Rejection") and
 "L'Ecuyer-CMRG". ``sample(prob=)`` is ported too (heapsort ``revsort``, Walker alias). Not ported: the other kinds, ``rbinom``.
 The state is kept as R keeps it: ``.Random.seed`` (see ``RRandom.random_seed``).
+
+Speed: nothing here changes a number, only how fast the numbers come. Mersenne-Twister words come
+from numpy's ``MT19937`` bit generator loaded with R's state (it is the same algorithm, so
+``random_raw()`` is R's 32-bit stream at C speed). L'Ecuyer-CMRG is a linear recurrence, so a long run is
+cut into lanes whose start states come from matrix powers (jump ahead), and the lanes run side by side
+in numpy. Sampling draws the uniforms in blocks and applies R's rejection rule in bulk, never drawing
+more uniforms than R would (a block is never larger than what is still certainly needed), so the state
+afterwards is R's state.
 """
 
 from __future__ import annotations
@@ -50,6 +58,10 @@ _A21 = 527612
 _A23N = 1370589
 
 _BIG = 134217728  # 2^27, snorm.c
+_BLOCK = 1 << 15  # draws per block in rnorm: keeps the arrays in cache
+_SUPER = 1 << 20  # draws per block of uniforms in rnorm
+_LEC_BULK = 600  # below this many draws the plain loop is faster than the jump-ahead lanes
+_SMALL_CHUNK = 24  # sample() without replacement: fewer attempts than this are drawn one at a time
 
 _A1P76 = ((82758667, 1871391091, 4127413238), (3672831523, 69195019, 1871391091),
           (3672091415, 3528743235, 69195019))
@@ -67,6 +79,31 @@ _KIND_CODE = {_MT: 3, _LECUYER: 7}
 _SEED_CODE = {_MT: 10403, _LECUYER: 10407}  # as in .Random.seed[1]
 
 
+# Coefficients of qnorm5 (AS 241), highest power first, for Horner's rule in R's order of operations.
+_QC_NUM = (2509.0809287301226727, 33430.575583588128105, 67265.770927008700853, 45921.953931549871457,
+           13731.693765509461125, 1971.5909503065514427, 133.14166789178437745, 3.387132872796366608)
+_QC_DEN = (5226.495278852854561, 28729.085735721942674, 39307.89580009271061, 21213.794301586595867,
+           5394.1960214247511077, 687.1870074920579083, 42.313330701600911252, 1.0)
+_QT_NUM1 = (7.7454501427834140764e-4, .0227238449892691845833, .24178072517745061177, 1.27045825245236838258,
+            3.64784832476320460504, 5.7694972214606914055, 4.6303378461565452959, 1.42343711074968357734)
+_QT_DEN1 = (1.05075007164441684324e-9, 5.475938084995344946e-4, .0151986665636164571966, .14810397642748007459,
+            .68976733498510000455, 1.6763848301838038494, 2.05319162663775882187, 1.0)
+_QT_NUM2 = (2.01033439929228813265e-7, 2.71155556874348757815e-5, .0012426609473880784386, .026532189526576123093,
+            .29656057182850489123, 1.7848265399172913358, 5.4637849111641143699, 6.6579046435011037772)
+_QT_DEN2 = (2.04426310338993978564e-15, 1.4215117583164458887e-7, 1.8463183175100546818e-5, 7.868691311456132591e-4,
+            .0148753612908506148525, .13692988092273580531, .59983220655588793769, 1.0)
+
+
+def _horner(r: np.ndarray, coef: Sequence[float]) -> np.ndarray:
+    """``(((r * c0 + c1) * r + c2) * r + ...)``, the operations in the order of R's C code, in place."""
+    acc = r * coef[0]
+    acc += coef[1]
+    for c in coef[2:]:
+        acc *= r
+        acc += c
+    return acc
+
+
 def qnorm(p: np.ndarray | float) -> np.ndarray:
     """``qnorm(p)`` of R (``qnorm5`` with mu = 0, sigma = 1, lower tail, not log).
 
@@ -77,44 +114,34 @@ def qnorm(p: np.ndarray | float) -> np.ndarray:
     q = p - 0.5
     out = np.empty_like(p)
     central = np.abs(q) <= 0.425
+    if central.all():
+        r = 0.180625 - q * q
+        out[:] = q * _horner(r, _QC_NUM) / _horner(r, _QC_DEN)
+        return out
     if central.any():
         qc = q[central]
         r = 0.180625 - qc * qc
-        num = qc * (((((((r * 2509.0809287301226727 + 33430.575583588128105) * r + 67265.770927008700853) * r
-                        + 45921.953931549871457) * r + 13731.693765509461125) * r
-                      + 1971.5909503065514427) * r + 133.14166789178437745) * r + 3.387132872796366608)
-        den = (((((((r * 5226.495278852854561 + 28729.085735721942674) * r + 39307.89580009271061) * r
-                   + 21213.794301586595867) * r + 5394.1960214247511077) * r + 687.1870074920579083) * r
-                + 42.313330701600911252) * r + 1.0)
-        out[central] = num / den
-    for i in np.flatnonzero(~central):
-        pi = float(p[i])
-        qi = float(q[i])
-        if pi <= 0.0:
-            out[i] = -math.inf if pi == 0.0 else math.nan
-            continue
-        if pi >= 1.0:
-            out[i] = math.inf if pi == 1.0 else math.nan
-            continue
-        lp = math.log(1.0 - pi if qi > 0 else pi)  # libm log, as R
-        r = math.sqrt(-lp)
-        if r <= 5.0:
-            r += -1.6
-            val = (((((((r * 7.7454501427834140764e-4 + .0227238449892691845833) * r + .24178072517745061177) * r
-                       + 1.27045825245236838258) * r + 3.64784832476320460504) * r + 5.7694972214606914055) * r
-                    + 4.6303378461565452959) * r + 1.42343711074968357734) \
-                / (((((((r * 1.05075007164441684324e-9 + 5.475938084995344946e-4) * r + .0151986665636164571966) * r
-                       + .14810397642748007459) * r + .68976733498510000455) * r + 1.6763848301838038494) * r
-                    + 2.05319162663775882187) * r + 1.0)
-        else:
-            r += -5.0
-            val = (((((((r * 2.01033439929228813265e-7 + 2.71155556874348757815e-5) * r + .0012426609473880784386) * r
-                       + .026532189526576123093) * r + .29656057182850489123) * r + 1.7848265399172913358) * r
-                    + 5.4637849111641143699) * r + 6.6579046435011037772) \
-                / (((((((r * 2.04426310338993978564e-15 + 1.4215117583164458887e-7) * r + 1.8463183175100546818e-5) * r
-                       + 7.868691311456132591e-4) * r + .0148753612908506148525) * r + .13692988092273580531) * r
-                    + .59983220655588793769) * r + 1.0)
-        out[i] = -val if qi < 0.0 else val
+        out[central] = qc * _horner(r, _QC_NUM) / _horner(r, _QC_DEN)
+    tail = np.flatnonzero(~central)
+    pt = p[tail]
+    qt = q[tail]
+    res = np.full(len(tail), np.nan)  # NaN in, NaN out (R's branch for NaN ends in NaN)
+    res[pt == 0.0] = -math.inf
+    res[pt == 1.0] = math.inf
+    ok = np.flatnonzero((pt > 0.0) & (pt < 1.0))
+    if len(ok):
+        arg = np.where(qt[ok] > 0, 1.0 - pt[ok], pt[ok])
+        # math.log is libm's log, as in R's C code; numpy's SIMD log may differ in the last bit
+        lp = np.fromiter(map(math.log, arg.tolist()), dtype=float, count=len(ok))
+        r = np.sqrt(-lp)
+        val = np.empty(len(ok))
+        near = r <= 5.0
+        rn = r[near] + -1.6
+        val[near] = _horner(rn, _QT_NUM1) / _horner(rn, _QT_DEN1)
+        rf = r[~near] + -5.0
+        val[~near] = _horner(rf, _QT_NUM2) / _horner(rf, _QT_DEN2)
+        res[ok] = np.where(qt[ok] < 0.0, -val, val)
+    out[tail] = res
     return out
 
 
@@ -156,6 +183,52 @@ def next_rng_stream(seed: Sequence[int]) -> list[int]:
 def next_rng_substream(seed: Sequence[int]) -> list[int]:
     """``parallel::nextRNGSubStream(seed)``: the seed of the next substream (2^76 steps on)."""
     return _advance(seed, _A1P76, _A2P76)
+
+
+def _mat_mul(a: Sequence[Sequence[int]], b: Sequence[Sequence[int]], m: int) -> list[list[int]]:
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) % m for j in range(3)] for i in range(3)]
+
+
+def _mat_pow(a: Sequence[Sequence[int]], e: int, m: int) -> list[list[int]]:
+    res = [[int(i == j) for j in range(3)] for i in range(3)]
+    base = [list(r) for r in a]
+    while e:
+        if e & 1:
+            res = _mat_mul(res, base, m)
+        base = _mat_mul(base, base, m)
+        e >>= 1
+    return res
+
+
+def _lec_recurrence(state: Sequence[int], coef: Sequence[int], m: int, n: int) -> np.ndarray:
+    """The next ``n`` terms of ``s[t] = (c0 * s[t-3] + c1 * s[t-2] + c2 * s[t-1]) mod m``.
+
+    ``state`` is ``(s[-3], s[-2], s[-1])``. One component of L'Ecuyer-CMRG is such a recurrence, so the
+    ``n`` steps are cut into ``lanes`` runs of ``length`` steps: lane k starts from the state after
+    ``k * length`` steps (matrix power, exact Python integers), and the lanes advance together as numpy
+    vectors. Every product stays below 2^63, so the int64 arithmetic is exact and the terms are those
+    of the one-step-at-a-time loop of RNG.c.
+    """
+    lanes = int(math.sqrt(n)) + 1
+    length = -(-n // lanes)
+    step = [[0, 1, 0], [0, 0, 1], [c % m for c in coef]]
+    jump = _mat_pow(step, length, m)
+    starts = [[int(v) for v in state]]
+    for _ in range(lanes - 1):
+        v0, v1, v2 = starts[-1]
+        starts.append([(r[0] * v0 + r[1] * v1 + r[2] * v2) % m for r in jump])
+    buf = np.empty((length + 3, lanes), dtype=np.int64)
+    buf[:3] = np.array(starts, dtype=np.int64).T
+    terms = [(k, c) for k, c in enumerate(coef) if c != 0]  # two non-zero coefficients per component
+    (k0, c0), (k1, c1) = terms
+    tmp = np.empty(lanes, dtype=np.int64)
+    for t in range(3, length + 3):
+        row = buf[t]
+        np.multiply(buf[t - 3 + k0], c0, out=row)
+        np.multiply(buf[t - 3 + k1], c1, out=tmp)
+        row += tmp
+        np.remainder(row, m, out=row)  # non-negative for m > 0, as R's "if (p < 0) p += m"
+    return buf[3:].T.reshape(-1)[:n]  # lane k holds terms k * length ...
 
 
 def _revsort(a: list[float], ib: list[int]) -> None:
@@ -243,14 +316,28 @@ class RRandom:
         if kind not in _KIND_CODE:
             raise ValueError(f"kind must be one of {list(_KIND_CODE)}")
         self.kind = kind
-        self._mt = np.zeros(_N, dtype=np.uint32)
-        self._mti = _N
+        # R's Mersenne-Twister state (mt, mti) lives in numpy's bit generator: same algorithm, C speed
+        self._bg = np.random.MT19937()
+        self._set_mt(np.zeros(_N, dtype=np.uint32), _N)
         self._lec = [0] * 6
         self._seeded = False
         if seed is not None:
             self.set_seed(seed)
 
     # ------------------------------------------------------------------ seeding
+    def _set_mt(self, key: np.ndarray, pos: int) -> None:
+        self._bg.state = {"bit_generator": "MT19937", "state": {"key": np.asarray(key, dtype=np.uint32), "pos": int(pos)}}
+
+    @property
+    def _mt(self) -> np.ndarray:
+        """R's ``mt`` words (read only; the state lives in the bit generator)."""
+        return self._bg.state["state"]["key"]
+
+    @property
+    def _mti(self) -> int:
+        """R's ``mti`` (read only)."""
+        return int(self._bg.state["state"]["pos"])
+
     def _init(self, seed: int) -> None:
         """``RNG_Init`` of RNG.c: scramble the seed, fill the state with a linear congruence."""
         seed = int(seed) & 0xFFFFFFFF
@@ -261,8 +348,8 @@ class RRandom:
             for _ in range(_N + 1):
                 seed = (69069 * seed + 1) & 0xFFFFFFFF
                 seeds.append(seed)
-            self._mt = np.array(seeds[1:], dtype=np.uint32)  # i_seed[0] (mti) is overwritten by FixupSeeds
-            self._mti = _N
+            # i_seed[0] (mti) is overwritten by FixupSeeds
+            self._set_mt(np.array(seeds[1:], dtype=np.uint32), _N)
         else:
             lec = []
             for _ in range(6):
@@ -298,7 +385,8 @@ class RRandom:
         self._require_seed()
         if self.kind == _LECUYER:
             return [_SEED_CODE[_LECUYER]] + [_to_int32(v) for v in self._lec]
-        return [_SEED_CODE[_MT], self._mti] + [_to_int32(int(v)) for v in self._mt]
+        st = self._bg.state["state"]
+        return [_SEED_CODE[_MT], int(st["pos"])] + [_to_int32(int(v)) for v in st["key"]]
 
     @random_seed.setter
     def random_seed(self, value: Sequence[int]) -> None:
@@ -309,8 +397,7 @@ class RRandom:
             self._lec = [v & 0xFFFFFFFF for v in value[1:7]]
         elif value[0] % 100 == 3 and len(value) == _N + 2:
             self.kind = _MT
-            self._mti = value[1]
-            self._mt = np.array([v & 0xFFFFFFFF for v in value[2:]], dtype=np.uint32)
+            self._set_mt(np.array([v & 0xFFFFFFFF for v in value[2:]], dtype=np.uint32), value[1])
         else:
             raise ValueError("unsupported .Random.seed")
         self._seeded = True
@@ -320,25 +407,11 @@ class RRandom:
             raise RuntimeError("call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible")
 
     # ------------------------------------------------------------------ uniforms
-    def _twist(self) -> None:
-        """Generate the next N words, in R's order (vectorised in the segments that allow it)."""
-        mt = self._mt
-        y = (mt[:_N - _M] & _UPPER) | (mt[1:_N - _M + 1] & _LOWER)
-        mt[:_N - _M] = mt[_M:] ^ (y >> np.uint32(1)) ^ ((y & np.uint32(1)) * _MATRIX_A)
-        # kk = N - M .. N - 2 read the words written above and, from 2 * (N - M), words written in this loop
-        for lo, hi in ((_N - _M, 2 * (_N - _M)), (2 * (_N - _M), _N - 1)):
-            y = (mt[lo:hi] & _UPPER) | (mt[lo + 1:hi + 1] & _LOWER)
-            mt[lo:hi] = mt[lo - (_N - _M):hi - (_N - _M)] ^ (y >> np.uint32(1)) ^ ((y & np.uint32(1)) * _MATRIX_A)
-        y = (mt[_N - 1] & _UPPER) | (mt[0] & _LOWER)
-        mt[_N - 1] = mt[_M - 1] ^ (y >> np.uint32(1)) ^ ((y & np.uint32(1)) * _MATRIX_A)
-        self._mti = 0
-
-    def _unif(self, n: int) -> np.ndarray:
-        """``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""
-        self._require_seed()
-        if self.kind == _LECUYER:
-            out = np.empty(n)
-            a, b, c, d, e, f = self._lec
+    def _lec_stream(self, n: int) -> np.ndarray:
+        """The next ``n`` L'Ecuyer-CMRG outputs ``(p1 - p2) mod m1`` as integers, advancing the state."""
+        a, b, c, d, e, f = self._lec
+        if n < _LEC_BULK:
+            out = np.empty(n, dtype=np.int64)
             for i in range(n):
                 p1 = _A12 * b - _A13N * a
                 p1 -= int(p1 / _M1) * _M1  # C division truncates toward zero
@@ -350,27 +423,35 @@ class RRandom:
                 if p2 < 0:
                     p2 += _M2
                 d, e, f = e, f, p2
-                out[i] = float(p1 - p2 if p1 > p2 else p1 - p2 + _M1) * _NORMC
+                out[i] = p1 - p2 if p1 > p2 else p1 - p2 + _M1
             self._lec = [a, b, c, d, e, f]
-            x = out
+            return out
+        s1 = _lec_recurrence((a, b, c), (-_A13N, _A12, 0), _M1, n)
+        s2 = _lec_recurrence((d, e, f), (-_A23N, 0, _A21), _M2, n)
+        a, b, c = (int(v) for v in s1[-3:])
+        d, e, f = (int(v) for v in s2[-3:])
+        self._lec = [a, b, c, d, e, f]
+        out = s1 - s2
+        out[out <= 0] += _M1  # R: p1 > p2 ? p1 - p2 : p1 - p2 + m1
+        return out
+
+    def _unif(self, n: int) -> np.ndarray:
+        """``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""
+        self._require_seed()
+        n = int(n)
+        if n <= 0:
+            return np.empty(0)
+        if self.kind == _LECUYER:
+            x = self._lec_stream(n) * _NORMC
         else:
-            parts = []
-            left = n
-            while left > 0:
-                if self._mti >= _N:
-                    self._twist()
-                take = min(left, _N - self._mti)
-                y = self._mt[self._mti:self._mti + take].copy()
-                self._mti += take
-                left -= take
-                y ^= y >> np.uint32(11)
-                y ^= (y << np.uint32(7)) & np.uint32(0x9D2C5680)
-                y ^= (y << np.uint32(15)) & np.uint32(0xEFC60000)
-                y ^= y >> np.uint32(18)
-                parts.append(y.astype(np.float64) * _MT_NORM)
-            x = np.concatenate(parts) if parts else np.empty(0)
-        x = np.where(x <= 0.0, 0.5 * _I2_32M1, x)
-        return np.where(1.0 - x <= 0.0, 1.0 - 0.5 * _I2_32M1, x)
+            # random_raw() is the 32-bit output of MT_genrand before the scaling; R scales by 2^-32
+            x = self._bg.random_raw(n) * _MT_NORM
+        # fixup: a zero becomes 0.5 * i2_32m1 and a one 1 - 0.5 * i2_32m1 (the generators never give a one)
+        if x.min() <= 0.0:
+            x[x <= 0.0] = 0.5 * _I2_32M1
+        if x.max() >= 1.0:
+            x[1.0 - x <= 0.0] = 1.0 - 0.5 * _I2_32M1
+        return x
 
     def runif(self, n: int, min: float = 0.0, max: float = 1.0) -> np.ndarray:
         """``runif(n, min, max)``: ``min + (max - min) * unif_rand()`` (R_FINITE bounds)."""
@@ -385,10 +466,20 @@ class RRandom:
         Each draw uses two uniforms: ``u = (int)(BIG * u1) + u2`` then ``qnorm(u / BIG)``.
         """
         n = int(n)
-        u = self._unif(2 * n)
-        u1, u2 = u[0::2], u[1::2]
-        v = (np.trunc(_BIG * u1) + u2) / _BIG
-        return mean + sd * qnorm(v)
+        out = np.empty(n)
+        for top in range(0, n, _SUPER):  # uniforms in big blocks (the L'Ecuyer lanes like long runs) ...
+            mt = min(_SUPER, n - top)
+            u = self._unif(2 * mt)
+            for lo in range(0, mt, _BLOCK):  # ... and qnorm in small ones, so its arrays stay in cache
+                m = min(_BLOCK, mt - lo)
+                u1, u2 = u[2 * lo:2 * (lo + m):2], u[2 * lo + 1:2 * (lo + m):2]
+                v = np.trunc(_BIG * u1)
+                v += u2
+                v /= _BIG
+                out[top + lo:top + lo + m] = qnorm(v)
+        out *= sd
+        out += mean
+        return out
 
     # ------------------------------------------------------------------ sample
     def _rbits(self, bits: int) -> float:
@@ -398,15 +489,87 @@ class RRandom:
             v = 65536 * v + v1
         return float(v & ((1 << bits) - 1))
 
-    def unif_index(self, dn: float) -> float:
-        """``R_unif_index(dn)`` with sample.kind "Rejection": an integer in [0, dn)."""
+    def _fold_bits(self, u: np.ndarray, c: int, bits: int) -> np.ndarray:
+        """``rbits`` for many attempts: ``u`` holds ``c`` uniforms per attempt (rows, in order)."""
+        w = np.floor(u * 65536.0).astype(np.uint64).reshape(-1, c)
+        v = w[:, 0].copy()
+        for k in range(1, c):
+            v *= np.uint64(65536)  # wraps modulo 2^64 like R's 64-bit integer; the mask below drops the overflow
+            v += w[:, k]
+        if bits < 64:
+            v &= np.uint64((1 << bits) - 1)
+        return v
+
+    def _index_block(self, dn: float, size: int) -> np.ndarray:
+        """``size`` calls of ``R_unif_index(dn)`` in a row (the same ``dn``), as int64.
+
+        Each attempt takes ``bits // 16 + 1`` uniforms and is kept when below ``dn``. A block of exactly
+        as many attempts as draws are still missing never takes a uniform R would not take (every
+        draw needs at least one attempt), so the generator ends where R's does.
+        """
+        if dn <= 0 or size <= 0:
+            return np.zeros(max(size, 0), dtype=np.int64)
+        bits = int(math.ceil(math.log2(dn)))
+        c = bits // 16 + 1
+        out = np.empty(size, dtype=np.int64)
+        filled = 0
+        while filled < size:
+            dv = self._fold_bits(self._unif((size - filled) * c), c, bits)
+            keep = dv[dv < dn]
+            out[filled:filled + len(keep)] = keep
+            filled += len(keep)
+        return out
+
+    def unif_index(self, dn: float, size: int | None = None):
+        """``R_unif_index(dn)`` with sample.kind "Rejection": an integer in [0, dn).
+
+        With ``size`` it is ``size`` such draws in a row (an int64 array, the same numbers and the same
+        generator state as ``size`` calls), much faster.
+        """
+        if size is not None:
+            return self._index_block(dn, int(size))
         if dn <= 0:
             return 0.0
-        bits = int(math.ceil(math.log2(dn)))
-        while True:
-            dv = self._rbits(bits)
-            if dn > dv:
-                return dv
+        return float(self._index_block(dn, 1)[0])
+
+    def _swap_draws(self, n: int, k: int) -> np.ndarray:
+        """The ``k`` indices ``R_unif_index(n - i)`` of R's sampling without replacement, i = 0 .. k - 1.
+
+        The bound shrinks by one after each accepted draw, so a draw's bound depends on the draws before
+        it. Within a run of attempts that all have the same number of bits (same uniforms per attempt) an
+        attempt with ``dv < n_i - (attempts - 1)`` is surely kept and one with ``dv >= n_i`` surely
+        rejected; the few attempts in between are settled in order. A run is never longer than the draws
+        still missing, so no uniform R would not take is taken.
+        """
+        js = np.empty(k, dtype=np.int64)
+        i = 0
+        while i < k:
+            dn0 = n - i
+            bits = int(math.ceil(math.log2(dn0)))
+            c = bits // 16 + 1
+            same_bits = dn0 - ((1 << (bits - 1)) if bits >= 1 else 0)  # bounds dn0, dn0 - 1, ... with this many bits
+            run = min(k - i, same_bits)
+            if run < _SMALL_CHUNK:
+                for t in range(run):
+                    js[i] = self._index_block(n - i, 1)[0]
+                    i += 1
+                continue
+            run = min(run, max(64, 2 * int(math.sqrt(dn0))))
+            dv = self._fold_bits(self._unif(run * c), c, bits).astype(np.int64)
+            sure_in = dv < dn0 - run + 1
+            keep = sure_in.copy()
+            unsure = np.flatnonzero(~sure_in & (dv < dn0))
+            if len(unsure):
+                before = np.cumsum(sure_in) - sure_in  # kept attempts before each one, among the sure ones
+                late = 0
+                for t in unsure.tolist():
+                    if dv[t] < dn0 - (int(before[t]) + late):
+                        keep[t] = True
+                        late += 1
+            got = dv[keep]
+            js[i:i + len(got)] = got
+            i += len(got)
+        return js
 
     def sample_int(self, n: int, size: int | None = None, replace: bool = False,
                    prob: Sequence[float] | None = None) -> np.ndarray:
@@ -414,6 +577,11 @@ class RRandom:
 
         Uses R's hashed ``sample2`` when ``n > 1e7`` and ``size <= n / 2`` without replacement,
         like R's default ``useHash``.
+
+        Examples
+        --------
+        >>> RRandom(1).sample_int(10, 3).tolist()       # set.seed(1); sample.int(10, 3)
+        [9, 4, 7]
         """
         n = int(n)
         k = n if size is None else int(size)
@@ -424,29 +592,22 @@ class RRandom:
         if prob is not None:
             return self._prob_sample(n, k, bool(replace), prob)
         if not replace and n > 1e7 and k <= n / 2:
-            seen: set[int] = set()
-            out = np.empty(k, dtype=np.int64)
-            for i in range(k):
-                while True:
-                    v = int(self.unif_index(n)) + 1
-                    if v not in seen:
-                        break
-                seen.add(v)
-                out[i] = v
+            # hashed: draw with replacement and redraw the repeats; each round draws as many as are missing
+            out = np.empty(0, dtype=np.int64)
+            while len(out) < k:
+                both = np.concatenate([out, self._index_block(n, k - len(out)) + 1])
+                _, first = np.unique(both, return_index=True)
+                out = both[np.sort(first)]
             return out
-        out = np.empty(k, dtype=np.int64)
         if replace or k < 2:
-            for i in range(k):
-                out[i] = int(self.unif_index(n)) + 1
-            return out
+            return self._index_block(n, k) + 1
         x = list(range(n))
-        m = n
-        for i in range(k):
-            j = int(self.unif_index(m))
-            out[i] = x[j] + 1
-            m -= 1
+        out = []
+        take = out.append
+        for j, m in zip(self._swap_draws(n, k).tolist(), range(n - 1, n - k - 1, -1)):  # y[i] = x[j]; x[j] = x[--n]
+            take(x[j])
             x[j] = x[m]
-        return out
+        return np.array(out, dtype=np.int64) + 1
 
     def sample(self, x, size: int | None = None, replace: bool = False,
                prob: Sequence[float] | None = None):
@@ -494,29 +655,27 @@ class RRandom:
                             lo += 1
                         if lo >= n:
                             break
-                q = [q[i] + i for i in range(n)]
-                for i in range(size):
-                    k = int(self.unif_index(n))
-                    ru = k + float(self._unif(1)[0])
-                    out[i] = k + 1 if ru < q[k] else alias[k] + 1
-                return out
+                q = np.array([q[i] + i for i in range(n)])
+                return self._walker_draws(n, size, q, np.array(alias, dtype=np.int64))
             perm = list(range(1, n + 1))
             _revsort(p, perm)
             for i in range(1, n):
                 p[i] += p[i - 1]
             u = self._unif(size)
-            for i in range(size):
-                j = 0
-                while j < n - 1 and not (u[i] <= p[j]):
-                    j += 1
-                out[i] = perm[j]
-            return out
+            # first j < n - 1 with u <= p[j] (p is non-decreasing), else n - 1
+            j = np.searchsorted(np.array(p[:n - 1]), u, side="left")
+            return np.array(perm, dtype=np.int64)[j]
         perm = list(range(1, n + 1))
         _revsort(p, perm)
+        u = self._unif(size)  # one uniform per draw, so they can all be taken first
+        if n >= 100:
+            return self._prob_noreplace_np(np.array(p), np.array(perm, dtype=np.int64), u)
+        out = np.empty(size, dtype=np.int64)
         totalmass = 1.0
         n1 = n - 1
+        ul = u.tolist()
         for i in range(size):
-            rt = totalmass * float(self._unif(1)[0])
+            rt = totalmass * ul[i]
             mass = 0.0
             j = 0
             while j < n1:
@@ -530,6 +689,68 @@ class RRandom:
             del perm[j]
             n1 -= 1
         return out
+
+    @staticmethod
+    def _prob_noreplace_np(p: np.ndarray, perm: np.ndarray, u: np.ndarray) -> np.ndarray:
+        """ProbSampleNoReplace with numpy per draw (cumsum adds in order, as the C loop does)."""
+        out = np.empty(len(u), dtype=np.int64)
+        totalmass = 1.0
+        for i, ui in enumerate(u.tolist()):
+            rt = totalmass * ui
+            j = int(np.searchsorted(np.cumsum(p[:-1]), rt, side="left"))  # the last one when none reaches rt
+            out[i] = perm[j]
+            totalmass -= float(p[j])
+            p = np.delete(p, j)
+            perm = np.delete(perm, j)
+        return out
+
+    def _walker_draws(self, n: int, size: int, q: np.ndarray, alias: np.ndarray) -> np.ndarray:
+        """The draws of ``walker_ProbSampleReplace``: per draw ``R_unif_index(n)`` (retried while
+        rejected) and then one uniform ``ru``; the result is ``k + 1`` if ``k + ru < q[k]`` (q already
+        holds ``+ i``) and ``alias[k] + 1`` otherwise.
+
+        The uniforms of a draw are not at fixed places (rejected attempts shift the rest), so the
+        stream is read in order in a Python loop over a block of uniforms; the block is the minimum that
+        the draws still missing need, and the few uniforms left at its end are carried to the next one.
+        """
+        bits = int(math.ceil(math.log2(n)))
+        c = bits // 16 + 1
+        ks = np.empty(size, dtype=np.int64)
+        us = np.empty(size)
+        done = 0
+        carry = np.empty(0)
+        while done < size:
+            rem = size - done
+            u = np.concatenate([carry, self._unif(rem * (c + 1) - len(carry))])
+            total = len(u)
+            w = np.floor(u * 65536.0).astype(np.uint64)
+            nwin = total - c + 1
+            dv = w[:nwin].copy()
+            for k in range(1, c):
+                dv *= np.uint64(65536)
+                dv += w[k:k + nwin]
+            if bits < 64:
+                dv &= np.uint64((1 << bits) - 1)
+            ok = (dv < n).tolist()
+            dvl = dv.tolist()
+            ul = u.tolist()
+            t = 0
+            kk: list[int] = []
+            uu: list[float] = []
+            while len(kk) < rem and t + c <= total:
+                if ok[t]:
+                    if t + c >= total:  # the accepted attempt's own uniform is not in the block yet
+                        break
+                    kk.append(dvl[t])
+                    uu.append(ul[t + c])
+                    t += c + 1
+                else:
+                    t += c
+            ks[done:done + len(kk)] = kk
+            us[done:done + len(kk)] = uu
+            done += len(kk)
+            carry = u[t:]
+        return np.where(ks + us < q[ks], ks + 1, alias[ks] + 1)
 
     # ------------------------------------------------------------------ streams
     def next_rng_stream(self) -> list[int]:

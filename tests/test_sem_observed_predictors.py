@@ -34,9 +34,6 @@ CASES = {
     "stdlv": dict(model="E =~ E1 + E2 + E3 + E4 + E5; E ~ age + gender", std_lv=True),
     "labels": dict(model="E =~ E1 + E2 + E3; N =~ N1 + N2 + N3; N ~ b*E + age; E ~ a*gender; ab := a*b"),
 }
-# with FIML everything lavaan reports is ported, except its robust indices when the model has fixed predictors
-NOT_PORTED_FIML = set()
-
 
 @pytest.fixture(scope="module")
 def fits():
@@ -63,7 +60,7 @@ def test_parameters_match_lavaan(fits, case):
 
 @pytest.mark.parametrize("case", CASES)
 def test_fit_measures_match_lavaan(fits, case):
-    check_fit_measures(fits[case], _case("fit", case), NOT_PORTED_FIML if case == "fiml" else ())
+    check_fit_measures(fits[case], _case("fit", case))
 
 
 @pytest.mark.parametrize("case", CASES)

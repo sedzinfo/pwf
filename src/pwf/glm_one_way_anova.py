@@ -32,6 +32,8 @@ import os
 import re
 from itertools import combinations, product
 try:
+    from ._ptukey import ptukey
+    from ._r_random import get_rng
     from ._rcompat import r_call_text, r_label, r_levels, r_round, resolve_columns
     from .explore_descriptives import compute_aggregate, compute_descriptives
     from .functions_excel import excel_critical_value
@@ -40,6 +42,8 @@ try:
     from .functions_strings import output_separator
     from .glm_anova_plot import plot_oneway, plot_oneway_diagnostics
 except ImportError:
+    from _ptukey import ptukey
+    from _r_random import get_rng
     from _rcompat import r_call_text, r_label, r_levels, r_round, resolve_columns
     from explore_descriptives import compute_aggregate, compute_descriptives
     from functions_excel import excel_critical_value
@@ -64,8 +68,9 @@ def compute_kruskal_wallis_test(formula, df, ci=False, conf_level=0.95, nboot=10
         etasq and epsilonsq. Defaults to False.
     conf_level (float, optional): Confidence level. R's conf.level. Defaults to 0.95.
     nboot (int, optional): Number of bootstrap resamples. Defaults to 1000.
-        Resamples use numpy's global RNG, so np.random.seed() makes them
-        reproducible (as set.seed() does in R; the draws differ from R's).
+        The row indices are drawn with pwf.get_rng() (R's sample.int(n,
+        replace = TRUE), one resample after the other), so pwf.set_seed(s)
+        gives the same intervals as set.seed(s) in rwf.
 
     Returns:
     pandas.DataFrame: One row with formula, method, etasq, epsilonsq, H, df,
@@ -74,7 +79,7 @@ def compute_kruskal_wallis_test(formula, df, ci=False, conf_level=0.95, nboot=10
 
     Examples:
     >>> compute_kruskal_wallis_test(formula="bp_before ~ agegrp", df=df_blood_pressure)
-    >>> np.random.seed(1)
+    >>> pwf.set_seed(1)
     >>> compute_kruskal_wallis_test(formula="bp_before ~ agegrp", df=df_blood_pressure, ci=True)
     """
     dv, group = (part.strip() for part in formula.split("~"))
@@ -100,8 +105,10 @@ def compute_kruskal_wallis_test(formula, df, ci=False, conf_level=0.95, nboot=10
     result = {"formula": f"{dv} ~ {group}", "method": "Kruskal-Wallis rank sum test", "etasq": etasq}
     if ci:
         boot = np.empty((nboot, 2))
+        # R: replicate(nboot, sample.int(n, replace = TRUE)); one call draws the same numbers in a row
+        draws = get_rng().sample_int(n, n * nboot, replace=True).reshape(nboot, n) - 1
         for b in range(nboot):
-            i = np.random.randint(0, n, size=n)
+            i = draws[b]
             k_boot = len(pd.unique(g[i]))
             H_boot = kruskal_h(x[i], g[i])
             boot[b] = ((H_boot - k_boot + 1) / (n - k_boot), H_boot / (n - 1))
@@ -329,8 +336,9 @@ def compute_friedman_test(formula, df, ci=False, conf_level=0.95, nboot=1000):
     df (pandas.DataFrame): Long data, at most one row per block and group.
     ci (bool, optional): Add a bootstrap interval for kendall_w. Defaults to False.
     conf_level (float, optional): Confidence level. R's conf.level. Defaults to 0.95.
-    nboot (int, optional): Bootstrap resamples, drawn with numpy's global RNG
-        (np.random.seed() makes them reproducible; the draws differ from R's).
+    nboot (int, optional): Bootstrap resamples. The blocks are drawn with
+        pwf.get_rng() (R's sample.int(n, replace = TRUE)), so pwf.set_seed(s)
+        gives the same interval as set.seed(s) in rwf.
 
     Returns:
     pandas.DataFrame: One row with formula, method, kendall_w,
@@ -359,7 +367,8 @@ def compute_friedman_test(formula, df, ci=False, conf_level=0.95, nboot=1000):
     kendall_w = q / (n * (k - 1))
     result = {"formula": f"{y_var} ~ {g_var} | {b_var}", "method": "Friedman rank sum test", "kendall_w": kendall_w}
     if ci:
-        boot = [_friedman_q(y[np.random.randint(0, n, size=n)]) / (n * (k - 1)) for _ in range(nboot)]
+        draws = get_rng().sample_int(n, n * nboot, replace=True).reshape(nboot, n) - 1
+        boot = [_friedman_q(y[draws[b]]) / (n * (k - 1)) for b in range(nboot)]
         probs = [(1 - conf_level) / 2, 1 - (1 - conf_level) / 2]
         result["kendall_w_lower"], result["kendall_w_upper"] = np.nanquantile(boot, probs)
     result.update({"Q": q, "df": df_q, "n": n, "p": p})
@@ -399,12 +408,12 @@ def compute_posthoc(y, x):
     pairs = list(combinations(range(groups), 2))
     names = [f"{r_label(pair_levels[i])}:{r_label(pair_levels[j])}" for i, j in combinations(range(len(pair_levels)), 2)]
     tukey_t = np.array([abs(means[j] - means[i]) / np.sqrt(error_variance * (1 / n[i] + 1 / n[j])) for i, j in pairs])
-    tukey_p = stats.studentized_range.sf(tukey_t * np.sqrt(2), groups, df_error)
+    tukey_p = ptukey(tukey_t * np.sqrt(2), groups, df_error, lower_tail=False)
     se_parts = variances / n
     gh_df = np.array([(se_parts[i] + se_parts[j]) ** 2 / (se_parts[i] ** 2 / (n[i] - 1) + se_parts[j] ** 2 / (n[j] - 1))
                       for i, j in pairs])
     gh_t = np.array([abs(means[j] - means[i]) / np.sqrt(se_parts[i] + se_parts[j]) for i, j in pairs])
-    gh_p = np.array([stats.studentized_range.sf(t * np.sqrt(2), groups, d) for t, d in zip(gh_t, gh_df)])
+    gh_p = ptukey(gh_t * np.sqrt(2), groups, gh_df, lower_tail=False)
     tukey = pd.DataFrame({"t": tukey_t, "df": df_error, "p": tukey_p}, index=names)
     games_howell = pd.DataFrame({"t": gh_t, "df": gh_df, "p": gh_p}, index=names)
     return {"input": {"x": x, "y": y}, "output": {"tukey": tukey, "games.howell": games_howell}}
@@ -680,6 +689,10 @@ def _adjust_for_covariates(data, dependent, wid, within, within_full, between, w
         temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
         for cov in within_covariates:
             per_subject = temp.groupby([wid, cov], sort=True)[dependent].mean().reset_index()
+            if (per_subject.groupby(wid)[cov].nunique() < 2).any():
+                # ez fits dv ~ covariate per subject; lm drops the unused levels, and a factor
+                # left with one level cannot be given contrasts
+                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
             intercept = per_subject.groupby(wid)[dependent].transform("mean")
             shift = per_subject.assign(shift=intercept - per_subject[dependent]).set_index([wid, cov])["shift"]
             index = pd.MultiIndex.from_arrays([data[wid], data[cov]])
@@ -929,7 +942,7 @@ def _pairwise_means(strata, aov_ms, factors_subset, family_factors):
         t_ratio = estimate / se
         rows.append({"contrast": f"{labels[i]} - {labels[j]}", "estimate": estimate, "SE": se, "df": df,
                      "t.ratio": t_ratio,
-                     "p.value": float(stats.studentized_range.sf(abs(t_ratio) * np.sqrt(2), len(cells), df))})
+                     "p.value": float(ptukey(abs(t_ratio) * np.sqrt(2), len(cells), df, lower_tail=False))})
     return pd.DataFrame(rows)
 
 
@@ -952,6 +965,52 @@ _FACTORIAL_COMMENT = {
 }
 
 
+def _check_ez_design(testdata, wid, within, within_full, between, diffs):
+    """
+    The checks of ez::ezANOVA on the design that rwf can reach, and the emmeans stop that follows
+    them, with R's own messages and in R's order: the diff variable is a column; there is at least
+    one within or between factor; diff names one factor with exactly two levels per participant
+    that is not in within; and every factor that rwf's emmeans loop asks for (within, within_full,
+    between) is in ez's aov (within without diff, and between).
+    """
+    for name in diffs:
+        if name not in testdata.columns:
+            raise ValueError(f'"{name}" is not a variable in the data frame provided.')
+    if not within and not between:
+        raise ValueError("is.null(within) & is.null(between)\nYou must specify at least one independent variable.")
+    diff = None
+    if diffs:
+        if len(diffs) > 1:
+            raise ValueError('Provide only one value to "diff".')
+        diff = diffs[0]
+        # ez counts the (participant, diff) pairs; if diff is one of within the table is
+        # participant x diff, whose cells hold 1 each, so it never reaches 2
+        pairs = testdata[[wid, diff]].drop_duplicates()
+        counts = pairs.groupby(wid)[diff].size()
+        if diff in within or not (counts == 2).all():
+            raise ValueError(f'Variable supplied to "diff" ("{diff}") does not appear to be a within variable.')
+        if testdata[diff].nunique() != 2:
+            raise ValueError('The column passed as argument "diff" must have precisely 2 levels.')
+    in_aov = [f for f in within if f != diff] + between
+    for factor in dict.fromkeys(within + within_full + between):
+        if factor not in in_aov:
+            raise ValueError(f"No variable named {factor} in the reference grid")
+
+
+def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff):
+    """ez's diff: the second level of diff minus the first (levels reversed with reverse_diff), per cell."""
+    levels = r_levels(long[diff])
+    if reverse_diff:
+        levels = levels[::-1]
+    if len(long) != long[wid].nunique() * int(np.prod([long[f].nunique() for f in within])) * 2:
+        raise ValueError("One or more cells is missing data. Try using ezDesign() to check your data.")
+    wide = long.pivot_table(index=[wid] + within + between, columns=diff, values=dependent, aggfunc="first")
+    wide = wide.reset_index()
+    wide[dependent] = wide[levels[1]] - wide[levels[0]]
+    return wide[[wid] + within + between + [dependent]].sort_values([wid] + between + within, kind="stable") \
+        .reset_index(drop=True)
+
+
 def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=None, within_covariates=None,
                            between_covariates=None, observed=None, diff=None, reverse_diff=False, type=3,
                            white_adjust=True, detailed=True, return_aov=True, file=None, post_hoc_test=True):
@@ -971,19 +1030,47 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     sums of squares per error stratum, as sjstats does. Within-subjects
     designs must be complete: every participant in every within cell.
 
-    Not ported: within_covariates, between_covariates and diff (ez's
-    covariate and difference-score paths) raise NotImplementedError, and
-    type must be 3. return_aov is accepted for compatibility; the strata
-    tables are returned instead of an aov object.
+    Within and between covariates are ez's ANCOVA path: factor covariates only
+    (rwf turns every design column into a factor), removed per participant
+    (within) or per covariate level (between). A participant who has only one
+    level of a within covariate stops as in R ("contrasts can be applied only
+    to factors with 2 or more levels"); one who lacks some levels but has two
+    or more is handled as in R. return_aov is accepted for compatibility; the
+    strata tables are returned instead of an aov object.
+
+    diff: ez collapses a two-level within variable to the difference of its
+    second minus its first level (reverse_diff swaps them), then analyzes the
+    differences. rwf finishes only when diff names a within covariate, since
+    its emmeans loop asks for every factor of within, within_full and between
+    and the diff variable is not in ez's aov. Where rwf stops, pwf stops with
+    R's message: diff in within or between, or with other than two levels per
+    participant ('does not appear to be a within variable'), diff in
+    within_full ('No variable named ... in the reference grid'), no within and
+    no between ('You must specify at least one independent variable').
+    within_full finishes in rwf only when its factors are all in within: with
+    others emmeans stops ('No variable named ... in the reference grid'), and
+    pwf raises the same message. (The two-step collapse of within_full is kept
+    as ez does it, but it equals the plain collapse whenever rwf finishes.)
+
+    type: 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
+    1 ez's sequential aov strata (aov with an Error term). On a balanced
+    between-subjects-only design, type 1 stops in R (match.arg) and pwf raises
+    R's message.
 
     Parameters:
     df (pandas.DataFrame): Long data, one row per observation.
     dv (str or list): Dependent variables, each analyzed separately.
     wid (str): Participant id column.
     within, within_full, between (list, optional): Factor columns.
+    within_covariates, between_covariates (list, optional): Covariate columns,
+        treated as factors (a numeric column is a set of levels, as in rwf).
     observed (list, optional): Factors that are observed rather than
         manipulated; they change ges (only reported when white_adjust=False).
-    type (int, optional): Sums of squares type; only 3. Defaults to 3.
+    diff (str, optional): Two-level within variable to collapse to a difference
+        score (see above). Defaults to None.
+    reverse_diff (bool, optional): Subtract the second level from the first
+        instead. Defaults to False.
+    type (int, optional): Sums of squares type: 3 (default), 2 or 1, see above.
     white_adjust (bool, optional): HC3 tests for between-only designs and,
         as in ez, no ges column. R's white.adjust. Defaults to True.
     detailed (bool, optional): Accepted for compatibility (always detailed).
@@ -1002,11 +1089,9 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     observed = [observed] if isinstance(observed, str) else observed  # one name, not its letters
     within_covariates, between_covariates = ([v] if isinstance(v, str) else list(v or [])
                                              for v in (within_covariates, between_covariates))
-    if diff:
-        # rwf loops emmeans over every factor of within/within_full/between, and the diff factor is
-        # no longer in ez's aov, so R always stops with "No variable named <diff> in the reference grid"
-        raise ValueError(f"No variable named {diff} in the reference grid "
-                         "(rwf::report_factorial_anova fails with diff in R as well)")
+    # one name, a list of one name (as in R) or none; more than one stops in ez
+    diffs = [] if diff is None else [diff] if isinstance(diff, str) else list(diff)
+    diff_name = diffs[0] if len(diffs) == 1 else None
     if type not in (1, 2, 3):
         raise ValueError("type must be 1, 2 or 3")
     if observed is not None and white_adjust:
@@ -1020,6 +1105,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
     testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
+    _check_ez_design(testdata, wid, within, within_full, between, diffs)
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
     descriptives = compute_aggregate(df=testdata, iv=factor_columns, file=None)
 
@@ -1028,16 +1114,20 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between,
                                            within_covariates, between_covariates)
                     if within_covariates or between_covariates else testdata)
-        if within_full:  # ez collapses over within_full first, then over within
-            adjusted = adjusted.groupby(list(dict.fromkeys([wid] + between + within + within_full)),
+        # ez collapses over within_full (and diff) first, then over within
+        if within_full:
+            adjusted = adjusted.groupby(list(dict.fromkeys([wid] + between + within + within_full + diffs)),
                                         sort=True)[dependent].mean().reset_index()
-        long = adjusted.groupby([wid] + between + within, sort=True)[dependent].mean().reset_index()
+        long = adjusted.groupby(list(dict.fromkeys([wid] + between + within + diffs)),
+                                sort=True)[dependent].mean().reset_index()
+        if diff_name:
+            long = _difference_scores(long, dependent, wid, within, between, diff_name, reverse_diff)
         design = _Design(long, dependent, wid, within, between)
         counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
         balanced = counts is None or counts.nunique() == 1
         if type == 1 and not within and balanced:
-            raise ValueError("match.arg(type): 'arg' should be one of II, III, 2, 3 "
-                             "(R's car::Anova has no type 1 for a balanced between-subjects design)")
+            # R: car::Anova has no type 1, and ez's match.arg(type) stops
+            raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
         if type == 1:
             sphericity = pd.DataFrame()
         else:

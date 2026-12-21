@@ -47,7 +47,7 @@ with lavaan's ML weights, the RMSEA and GFI intervals with R's uniroot.
 Not supported (they raise NotImplementedError): higher-order factors,
 multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
 solved by SLSQP, with lavaan's augmented-information inverse over the equality constraints and the active
-inequalities; modification indices and the FIML-corrected measures are not ported for such models.
+inequalities; modification indices are not ported for such models.
 """
 import ast
 import inspect
@@ -784,6 +784,65 @@ class SEMFit:
         return -self.n / 2 * (len(x) * np.log(2 * np.pi) + logdet + len(x))
 
     # ------------------------------------------------------------------ estimation
+    def _fabin_loadings(self):
+        """
+        lavaan's starting loadings (lav_start with start = "lavaan"): lav_cfa_1fac_fabin, method fabin3, of every
+        latent variable measured by observed indicators only (std.lv models keep pwf's simple start). The first
+        indicator is the reference; fewer than 4 indicators use lav_cfa_1fac_3ind (a negative triad of
+        covariances gives all ones); a negative fixed first loading flips the signs.
+        """
+        out, ov = {}, self._index["ov"]
+        if self.std_lv:
+            return out
+        for factor in self.latent:
+            rows = [prm for prm in self.table if prm.op == "=~" and prm.lhs == factor]
+            if not rows or any(prm.rhs not in ov for prm in rows):
+                continue
+            idx = [ov[prm.rhs] for prm in rows]
+            s = self.sample_cov[np.ix_(idx, idx)]
+            nvar = len(idx)
+            with np.errstate(all="ignore"):
+                if nvar < 4:
+                    s3 = s
+                    if nvar == 1:
+                        s3 = np.ones((3, 3))
+                    elif nvar == 2:
+                        mean_var, max_var = np.mean(np.diag(s)), np.max(np.diag(s))
+                        s3 = np.array([[s[0, 0], s[0, 1], mean_var], [s[1, 0], s[1, 1], s[1, 0]],
+                                       [mean_var, s[1, 0], max_var]])
+                    s11, s22, s33 = s3[0, 0], s3[1, 1], s3[2, 2]
+                    s21, s31, s32 = s3[1, 0], s3[2, 0], s3[2, 1]
+                    neg = s21 * s31 * s32 < 0
+                    lower_psi = s11 - 0.9 * s11
+                    l2, l3 = s32 / s31, s32 / s21
+                    bounds = [np.sqrt(s22 / lower_psi), np.sqrt(s33 / lower_psi)]
+                    l2 = min(max(-bounds[0], l2), bounds[0])
+                    l3 = min(max(-bounds[1], l3), bounds[1])
+                    lam = np.array([1.0, l2, l3])[:nvar]
+                else:
+                    neg = False
+                    lam = np.ones(nvar)
+                    lower_psi = s[0, 0] - 0.9 * s[0, 0]
+                    for i in range(1, nvar):
+                        rest = [j for j in range(nvar) if j not in (0, i)]
+                        s23, s31, s33 = s[i, rest], s[rest, 0], s[np.ix_(rest, rest)]
+                        try:
+                            tmp = np.linalg.solve(s33, s31)
+                            lam[i] = np.sum(s23 * tmp) / np.sum(s31 * tmp)
+                        except np.linalg.LinAlgError:
+                            lam[i] = np.sum(s23 * s31) / np.sum(s31 ** 2)
+                        bound = np.sqrt(s[i, i] / lower_psi)
+                        lam[i] = min(max(-bound, lam[i]), bound)
+            lam = np.where(np.isfinite(lam), lam, 1.0)
+            if neg:
+                lam = np.ones(nvar)
+            first = rows[0]
+            if not first.free and first.value < 0:
+                lam = -lam
+            for prm, value in zip(rows, lam):
+                out[(factor, prm.rhs)] = float(value)
+        return out
+
     def _start(self):
         """
         Simple starting values: residual variances half the observed (a random predictor's its whole variance),
@@ -796,8 +855,11 @@ class SEMFit:
         for prm in self.table:
             if prm.op == "=~" and not prm.free:
                 marker.setdefault(prm.lhs, prm.rhs)
+        fabin = self._fabin_loadings()
         for prm in self.free:
-            if prm.op == "=~":
+            if prm.op == "=~" and (prm.lhs, prm.rhs) in fabin:
+                prm.value = fabin[(prm.lhs, prm.rhs)]
+            elif prm.op == "=~":
                 ref = marker.get(prm.lhs)
                 if ref is not None and ref != prm.rhs:
                     i, j = ov[prm.rhs], ov[ref]
@@ -813,7 +875,7 @@ class SEMFit:
             elif prm.op == "~~" and prm.lhs == prm.rhs:
                 prm.value = 0.05
             elif prm.op == "~1":
-                prm.value = self.sample_mean[ov[prm.lhs]] if prm.lhs in ov else 0.0
+                prm.value = self.sample_mean[ov[prm.lhs]] if prm.lhs in ov else 0.0  # lavaan: latent means at 0
             else:
                 prm.value = 0.0
             if prm.start is not None:  # start(1)*x
@@ -1325,8 +1387,8 @@ class SEMFit:
                       "rmsea.notclose.h0": ["rmsea.robust", "rmsea.ci.lower.robust", "rmsea.ci.upper.robust",
                                             "rmsea.pvalue.robust", "rmsea.notclose.pvalue.robust"],
                       "gfi.ci.level": ["gfi.robust", "gfi.ci.lower.robust", "gfi.ci.upper.robust"]}
-            corrected = self._fiml_corrected(chisq, df, baseline_df)
-            values = self._robust_indices(corrected, chisq, df, baseline_df, n)
+            corrected = self._fiml_corrected(df, baseline_df)
+            values = self._robust_indices(corrected, df, baseline_df, n)
             ordered = {}
             for name, value in out.items():
                 ordered[name] = value
@@ -1335,17 +1397,16 @@ class SEMFit:
             out = ordered
         return out
 
-    def _fiml_corrected(self, chisq, df, baseline_df):
+    def _fiml_corrected(self, df, baseline_df):
         """
         lavaan's lav_fit_fiml_corrected (version V6, the default test): the model and the baseline refitted to the
         unrestricted (EM) moments as complete data give XX3; the correction c.hat = k / df uses
         k = tr(W_c W_m^-1) - tr(Delta' W_c Delta E^-1), W_m the observed h1 information of the incomplete data at
         the unrestricted moments, W_c the complete-data one, Delta the model's derivatives and E^-1 the inverted
-        information (here the h1 information at the unrestricted moments, as lavaan sets it). NaN values when the model has constraints or fixed predictors (not ported).
+        information (here the h1 information at the unrestricted moments, as lavaan sets it, and under the model's
+        constraints Z (Z' I Z)^-1 Z'). The fixed predictors' own moments are zeroed in W_m and W_c; with
+        fixed_x = False the baseline keeps the predictors' block saturated (by EM).
         """
-        empty = {"xx3": np.nan, "df3": np.nan, "c": np.nan, "xx3_null": np.nan, "df3_null": np.nan, "c_null": np.nan}
-        if self._constrained or (self.ov_x and not self.fixed_x):
-            return empty
         p, n = self.p, self.n
         s, mu = self.sample_cov, self.sample_mean
         basis = []
@@ -1382,18 +1443,24 @@ class SEMFit:
         for b in range(q):
             for e in range(b, q):
                 wc[p + b, p + e] = wc[p + e, p + b] = 0.5 * np.sum(sd[b] * sd[e].T)
-        # fixed predictors: lavaan zeroes their own moments (means and covariances) in both matrices
+        # the predictors' own moments are zeroed in W_c always (lavaan refits the model with fixed.x at its default,
+        # TRUE) and in W_m with fixed.x
         x = self._fixed_x()
-        if x:
+        bx = [self._index["ov"][v] for v in self.ov_x]
+
+        def zero_moments(matrix, positions):
             keep = np.ones(p + q, dtype=bool)
-            keep[x] = False
+            keep[positions] = False
             for b, (i, j) in enumerate((i, j) for j in range(p) for i in range(j, p)):
-                if i in x and j in x:
+                if i in positions and j in positions:
                     keep[p + b] = False
-            wm[~keep, :] = 0.0
-            wm[:, ~keep] = 0.0
-            wc[~keep, :] = 0.0
-            wc[:, ~keep] = 0.0
+            matrix[~keep, :] = 0.0
+            matrix[:, ~keep] = 0.0
+
+        if bx:
+            zero_moments(wc, bx)
+        if x:
+            zero_moments(wm, x)
         wmi = np.linalg.pinv(wm) if x else np.linalg.inv(wm)
         tr1 = np.sum(wc * wmi)
 
@@ -1405,7 +1472,8 @@ class SEMFit:
 
         parameters = [(prm.op, prm.lhs, prm.rhs) for prm in self.free]
         delta = moment_derivatives(parameters)
-        e_inv = np.linalg.inv(delta.T @ wm @ delta)  # lavaan's information here is h1, unstructured
+        # lavaan's information here is h1, unstructured, inverted under the model's constraints
+        e_inv = self._constrained_inverse(delta.T @ wm @ delta)
         k = tr1 - np.sum((delta.T @ wc @ delta) * e_inv)
         # lavaan's refit uses optim.method = "none": the FIML estimates stay, and the complete-data ML
         # discrepancy of the unrestricted moments from them (times n) is XX3
@@ -1415,33 +1483,43 @@ class SEMFit:
             xx3 = n * self._discrepancy(np.array([prm.value for prm in self.free]))
         finally:
             self.sample_cov, self.sample_mean, self._logdet_s = saved
-        df3 = df
-        # the baseline: free means and variances; its FIML estimates and their (diagonal) information
+        # the baseline: free means and variances of the other variables (FIML), the predictors' block either
+        # fixed (zeroed above) or free and saturated
         data = self.data.to_numpy(dtype=float)
-        counts = np.array([np.sum(~np.isnan(data[:, j])) for j in range(p)])
         variances = np.array([np.nanvar(data[:, j]) for j in range(p)])
-        y = [j for j in range(p) if j not in x]
-        delta_b = np.zeros((p + q, 2 * len(y)))
+        y = [j for j in range(p) if j not in bx]
         position = {(i, j): b for b, (i, j) in enumerate((i, j) for j in range(p) for i in range(j, p))}
-        for c_, j in enumerate(y):
-            delta_b[j, c_] = 1.0
-            delta_b[p + position[(j, j)], len(y) + c_] = 1.0
+        columns = [(j, None) for j in y] + [(None, (j, j)) for j in y]
+        if bx and not self.fixed_x:
+            columns += [(j, None) for j in bx] + [(None, (i, j)) for j in bx for i in bx if i >= j]
+        delta_b = np.zeros((p + q, len(columns)))
+        for c_, (mean_index, pair) in enumerate(columns):
+            if mean_index is not None:
+                delta_b[mean_index, c_] = 1.0
+            else:
+                delta_b[p + position[pair], c_] = 1.0
         e_inv_b = np.linalg.inv(delta_b.T @ wm @ delta_b)
         k_null = tr1 - np.sum((delta_b.T @ wc @ delta_b) * e_inv_b)
         mean_b = np.array([np.nanmean(data[:, j]) for j in range(p)])
-        sigma_b = s.copy()  # the predictors' block saturated (their moments are the unrestricted ones)
+        sigma_b = s.copy()  # the predictors' block saturated (fixed: their own moments, else by EM)
         for j in y:
             sigma_b[j, :] = 0.0
             sigma_b[:, j] = 0.0
             sigma_b[j, j] = variances[j]
-        mean_b[x] = mu[x]
+        mean_b[bx] = mu[bx]
+        if bx and not self.fixed_x:
+            block = data[:, bx]
+            block = block[~np.isnan(block).all(axis=1)]
+            mean_x, cov_x = _em_saturated(block, _missing_patterns(block))
+            sigma_b[np.ix_(bx, bx)] = cov_x
+            mean_b[bx] = mean_x
         diff_b = mu - mean_b
         xx3_null = n * (np.linalg.slogdet(sigma_b)[1] + np.trace(s @ np.linalg.inv(sigma_b))
                         + diff_b @ np.linalg.inv(sigma_b) @ diff_b - np.linalg.slogdet(s)[1] - p)
-        return {"xx3": xx3, "df3": df3, "c": k / df3 if df3 > 0 else np.nan, "xx3_null": xx3_null,
-                "df3_null": baseline_df, "c_null": k_null / baseline_df}
+        return {"xx3": xx3, "c": k / df if df > 0 else np.nan, "xx3_null": xx3_null,
+                "c_null": k_null / baseline_df}
 
-    def _robust_indices(self, corrected, chisq, df, baseline_df, n):
+    def _robust_indices(self, corrected, df, baseline_df, n):
         """lavaan's robust ("FIML corrected") CFI, TLI, NNFI, RNI and RMSEA with its interval and p-values."""
         xx3, c, xx3_null, c_null = corrected["xx3"], corrected["c"], corrected["xx3_null"], corrected["c_null"]
         if not np.all(np.isfinite([xx3, c, xx3_null, c_null])):

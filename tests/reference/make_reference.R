@@ -2200,14 +2200,31 @@ supsmu_rows <- rbind(supsmu_rows, data.frame(data = "tied_w_bass5", span = "cv",
 ref("ts_supsmu", supsmu_rows)
 spline_rows <- NULL
 spline_summary <- NULL
+set.seed(7)
+ts_rw20 <- cumsum(stats::rnorm(20))
+ts_rw50 <- cumsum(stats::rnorm(50))
+ref("ts_smoothing_random_walks", data.frame(n = c(rep(20, 20), rep(50, 50)), x = c(1:20, 1:50),
+                                            y = c(ts_rw20, ts_rw50)))
+ts_cases_data <- list(lh = list(ts_lh_x, ts_lh_y), tied = list(ts_tied_x, ts_tied_y),
+                      rw20 = list(1:20, ts_rw20), rw50 = list(1:50, ts_rw50))
 spline_cases <- list(
   list("lh", "spar0.5", list(spar = .5)), list("lh", "spar1.2", list(spar = 1.2)), list("lh", "gcv", list()),
   list("lh", "cv", list(cv = TRUE)), list("lh", "df5", list(df = 5)), list("lh", "lambda", list(lambda = 1e-3)),
   list("tied", "gcv", list()), list("tied", "spar0.7", list(spar = .7)), list("tied", "df8", list(df = 8)),
-  list("tied", "weights", list(w = ts_tied_w)), list("tied", "weights_spar", list(w = ts_tied_w, spar = .4)))
+  list("tied", "weights", list(w = ts_tied_w)), list("tied", "weights_spar", list(w = ts_tied_w, spar = .4)),
+  list("rw20", "gcv", list()), list("rw50", "gcv", list()), list("rw50", "cv", list(cv = TRUE)),
+  list("tied", "penalty", list(penalty = 1.2)), list("tied", "df_offset", list(df.offset = .5)),
+  list("lh", "spar-1.5", list(spar = -1.5)), list("lh", "spar1.5", list(spar = 1.5)),
+  list("lh", "spar1.7", list(spar = 1.7)), list("lh", "spar2", list(spar = 2)), list("lh", "spar3", list(spar = 3)),
+  list("lh", "lambda0", list(lambda = 0)), list("lh", "lambda1e-12", list(lambda = 1e-12)),
+  list("lh", "lambda1e-9", list(lambda = 1e-9)))
+for (sp in seq(.01, 2, .1)) {  # a thinned ts_smoothing(type = "splines") sweep
+  spline_cases[[length(spline_cases) + 1]] <- list("lh", paste0("sweep", sp), list(spar = sp))
+  spline_cases[[length(spline_cases) + 1]] <- list("rw50", paste0("sweep", sp), list(spar = sp))
+}
 for (case in spline_cases) {
-  xx <- if (case[[1]] == "lh") ts_lh_x else ts_tied_x
-  yy <- if (case[[1]] == "lh") ts_lh_y else ts_tied_y
+  xx <- ts_cases_data[[case[[1]]]][[1]]
+  yy <- ts_cases_data[[case[[1]]]][[2]]
   fit <- suppressWarnings(do.call(stats::smooth.spline, c(list(xx, yy), case[[3]])))
   name <- paste(case[[1]], case[[2]], sep = "_")
   spline_rows <- rbind(spline_rows, data.frame(case = name, x = fit$x, y = fit$y, lev = fit$lev))
@@ -2372,3 +2389,606 @@ for (case in names(cfa_variant_cases)) {
   std <- lavaan::inspect(fit, "std")
   ref(paste0(prefix, "_std_delta"), data.frame(item = rownames(std$delta), delta = as.numeric(std$delta)))
 }
+##########################################################################################
+# SEM LATENT MEAN OPTIMUM (a fixed intercept and a free latent mean once ended in a Heywood optimum)
+##########################################################################################
+sem_latmean_data <- lavaan::HolzingerSwineford1939[, paste0("x", 1:9)]
+ref("sem_latmean_data", sem_latmean_data)
+sem_latmean_base <- "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9"
+sem_latmean_cases <- list(one = "x1 ~ 0*1; visual ~ 1", two = "x1 ~ 0*1; x4 ~ 0*1; visual ~ 1; textual ~ 1")
+for (case in names(sem_latmean_cases)) {
+  fit <- lavaan::cfa(paste(sem_latmean_base, sem_latmean_cases[[case]], sep = "; "), data = sem_latmean_data)
+  ref(paste0("sem_latmean_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_latmean_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+##########################################################################################
+# SEM FIML MEASURES, CONSTRAINED AND RANDOM X (the GFI family and the FIML-corrected robust indices)
+##########################################################################################
+sem_fiml_x_data <- read.csv(file.path(out_dir, "lavaan_x_missing_data.csv"))
+sem_fiml_data <- read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
+sem_fiml_cases <- list(
+  random_x = list(model = "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3; E ~ age + gender; N ~ E",
+                  data = "sem_fiml_x_data", fixed.x = FALSE),
+  label = list(model = "E =~ E1 + a*E2 + a*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5", data = "sem_fiml_data"),
+  equality = list(model = "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; a == b + 0.1",
+                  data = "sem_fiml_data"),
+  nonlinear = list(model = "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; a == b*b",
+                   data = "sem_fiml_data"),
+  inequality = list(model = "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; a > -0.5",
+                    data = "sem_fiml_data"),
+  label_x = list(model = "E =~ E1 + a*E2 + a*E3 + E4 + E5; N =~ N1 + N2 + N3; E ~ age + gender; N ~ E",
+                 data = "sem_fiml_x_data")
+)
+for (case in names(sem_fiml_cases)) {
+  spec <- sem_fiml_cases[[case]]
+  fit <- suppressWarnings(lavaan::cfa(spec$model, data = get(spec$data), missing = "ml",
+                                      fixed.x = if (is.null(spec$fixed.x)) TRUE else spec$fixed.x))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_fiml_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+##########################################################################################
+# EXCEL SPECIAL VALUES (Inf, -Inf, NaN, NA and "" in numeric, text and logical columns; excel_special.xlsx)
+##########################################################################################
+excel_special_df <- data.frame(num = c(1.5, Inf, -Inf, NaN, NA), whole = c(1, 2, NA, 4, 5),
+                               txt = c("a", NA, "c", "Inf", ""), lg = c(TRUE, NA, FALSE, TRUE, NA),
+                               stringsAsFactors = FALSE)
+excel_special_wb <- openxlsx::createWorkbook()
+excel_matrix(excel_special_df, excel_special_wb, sheet = "matrix")
+excel_critical_value(excel_special_df, excel_special_wb, sheet = "critical", critical = list(num = "<2"))
+openxlsx::saveWorkbook(excel_special_wb, file.path(out_dir, "excel_special.xlsx"), overwrite = TRUE)
+cat("wrote excel_special.xlsx\n")
+##########################################################################################
+# RNG ALPHA BOOTSTRAP (psych::alpha n.iter through rwf::report_alpha, serial: options(mc.cores = 1))
+##########################################################################################
+rng_alphaboot_op <- options(mc.cores = 1)
+set.seed(12345)
+rng_alphaboot_cm <- matrix(.5, ncol = 6, nrow = 6)
+diag(rng_alphaboot_cm) <- 1
+rng_alphaboot_df <- as.data.frame(round(generate_correlation_matrix(rng_alphaboot_cm, nrows = 1000), 0) + 5)
+names(rng_alphaboot_df) <- paste0("X", 1:6)
+ref("rng_alphaboot_data", rng_alphaboot_df)
+rng_alphaboot_key <- list(f1 = c("X1", "X2", "X3"), f2 = c("X4", "X5", "X6"))
+rng_alphaboot_cases <- list(
+  seed12345 = list(seed = 12345, args = list(n.iter = 5)),
+  seed7 = list(seed = 7, args = list(n.iter = 4)),
+  reverse_cumulative = list(seed = 12345, args = list(n.iter = 3, cumulative = TRUE,
+                                                       reverse = list(f1 = c(1, -1, 1), f2 = c(1, 1, 1)),
+                                                       mini = 1, maxi = 9)))
+for (case in names(rng_alphaboot_cases)) {
+  spec <- rng_alphaboot_cases[[case]]
+  set.seed(spec$seed)
+  invisible(capture.output(alpha <- suppressWarnings(do.call(
+    report_alpha, c(list(df = rng_alphaboot_df, key = rng_alphaboot_key), spec$args)))))
+  ref(paste0("rng_alphaboot_", case, "_boot"), alpha$result_boot)
+  ref(paste0("rng_alphaboot_", case, "_total"), alpha$result_total)
+  ref(paste0("rng_alphaboot_", case, "_next"), data.frame(u = runif(3)))
+}
+options(rng_alphaboot_op)
+##########################################################################################
+# RNG DWBOOT (car::durbinWatsonTest bootstrap draws under set.seed; rwf's report_regression calls it with defaults)
+##########################################################################################
+rng_dwboot_cases <- list(a = list(formula = charges ~ age, seed = 1), b = list(formula = charges ~ age + bmi, seed = 2))
+for (case in names(rng_dwboot_cases)) {
+  k <- rng_dwboot_cases[[case]]
+  model <- eval(bquote(lm(.(k$formula), data = df_insurance)))
+  n <- length(residuals(model))
+  set.seed(k$seed)
+  draw <- sample(residuals(model), n * 1000, replace = TRUE)
+  ref(paste0("rng_dwboot_", case, "_draw"), data.frame(draw = draw[1:20]))
+  set.seed(k$seed)
+  dw <- car::durbinWatsonTest(model)
+  ref(paste0("rng_dwboot_", case, "_dw"), data.frame(r = dw$r, dw = dw$dw, p = dw$p, alternative = dw$alternative))
+  ref(paste0("rng_dwboot_", case, "_after"), data.frame(u = runif(3)))
+  set.seed(k$seed)
+  result <- report_regression(model, plot_diagnostics = FALSE)
+  ref(paste0("rng_dwboot_", case, "_report"), result$durbin_watson)
+  ref(paste0("rng_dwboot_", case, "_report_after"), data.frame(u = runif(3)))
+}
+##########################################################################################
+# RNG TRAINTEST (k_fold and k_sample draw R's random numbers: index vectors, 1-based, and the generator state after)
+##########################################################################################
+# formula: mpg ~ cyl + disp + hp on mtcars (R's datasets::mtcars, written as rng_traintest_mtcars); the synthetic
+# frames are data.frame(y = 1:n, x = 2 * (1:n)). Folds of fewer than 4 rows fail in R: the cases with n = 7, k = 7
+# (every fold one row, the sample(j) trap) and n = 10, k = 4 end in an error, with the draws made until then. Long format: case, part, fold, position, value.
+mt <- data.frame(row = rownames(mtcars), mtcars, check.names = FALSE)
+ref("rng_traintest_mtcars", mt)
+rt_long <- function(case, part, lst) {
+  do.call(rbind, lapply(names(lst), function(f)
+    data.frame(case = case, part = part, fold = f, position = seq_along(lst[[f]]), value = as.numeric(lst[[f]]))))
+}
+rt_cases <- list(
+  list(case = "fold_s1_k5", fn = "k_fold", seed = 1, k = 5, data = "mtcars"),
+  list(case = "fold_s2_k10", fn = "k_fold", seed = 2, k = 10, data = "mtcars"),
+  list(case = "sample_s3_k3", fn = "k_sample", seed = 3, k = 3, data = "mtcars"),
+  list(case = "sample_s4_k1", fn = "k_sample", seed = 4, k = 1, data = "mtcars"),
+  list(case = "sample_s5_k4_n10", fn = "k_sample", seed = 5, k = 4, data = "n10"),
+  list(case = "sample_s8_k4_n20", fn = "k_sample", seed = 8, k = 4, data = "n20"),
+  list(case = "sample_s6_k7_n7", fn = "k_sample", seed = 6, k = 7, data = "n7"),
+  list(case = "sample_s9_k7_n7", fn = "k_sample", seed = 9, k = 7, data = "n7"),
+  list(case = "sample_s10_k7_n7", fn = "k_sample", seed = 10, k = 7, data = "n7"),
+  list(case = "sample_s11_k7_n7", fn = "k_sample", seed = 11, k = 7, data = "n7"),
+  list(case = "sample_s12_k7_n7", fn = "k_sample", seed = 12, k = 7, data = "n7"),
+  list(case = "sample_s7_k1_n12", fn = "k_sample", seed = 7, k = 1, data = "n12"))
+rt_out <- list(); rt_after <- list(); rt_status <- list()
+for (cs in rt_cases) {
+  frame <- switch(cs$data, mtcars = mtcars, n7 = data.frame(y = 1:7, x = 2 * (1:7)),
+                  n10 = data.frame(y = 1:10, x = 2 * (1:10)), n20 = data.frame(y = 1:20, x = 2 * (1:20)),
+                  n12 = data.frame(y = 1:12, x = 2 * (1:12)))
+  fml <- if (cs$data == "mtcars") mpg ~ cyl + disp + hp else y ~ x
+  set.seed(cs$seed)
+  res <- tryCatch({
+    utils::capture.output(r <- get(cs$fn)(frame, fml, k = cs$k))
+    r
+  }, error = function(e) e)
+  if (inherits(res, "error")) {
+    rt_status[[cs$case]] <- data.frame(case = cs$case, fn = cs$fn, seed = cs$seed, k = cs$k, data = cs$data,
+                                       status = paste("ERROR:", conditionMessage(res)))
+    # a failed call still consumed draws (a lone row j draws sample(j)): the state at the error is pinned
+    rt_after[[cs$case]] <- data.frame(case = cs$case, u = runif(3), draw = 1:3)
+    next
+  }
+  rt_status[[cs$case]] <- data.frame(case = cs$case, fn = cs$fn, seed = cs$seed, k = cs$k, data = cs$data,
+                                     status = "ok")
+  rt_after[[cs$case]] <- data.frame(case = cs$case, u = runif(3), draw = 1:3)
+  parts <- list(data.frame(case = cs$case, part = "index", fold = "all", position = seq_along(res$index),
+                           value = as.numeric(res$index)))
+  if (cs$fn == "k_fold") {
+    parts[[2]] <- rt_long(cs$case, "test", res$f$index)
+  } else {
+    for (p in c("train", "test", "validation")) parts[[length(parts) + 1]] <- rt_long(cs$case, p, res$f$index[[p]])
+  }
+  rt_out[[cs$case]] <- do.call(rbind, parts)
+}
+ref("rng_traintest_index", do.call(rbind, rt_out))
+ref("rng_traintest_after", do.call(rbind, rt_after))
+ref("rng_traintest_status", do.call(rbind, rt_status))
+##########################################################################################
+# RNG GENDATA (rwf's generate_* functions under set.seed: values and the generator state after)
+##########################################################################################
+# Long formats: rng_gendata_numeric (case, seed, row, col, value), rng_gendata_text (case, seed, index, value),
+# rng_gendata_next (case, seed, u1-u3: runif(3) right after the call = the state afterwards) and
+# rng_gendata_inputs (case, row, col, value: the data/matrices handed to the function).
+rg_num <- list(); rg_txt <- list(); rg_next <- list(); rg_in <- list()
+rg_long <- function(case, seed, x) {
+  x <- as.matrix(x)
+  data.frame(case = case, seed = seed, row = as.vector(row(x)), col = as.vector(col(x)), value = as.numeric(x))
+}
+rg_run <- function(case, seed, expr, kind = "num") {
+  set.seed(seed)
+  value <- force(expr)
+  nxt <- stats::runif(3)
+  rg_next[[length(rg_next) + 1]] <<- data.frame(case = case, seed = seed, u1 = nxt[1], u2 = nxt[2], u3 = nxt[3])
+  if (kind == "num") {
+    rg_num[[length(rg_num) + 1]] <<- rg_long(case, seed, value)
+  } else {
+    rg_txt[[length(rg_txt) + 1]] <<- data.frame(case = case, seed = seed, index = seq_along(value), value = as.character(value))
+  }
+}
+rg_input <- function(case, x) {
+  rg_in[[length(rg_in) + 1]] <<- rg_long(case, NA, x)[, c("case", "row", "col", "value")]
+}
+for (s in c(1, 11)) {
+  rg_run("data_normal", s, generate_data(10, 5))
+  rg_run("data_normal_ms", s, generate_data(10, 3, mean = 2, sd = 3))
+}
+for (s in c(2, 12)) {
+  rg_run("data_uniform", s, generate_data(10, 5, min = 1, max = 5, type = "uniform"))
+  rg_run("data_uniform_decimal", s, generate_data(10, 4, min = 1.5, max = 4, type = "uniform"))
+  rg_run("data_uniform_single", s, generate_data(10, 3, min = 3, max = 3, type = "uniform"))
+}
+for (s in c(3, 13)) {
+  rg_run("factor_random", s, sapply(generate_factor(LETTERS[1:5], nrows = 10, ncols = 3, type = "random"), as.integer))
+}
+for (s in c(4, 14)) {
+  rg_run("string", s, generate_string(nchar = 10, vector_length = 5), kind = "txt")
+  rg_run("string_pool", s, generate_string(vector = c("x", "y", "z"), nchar = 6, vector_length = 3), kind = "txt")
+}
+for (s in c(5, 15)) {
+  rg_run("multiple_response", s, generate_multiple_response_vector(1:4, 1:4, 10), kind = "txt")
+  rg_run("multiple_response_one", s, generate_multiple_response_vector(c("a", "b", "c"), 2, 8), kind = "txt")
+}
+rg_cm2 <- matrix(c(1, .5, .5, 1), 2)
+rg_cm3 <- matrix(c(1, .3, .2, .3, 1, .4, .2, .4, 1), 3)
+rg_input("corr2", rg_cm2)
+rg_input("corr3", rg_cm3)
+for (s in c(6, 16)) {
+  rg_run("correlation_matrix_2", s, generate_correlation_matrix(rg_cm2, nrows = 20))
+  rg_run("correlation_matrix_3", s, generate_correlation_matrix(rg_cm3, nrows = 6))
+  rg_run("correlation_matrix_default", s, generate_correlation_matrix(nrows = 5))
+}
+# source data of the mvrnorm cases: rounded normal draws (seed 100 + k), p = 2..6, and two with tied eigenvalues
+rg_sim <- list()
+for (k in 2:6) {
+  set.seed(100 + k)
+  rg_sim[[paste0("p", k)]] <- round(matrix(stats::rnorm(40 * k), 40, k), 3)
+}
+rg_sim$three <- data.frame(u = c(1, 2, 3, 5, 4, 7), v = c(2, 1, 4, 4, 6, 5), w = c(3, 5, 2, 8, 1, 2))
+rg_sim$ties <- cbind(c(1, -1, 0, 0, 0, 0), c(0, 0, 1, -1, 0, 0), c(0, 0, 0, 0, 1, -1))
+rg_sim$missing <- data.frame(u = c(1, 2, 3, 5, 4, 7), v = c(2, 1, 4, 4, 6, 5), w = c(NA, 5, 2, 8, 1, 2))
+for (nm in names(rg_sim)) {
+  rg_input(paste0("simulate_", nm), rg_sim[[nm]])
+  for (s in c(7, 17)) {
+    rg_run(paste0("simulate_", nm), s, simulate_correlation_from_sample(as.data.frame(rg_sim[[nm]]), nrows = 10))
+  }
+}
+for (s in c(8, 18)) {
+  rg_run("missing_vector", s, which(is.na(generate_missing(stats::rnorm(10), 5))))
+  rg_run("missing_frame", s, {
+    m <- generate_missing(data.frame(a = 1:6, b = letters[1:6]), 2)
+    cbind(a = which(is.na(m$a)), b = which(is.na(m$b)))
+  })
+}
+ref("rng_gendata_numeric", do.call(rbind, rg_num))
+ref("rng_gendata_text", do.call(rbind, rg_txt))
+ref("rng_gendata_next", do.call(rbind, rg_next))
+ref("rng_gendata_inputs", do.call(rbind, rg_in))
+##########################################################################################
+# RNG ALPHA BOOTSTRAP NA AND TINY (resamples with missing values, and 3-5 rows where a resample can be singular)
+##########################################################################################
+# Data frames are written as inputs (rng_alphaboot_na_<case>_data), the R result next to them. options(mc.cores = 1).
+rng_alphaboot2_op <- options(mc.cores = 1)
+rng_alphaboot2_mk <- function(n, k, dseed, na = FALSE) {
+  set.seed(dseed)
+  m <- matrix(round(rnorm(n * k) + rnorm(n) * .8, 0) + 5, n, k)
+  if (na) {
+    m[sample(n * k, floor(n * k * .05))] <- NA
+    m[sample(n, 3), 1] <- NA
+  }
+  d <- as.data.frame(m)
+  names(d) <- paste0("X", 1:k)
+  d
+}
+rng_alphaboot2_cases <- list(
+  with_na = list(n = 50, k = 6, d = 2, na = TRUE, seed = 99, iter = 4,
+                 key = list(f1 = c("X1", "X2", "X3"), f2 = c("X4", "X5", "X6"))),
+  overlap = list(n = 37, k = 4, d = 1, na = FALSE, seed = 3, iter = 6,
+                 key = list(f1 = c("X1", "X2", "X3"), f2 = c("X2", "X3", "X4"))),
+  tiny5 = list(n = 5, k = 3, d = 5, na = FALSE, seed = 1, iter = 3, key = list(f1 = c("X1", "X2", "X3"))),
+  tiny3 = list(n = 3, k = 3, d = 6, na = FALSE, seed = 2, iter = 2, key = list(f1 = c("X1", "X2", "X3"))))
+for (case in names(rng_alphaboot2_cases)) {
+  cs <- rng_alphaboot2_cases[[case]]
+  d <- rng_alphaboot2_mk(cs$n, cs$k, cs$d, cs$na)
+  ref(paste0("rng_alphaboot_na_", case, "_data"), d)
+  set.seed(cs$seed)
+  invisible(capture.output(alpha <- suppressWarnings(suppressMessages(report_alpha(d, key = cs$key, n.iter = cs$iter)))))
+  ref(paste0("rng_alphaboot_na_", case, "_boot"), alpha$result_boot)
+  ref(paste0("rng_alphaboot_na_", case, "_total"), alpha$result_total)
+  ref(paste0("rng_alphaboot_na_", case, "_next"), data.frame(u = runif(3)))
+}
+options(rng_alphaboot2_op)
+##########################################################################################
+# SEM MULTI-GROUP, HIGHER-ORDER FACTORS AND SIMULATED DATA WITH OBSERVED REGRESSIONS (lavaan group =, group.equal, group.partial, lavTestLRT, simulateData)
+##########################################################################################
+sem_group_data <- lavaan::HolzingerSwineford1939[, c("id", "sex", "ageyr", "agemo", "school", "grade", paste0("x", 1:9))]
+sem_group_data$age3 <- cut(sem_group_data$ageyr + sem_group_data$agemo / 12,
+                           breaks = stats::quantile(sem_group_data$ageyr + sem_group_data$agemo / 12, c(0, 1/3, 2/3, 1)),
+                           labels = c("young", "middle", "old"), include.lowest = TRUE)
+sem_group_data$age3 <- as.character(sem_group_data$age3)
+ref("sem_group_data", sem_group_data)
+sem_group_model <- "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9"
+sem_group_cases <- list(
+  configural = list(group = "school"),
+  metric = list(group = "school", group.equal = "loadings"),
+  scalar = list(group = "school", group.equal = c("loadings", "intercepts")),
+  strict = list(group = "school", group.equal = c("loadings", "intercepts", "residuals")),
+  partial = list(group = "school", group.equal = c("loadings", "intercepts"), group.partial = c("visual =~ x2", "x3 ~ 1")),
+  full = list(group = "school", group.equal = c("loadings", "intercepts", "means", "residuals", "residual.covariances",
+                                                "lv.variances", "lv.covariances")),
+  three_configural = list(group = "age3"),
+  three_metric = list(group = "age3", group.equal = "loadings"),
+  three_scalar = list(group = "age3", group.equal = c("loadings", "intercepts")),
+  stdlv_metric = list(group = "school", group.equal = "loadings", std.lv = TRUE),
+  configural_ms = list(group = "school", meanstructure = TRUE)
+)
+sem_group_fits <- list()
+for (case in names(sem_group_cases)) {
+  fit <- do.call(lavaan::cfa, c(list(model = sem_group_model, data = sem_group_data), sem_group_cases[[case]]))
+  sem_group_fits[[case]] <- fit
+  ref(paste0("sem_group_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  pt <- lavaan::parTable(fit)
+  ref(paste0("sem_group_", case, "_partable"), pt[pt$op != "==" | TRUE, intersect(c("id", "lhs", "op", "rhs", "block", "group", "free", "exo", "label", "plabel", "start", "est"), names(pt))])
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_group_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+  # per-group pieces: chi-square, baseline chi-square, log-likelihoods, SRMR (lavaan's two versions), sample size
+  res <- lavaan:::lav_residuals_summary(fit, se = FALSE, unbiased = FALSE)
+  ref(paste0("sem_group_", case, "_groups"), data.frame(
+    group = seq_along(fit@Data@group.label), label = fit@Data@group.label, nobs = unlist(fit@SampleStats@nobs),
+    chisq = fit@test[[1]]$stat.group, baseline_chisq = fit@baseline$test[[1]]$stat.group,
+    logl = fit@loglik$loglik.group, unrestricted_logl = fit@h1$logl$loglik.group,
+    fx = fit@Fit@fx.group,
+    srmr_bentler = sapply(lapply(res, "[[", "srmr"), function(x) if (fit@Model@meanstructure) x$total else x$cov),
+    srmr_mplus = as.numeric(lavaan:::lav_fit_srmr_mplus(fit))))
+  # sample statistics and model-implied moments per group (long format)
+  moments <- list()
+  for (kind in c("sampstat", "implied")) {
+    mom <- lavaan::lavInspect(fit, kind)
+    for (g in seq_along(mom)) {
+      cv <- mom[[g]]$cov
+      idx <- which(lower.tri(cv, diag = TRUE), arr.ind = TRUE)
+      moments[[length(moments) + 1]] <- data.frame(kind = kind, group = g, stat = "cov", row = rownames(cv)[idx[, 1]],
+                                                    col = colnames(cv)[idx[, 2]], value = cv[idx])
+      if (!is.null(mom[[g]]$mean)) {
+        moments[[length(moments) + 1]] <- data.frame(kind = kind, group = g, stat = "mean", row = names(mom[[g]]$mean),
+                                                      col = "", value = as.numeric(mom[[g]]$mean))
+      }
+    }
+  }
+  ref(paste0("sem_group_", case, "_moments"), do.call(rbind, moments))
+  rs <- lavaan::lavInspect(fit, "rsquare")
+  ref(paste0("sem_group_", case, "_rsquare"), do.call(rbind, lapply(seq_along(rs), function(g)
+    data.frame(group = g, variable = names(rs[[g]]), r2 = as.numeric(rs[[g]])))))
+}
+# modification indices (every row, lavaan's default sort) and factor scores (groups stacked in group order)
+for (case in c("configural", "scalar", "partial")) {
+  fit <- sem_group_fits[[case]]
+  ref(paste0("sem_group_", case, "_modindices"), suppressWarnings(lavaan::modificationIndices(fit, sort. = FALSE)))
+  sc <- lavaan::lavPredict(fit)
+  ref(paste0("sem_group_", case, "_predict"), do.call(rbind, lapply(seq_along(sc), function(g)
+    data.frame(group = g, case = lavaan::lavInspect(fit, "case.idx")[[g]], unclass(sc[[g]])))))
+}
+# measurement invariance tests: lavTestLRT on nested models, and the partial model between the configural model with means and the scalar model
+lrt_table <- function(...) {
+  fits <- list(...)
+  tab <- do.call(lavaan::lavTestLRT, c(unname(fits), list(model.names = names(fits))))
+  data.frame(model = names(fits), as.data.frame(tab), row.names = NULL, check.names = FALSE)
+}
+ref("sem_group_lrt_chain", lrt_table(configural = sem_group_fits$configural, metric = sem_group_fits$metric,
+                                     scalar = sem_group_fits$scalar, strict = sem_group_fits$strict))
+ref("sem_group_lrt_partial", lrt_table(configural_ms = sem_group_fits$configural_ms, partial = sem_group_fits$partial,
+                                       scalar = sem_group_fits$scalar))
+ref("sem_group_lrt_three", lrt_table(configural = sem_group_fits$three_configural, metric = sem_group_fits$three_metric,
+                                     scalar = sem_group_fits$three_scalar))
+# what rwf::report_cfa makes of a multi-group fit, and the layers of its diagrams (groups are stacked, not separated)
+report_fit <- sem_group_fits$scalar
+report_out <- NULL
+utils::capture.output(report_out <- suppressMessages(rwf::report_cfa(report_fit)))
+ref("sem_group_report_group", report_out$group)
+ref("sem_group_report_r_squared", data.frame(row = rownames(report_out$r_squared), report_out$r_squared))
+ref("sem_group_report_fit_indices", data.frame(measure = rownames(report_out$fit_indices), value = as.numeric(report_out$fit_indices$fit)))
+ref("sem_group_report_parameters", report_out$parameters)
+ref("sem_group_report_sample_covariance", data.frame(row = rownames(report_out$sample_covariance), report_out$sample_covariance))
+ref("sem_group_report_predict", report_out$predict)
+ref("sem_group_report_call", report_out$call)
+ref("sem_group_report_modification_indices", report_out$modification_indices)
+est_names <- names(report_out$unstandardized_estimates)
+ref("sem_group_report_estimate_groups", data.frame(group = est_names,
+    matrices = vapply(est_names, function(g) paste(names(report_out$unstandardized_estimates[[g]]), collapse = " "), "")))
+ref("sem_group_report_est_lambda_1", data.frame(row = rownames(report_out$unstandardized_estimates[[1]]$lambda), unclass(report_out$unstandardized_estimates[[1]]$lambda)))
+ref("sem_group_report_std_nu_2", data.frame(row = rownames(report_out$standardized_estimates[[2]]$nu), unclass(report_out$standardized_estimates[[2]]$nu)))
+plots <- suppressMessages(rwf::plot_cfa(report_fit))
+ref("sem_group_plot_keys", data.frame(key = names(plots)))
+layers <- do.call(rbind, lapply(names(plots)[1:2], function(key) {
+  b <- ggplot2::ggplot_build(plots[[key]])
+  data.frame(key = key, layer = seq_along(b$data), rows = vapply(b$data, nrow, 1L))
+}))
+ref("sem_group_plot_layers", layers)
+# higher-order factors: single group, and over the two schools (configural, and equal loadings; with equal intercepts the model is not identified)
+sem_higher_model <- "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; g =~ visual + textual + speed"
+sem_higher_cases <- list(
+  single = list(),
+  single_stdlv = list(std.lv = TRUE),
+  single_ms = list(meanstructure = TRUE),
+  groups_metric = list(group = "school", group.equal = "loadings"),
+  groups_configural = list(group = "school")
+)
+for (case in names(sem_higher_cases)) {
+  fit <- do.call(lavaan::cfa, c(list(model = sem_higher_model, data = sem_group_data), sem_higher_cases[[case]]))
+  ref(paste0("sem_higher_", case, "_parameters"), lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_higher_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+  rs <- lavaan::lavInspect(fit, "rsquare")
+  if (!is.list(rs)) rs <- list(rs)
+  ref(paste0("sem_higher_", case, "_rsquare"), do.call(rbind, lapply(seq_along(rs), function(g)
+    data.frame(group = g, variable = names(rs[[g]]), r2 = as.numeric(rs[[g]])))))
+  sc <- lavaan::lavPredict(fit)
+  if (!is.list(sc)) sc <- list(sc)
+  ref(paste0("sem_higher_", case, "_predict"), do.call(rbind, lapply(seq_along(sc), function(g)
+    data.frame(group = g, unclass(sc[[g]])))))
+  ref(paste0("sem_higher_", case, "_modindices"), suppressWarnings(lavaan::modificationIndices(fit, sort. = FALSE)))
+  est <- lavaan::lavInspect(fit, "est")
+  if (is.null(names(est)) || "lambda" %in% names(est)) est <- list(est)
+  ref(paste0("sem_higher_", case, "_inspect_names"), data.frame(group = seq_along(est),
+      matrices = vapply(est, function(x) paste(names(x), collapse = " "), "")))
+  ref(paste0("sem_higher_", case, "_inspect_beta"), data.frame(row = rownames(est[[1]]$beta), unclass(est[[1]]$beta)))
+  ref(paste0("sem_higher_", case, "_inspect_psi"), data.frame(row = rownames(est[[1]]$psi), unclass(est[[1]]$psi)))
+  ref(paste0("sem_higher_", case, "_inspect_lambda"), data.frame(row = rownames(est[[1]]$lambda), unclass(est[[1]]$lambda)))
+}
+# rwf's plot_cfa on a higher-order fit (the diagram of g -> visual, textual, speed)
+higher_plot_fit <- lavaan::cfa(sem_higher_model, data = sem_group_data)
+higher_plots <- suppressMessages(rwf::plot_cfa(higher_plot_fit))
+ref("sem_higher_plot_keys", data.frame(key = names(higher_plots)))
+ref("sem_higher_plot_layers", do.call(rbind, lapply(names(higher_plots)[1:2], function(key) {
+  b <- ggplot2::ggplot_build(higher_plots[[key]])
+  data.frame(key = key, layer = seq_along(b$data), rows = vapply(b$data, nrow, 1L))
+})))
+# simulateData with observed regressions: rwf calls lavaan::simulateData(model, model.type = "cfa", orthogonal = TRUE, return.type = "data.frame");
+# data under set.seed, and the population moments lavaan draws from (the exact target of any simulator)
+sem_simdata_cases <- list(
+  regression = list(model = "y ~ 0.5*x1 + 0.3*x2", model.type = "sem", orthogonal = FALSE),
+  regression_cov = list(model = "y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2; y ~~ 0.8*y", model.type = "sem", orthogonal = FALSE),
+  mediation = list(model = "m ~ 0.4*x; y ~ 0.3*m + 0.2*x", model.type = "sem", orthogonal = FALSE),
+  latent_observed = list(model = "F =~ 1*a1 + 0.8*a2 + 0.6*a3; G =~ 1*b1 + 0.7*b2 + 0.9*b3; G ~ 0.5*F + 0.3*x; y ~ 0.4*G + 0.2*x",
+                         model.type = "sem", orthogonal = FALSE),
+  intercepts = list(model = "y ~ 0.5*x + 0.2*1; x ~ 0.1*1", model.type = "sem", orthogonal = FALSE),
+  cfa_type = list(model = "y ~ 0.5*x1 + 0.3*x2", model.type = "cfa", orthogonal = TRUE),
+  cfa_latent = list(model = "F =~ 1*a1 + 0.8*a2 + 0.6*a3; F ~ 0.5*x", model.type = "cfa", orthogonal = TRUE)
+)
+for (case in names(sem_simdata_cases)) {
+  spec <- sem_simdata_cases[[case]]
+  set.seed(2026)
+  sim <- lavaan::simulateData(model = spec$model, model.type = spec$model.type, orthogonal = spec$orthogonal,
+                              return.type = "data.frame", sample.nobs = 200, return.fit = TRUE)
+  fit <- attr(sim, "fit")
+  attr(sim, "fit") <- NULL
+  ref(paste0("sem_simdata_", case, "_data"), sim)
+  sigma <- lavaan::lavInspect(fit, "implied")
+  cv <- sigma$cov
+  mu <- sigma$mean
+  idx <- which(lower.tri(cv, diag = TRUE), arr.ind = TRUE)
+  ref(paste0("sem_simdata_", case, "_population"), rbind(
+    data.frame(stat = "cov", row = rownames(cv)[idx[, 1]], col = colnames(cv)[idx[, 2]], value = cv[idx]),
+    if (!is.null(mu)) data.frame(stat = "mean", row = names(mu), col = "", value = as.numeric(mu))))
+}
+##########################################################################################
+# FACTORIAL ANOVA DIFF, ERRORS, BOOTSTRAPS AND PTUKEY (anova_, factorial_ and ptukey_ files)
+##########################################################################################
+# data of the verification designs: 24 participants, mixed W (3) x B (2) with a two-level within covariate WC,
+# a between covariate BC; an unbalanced 3 x 2 between design; a 2 x 2 within design
+set.seed(4242)
+anova_n <- 24
+anova_mix <- expand.grid(id = 1:anova_n, W = c("w1", "w2", "w3"))
+anova_mix$B <- ifelse(anova_mix$id <= 12, "b1", "b2")
+anova_bc <- sample(c("c1", "c2", "c3"), anova_n, TRUE)
+anova_mix$BC <- anova_bc[anova_mix$id]
+anova_mix$WC <- as.character(factor(sample(c("k1", "k2"), nrow(anova_mix), TRUE)))
+anova_mixed <- merge(anova_mix[, c("id", "W", "B", "BC")], data.frame(WC = c("k1", "k2")))
+anova_subject <- rnorm(anova_n)[anova_mixed$id]
+anova_mixed$DV <- round(5 + anova_subject + 0.5 * (anova_mixed$W == "w2") +
+  1 * (anova_mixed$W == "w3") * (anova_mixed$B == "b2") + 0.4 * (anova_mixed$WC == "k2") +
+  rnorm(nrow(anova_mixed)), 3)
+anova_nb <- c(5, 9, 7, 6, 11, 8)
+anova_bt <- expand.grid(A = c("a1", "a2", "a3"), B = c("b1", "b2"))
+anova_unb <- anova_bt[rep(1:6, anova_nb), ]
+anova_unb$id <- seq_len(nrow(anova_unb))
+anova_unb$DV <- round(rnorm(nrow(anova_unb), 10 + as.integer(anova_unb$A) +
+  (anova_unb$B == "b2") * as.integer(anova_unb$A) * 0.5, 2), 3)
+anova_within <- expand.grid(id = 1:20, W1 = c("x1", "x2"), W2 = c("y1", "y2"))
+anova_within$DV <- round(rnorm(20)[anova_within$id] + 0.5 * (anova_within$W1 == "x2") +
+  0.3 * (anova_within$W2 == "y2") * (anova_within$W1 == "x2") + rnorm(nrow(anova_within)), 3)
+ref("anova_mixed_data", anova_mixed)
+ref("anova_unbalanced_data", anova_unb)
+ref("anova_within_data", anova_within)
+anova_run <- function(...) suppressMessages(suppressWarnings(report_factorial_anova(...)))
+# diff names a within covariate: rwf finishes (the difference scores are analysed)
+anova_diff_cases <- list(
+  wcov = list(within = "W", within_covariates = "WC", diff = "WC"),
+  wcov_reverse = list(within = "W", within_covariates = "WC", diff = "WC", reverse_diff = TRUE),
+  wcov_between = list(within = "W", between = "B", within_covariates = "WC", diff = "WC"),
+  wcov_between_reverse = list(within = "W", between = "B", within_covariates = "WC", diff = "WC", reverse_diff = TRUE)
+)
+for (case in names(anova_diff_cases)) {
+  result <- do.call(anova_run, c(list(df = anova_mixed, wid = "id", dv = "DV"), anova_diff_cases[[case]]))
+  ref(paste0("anova_diff_", case, "_omnibus"), result$omnibus)
+  ref(paste0("anova_diff_", case, "_effect_size"), result$omnibus_effect_size)
+  ref(paste0("anova_diff_", case, "_post_hoc"), result$post_hoc)
+}
+# a participant who lacks one covariate level in one within cell: R carries on
+anova_lacking <- anova_mixed[!(anova_mixed$id == 3 & anova_mixed$WC == "k2" & anova_mixed$W == "w2"), ]
+ref("anova_lacking_data", anova_lacking)
+result <- anova_run(df = anova_lacking, wid = "id", dv = "DV", within = "W", within_covariates = "WC")
+ref("anova_lacking_omnibus", result$omnibus)
+ref("anova_lacking_effect_size", result$omnibus_effect_size)
+ref("anova_lacking_post_hoc", result$post_hoc)
+# where rwf stops: the message of each case
+anova_unb_balanced <- anova_unb[anova_unb$id %in% unlist(lapply(split(anova_unb$id, paste(anova_unb$A, anova_unb$B)),
+                                                                function(i) i[1:5])), ]
+ref("anova_balanced_data", anova_unb_balanced)
+anova_one_level <- anova_mixed[!(anova_mixed$id == 3 & anova_mixed$WC == "k2"), ]
+ref("anova_onelevel_data", anova_one_level)
+anova_error_cases <- list(
+  diff_in_within_full = list(df = "mixed", args = list(within = "WC", within_full = "W", between = "B", diff = "W")),
+  diff_in_within = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "W")),
+  diff_in_between = list(df = "mixed", args = list(within = "W", between = "B", diff = "B")),
+  diff_between_covariate = list(df = "mixed", args = list(within = "W", between_covariates = "BC", diff = "BC")),
+  diff_not_a_column = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "Q")),
+  diff_other_within_full = list(df = "within", args = list(within = "W1", within_full = "W2", diff = "W2")),
+  diff_other_within_full_reverse = list(df = "within",
+                                        args = list(within = "W1", within_full = "W2", diff = "W2", reverse_diff = TRUE)),
+  diff_list = list(df = "within", args = list(within = "W1", within_full = "W2", diff = list("W2"))),
+  diff_no_post_hoc = list(df = "within", args = list(within = "W1", within_full = "W2", diff = "W2", post_hoc_test = FALSE)),
+  within_full_only = list(df = "within", args = list(within_full = c("W1", "W2"))),
+  within_full_beyond_within = list(df = "within", args = list(within = "W1", within_full = "W2")),
+  within_full_beyond_within_mixed = list(df = "mixed", args = list(within = "W", within_full = "WC", between = "B")),
+  covariate_only = list(df = "mixed", args = list(within_covariates = "WC")),
+  type1_balanced_between = list(df = "balanced", args = list(between = c("A", "B"), type = 1)),
+  type1_balanced_between_one = list(df = "balanced", args = list(between = "A", type = 1)),
+  covariate_one_level = list(df = "onelevel", args = list(within = "W", within_covariates = "WC"))
+)
+anova_error_dfs <- list(mixed = anova_mixed, within = anova_within, balanced = anova_unb_balanced, onelevel = anova_one_level)
+anova_error_messages <- vapply(names(anova_error_cases), function(case) {
+  spec <- anova_error_cases[[case]]
+  result <- tryCatch(do.call(anova_run, c(list(df = anova_error_dfs[[spec$df]], wid = "id", dv = "DV"), spec$args)),
+                     error = function(e) e)
+  if (inherits(result, "error")) conditionMessage(result) else "NO ERROR"
+}, character(1))
+ref("anova_error_messages", data.frame(case = names(anova_error_messages), message = unname(anova_error_messages)))
+# type 1 on an unbalanced between design finishes (ez's aov strata)
+result <- anova_run(df = anova_unb, wid = "id", dv = "DV", between = c("A", "B"), type = 1, white.adjust = FALSE)
+ref("anova_type1_unbalanced_omnibus", result$omnibus)
+# bootstrap intervals: R's sample.int(n, replace = TRUE), one resample after the other, two seeds
+for (seed in c(1, 123)) {
+  set.seed(seed)
+  ref(paste0("anova_boot_kruskal_seed", seed),
+      compute_kruskal_wallis_test(formula = bp_before ~ agegrp, df = df_blood_pressure, ci = TRUE, nboot = 300))
+  set.seed(seed)
+  ref(paste0("anova_boot_friedman_seed", seed),
+      compute_friedman_test(uptake ~ conc | Plant, df = df_co2, ci = TRUE, nboot = 300))
+}
+# ptukey: nmeans 2 to 50, df 2 to 1e5 and Inf, q from tiny to the far tail, both tails (17 digits, as text)
+ptukey_grid <- expand.grid(nmeans = c(2, 3, 4, 7, 10, 20, 50),
+                           df = c(2, 2.5, 3, 5, 10, 30, 100, 101, 500, 801, 2000, 5001, 1e4, 25000, 25001, 1e5, Inf),
+                           q = c(1e-6, 0.01, 0.3, 1, 2, 3, 3.5, 5, 8, 12, 25, 60), nranges = 1)
+ptukey_ranges <- expand.grid(nmeans = c(3, 10), df = c(5, 50, Inf), q = c(0.5, 2, 4, 8), nranges = c(2, 3, 6))
+ptukey_grid <- rbind(ptukey_grid, ptukey_ranges)
+ptukey_grid <- ptukey_grid[rep(seq_len(nrow(ptukey_grid)), 2), ]
+ptukey_grid$lower_tail <- rep(c(TRUE, FALSE), each = nrow(ptukey_grid) / 2)
+ptukey_p <- mapply(function(q, n, d, rr, lt) ptukey(q, n, d, rr, lower.tail = lt),
+                   ptukey_grid$q, ptukey_grid$nmeans, ptukey_grid$df, ptukey_grid$nranges, ptukey_grid$lower_tail)
+ptukey_grid$df <- ifelse(is.infinite(ptukey_grid$df), "Inf", format(ptukey_grid$df, digits = 15, trim = TRUE))
+ptukey_grid$p <- sprintf("%.17g", ptukey_p)
+ref("ptukey_grid", ptukey_grid)
+##########################################################################################
+# R RANDOM LONG RUNS (1e5 draws and more: the bulk paths of src/pwf/_r_random.py; tests/test_r_random.py)
+##########################################################################################
+# Every case: set.seed(seed, kind), one call, then every `step`-th value and the whole .Random.seed
+# afterwards (it shows that no uniform was taken too many or too few). Cases are named
+# r_random_long_<kind>_<what>_s<seed>; tests/test_r_random.py repeats the same calls.
+r_long_digits <- function(x) data.frame(value = format(x, digits = 17, scientific = FALSE, trim = TRUE))
+r_long_w <- function(n) as.numeric((seq_len(n) * 7919) %% 13)  # zeros and many ties, no random numbers needed
+r_long_cases <- list(
+  runif = list(step = 61, f = function() runif(1e5)),
+  rnorm = list(step = 61, f = function() rnorm(1e5)),
+  runif3m = list(step = 1009, once = TRUE, f = function() runif(3e6)),
+  rnorm22m = list(step = 1009, once = TRUE, f = function() rnorm(2.2e6)),
+  rep10 = list(step = 31, f = function() sample.int(10, 1e5, replace = TRUE)),
+  rep1 = list(step = 31, once = TRUE, f = function() sample.int(1, 1e5, replace = TRUE)),
+  rep1000 = list(step = 31, f = function() sample.int(1000, 1e5, replace = TRUE)),
+  rep1024 = list(step = 31, f = function() sample.int(1024, 1e5, replace = TRUE)),
+  rep1025 = list(step = 31, f = function() sample.int(1025, 1e5, replace = TRUE)),
+  rep65537 = list(step = 31, f = function() sample.int(65537, 1e5, replace = TRUE)),
+  rep1e9 = list(step = 31, f = function() sample.int(1e9, 1e5, replace = TRUE)),
+  rep5e9 = list(step = 31, f = function() sample.int(5e9, 1e5, replace = TRUE)),
+  rep2p40 = list(step = 31, f = function() sample.int(2^40 + 3, 1e5, replace = TRUE)),
+  rep4e15 = list(step = 31, once = TRUE, f = function() sample.int(4e15, 1e5, replace = TRUE)),
+  perm1e5 = list(step = 31, f = function() sample.int(1e5)),
+  perm2000 = list(step = 1, f = function() sample.int(2000)),
+  part1e5 = list(step = 31, f = function() sample.int(1e5, 3e4)),
+  part33 = list(step = 1, f = function() sample.int(33, 20)),
+  hash1.2e7 = list(step = 31, f = function() sample.int(1.2e7, 1e5)),
+  hash5e9 = list(step = 31, f = function() sample.int(5e9, 1e5)),
+  hash_dups = list(step = 31, once = TRUE, f = function() sample.int(1.0000001e7, 3e5)),
+  probrep50 = list(step = 31, f = function() sample.int(50, 1e5, replace = TRUE, prob = r_long_w(50))),
+  probrep199 = list(step = 31, f = function() sample.int(199, 1e5, replace = TRUE, prob = r_long_w(199))),
+  walker1000 = list(step = 31, f = function() sample.int(1000, 1e5, replace = TRUE, prob = r_long_w(1000))),
+  walker1025 = list(step = 31, f = function() sample.int(1025, 1e5, replace = TRUE, prob = r_long_w(1025))),
+  probnorep300 = list(step = 1, f = function() sample.int(300, 276, prob = r_long_w(300))),
+  probnorep2000 = list(step = 1, once = TRUE, f = function() sample.int(2000, 1846, prob = r_long_w(2000)))
+)
+r_long_runs <- list(list("mt", "Mersenne-Twister", 1), list("mt", "Mersenne-Twister", 42),
+                    list("mt", "Mersenne-Twister", -7), list("lec", "L'Ecuyer-CMRG", 123),
+                    list("lec", "L'Ecuyer-CMRG", -5))
+r_long_first <- c(mt = 1, lec = 123)  # the seeds that also get the "once" cases
+for (run in r_long_runs) {
+  for (case in names(r_long_cases)) {
+    spec <- r_long_cases[[case]]
+    if (isTRUE(spec$once) && run[[3]] != r_long_first[[run[[1]]]]) next
+    set.seed(run[[3]], kind = run[[2]], normal.kind = "Inversion", sample.kind = "Rejection")
+    x <- spec$f()
+    idx <- seq(1, length(x), by = spec$step)
+    name <- paste0("r_random_long_", run[[1]], "_", case, "_s", gsub("-", "m", as.character(run[[3]])))
+    ref(name, if (is.double(x) && !all(x == floor(x))) r_long_digits(x[idx]) else data.frame(value = x[idx]))
+    ref(paste0(name, "_seed"), data.frame(value = .Random.seed))
+  }
+}
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")

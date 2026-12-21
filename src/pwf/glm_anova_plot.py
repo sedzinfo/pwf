@@ -50,11 +50,11 @@ except ImportError:
 from plotnine.composition import plot_spacer
 
 try:
-    from ._rcompat import (gg_linewidth, gg_text_size, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
+    from ._rcompat import (gg_linewidth, gg_point_size, gg_text_size, gg_theme_lines, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
                            r_row_names, resolve_columns)
     from .functions_strings import str_aes
 except ImportError:
-    from _rcompat import (gg_linewidth, gg_text_size, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
+    from _rcompat import (gg_linewidth, gg_point_size, gg_text_size, gg_theme_lines, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
                           r_row_names, resolve_columns)
     from functions_strings import str_aes
 
@@ -106,16 +106,16 @@ def _plot_oneway_panel(summary, iv_col, dv_col, base_size, type, order_factor, t
         data[iv_col] = pd.Categorical(data[iv_col], categories=order, ordered=True)
 
     p = (ggplot(data, aes(x=iv_col, y=dv_col))
-         + geom_point()
+         + geom_point(size=gg_point_size())  # ggplot2's default point, as wide
          + labs(y=str_aes(dv_col), x=textwrap.fill(str_aes(iv_col), width), title=title, caption=note)
-         + theme_bw(base_size=base_size)
+         + theme_bw(base_size=base_size) + gg_theme_lines(base_size)
          + scale_x_discrete(labels=lambda labels: [textwrap.fill(str(l), width) for l in labels])
          + coord_flip())
 
     if type in _ERROR_BAR_LABELS:
         data['ymin_err'] = data[dv_col] - data[type]
         data['ymax_err'] = data[dv_col] + data[type]
-        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1)
+        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1, size=gg_linewidth(0.5))
                + labs(caption=f"Bars are {_ERROR_BAR_LABELS[type]} {note}"))
 
     min_y = (data['ymin_err'] if type in _ERROR_BAR_LABELS else data[dv_col]).min()
@@ -195,14 +195,15 @@ def _plot_interaction_panel(summary, iv1, iv2, dv_col, base_size, type, order_fa
         data['ymax_err'] = data[dv_col] + data[type]
 
     p = (ggplot(data, aes(x=iv1, y=dv_col, color=iv2, group=iv2))
-         + geom_line()
-         + geom_point(size=5)
-         + theme_bw(base_size=base_size)
+         + geom_line(size=gg_linewidth(0.5))  # ggplot2's default linewidth
+         + geom_point(size=gg_point_size(5))
+         + theme_bw(base_size=base_size) + gg_theme_lines(base_size)
          + labs(y=str_aes(dv_col), x=str_aes(iv1), title=title, caption=note, color=str_aes(iv2))
          + coord_flip())
 
     if type in _ERROR_BAR_LABELS:
-        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1, position=position_dodge(0.1))
+        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1, position=position_dodge(0.1),
+                                  size=gg_linewidth(0.5))
                + labs(caption=f"Bars are {_ERROR_BAR_LABELS[type]} {note}"))
 
     n_per_iv1 = data.groupby(iv1, observed=True)['N'].sum().reset_index()
@@ -367,7 +368,7 @@ def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), nc
     y23 = "Std. deviance resid." if is_glm else "Standardized residuals"
     text_size = gg_text_size(3.88 if label_size is None else label_size)
     ad = {"linetype": "dashed", "size": gg_linewidth(0.2), "colour": "#888888"}
-    point = geom_point(colour="#444444")
+    point = geom_point(colour="#444444", size=gg_point_size())
 
     def smoother(x, y):
         sx, sy = r_lowess(data[x].to_numpy(), data[y].to_numpy())
@@ -418,7 +419,7 @@ def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), nc
         panel = panels[k] + labs(caption=caption) if caption is not None else panels[k]
         if title is not None:
             panel = panel + labs(title=title)
-        chosen.append(panel + theme_bw(base_size=base_size)
+        chosen.append(panel + theme_bw(base_size=base_size) + gg_theme_lines(base_size)
                       + theme(axis_text_x=element_text(rotation=axis_angle, ha="right"),
                               plot_title=element_text(ha="left")))  # ggplot2's titles are left-aligned
     if len(chosen) == 1:

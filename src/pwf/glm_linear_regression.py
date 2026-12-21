@@ -52,6 +52,8 @@ import statsmodels.api as sm
 from patsy import ModelDesc
 from scipy.stats import t as _tdist
 
+from ._r_random import get_rng
+
 try:
     from ._rcompat import r_number, r_round
     from .functions import comparison_combinations
@@ -308,7 +310,19 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     """
     Lag-1 Durbin-Watson test with car's default bootstrap p value (residuals
     resampled onto the fitted values, refit, DW recomputed). The p value is
-    random, in R as here.
+    random, in R as here: the draws are R's (one ``sample(residuals, n * reps,
+    replace = TRUE)`` from the session generator, filled column by column), so
+    after ``pwf.set_seed(s)`` the p value and the generator state afterwards
+    equal R's after ``set.seed(s)``.
+
+    Examples:
+    >>> import numpy as np, pandas as pd, statsmodels.formula.api as smf
+    >>> import pwf
+    >>> d = pd.DataFrame({"x": np.arange(30.0), "y": np.sin(np.arange(30.0)) + np.arange(30.0) / 9})
+    >>> pwf.set_seed(1)
+    >>> out = _durbin_watson_test(smf.ols("y ~ x", data=d).fit())
+    >>> list(out.columns)
+    ['dw.r', 'dw.dw', 'dw.p', 'dw.alternative']
     """
     resid = np.asarray(model.resid)
     n = len(resid)
@@ -318,7 +332,9 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
 
     X = np.asarray(model.model.exog)
     mu = np.asarray(model.fittedvalues)
-    Y = np.random.choice(resid, size=(n, reps), replace=True) + mu[:, None]
+    # car: matrix(sample(residuals, n * reps, replace = TRUE), n, reps): one draw, filled by column
+    idx = get_rng().sample_int(n, n * reps, replace=True) - 1
+    Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
     beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
     E = Y - X @ beta
     DW = np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.sum(E ** 2, axis=0)
@@ -422,8 +438,8 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     is caught); the effects are lm's QR effects.
 
     Differences from rwf: the Durbin-Watson p value is a bootstrap (as
-    car's) drawn with numpy's random generator, so it differs from R's
-    draw; the call names the data by the variable holding it in a calling
+    car's) drawn with R's generator (pwf.set_seed, as set.seed in R), so it
+    equals R's; the call names the data by the variable holding it in a calling
     frame ("data" when none is found).
 
     Parameters:

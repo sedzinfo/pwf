@@ -1010,6 +1010,76 @@ def gg_linewidth(linewidth):
     return linewidth * GG_PT * 72 / 96 / np.sqrt(np.pi)
 
 
+def gg_point_size(size=1.5, stroke=0.5, border=True):
+    """
+    plotnine point size for a ggplot2 point of the same size and stroke, so that both are as wide.
+
+    ggplot2 draws a point of font size size * .pt + stroke * .stroke / 2 (points), a circle of 3/4 of that
+    across, plus a border of stroke * .stroke / 2 lwd (1/96 inch) unless the shape has none (16, 17, 18). plotnine
+    draws (size + 2 * stroke) * sqrt(pi) points across (the stroke counts twice: in the marker and as its border),
+    so pass the same stroke to geom_point and this size. The default point is size 1.5, stroke 0.5.
+    border=False is for the shapes without a border; plotnine always draws one when stroke > 0.
+
+    Examples:
+    >>> round(gg_point_size(1.5), 3)
+    1.606
+    """
+    half_stroke = stroke * 96 / 25.4 / 2  # ggplot2's lwd (1/96 inch) and the stroke's share of the font size
+    width = 0.75 * (size * GG_PT + half_stroke) + (0.75 * half_stroke if border else 0)
+    return width / np.sqrt(np.pi) - 2 * stroke
+
+
+def gg_theme_linewidth(linewidth):
+    """
+    plotnine theme line size (points) for a ggplot2 theme linewidth: theme sizes are points, not multiplied by
+    sqrt(pi) as geom sizes are, so this is gg_linewidth() times sqrt(pi).
+    """
+    return linewidth * GG_PT * 72 / 96
+
+
+def gg_theme_lines(base_size=11):
+    """
+    plotnine theme() with the line sizes of ggplot2's theme_gray()/theme_bw(): base_size / 22 (ggplot2's
+    base_line_size and base_rect_size), half of it for the minor grid. plotnine fixes them at 1 (0.5 minor)
+    whatever the base_size; add this after the theme_*(). The panel border gets half of it, because ggplot2
+    clips the border at the panel and shows only its inner half (measured: 0.534 pt of 1.067 pt at base_size 11).
+
+    Examples:
+    >>> t = gg_theme_lines(11)
+    """
+    from plotnine import element_line, element_rect, theme
+    width = gg_theme_linewidth(base_size / 22)
+    return theme(line=element_line(size=width), rect=element_rect(size=width),
+                 axis_ticks=element_line(size=width), axis_ticks_minor=element_line(size=width / 2),
+                 panel_grid_major=element_line(size=width), panel_grid_minor=element_line(size=width / 2),
+                 panel_border=element_rect(size=width / 2))
+
+
+def gg_ggplot_with_margin(margin_pt=20):
+    """
+    An empty ggplot whose plot margin is margin_pt points on every side, as ggplot2's
+    theme(plot.margin = margin(20, 20, 20, 20)). plotnine's margins are fractions of the figure, so the plot
+    works them out from the figure width (theme figure_size) each time it is drawn or saved, and a size set
+    later with theme(figure_size = ...) or save(width, height) is followed. Layers are added as usual.
+
+    Examples:
+    >>> p = gg_ggplot_with_margin(20)
+    """
+    from plotnine import ggplot, theme
+
+    class MarginPlot(ggplot):
+        def draw(self, *args, **kwargs):
+            # all four margins are fractions of the figure WIDTH (measured: 0.1 on an 8 x 4 inch figure is
+            # 0.8 inch at the top as well as at the left)
+            width = self.theme.getp("figure_size")[0]
+            fraction = margin_pt / 72.27 / width
+            self.theme = self.theme + theme(plot_margin_left=fraction, plot_margin_right=fraction,
+                                            plot_margin_top=fraction, plot_margin_bottom=fraction)
+            return super().draw(*args, **kwargs)
+
+    return MarginPlot()
+
+
 def gg_unit_pt(value):
     """Inches of grid's unit(value, "pt") (1/72.27 inch), e.g. ggplot2's arrow(length = unit(6, "pt"))."""
     return value / 72.27

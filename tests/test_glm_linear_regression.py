@@ -8,6 +8,7 @@ import pytest  # noqa: E402
 import statsmodels.formula.api as smf  # noqa: E402
 
 from conftest import _load_data, _load_reference, assert_autoplot_matches  # noqa: E402
+import pwf  # noqa: E402
 from pwf import glm_linear_regression  # noqa: E402
 
 CASES = {"simple": "charges ~ age", "mixed": "charges ~ age * bmi + smoker + region",
@@ -29,9 +30,12 @@ def assert_frame_matches(got, expected, label, rtol=1e-8, atol=1e-10):
 def results():
     df_insurance = _load_data("insurance")
     np.random.seed(1)
-    return {case: glm_linear_regression.report_regression(smf.ols(formula, data=df_insurance).fit(),
-                                                          plot_diagnostics=False)
-            for case, formula in CASES.items()}
+
+    def run(formula):
+        pwf.set_seed(1)  # make_reference.R calls set.seed(1) before each case
+        return glm_linear_regression.report_regression(smf.ols(formula, data=df_insurance).fit(),
+                                                       plot_diagnostics=False)
+    return {case: run(formula) for case, formula in CASES.items()}
 
 
 @pytest.mark.parametrize("case", list(CASES))
@@ -53,8 +57,8 @@ def test_report_regression_matches_rwf(results, reference, case):
     np.testing.assert_allclose(result["durbin_watson"][["dw.r", "dw.dw"]].to_numpy(float),
                                dw[["dw.r", "dw.dw"]].to_numpy(float), rtol=1e-10)
     assert result["durbin_watson"]["dw.alternative"].tolist() == ["two.sided"]
-    # the bootstrap p value differs between R's and numpy's random draws
-    assert abs(result["durbin_watson"]["dw.p"][0] - dw["dw.p"][0]) < 0.1
+    # the bootstrap p value is R's draws under pwf.set_seed, so it equals R's exactly
+    assert result["durbin_watson"]["dw.p"][0] == dw["dw.p"][0]
 
 
 @pytest.mark.parametrize("case", list(CASES))

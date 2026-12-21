@@ -80,30 +80,87 @@ def test_supsmu_matches_r(reference):
         np.testing.assert_allclose(got[1], part["y"].to_numpy(), rtol=1e-9, atol=1e-11, err_msg=f"{data} {span}")
 
 
-def test_smooth_spline_matches_r(reference):
-    """R's smooth.spline: spar, GCV, CV, df matching, lambda, ties and weights (fit, leverages, criteria)."""
-    from pwf._smooth_spline import smooth_spline
+def _spline_case_inputs(reference):
     lh = reference("lh")["value"].to_numpy()
-    lx = np.arange(1, len(lh) + 1, dtype=float)
-    tx, ty, tw = _tied_data(reference)
+    walks = reference("ts_smoothing_random_walks")
+    tied = reference("ts_smoothing_tied_data")
+    return {"lh": (np.arange(1, len(lh) + 1, dtype=float), lh),
+            "rw20": (np.arange(1, 21, dtype=float), walks[walks["n"] == 20]["y"].to_numpy()),
+            "rw50": (np.arange(1, 51, dtype=float), walks[walks["n"] == 50]["y"].to_numpy()),
+            "tied": (tied["x"].to_numpy(), tied["y"].to_numpy())}, tied["w"].to_numpy()
+
+
+def _spline_kwargs(label, weights):
+    fixed = {"cv": {"cv": True}, "df5": {"df": 5}, "df8": {"df": 8}, "gcv": {}, "weights": {"w": weights},
+             "weights_spar": {"w": weights, "spar": .4}, "lambda": {"lam": 1e-3}, "penalty": {"penalty": 1.2},
+             "df_offset": {"df_offset": .5}}
+    if label in fixed:
+        return fixed[label]
+    if label.startswith("lambda"):
+        return {"lam": float(label[6:])}
+    if label.startswith("sweep"):  # R's seq(.01, 2, .1): from + k * by, not the printed decimal
+        return {"spar": .01 + round((float(label[5:]) - .01) / .1) * .1}
+    return {"spar": float(label.replace("spar", ""))}
+
+
+def _spar_of(label):
+    return float(label.replace("sweep", "").replace("spar", "")) if label.startswith(("spar", "sweep")) else 0.0
+
+
+def test_smooth_spline_matches_r(reference):
+    """R's smooth.spline: spar, GCV (n = 20, 50, ties, weights), CV, df matching, lambda (also 0), penalty,
+    df.offset, large spar and a sweep of spar values: fit, leverages and criteria. The solve is R's banded
+    Cholesky and the ratio tr(X'WX)/tr(SIGMA) is summed sequentially as in sbart.c (numpy's pairwise sum
+    was 2 ulp off, which the ill conditioned large-spar fits amplified to 3e-4). Measured largest differences:
+    1.4e-11 in y, 1.5e-11 in leverages, 3.4e-10 in df, 7e-12 in crit (GCV searches end at the same spar to 1e-11)."""
+    import warnings
+    from pwf._smooth_spline import smooth_spline
+    data, weights = _spline_case_inputs(reference)
     rows, summary = reference("ts_smooth_spline"), reference("ts_smooth_spline_summary")
-    cases = {
-        "lh_spar0.5": (lx, lh, {"spar": .5}), "lh_spar1.2": (lx, lh, {"spar": 1.2}), "lh_gcv": (lx, lh, {}),
-        "lh_cv": (lx, lh, {"cv": True}), "lh_df5": (lx, lh, {"df": 5}), "lh_lambda": (lx, lh, {"lam": 1e-3}),
-        "tied_gcv": (tx, ty, {}), "tied_spar0.7": (tx, ty, {"spar": .7}), "tied_df8": (tx, ty, {"df": 8}),
-        "tied_weights": (tx, ty, {"w": tw}), "tied_weights_spar": (tx, ty, {"w": tw, "spar": .4})}
-    for name, (x, y, kwargs) in cases.items():
-        fit = smooth_spline(x, y, **kwargs)
+    assert len(summary) == 64
+    for name in summary["case"]:
+        source, label = name.split("_", 1)
+        x, y = data[source]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            fit = smooth_spline(x, y, **_spline_kwargs(label, weights))
         part = rows[rows["case"] == name]
         info = summary[summary["case"] == name].iloc[0]
+        tol = 1e-8
         np.testing.assert_allclose(fit["x"], part["x"].to_numpy(), rtol=1e-12, err_msg=name)
-        np.testing.assert_allclose(fit["y"], part["y"].to_numpy(), rtol=1e-6, atol=1e-8, err_msg=name)
-        np.testing.assert_allclose(fit["lev"], part["lev"].to_numpy(), rtol=1e-6, atol=1e-8, err_msg=name)
-        for key, column in [("lambda", "lambda"), ("df", "df"), ("crit", "crit"), ("cv_crit", "cv_crit"),
-                            ("pen_crit", "pen_crit")]:
-            np.testing.assert_allclose(fit[key], info[column], rtol=1e-6, err_msg=f"{name} {key}")
-        if "lam" not in kwargs:
-            np.testing.assert_allclose(fit["spar"], info["spar"], rtol=1e-6, err_msg=name)
+        np.testing.assert_allclose(fit["y"], part["y"].to_numpy(), rtol=tol, atol=tol, err_msg=name)
+        np.testing.assert_allclose(fit["lev"], part["lev"].to_numpy(), rtol=tol, atol=tol, err_msg=name)
+        for key in ["df", "crit", "cv_crit", "pen_crit"]:
+            np.testing.assert_allclose(fit[key], info[key], rtol=tol, atol=tol, err_msg=f"{name} {key}")
+        if not label.startswith("lambda"):
+            np.testing.assert_allclose(fit["spar"], info["spar"], rtol=1e-7, atol=1e-8, err_msg=name)
+        if label != "lambda0":
+            np.testing.assert_allclose(fit["lambda"], info["lambda"], rtol=1e-7, err_msg=name)
+
+
+def test_smooth_spline_too_large_spar_warns_like_r():
+    """R: spar = 3 -> 'smoothing parameter value too large', df = 1 and the mean; a too small spar is an error."""
+    import pytest
+    from pwf._smooth_spline import smooth_spline
+    x = np.arange(1, 31, dtype=float)
+    y = np.sin(x / 3)
+    with pytest.warns(UserWarning, match="too large"):
+        fit = smooth_spline(x, y, spar=3)
+    assert fit["df"] == 1
+    np.testing.assert_allclose(fit["y"], np.mean(y))
+
+
+def test_smooth_spline_is_fast():
+    """A guard, not a benchmark: n = 500 (R: about 0.1 s per default GCV fit)."""
+    import time
+    from pwf._smooth_spline import smooth_spline
+    rng = np.random.default_rng(1)
+    x = np.arange(500, dtype=float)
+    y = np.cumsum(rng.normal(size=500))
+    start = time.time()
+    smooth_spline(x, y)
+    smooth_spline(x, y, spar=.5)
+    assert time.time() - start < 10
 
 
 def test_ts_smoothing_friedman_and_splines_are_r_fits():

@@ -7,6 +7,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from conftest import assert_matches_reference  # noqa: E402
+import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
 
 # R's ptukey and scipy's studentized_range integrate numerically to about 1e-10 (absolute)
@@ -34,7 +35,7 @@ def test_compute_kruskal_wallis_test_drops_missing(df_blood_pressure_na, referen
 
 def test_compute_kruskal_wallis_test_ci(df_blood_pressure, reference):
     """Point estimates match R exactly; bootstrap bounds only within Monte Carlo error."""
-    np.random.seed(1)
+    pwf.set_seed(1)
     result = anova.compute_kruskal_wallis_test(formula="bp_before ~ agegrp", df=df_blood_pressure,
                                                ci=True, nboot=5000)
     bounds = ["etasq_lower", "etasq_upper", "epsilonsq_lower", "epsilonsq_upper"]
@@ -77,7 +78,7 @@ def test_compute_friedman_test(load_data, reference):
 
 
 def test_compute_friedman_test_ci(load_data, reference):
-    np.random.seed(1)
+    pwf.set_seed(1)
     result = anova.compute_friedman_test("uptake ~ conc | Plant", load_data("co2"), ci=True, nboot=5000)
     assert_matches_reference(result, reference("compute_friedman_test_ci"),
                              column_tol={"kendall_w_lower": (0, 0.02), "kendall_w_upper": (0, 0.02)})
