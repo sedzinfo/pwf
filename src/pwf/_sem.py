@@ -546,6 +546,19 @@ class SEMFit:
         self._nonlinear_eq = [e for e in self._extras if e["op"] == "==" and e["linear"] is None]
         self._inequalities = [e for e in self._extras if e["op"] in (">", "<")]
         self._active_jac = None  # the active constraints' Jacobian in theta, set by the constrained optimizer
+        names = r"(?<![0-9.A-Za-z_])[A-Za-z][A-Za-z0-9._]*"
+        for e in self._inequalities:
+            # a simple bound: one label against a constant (lavaan turns these into box bounds of the optimizer)
+            left, right = e["lhs"], e["rhs"]
+            e["simple"] = (bool(re.fullmatch(_NAME, left)) and not re.search(names, right)) or \
+                          (bool(re.fullmatch(_NAME, right)) and not re.search(names, left))
+        has_equality = bool(linear) or bool(self._nonlinear_eq)
+        # lavaan's augmented information contains the simple bounds only when nothing else constrains the
+        # model; with an equality or a non-simple inequality they are box bounds, whose parameter keeps its se
+        self._bounds_in_information = not has_equality and all(e["simple"] for e in self._inequalities)
+        # lav_test_df: a non-linear equality is credited in df unless every inequality is a simple bound
+        self._df_missing_credit = len(self._nonlinear_eq) if (
+            self._nonlinear_eq and self._inequalities and all(e["simple"] for e in self._inequalities)) else 0
         for extra in self._nonlinear_eq + self._inequalities:
             for name in re.findall(r"(?<![0-9.A-Za-z_])[A-Za-z][A-Za-z0-9._]*", extra["lhs"] + " " + extra["rhs"]):
                 if name not in keys and not re.fullmatch(r"sqrt|exp|log|abs", name):
@@ -1098,13 +1111,14 @@ class SEMFit:
         if self._inequalities:
             jac = self._numeric_jacobian(inequalities, theta)
             values = inequalities(theta)
-            near = np.flatnonzero(values <= 1e-5)
+            near = np.flatnonzero((values <= 1e-5) & np.array(
+                [self._bounds_in_information or not e["simple"] for e in self._inequalities]))
             candidates = np.vstack(blocks + [jac[near]]) if blocks else jac[near]
             if len(candidates):
                 multipliers = np.linalg.lstsq(candidates.T, gradient, rcond=None)[0]
                 multipliers = multipliers[len(candidates) - len(near):]
                 norms = np.linalg.norm(jac[near], axis=1)
-                active = near[multipliers * norms >= 1e-6 * 0 + 1e-7]
+                active = near[multipliers * norms >= 1e-6]
             else:
                 active = near
             blocks.append(jac[active])
@@ -1376,7 +1390,7 @@ class SEMFit:
         nx = len(x)
         moments = p * (p + 1) / 2 + (p if self.meanstructure else 0) - nx * (nx + 1) / 2 - (nx if self.meanstructure
                                                                                             else 0)
-        df = moments - npar
+        df = moments - npar - self._df_missing_credit
         # the baseline model: the predictors' block (lavaan's ov.x, fixed or not) saturated, the other variables
         # uncorrelated with everything
         bx = [self._index["ov"][v] for v in self.ov_x]

@@ -2328,7 +2328,7 @@
     "href": "reference/deg2rad.html#returns",
     "title": "deg2rad",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Angle(s) in radians (an array for array input)."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nfloat or numpy.ndarray: Angle(s) in radians (an array for array input)."
   },
   {
     "objectID": "reference/deg2rad.html#examples",
@@ -2377,7 +2377,7 @@
     "href": "reference/corr_test.html#returns",
     "title": "corr_test",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nr, n, t, p, p_adj, se (DataFrames, or n a number), sef, ci, ci2 and ci_adj (DataFrames), sym, adjust."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\nr, n, t, p, p_adj, se (DataFrames, or n a number), sef, ci, ci2 and ci_adj (DataFrames), sym, adjust."
   },
   {
     "objectID": "reference/corr_test.html#examples",
@@ -2405,7 +2405,7 @@
     "href": "reference/confusion_matrix_percent.html#returns",
     "title": "confusion_matrix_percent",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: The text table."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: The text table."
   },
   {
     "objectID": "reference/confusion_matrix_percent.html#examples",
@@ -2433,7 +2433,7 @@
     "href": "reference/compute_y_logistic.html#returns",
     "title": "compute_y_logistic",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nfloat or numpy.ndarray"
   },
   {
     "objectID": "reference/compute_y_logistic.html#examples",
@@ -4218,7 +4218,7 @@
     "href": "reference/compute_wilcoxon_effect_size.html#returns",
     "title": "compute_wilcoxon_effect_size",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nEffect size r."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nfloat\nEffect size r."
   },
   {
     "objectID": "reference/compute_wilcoxon_effect_size.html#examples",
@@ -4246,7 +4246,7 @@
     "href": "reference/confusion.html#returns",
     "title": "confusion",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Counts; index “predicted”, columns “observed”."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Counts; index “predicted”, columns “observed”."
   },
   {
     "objectID": "reference/confusion.html#examples",
@@ -4274,7 +4274,7 @@
     "href": "reference/convert_excel_unix_timestamp.html#returns",
     "title": "convert_excel_unix_timestamp",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘unix_timestamp’: …, ‘excel_timestamp’: …} (R’s named list): timestamp read as an Excel serial date converted to UNIX seconds, (timestamp - 25569) * 86400, and timestamp read as UNIX seconds converted with rwf’s formula (timestamp / 86400) + 24107. Both are always computed. Array input gives arrays."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{‘unix_timestamp’: …, ‘excel_timestamp’: …} (R’s named list): timestamp read as an Excel serial date converted to UNIX seconds, (timestamp - 25569) * 86400, and timestamp read as UNIX seconds converted with rwf’s formula (timestamp / 86400) + 24107. Both are always computed. Array input gives arrays."
   },
   {
     "objectID": "reference/convert_excel_unix_timestamp.html#examples",
@@ -4302,7 +4302,7 @@
     "href": "reference/data_frame_index.html#returns",
     "title": "data_frame_index",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: nrow*ncol rows with columns ri (row) and ci (column), rwf’s matrix’s names."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: nrow*ncol rows with columns ri (row) and ci (column), rwf’s matrix’s names."
   },
   {
     "objectID": "reference/data_frame_index.html#examples",
@@ -4330,7 +4330,7 @@
     "href": "reference/decompose_datetime.html#returns",
     "title": "decompose_datetime",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per value of x, with the columns above."
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: One row per value of x, with the columns above."
   },
   {
     "objectID": "reference/decompose_datetime.html#examples",
@@ -4358,7 +4358,7 @@
     "href": "reference/describe_by_mean.html#returns",
     "title": "describe_by_mean",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns Statistic, Factor, Level, then one column per numeric variable in df."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\npandas.DataFrame: Columns Statistic, Factor, Level, then one column per numeric variable in df."
   },
   {
     "objectID": "reference/describe_by_mean.html#examples",

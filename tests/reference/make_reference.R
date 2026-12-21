@@ -3063,3 +3063,101 @@ for (case in names(sem_fiml_df0_models)) {
     ref(paste0("sem_fiml_df0_", case, "_", fixed_x, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
   }
 }
+##########################################################################################
+# FACTOR SCORES (psych::factor.scores and the scores argument of psych::fa)
+##########################################################################################
+# One file per case and method, long format: part ("scores", "weights", "r_scores", "R2"), row, one column per
+# factor. The loadings and Phi are written too, so that pwf scores with psych's own loadings.
+set.seed(1)  # psych::fa starts oblimin from random rotations
+fs_items <- c(paste0("E", 1:5), paste0("N", 1:5))
+fs_x <- read.csv(file.path(out_dir, "lavaan_data.csv"))[1:100, fs_items]
+ref("factor_scores_data", fs_x)
+fs_x_na <- fs_x
+fs_x_na[cbind(c(2, 9, 17, 30, 31, 55, 80, 80), c(1, 3, 3, 6, 10, 2, 5, 7))] <- NA
+ref("factor_scores_data_na", fs_x_na)
+fs_orth <- suppressWarnings(psych::fa(fs_x, nfactors = 2, rotate = "varimax", fm = "minres"))
+fs_obl <- suppressWarnings(psych::fa(fs_x, nfactors = 2, rotate = "oblimin", fm = "minres"))
+fs_one <- suppressWarnings(psych::fa(fs_x, nfactors = 1, fm = "minres"))
+ref("factor_scores_loadings_orth", data.frame(item = fs_items, unclass(fs_orth$loadings)))
+ref("factor_scores_loadings_obl", data.frame(item = fs_items, unclass(fs_obl$loadings)))
+ref("factor_scores_phi_obl", data.frame(unclass(fs_obl$Phi)))
+fs_methods <- c("Thurstone", "regression", "tenBerge", "Anderson", "Bartlett", "Harman", "components")
+fs_long <- function(res) {
+  part <- function(name, m) {
+    m <- as.matrix(m)
+    colnames(m) <- paste0("F", seq_len(ncol(m)))
+    data.frame(part = name, row = seq_len(nrow(m)), unclass(m), check.names = FALSE, row.names = NULL)
+  }
+  out <- list()
+  if (!is.null(res$scores)) out$scores <- part("scores", res$scores)
+  out$weights <- part("weights", res$weights)
+  out$r_scores <- part("r_scores", res$r.scores)
+  out$R2 <- part("R2", matrix(res$R2, nrow = 1))
+  do.call(rbind, out)
+}
+# psych cannot score the method "components" from a data frame (x %*% w), so x goes in as a matrix
+fs_case <- function(case, x, f, Phi = NULL, ...) {
+  for (m in fs_methods) {
+    res <- tryCatch(suppressWarnings(suppressMessages(psych::factor.scores(as.matrix(x), f, Phi = Phi, method = m, ...))),
+                    error = function(e) NULL)
+    if (!is.null(res)) ref(paste0("factor_scores_", case, "_", m), fs_long(res))
+  }
+}
+fs_phi <- fs_obl$Phi
+fs_cor <- cor(fs_x)
+fs_case("orth", fs_x, unclass(fs_orth$loadings))
+fs_case("obl", fs_x, unclass(fs_obl$loadings), fs_phi)
+fs_case("obl_nophi", fs_x, unclass(fs_obl$loadings))
+fs_case("one", fs_x, unclass(fs_one$loadings))
+fs_case("na_none", fs_x_na, unclass(fs_obl$loadings), fs_phi)
+fs_case("na_median", fs_x_na, unclass(fs_obl$loadings), fs_phi, missing = TRUE, impute = "median")
+fs_case("na_mean", fs_x_na, unclass(fs_obl$loadings), fs_phi, missing = TRUE, impute = "mean")
+fs_case("na_mean_nomissing", fs_x_na, unclass(fs_obl$loadings), fs_phi, missing = FALSE, impute = "mean")
+fs_case("na_none_missing", fs_x_na, unclass(fs_obl$loadings), fs_phi, missing = TRUE, impute = "none")
+fs_case("complete_median", fs_x, unclass(fs_obl$loadings), fs_phi, missing = TRUE, impute = "median")
+fs_case("cor_orth", fs_cor, unclass(fs_orth$loadings))
+fs_case("cor_obl", fs_cor, unclass(fs_obl$loadings), fs_phi)
+fs_case("grice", fs_x, unclass(fs_obl$loadings), fs_phi, Grice = TRUE)
+fs_rho <- cor(fs_x_na, use = "complete.obs")
+fs_case("rho", fs_x, unclass(fs_obl$loadings), fs_phi, rho = fs_rho)
+ref("factor_scores_rho", data.frame(unclass(fs_rho)))
+# a singular correlation matrix: a duplicated item
+fs_dup <- cbind(fs_x, E1b = fs_x$E1)
+fs_dup_f <- rbind(unclass(fs_obl$loadings), unclass(fs_obl$loadings)[1, , drop = FALSE])
+ref("factor_scores_dup_data", fs_dup)
+ref("factor_scores_dup_loadings", data.frame(unclass(fs_dup_f)))
+fs_case("singular", fs_dup, fs_dup_f, fs_phi)
+# the default method of factor.scores (its vector of methods, which means tenBerge)
+fs_default <- suppressWarnings(psych::factor.scores(as.matrix(fs_x), unclass(fs_obl$loadings), Phi = fs_phi))
+ref("factor_scores_default", fs_long(fs_default))
+# psych::fa(scores = <method>) on two data sets, as matrices (a data frame stops at scores = "components"):
+# the loadings and Phi, and the weights, scores and R2.scores that fa keeps
+fs_x2 <- fs_x_na[, 1:5]
+fs_fa_cases <- list(
+  two_obl = list(data = fs_x, args = list(nfactors = 2, rotate = "oblimin")),
+  two_obl_oblique = list(data = fs_x, args = list(nfactors = 2, rotate = "oblimin", oblique.scores = TRUE)),
+  two_varimax = list(data = fs_x, args = list(nfactors = 2, rotate = "varimax")),
+  one_na = list(data = fs_x2, args = list(nfactors = 1, missing = TRUE)),
+  one_na_mean = list(data = fs_x2, args = list(nfactors = 1, missing = TRUE, impute = "mean")),
+  one_na_nomissing = list(data = fs_x2, args = list(nfactors = 1)))
+for (case in names(fs_fa_cases)) {
+  spec <- fs_fa_cases[[case]]
+  for (m in c(fs_methods, "none")) {
+    model <- tryCatch(suppressWarnings(suppressMessages(do.call(psych::fa, c(list(as.matrix(spec$data), scores = m), spec$args)))),
+                      error = function(e) NULL)
+    if (is.null(model)) next
+    long <- list()
+    part <- function(name, mat) {
+      mat <- as.matrix(mat)
+      colnames(mat) <- paste0("F", seq_len(ncol(mat)))
+      data.frame(part = name, row = seq_len(nrow(mat)), unclass(mat), check.names = FALSE, row.names = NULL)
+    }
+    if (!is.null(model$scores)) long$scores <- part("scores", model$scores)
+    if (!is.null(model$weights)) long$weights <- part("weights", model$weights)
+    long$R2 <- part("R2", matrix(rep_len(model$R2.scores, ncol(model$loadings)), nrow = 1))
+    long$loadings <- part("loadings", unclass(model$loadings))
+    if (!is.null(model$Phi)) long$phi <- part("phi", unclass(model$Phi))
+    ref(paste0("factor_scores_fa_", case, "_", m), do.call(rbind, long))
+  }
+}
+ref("factor_scores_fa_data_one", fs_x2)

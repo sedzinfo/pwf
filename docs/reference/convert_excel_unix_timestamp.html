@@ -217,20 +217,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 95%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>{‘unix_timestamp’: …, ‘excel_timestamp’: …} (R’s named list): <code>timestamp</code> read as an Excel serial date converted to UNIX seconds, (timestamp - 25569) * 86400, and <code>timestamp</code> read as UNIX seconds converted with rwf’s formula (timestamp / 86400) + 24107. Both are always computed. Array input gives arrays.</td>
 </tr>
@@ -239,7 +236,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="66c1b592" class="cell" data-execution_count="2">
+<div id="07054410" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>convert_excel_unix_timestamp(<span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>convert_excel_unix_timestamp([<span class="dv">1</span>, <span class="dv">45000</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
@@ -247,7 +244,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'excel_timestamp': array([24107.00001157, 24107.52083333])}</code></pre>
 </div>
 </div>
-<!-- source 75405881d444 -->
+<!-- source 4c37b915691f -->
 
 
 </section>
