@@ -273,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="a607bcd0" class="cell" data-execution_count="2">
+<div id="c957df98" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fa(df_ocean[[<span class="st">"E1"</span>, <span class="st">"E2"</span>, <span class="st">"E3"</span>, <span class="st">"E4"</span>, <span class="st">"E5"</span>]], nfactors<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>report_efa(model<span class="op">=</span>model, df<span class="op">=</span>df_ocean[[<span class="st">"E1"</span>, <span class="st">"E2"</span>, <span class="st">"E3"</span>, <span class="st">"E4"</span>, <span class="st">"E5"</span>]])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
@@ -347,13 +347,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  0    MR1     0.914257  0.835865              0.67173      True,
  'call':                          call      fm rotation  factors      scores correlation
  0  psych::fa(r=df,nfactors=1)  minres  oblimin        1  regression         cor,
- 'plots': {'plot_scree': &lt;plotnine.ggplot.ggplot object at 0x7dcef232b050&gt;,
-  'plot_parallel_analysis': &lt;plotnine.ggplot.ggplot object at 0x7dcef2365670&gt;,
+ 'plots': {'plot_scree': &lt;plotnine.ggplot.ggplot object at 0x75ddffff7140&gt;,
+  'plot_parallel_analysis': &lt;plotnine.ggplot.ggplot object at 0x75ddfffcf9b0&gt;,
   'plot_loadings_structure': [&lt;Figure size 1000x400 with 2 Axes&gt;],
-  'plot_barplot_structure': &lt;plotnine.ggplot.ggplot object at 0x7dcef23661b0&gt;,
+  'plot_barplot_structure': &lt;plotnine.ggplot.ggplot object at 0x75ddfdb10ec0&gt;,
   'plot_loadings_pattern': [&lt;Figure size 1000x400 with 2 Axes&gt;],
-  'plot_barplot_pattern': &lt;plotnine.ggplot.ggplot object at 0x7dceefecc6e0&gt;,
-  'plot_residual_histogram': &lt;plotnine.ggplot.ggplot object at 0x7dceefb015b0&gt;},
+  'plot_barplot_pattern': &lt;plotnine.ggplot.ggplot object at 0x75ddfd810fe0&gt;,
+  'plot_residual_histogram': &lt;plotnine.ggplot.ggplot object at 0x75ddfd7375f0&gt;},
  'loadings':        Matrix variable       MR1                type row.names.model.Vaccounted.
  0     Pattern       E5  0.770000                 NaN                         NaN
  1     Pattern       E3  0.710000                 NaN                         NaN
@@ -368,11 +368,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  10        NaN      NaN  2.486853  variance accounted                 SS loadings
  11        NaN      NaN  0.497371  variance accounted              Proportion Var,
  'parallel_analysis': {'eigenvalues':    number  fa_observed  fa_random  pc_observed  pc_random
-  0       1     2.486853   0.995529     2.984049   1.027403
-  1       2     0.088755   0.019399     0.596765   1.016688
-  2       3     0.038908   0.008673     0.567128   1.007434
-  3       4    -0.048986  -0.001184     0.466071   0.996256
-  4       5    -0.078677  -0.008340     0.385987   0.985073,
+  0       1     2.486853   0.995286     2.984049   1.031424
+  1       2     0.088755   0.015458     0.596765   1.012580
+  2       3     0.038908   0.008784     0.567128   1.006722
+  3       4    -0.048986  -0.000087     0.466071   0.995590
+  4       5    -0.078677  -0.005644     0.385987   0.989445,
   'factors': 3,
   'components': 1,
   'fm': 'minres'},

@@ -248,19 +248,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="9cff7453" class="cell" data-execution_count="2">
+<div id="bd968b4b" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>random_string(vector_length<span class="op">=</span><span class="dv">5</span>, string_length<span class="op">=</span><span class="dv">4</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>['ESRR', 'WIVP', 'AXUZ', 'WSSR', 'EHKG']</code></pre>
+<pre><code>['KJHT', 'EDEQ', 'XEVY', 'YYAY', 'TXEX']</code></pre>
 </div>
 </div>
-<div id="41d5df35" class="cell" data-execution_count="4">
+<div id="465e37aa" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>random_string(name<span class="op">=</span><span class="st">'abc123'</span>, vector_length<span class="op">=</span><span class="dv">3</span>, string_length<span class="op">=</span><span class="dv">6</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
-<pre><code>['bca312', '31b223', 'ba1b3a']</code></pre>
+<pre><code>['13a1b1', 'b3c2b2', 'cc1c1c']</code></pre>
 </div>
 </div>
-<!-- source 698643f26eb2 -->
+<p>Legacy function with no rwf namesake; it draws from Python’s random module, not from pwf.get_rng(), so pwf.set_seed() does not fix its numbers and they do not equal R’s.</p>
+<!-- source ebdaf443c87f -->
 
 
 </section>

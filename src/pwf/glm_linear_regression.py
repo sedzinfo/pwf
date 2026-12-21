@@ -41,6 +41,7 @@ import ast
 import contextlib
 import inspect
 import io
+import math
 import os
 import re
 
@@ -306,6 +307,129 @@ def _outlier_test(model, cutoff=0.05, n_max=10):
 ##########################################################################################
 # DURBIN WATSON TEST (internal, mirrors car::durbinWatsonTest.lm, method="resample")
 ##########################################################################################
+def _dnrm2(v):
+    """Reference BLAS ``dnrm2`` (LAPACK 3.10+) for ordinary magnitudes: sqrt of the sequential sum of squares."""
+    acc = 0.0
+    for x in v:
+        acc += x * x
+    return math.sqrt(acc)
+
+
+def _dqrdc2(x, tol=1e-7):
+    """R's ``dqrdc2`` (LINPACK with limited column pivoting): Householder QR of ``x`` (a list of columns).
+
+    Returns ``(qr, qraux, jpvt, k)`` as R's ``lm.fit`` gets them (``k`` = rank), every operation in the
+    order of the Fortran code (BLAS level 1 as the reference implementation: sequential sums, no fused
+    multiply-add), so the doubles are the same ones R computes with the reference BLAS.
+    """
+    qr = [list(col) for col in x]
+    p = len(qr)
+    n = len(qr[0]) if p else 0
+    jpvt = list(range(p))
+    qraux = [_dnrm2(qr[j]) for j in range(p)]
+    work1 = list(qraux)
+    work2 = [v if v != 0.0 else 1.0 for v in qraux]
+    k = p + 1
+    for l in range(min(n, p)):
+        # cycle negligible columns (norm below tol times the original) to the end
+        while l + 1 < k and qraux[l] < work2[l] * tol:
+            qr.append(qr.pop(l))
+            jpvt.append(jpvt.pop(l))
+            qraux.append(qraux.pop(l))
+            work1.append(work1.pop(l))
+            work2.append(work2.pop(l))
+            k -= 1
+        if l == n - 1:
+            continue
+        col = qr[l]
+        nrmxl = _dnrm2(col[l:])
+        if nrmxl == 0.0:
+            continue
+        if col[l] != 0.0:
+            nrmxl = math.copysign(nrmxl, col[l])
+        inv = 1.0 / nrmxl
+        for i in range(l, n):
+            col[i] = inv * col[i]
+        col[l] = 1.0 + col[l]
+        for j in range(l + 1, p):
+            cj = qr[j]
+            dot = 0.0
+            for i in range(l, n):
+                dot += col[i] * cj[i]
+            t = -dot / col[l]
+            for i in range(l, n):
+                cj[i] = cj[i] + t * col[i]
+            if qraux[j] != 0.0:
+                tt = max(1.0 - (abs(cj[l]) / qraux[j]) ** 2, 0.0)
+                if abs(tt) < 1e-6:
+                    qraux[j] = _dnrm2(cj[l + 1:])
+                    work1[j] = qraux[j]
+                else:
+                    qraux[j] = qraux[j] * math.sqrt(tt)
+        qraux[l] = col[l]
+        col[l] = -nrmxl
+    return qr, qraux, jpvt, min(k - 1, n)
+
+
+def _lm_residuals_exact(X, Y):
+    """Residuals of ``lm.fit(X, Y)`` (one fit per column of ``Y``) as R computes them: ``dqrdc2`` on ``X`` and
+    ``dqrsl`` (job 1110) on every column, with the reference BLAS's order of operations.
+
+    The bootstrap of ``car::durbinWatsonTest`` compares DW statistics that are equal up to rounding (a column
+    that repeats one residual has residuals of exactly 0 in R, a column that reproduces the observed order has
+    the observed DW), so the last bit of every residual decides ``p``; statsmodels' own QR has other last bits.
+    Vectorised over the columns of ``Y``; the Householder vectors come from the scalar ``_dqrdc2``.
+    """
+    Y = np.asarray(Y, dtype=float)
+    n, reps = Y.shape
+    qr, qraux, _, k = _dqrdc2(np.asarray(X, dtype=float).T.tolist())
+    if k == 0:
+        return Y.copy()
+    ju = min(k, n - 1)
+    if ju == 0:  # n = 1: R's dqrsl sets the one residual to 0
+        return np.zeros_like(Y)
+
+    def column(j):
+        v = np.array(qr[j])
+        v[j] = qraux[j]  # dqrsl puts qraux on the diagonal while it applies the transformation
+        return v
+
+    def apply(j, vec):
+        v = column(j)
+        acc = np.zeros(reps)
+        for i in range(j, n):
+            acc = acc + v[i] * vec[i]
+        t = -acc / v[j]
+        for i in range(j, n):
+            vec[i] = vec[i] + t * v[i]
+
+    qty = Y.copy()
+    for j in range(ju):
+        if qraux[j] != 0.0:
+            apply(j, qty)
+    rsd = np.zeros_like(Y)
+    rsd[k:] = qty[k:]
+    for j in range(ju - 1, -1, -1):
+        if qraux[j] != 0.0:
+            apply(j, rsd)
+    return rsd
+
+
+def _rsum(a):
+    """``sum()`` of R along axis 0: a sequential sum in 80-bit long double, rounded once to double."""
+    a = np.asarray(a, dtype=float)
+    acc = np.zeros(a.shape[1:], dtype=np.longdouble)
+    for row in a:
+        acc = acc + row.astype(np.longdouble)
+    return np.asarray(acc, dtype=float)
+
+
+# below these sizes the bootstrap statistics are compared at the last bit (see _durbin_watson_test)
+_DW_EXACT_MAX_N = 12
+_DW_EXACT_MAX_DF = 3
+_DW_EXACT_MAX_CELLS = 4000
+
+
 def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     """
     Lag-1 Durbin-Watson test with car's default bootstrap p value (residuals
@@ -313,16 +437,35 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     random, in R as here: the draws are R's (one ``sample(residuals, n * reps,
     replace = TRUE)`` from the session generator, filled column by column), so
     after ``pwf.set_seed(s)`` the p value and the generator state afterwards
-    equal R's after ``set.seed(s)``. Call ``pwf.set_seed`` first: an unseeded
-    session generator raises RuntimeError (R would seed from the time), as
-    every pwf function that draws R's numbers.
+    equal R's after ``set.seed(s)``. Without ``pwf.set_seed`` the generator
+    seeds itself from the clock, as R does, and p is not reproducible.
 
-    A saturated fit (residuals exactly 0 in R) or a single observation gives
-    NaN for r, dw and p, as car does (the draw is still made, so the generator
-    state afterwards equals R's). Not reproducible: fits with one residual
-    degree of freedom, where every bootstrap DW equals dw up to rounding noise
-    and ``dw < DW`` is decided by that noise (R's own QR gives different noise),
-    so p can differ from R's there; the draws are still R's.
+    Degenerate fits follow R. One observation gives NA for r, dw and p. A
+    saturated fit (as many coefficients as observations) has residuals of
+    exactly 0 in R, so r and dw are NaN and p is NA. Whenever one bootstrap
+    column has residuals of exactly 0 (every draw the same residual, which
+    happens by chance for small n: n = 2 with only an intercept, half of the
+    columns), its DW is NaN and R's p is NA. The draw is always made, so the
+    generator state afterwards equals R's.
+
+    Last-bit ties. With few residual degrees of freedom (at most 3), or fewer
+    than 13 observations, bootstrap columns repeat one residual or reproduce the
+    observed order, so their DW equals the observed dw up to rounding and
+    ``dw < DW`` (and whether a residual is exactly 0) is decided by the last bit
+    of R's residuals. For those fits (``n * p <= 4000``) the residuals are
+    computed as R computes them: LINPACK ``dqrdc2``/``dqrsl`` as in ``lm.fit``,
+    BLAS level 1 in the order of the reference BLAS, and sums in long double
+    as R's ``sum``. R's own p is not stable there: with a fit that has an
+    explanatory variable it changes with the BLAS (R with the default OpenBLAS
+    and R with the reference BLAS disagree for about a tenth of such fits, and
+    for about a half with 1 residual degree of freedom), and changes when the
+    data are perturbed by 1e-15; with only an intercept it does not depend on
+    the BLAS. pwf reproduces R with the reference BLAS bit for bit; against R
+    with another BLAS the p value of those fits can differ, and that
+    difference is R's noise, not a bug. The columns of the design matrix are
+    taken in statsmodels' order, which can differ from R's term order for
+    models with factors; that also moves last bits. Larger fits use numpy's
+    least squares, where no tie is decided by the last bit.
 
     Examples:
     >>> import numpy as np, pandas as pd, statsmodels.formula.api as smf
@@ -332,24 +475,48 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     >>> out = _durbin_watson_test(smf.ols("y ~ x", data=d).fit())
     >>> list(out.columns)
     ['dw.r', 'dw.dw', 'dw.p', 'dw.alternative']
+    >>> pwf.set_seed(7)  # two observations, an intercept only: R gives p = NA
+    >>> bool(np.isnan(_durbin_watson_test(smf.ols("y ~ 1", data=pd.DataFrame({"y": [2.5, 1.1]})).fit())["dw.p"][0]))
+    True
     """
     resid = np.asarray(model.resid, dtype=float)
     n = len(resid)
     X = np.asarray(model.model.exog, dtype=float)
+    y = np.asarray(model.model.endog, dtype=float)
     mu = np.asarray(model.fittedvalues, dtype=float)
     # car: matrix(sample(residuals, n * reps, replace = TRUE), n, reps): one draw, filled by column
+    nan_row = pd.DataFrame({"dw.r": [np.nan], "dw.dw": [np.nan], "dw.p": [np.nan], "dw.alternative": [alternative]})
+    exact = X.shape[1] > 0 and n * X.shape[1] <= _DW_EXACT_MAX_CELLS and (
+        n <= _DW_EXACT_MAX_N or n - X.shape[1] <= _DW_EXACT_MAX_DF)
+    if exact and n >= 1:
+        resid = _lm_residuals_exact(X, y[:, None])[:, 0]  # lm.fit's residuals; its fitted values are y - residuals
+        mu = y - resid
     idx = get_rng().sample_int(n, n * reps, replace=True) - 1
-    den = np.sum(resid ** 2)
-    # R's residuals of a saturated fit (or n = 1) are exactly 0, so its DW is 0/0 = NaN; here they are
-    # rounding noise, so a residual sum of squares at rounding level of the response counts as zero
-    if n < 2 or den <= 1e-24 * max(np.sum(np.asarray(model.model.endog, dtype=float) ** 2), 1e-300):
-        return pd.DataFrame({"dw.r": [np.nan], "dw.dw": [np.nan], "dw.p": [np.nan], "dw.alternative": [alternative]})
-    dw = np.sum(np.diff(resid) ** 2) / den
-    r = np.sum(resid[1:] * resid[:-1]) / den
-    Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
-    beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
-    E = Y - X @ beta
-    DW = np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.sum(E ** 2, axis=0)
+    if n < 2:
+        return nan_row
+    if exact:
+        sq = _rsum((resid ** 2)[:, None])[0]
+        den = sq
+        dw = _rsum(((resid[1:] - resid[:-1]) ** 2)[:, None])[0] / den if den != 0.0 else np.nan
+        r = _rsum((resid[1:] * resid[:-1])[:, None])[0] / den if den != 0.0 else np.nan
+        Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
+        E = _lm_residuals_exact(X, Y)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            DW = _rsum((E[1:] - E[:-1]) ** 2) / _rsum(E ** 2)
+        if np.isnan(dw) or np.isnan(DW).any():  # R: sum(NA) is NA, so p is NA
+            return pd.DataFrame({"dw.r": [r], "dw.dw": [dw], "dw.p": [np.nan], "dw.alternative": [alternative]})
+    else:
+        den = np.sum(resid ** 2)
+        # R's residuals of a saturated fit are exactly 0, so its DW is 0/0 = NaN; here they are rounding noise,
+        # so a residual sum of squares at rounding level of the response counts as zero
+        if den <= 1e-24 * max(np.sum(y ** 2), 1e-300):
+            return nan_row
+        dw = np.sum(np.diff(resid) ** 2) / den
+        r = np.sum(resid[1:] * resid[:-1]) / den
+        Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
+        beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
+        E = Y - X @ beta
+        DW = np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.sum(E ** 2, axis=0)
 
     less = dw < DW
     greater = dw > DW
@@ -472,7 +639,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     Examples:
     >>> import statsmodels.formula.api as smf
     >>> import pwf
-    >>> pwf.set_seed(1)  # the Durbin-Watson bootstrap draws R's numbers; unseeded raises RuntimeError
+    >>> pwf.set_seed(1)  # the Durbin-Watson bootstrap draws R's numbers; unseeded it is time-seeded, as R
     >>> model = smf.ols("charges ~ age * bmi + smoker + region", data=df_insurance).fit()
     >>> result = report_regression(model, plot_diagnostics=False)
     >>> result["coefficients"]

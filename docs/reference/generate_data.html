@@ -268,14 +268,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td>pandas.DataFrame: nrows x ncols of random values, columns named “X1”..”Xncols”. Any other type gives all-missing columns, as in rwf.</td>
+<td>pandas.DataFrame: nrows x ncols of random values, columns named “X1”..”Xncols”. Any other type gives all-missing columns, as in rwf. With ncols = 1 the column is named “matrix.NA..ncol…ncols..nrow…nrows.”, as in rwf (R’s data.frame() names a one-column matrix after the call that made it; an rwf artefact, copied on purpose).</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="01fba968" class="cell" data-execution_count="2">
+<div id="72022da9" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)  <span class="co"># as set.seed(1) in R: the draws equal rwf's</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>generate_data(nrows<span class="op">=</span><span class="dv">10</span>, ncols<span class="op">=</span><span class="dv">5</span>, mean<span class="op">=</span><span class="dv">0</span>, sd<span class="op">=</span><span class="dv">1</span>, <span class="bu">type</span><span class="op">=</span><span class="st">"normal"</span>)</span>
@@ -382,7 +382,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source 52b701ac5661 -->
+<!-- source ba7825bed53a -->
 
 
 </section>

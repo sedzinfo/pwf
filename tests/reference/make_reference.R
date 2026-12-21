@@ -3756,3 +3756,197 @@ fc("k_sample_k0", k_sample(df_insurance, fo2, 0))
 fc("k_sample_k_float", k_sample(df_insurance, fo2, 2.5))
 fc("k_sample_missing_variable", k_sample(df_insurance, charges ~ age + zzz, 1))
 ref("k_fold_failures", do.call(rbind, fail_rows))
+##########################################################################################
+# TAG_POS: OPENNLP TOKENS AND POS TAGS OF MANY VARIED TEXTS
+##########################################################################################
+# pwf ports OpenNLP 1.5.3 (tokenizer and tagger) and must give the same string for every text. The texts
+# cover punctuation, quotes, contractions, numbers, abbreviations, hyphens, URLs and e-mails, all caps,
+# accents, long texts, one word and a text with no words (an error in rwf: kept as "ERROR: <message>").
+# Writes tag_pos_texts (the texts, in order), tag_pos_expected (rwf's POStagged and POStags joined by a space)
+# and tag_pos_spans (word offsets of the first 40 texts, from rwf's Maxent_Word_Token_Annotator).
+tp_hand <- c(
+  "The generated Lorem Ipsum is therefore always free from repetition.",
+  "Hello, world!", "Hello", "Hi", "a", "I", "!", "?!", "...", "--", "42", "3.14", "-7", "1,000,000", "$5.99", "50%",
+  "It's a dog's life, isn't it?", "I can't believe they're gone; we've tried.", "Don't, won't, shan't, y'all'd've.",
+  "She said, \"I will go,\" and left.", "He asked 'why?' and nobody answered.", "\"Quoted.\"", "'Single'", "(parenthesis) [bracket] {brace}",
+  "Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th.", "The U.S.A. and the U.K. signed it.", "e.g. this, i.e. that, etc.",
+  "Prof. A. B. Carter, Ph.D., works at M.I.T.", "St. Louis, Mt. Everest, Ft. Worth.",
+  "state-of-the-art well-known twenty-one co-operate", "A long-term, high-risk, low-cost plan.", "re-enter pre-war post-war anti-hero",
+  "Visit http://www.example.com/page?id=5&x=y for details.", "Mail john.doe@example.org or sales@shop.co.uk today.",
+  "https://github.com/user/repo.git", "www.example.com", "user@example.com", "ftp://files.example.net/file.zip",
+  "THIS IS ALL CAPS AND VERY LOUD.", "NASA and NATO and the FBI are agencies.", "IBM, AT&T, and P&G reported earnings.",
+  "The caf\u00e9 serves cr\u00e8me br\u00fbl\u00e9e to na\u00efve tourists.", "\u00dcber-cool \u00e0 la carte fa\u00e7ade", "Z\u00fcrich, M\u00fcnchen, K\u00f8benhavn, Krak\u00f3w",
+  "\u039a\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1 \u03ba\u03cc\u03c3\u03bc\u03b5", "Caf\u00e9 \u201cquoted\u201d \u2018single\u2019 \u2014 dash \u2013 en dash \u2026 ellipsis",
+  "Prices rose 3.5% in 2023, up from 2.1% in 2022.", "He was born on 12/05/1990 at 10:30.", "Call 555-1234 or (555) 123-4567 now.",
+  "The year 1999 was followed by 2000; 3 of 4 agreed.", "Page 3 of 10, section 2.1.4, item (a).", "1st 2nd 3rd 4th 21st", "x = y + 2 * (z - 1)",
+  "The quick brown fox jumps over the lazy dog.", "Colorless green ideas sleep furiously.", "Time flies like an arrow; fruit flies like a banana.",
+  "John gave Mary a book yesterday.", "Who did you see at the party last night?", "Run!", "Stop. Go. Wait.", "Yes, no, maybe so.",
+  "What a wonderful day it is today!", "Please close the door when you leave.", "If it rains, we will stay home.",
+  "The cat that chased the mouse that ate the cheese was black.", "Having finished the work, he went home.",
+  "They have been working on it since morning.", "She will have been waiting for hours.", "I would have gone had I known.",
+  "Apple Inc. announced a new iPhone in California on Tuesday.", "Barack Obama was born in Hawaii.", "London is the capital of England.",
+  "Amazon, Google, and Microsoft lead cloud computing.", "The Beatles released Abbey Road in 1969.",
+  "Tabs\tand\nnewlines\nare\twhitespace.", "  leading and trailing spaces  ", "multiple    spaces   between   words", "line one\nline two\n\nline four",
+  "non\u00a0breaking\u00a0spaces here", "em\u2003space and thin\u2009space", "tab\tonly", "\u00a0", "word.", "word,", ".word", ",word", "word.word", "word,word", "word;word", "a.b.c.d",
+  "end.Start of next", "no-space,after,commas", "a/b and/or c", "either/or choice", "and/or", "24/7 service", "AC/DC rocks", "R&D and Q&A sessions", "rock'n'roll", "o'clock",
+  "Mc Donald's and McDonald's and O'Neil and d'Artagnan", "'Twas the night before Christmas.", "the '90s and the 1990's", "dogs' bones and children's toys",
+  "a_b c_d snake_case_word", "CamelCaseWord and camelCase", "#hashtag @mention", "C++ and C# and F# programming", "node.js and ASP.NET", "3D 4K 5G 2FA", "COVID-19 and H1N1",
+  "H2O and CO2 and O3", "10km 5kg 3m 100m2", "10 km, 5 kg, 3 m", "$1,234.56 \u00a3200 \u20ac300 \u00a550", "+1 (555) 000-0000", "2023-12-31T23:59:59Z", "v1.2.3-beta+build.5",
+  "He said: \"Don't go (please)!\" [sic]", "Wait... what?! No way!!!", "Really?? Yes!!", "A -- B - C", "foo -- bar", "first, second; third: fourth.",
+  "'s", "'", "\"", "``", "''", "` ` `", "...!?", "(", ")", "()", "[]", "{}", "<>", "<b>bold</b> and <i>italic</i>", "&amp; &lt; &gt; &quot;", "&#8364; &nbsp;",
+  "100 percent sure", "one two three four five six seven eight nine ten", "twenty-one thirty-two forty-three", "first second third",
+  "Is this the real life? Is this just fantasy?", "To be, or not to be, that is the question.", "All that glitters is not gold.",
+  "It was the best of times, it was the worst of times.", "Call me Ishmael.", "In the beginning God created the heaven and the earth.",
+  "Mary had a little lamb whose fleece was white as snow.", "Four score and seven years ago our fathers brought forth on this continent a new nation.",
+  "Customers who bought this item also bought these products.", "Thank you for your order #12345; it ships in 3-5 business days.",
+  "The meeting is scheduled for Monday, March 3rd, at 9:00 a.m. in Room 4B.", "Re: Fwd: Meeting notes (final) - v2",
+  "lowercase sentence without a period at the end", "UPPERCASE and lowercase and MiXeD cAsE", "iPhone eBay iTunes YouTube PayPal",
+  "The data show that p < .05 and r = .45, N = 120.", "Mean = 3.45 (SD = 1.2), t(98) = 2.31, p = .023.", "Figure 1. Results of the study (n = 50).",
+  "In 2020, 45.6% of 1,200 respondents (n = 547) agreed.", "Section 3.2 describes the method; see also [1], [2-4].", "Smith et al. (2019) found no effect.",
+  "Smith & Jones, 2010; Brown, 2012", "pp. 12-15, vol. 3, no. 2", "Fig. 3 shows the U-shaped curve.", "Mr. and Mrs. Smith's house", "the 5 o'clock news",
+  "Tom's, Dick's, and Harry's", "its vs it's, their vs they're", "Whose is it? Who's there?", "gonna wanna gotta lemme", "cannot", "can not", "wouldn't've", "ain't",
+  "Jim's going. Jim's gone. Jim's a doctor.", "I'd go. I'd gone. He'd better.", "We'll see. Well, well.", "I'm Im Ill I'll", "1/2 cup, 3/4 teaspoon", "50-50 chance", "9-to-5 job",
+  "Hello    ", "    Hello", "Hello\n", "\nHello", "Hello\n\nWorld", "A\nB\nC", "Dear Sir or Madam,\n\nI am writing to complain.\n\nYours faithfully,\nJ. Smith",
+  "The words are: apple, banana, cherry.", "Items: 1) one 2) two 3) three", "a) first b) second", "Q: What? A: That.", "Name: John; Age: 30; City: Paris.",
+  "J. R. R. Tolkien", "T. S. Eliot and e. e. cummings", "U.S. Army", "Washington, D.C.", "N.Y.C.", "a.m. p.m. A.D. B.C.", "Inc. Ltd. Corp. Co.", "Jr. Sr. II III",
+  "vs. v. approx. est. dept. govt.", "Jan. Feb. Mar. Apr. Aug. Sept. Oct. Nov. Dec.", "Mon. Tue. Wed. Thu. Fri.", "No. 5, Nos. 6-7", "etc., etc.; et al.",
+  "okay", "OK", "ok.", "Ok, so", "yeah yeah yeah", "hmm... uh-huh. um, well", "lol omg wtf", "haha!!!", ":) :( ;-) :D", "<3 xoxo", "Good morning!!! How r u?",
+  "\u201cSmart quotes\u201d are \u2018different\u2019 from \"straight\" ones.", "It\u2019s Jim\u2019s book.", "Don\u2019t go.", "caf\u00e9\u2019s menu", "\u00ab guillemets \u00bb and \u201e low quotes \u201c",
+  "\u0391\u03b8\u03ae\u03bd\u03b1 \u03b5\u03af\u03bd\u03b1\u03b9 \u03b7 \u03c0\u03c1\u03c9\u03c4\u03b5\u03cd\u03bf\u03c5\u03c3\u03b1.", "\u041c\u043e\u0441\u043a\u0432\u0430 \u2014 \u0441\u0442\u043e\u043b\u0438\u0446\u0430", "\u4e2d\u6587\u5b57\u7b26 and English", "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "\u0645\u0631\u062d\u0628\u0627 world",
+  "na\u00efve r\u00e9sum\u00e9", "fa\u00e7ade", "\u00fcber", "se\u00f1or ni\u00f1o", "\u00c5ngstr\u00f6m", "\u0141\u00f3d\u017a", "\u00e6on \u0153uvre", "stra\u00dfe", "\u00bfQu\u00e9 tal? \u00a1Hola!", "\u00a9 2023 Company\u2122 \u00ae", "5 \u00b0C and 10 \u00b0F, 3 \u00d7 4 = 12, 8 \u00f7 2", "\u03b1 + \u03b2 = \u03b3", "\u2211 x\u00b2 \u2264 \u221e",
+  "Mix of Ascii and \u00e9\u00e8\u00ea\u00eb and \u00fc\u00f6\u00e4 and \u00f1 in one sentence.", "\u00c9COLE \u00c9L\u00c9MENTAIRE", "\u0130stanbul \u0131 \u015f \u011f"
+)
+tp_stems <- c("The old man", "A small child", "Our new manager", "The committee", "Several researchers", "My best friend", "Nobody", "The Prime Minister",
+              "Young students", "The company's CEO", "She", "They", "Dr. Garcia", "The 3 largest banks", "Everyone in Paris")
+tp_verbs <- c("quickly finished", "has never seen", "will probably buy", "didn't expect", "is looking for", "were discussing", "can easily explain", "must have forgotten",
+              "carefully read", "has been building", "suddenly noticed", "rarely visits", "might reject", "keeps repeating", "was awarded")
+tp_objects <- c("the long-awaited report", "a very expensive car", "$2.5 million in 2021", "three well-known books", "this ridiculous idea", "the e-mail from john@example.com",
+                "their U.S. headquarters", "an old photo of St. Louis", "50% of the budget", "the new CEO's plan", "http://example.com/a?b=c", "\"the truth\"", "Mr. Brown's invention",
+                "some high-quality data", "THE FINAL ANSWER")
+tp_tails <- c(".", "!", "?", ", however.", " (see Figure 2).", " on Monday.", " in 1999, 2005 and 2010.", "; it didn't matter.", " -- really.", ": a surprise.", "...", " at 5 p.m.", " today", "")
+set.seed(2024)
+tp_gen <- vapply(seq_len(160), function(i) {
+  paste0(sample(tp_stems, 1), " ", sample(tp_verbs, 1), " ", sample(tp_objects, 1), sample(tp_tails, 1))
+}, character(1))
+tp_two <- vapply(seq_len(30), function(i) paste(tp_gen[i], tp_gen[i + 30]), character(1))
+tp_long <- c(paste(tp_gen[1:12], collapse = " "), paste(tp_gen[13:60], collapse = " "), paste(rep(tp_hand[1:40], 4), collapse = " "),
+             paste(tp_hand[c(100:140)], collapse = "\n"), strrep("word ", 400), paste(tp_gen[61:100], collapse = "\n\n"))
+tp_texts <- c(tp_hand, tp_gen, tp_two, tp_long, "", " ", "\n \t")
+tp_run <- function(x) {
+  res <- try(tag_pos(x), silent = TRUE)
+  if (inherits(res, "try-error")) return(c(POStagged = paste("ERROR:", sub("\n$", "", conditionMessage(attr(res, "condition")))), POStags = ""))
+  c(POStagged = res$POStagged, POStags = paste(res$POStags, collapse = " "))
+}
+tp_out <- t(vapply(tp_texts, tp_run, character(2)))
+stopifnot(length(tp_texts) >= 300)
+ref("tag_pos_texts", data.frame(text = tp_texts))
+ref("tag_pos_expected", data.frame(POStagged = unname(tp_out[, 1]), POStags = unname(tp_out[, 2])))
+# the word spans (R positions, 1-based, ends included) from the word tokenizer on the whole text
+tp_span_rows <- lapply(seq_len(min(40, length(tp_hand))), function(i) {
+  s <- NLP::as.String(tp_hand[i])
+  a <- NLP::annotate(s, openNLP::Maxent_Word_Token_Annotator(), NLP::Annotation(1L, "sentence", 1L, nchar(s)))
+  w <- a[a$type == "word"]
+  if (!length(w$start)) return(NULL)
+  data.frame(text_id = i, start = w$start, end = w$end)
+})
+ref("tag_pos_spans", do.call(rbind, tp_span_rows))
+##########################################################################################
+# RNG DEGENERATE CASES AND DURBIN-WATSON EDGE CASES (rnorm/runif/sample.int degenerate arguments; car::durbinWatsonTest on tiny and saturated fits)
+##########################################################################################
+# 1. rng_degenerate: value, warning, error and the next runif(1) (the draws consumed) after set.seed(5), per case.
+# 2. rng_dw_degenerate: the fits listed in dwd_specs; r, dw, p, residuals and the generator state. Residuals, dw and p
+#    of fits with an explanatory variable depend on the BLAS of the R that runs this (R's own noise: OpenBLAS and the
+#    reference BLAS differ for about a tenth of the fits with 1 to 3 residual degrees of freedom), so the columns
+#    *_refblas come from a child R run with the reference BLAS (LD_PRELOAD); pwf reproduces those bit for bit.
+#    Fits with only an intercept give the same in both (column p_same_blas tells).
+rd_cases <- list(
+  "rnorm(3,0,0)" = quote(rnorm(3, 0, 0)), "rnorm(3,Inf,1)" = quote(rnorm(3, Inf, 1)),
+  "rnorm(3,-Inf,0)" = quote(rnorm(3, -Inf, 0)), "rnorm(3,NaN,1)" = quote(rnorm(3, NaN, 1)),
+  "rnorm(3,NA,1)" = quote(rnorm(3, NA, 1)), "rnorm(3,0,-1)" = quote(rnorm(3, 0, -1)),
+  "rnorm(3,0,NaN)" = quote(rnorm(3, 0, NaN)), "rnorm(3,0,Inf)" = quote(rnorm(3, 0, Inf)),
+  "rnorm(3,Inf,Inf)" = quote(rnorm(3, Inf, Inf)), "rnorm(0)" = quote(rnorm(0)), "rnorm(-1)" = quote(rnorm(-1)),
+  "rnorm(NA_real_)" = quote(rnorm(NA_real_)), "rnorm(2.7)" = quote(rnorm(2.7)), "rnorm(0.5)" = quote(rnorm(0.5)),
+  "rnorm(c(1,2,3))" = quote(rnorm(c(1, 2, 3))), "rnorm(4,c(0,1),c(0,1))" = quote(rnorm(4, c(0, 1), c(0, 1))),
+  "rnorm(4,0,c(1,0,-1,1))" = quote(rnorm(4, 0, c(1, 0, -1, 1))), "rnorm(3,numeric(0))" = quote(rnorm(3, numeric(0))),
+  "rnorm(3,0,numeric(0))" = quote(rnorm(3, 0, numeric(0))), "rnorm(2,c(0,1,2),1)" = quote(rnorm(2, c(0, 1, 2), 1)),
+  "rnorm(Inf)" = quote(rnorm(Inf)), "rnorm(0,numeric(0))" = quote(rnorm(0, numeric(0))),
+  "rnorm(3,c(Inf,0,NaN),c(1,0,1))" = quote(rnorm(3, c(Inf, 0, NaN), c(1, 0, 1))),
+  "runif(3,1,1)" = quote(runif(3, 1, 1)), "runif(3,2,1)" = quote(runif(3, 2, 1)),
+  "runif(3,-Inf,1)" = quote(runif(3, -Inf, 1)), "runif(3,0,Inf)" = quote(runif(3, 0, Inf)),
+  "runif(3,NA,1)" = quote(runif(3, NA, 1)), "runif(0)" = quote(runif(0)),
+  "runif(4,c(0,1),c(1,1))" = quote(runif(4, c(0, 1), c(1, 1))), "runif(4,c(0,5,1),c(1,1,2))" = quote(runif(4, c(0, 5, 1), c(1, 1, 2))),
+  "runif(3,numeric(0),1)" = quote(runif(3, numeric(0), 1)), "runif(2.5)" = quote(runif(2.5)), "runif(-2)" = quote(runif(-2)),
+  "runif(NA_real_)" = quote(runif(NA_real_)), "runif(c(5,5))" = quote(runif(c(5, 5))),
+  "sample(5,0)" = quote(sample(5, 0)), "sample.int(0)" = quote(sample.int(0)), "sample.int(0,0)" = quote(sample.int(0, 0)),
+  "sample.int(1,1,TRUE)" = quote(sample.int(1, 1, TRUE)), "sample.int(1,3,TRUE)" = quote(sample.int(1, 3, TRUE)),
+  "sample.int(1,1)" = quote(sample.int(1, 1)), "sample.int(5,0,TRUE)" = quote(sample.int(5, 0, TRUE)),
+  "sample.int(5,-1)" = quote(sample.int(5, -1)), "sample.int(5,6)" = quote(sample.int(5, 6)),
+  "sample.int(5,6,TRUE)" = quote(sample.int(5, 6, TRUE)), "sample.int(-1)" = quote(sample.int(-1)),
+  "sample.int(NaN)" = quote(sample.int(NaN)), "sample.int(5,NaN)" = quote(sample.int(5, NaN)),
+  "sample.int(Inf)" = quote(sample.int(Inf)), "sample.int(5,Inf)" = quote(sample.int(5, Inf)),
+  "sample.int(2.7,2)" = quote(sample.int(2.7, 2)), "sample.int(5,2.7)" = quote(sample.int(5, 2.7)),
+  "sample.int(5,-0.5)" = quote(sample.int(5, -0.5)), "sample.int(0.5)" = quote(sample.int(0.5)),
+  "sample.int(0,1,TRUE)" = quote(sample.int(0, 1, TRUE)), "sample(numeric(0))" = quote(sample(numeric(0))),
+  "sample(numeric(0),1)" = quote(sample(numeric(0), 1)), "sample(0.5)" = quote(sample(0.5)),
+  "sample(c('a'),1)" = quote(sample("a", 1)),
+  "sample(5,3,prob=c(1,0,0,0,0))" = quote(sample(5, 3, prob = c(1, 0, 0, 0, 0))),
+  "sample(3,2,prob=c(1,-1,1))" = quote(sample(3, 2, prob = c(1, -1, 1))),
+  "sample(3,2,prob=c(0,0,0))" = quote(sample(3, 2, prob = c(0, 0, 0))),
+  "sample(3,2,prob=c(1,NA,1))" = quote(sample(3, 2, prob = c(1, NA, 1))),
+  "sample(3,2,prob=c(1,1))" = quote(sample(3, 2, prob = c(1, 1))),
+  "sample(3,3,TRUE,prob=c(0,0,0))" = quote(sample(3, 3, TRUE, prob = c(0, 0, 0))),
+  "sample.int(1e10,2)" = quote(sample.int(1e10, 2)), "sample.int(5e15,2)" = quote(sample.int(5e15, 2))
+)
+rd_rows <- list()
+for (nm in names(rd_cases)) {
+  set.seed(5)
+  warn <- ""
+  err <- ""
+  val <- tryCatch(withCallingHandlers(eval(rd_cases[[nm]]), warning = function(w) { warn <<- conditionMessage(w); invokeRestart("muffleWarning") }),
+                  error = function(e) { err <<- conditionMessage(e); numeric(0) })
+  rd_rows[[nm]] <- data.frame(label = nm, values = paste(if (is.character(val)) val else sprintf("%.17g", val), collapse = ";"), warning = warn,
+                              error = err, next_runif = sprintf("%.17g", runif(1)))
+}
+ref("rng_degenerate", do.call(rbind, rd_rows))
+dwd_specs <- list(c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(3, 0), c(3, 1), c(3, 2), c(3, 3), c(4, 0), c(4, 1), c(4, 2), c(4, 3),
+                  c(5, 0), c(5, 1), c(5, 2), c(5, 3), c(5, 4), c(6, 0), c(6, 4), c(6, 5), c(8, 0), c(8, 6), c(12, 0), c(12, 9), c(15, 12))
+dwd_run <- function(specs, out_file) {
+  suppressPackageStartupMessages(library(car))
+  set.seed(20261221)
+  rows <- list()
+  id <- 0
+  for (sp in specs) for (rep in 1:3) {
+    id <- id + 1
+    n <- sp[1]; k <- sp[2]
+    d <- as.data.frame(matrix(round(rnorm(n * (k + 1)), 3), n))
+    names(d) <- c(if (k) paste0("x", 1:k), "y")
+    f <- if (k == 0) y ~ 1 else as.formula(paste("y ~", paste0("x", 1:k, collapse = "+")))
+    m <- lm(f, data = d)
+    state <- .Random.seed
+    set.seed(100 + id)
+    r <- suppressWarnings(durbinWatsonTest(m))
+    nx <- runif(1)
+    assign(".Random.seed", state, envir = globalenv())
+    rows[[id]] <- data.frame(id = id, n = n, k = k, df = m$df.residual, seed = 100 + id, y = paste(sprintf("%a", d$y), collapse = ";"),
+      X = paste(sprintf("%a", as.vector(model.matrix(m))), collapse = ";"), resid = paste(sprintf("%a", residuals(m)), collapse = ";"),
+      r = sprintf("%a", r$r), dw = sprintf("%a", r$dw), p = r$p, next_runif = sprintf("%a", nx))
+  }
+  utils::write.csv(do.call(rbind, rows), out_file, row.names = FALSE)
+}
+dwd_here <- tempfile(fileext = ".csv")
+dwd_child <- tempfile(fileext = ".csv")
+dwd_run(dwd_specs, dwd_here)
+dwd_script <- tempfile(fileext = ".R")
+writeLines(c(paste("dwd_run <-", deparse(dwd_run)[1]), deparse(dwd_run)[-1], paste0("dwd_run(", paste(deparse(dwd_specs), collapse = ""), ", commandArgs(TRUE)[1])")), dwd_script)
+dwd_blas <- "/usr/lib/x86_64-linux-gnu/blas/libblas.so.3 /usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3"
+dwd_status <- system2(file.path(R.home("bin"), "Rscript"), c(shQuote(dwd_script), shQuote(dwd_child)),
+                      env = c(paste0("LD_PRELOAD=", shQuote(dwd_blas), ""), paste0("R_LIBS=", paste(.libPaths(), collapse = ":"))))
+stopifnot(dwd_status == 0, file.exists(dwd_child))
+dwd_a <- utils::read.csv(dwd_here, colClasses = "character")
+dwd_b <- utils::read.csv(dwd_child, colClasses = "character")
+stopifnot(identical(dwd_a$X, dwd_b$X), identical(dwd_a$y, dwd_b$y))
+dwd_out <- dwd_b[, c("id", "n", "k", "df", "seed", "y", "X")]
+for (col in c("resid", "r", "dw", "p", "next_runif")) dwd_out[[paste0(col, "_refblas")]] <- dwd_b[[col]]
+dwd_out$p_same_blas <- identical_p <- (dwd_a$p == dwd_b$p) | (is.na(dwd_a$p) & is.na(dwd_b$p))
+dwd_out$resid_same_blas <- dwd_a$resid == dwd_b$resid
+ref("rng_dw_degenerate", dwd_out)

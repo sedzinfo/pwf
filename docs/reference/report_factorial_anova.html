@@ -206,7 +206,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Factorial ANOVA for between-subjects, within-subjects (repeated measures) and mixed designs (port of rwf::report_factorial_anova, which wraps ez::ezANOVA, sjstats::anova_stats and emmeans), with Levene’s test, Mauchly’s test and Greenhouse-Geisser / Huynh-Feldt corrections, effect sizes and Tukey-adjusted pairwise comparisons of every main effect and interaction.</p>
 <p>The data are first averaged per participant and condition. The omnibus tests are Type III with sum-to-zero contrasts. With white_adjust=True (default) a between-subjects-only design uses HC3 heteroscedasticity corrected F tests, and, as in ez, the sums of squares and generalized eta-squared (ges) are then not reported. Effect sizes use sequential sums of squares per error stratum, as sjstats does. Within-subjects designs must be complete: every participant in every within cell.</p>
 <p>Within and between covariates are ez’s ANCOVA path: factor covariates only (rwf turns every design column into a factor), removed per participant (within) or per covariate level (between). A participant who has only one level of a within covariate stops as in R (“contrasts can be applied only to factors with 2 or more levels”); one who lacks some levels but has two or more is handled as in R. return_aov is accepted for compatibility; the strata tables are returned instead of an aov object.</p>
-<p>diff: ez collapses a two-level within variable to the difference of its second minus its first level (reverse_diff swaps them), then analyzes the differences. rwf finishes only when diff names a within covariate, since its emmeans loop asks for every factor of within, within_full and between and the diff variable is not in ez’s aov. Where rwf stops, pwf stops with R’s message: diff in within or between, or with other than two levels per participant (‘does not appear to be a within variable’), diff in within_full (‘No variable named … in the reference grid’), no within and no between (‘You must specify at least one independent variable’). within_full finishes in rwf only when its factors are all in within: with others emmeans stops (‘No variable named … in the reference grid’), and pwf raises the same message. (The two-step collapse of within_full is kept as ez does it, but it equals the plain collapse whenever rwf finishes.)</p>
+<p>diff: ez collapses a two-level within variable to the difference of its second minus its first level (reverse_diff swaps them), then analyzes the differences. rwf finishes only when diff names a within covariate, since its emmeans loop asks for every factor of within, within_full and between and the diff variable is not in ez’s aov. Where rwf stops, pwf stops with R’s message: diff in within or between, or with other than two levels per participant (‘does not appear to be a within variable’), diff in within_full (‘No variable named … in the reference grid’), no within and no between (‘You must specify at least one independent variable’). With no within factor the difference scores are rounding noise and car stops with ‘residual sum of squares is 0 (within rounding error)’, as it does for any between-only design whose residual sum of squares is below sqrt(eps) (a DV scaled by 1e-5, say). within_full finishes in rwf only when its factors are all in within: with others emmeans stops (‘No variable named … in the reference grid’), and pwf raises the same message. (The two-step collapse of within_full is kept as ez does it, but it equals the plain collapse whenever rwf finishes.)</p>
 <p>type: 3 (default) is car’s type III with sum-to-zero contrasts, 2 car’s type II, 1 ez’s sequential aov strata (aov with an Error term). On a balanced between-subjects-only design, type 1 stops in R (match.arg) and pwf raises R’s message.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -330,7 +330,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="afce942c" class="cell" data-execution_count="2">
+<div id="c33ba371" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>report_factorial_anova(df<span class="op">=</span>df, wid<span class="op">=</span><span class="st">"id"</span>, dv<span class="op">=</span>[<span class="st">"DV1"</span>], within<span class="op">=</span>[<span class="st">"W1"</span>, <span class="st">"W2"</span>], between<span class="op">=</span>[<span class="st">"B1"</span>])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-error">
 <div class="ansi-escaped-output">
@@ -343,7 +343,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source 7da98bb4609c -->
+<!-- source 360126265215 -->
 
 
 </section>

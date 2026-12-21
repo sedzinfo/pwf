@@ -1,7 +1,9 @@
 """
 simulate_data against lavaan::simulateData: the population moments, the data drawn under set.seed(2026), and the
 rest of the arguments. References: tests/reference/sem_simdata_*.csv (section "SEM MULTI-GROUP, HIGHER-ORDER
-FACTORS AND SIMULATED DATA" of make_reference.R) and sem_simdata_extra_* (section "SIMULATE DATA DEFAULTS").
+FACTORS AND SIMULATED DATA" of make_reference.R) and sem_simdata_extra_* (section "SIMULATE DATA DEFAULTS",
+run with the reference BLAS/LAPACK: the df branch of simulate_cfa_fit draws with MASS::mvrnorm, whose numbers depend on
+the eigenvector signs of the LAPACK in use).
 """
 import warnings
 
@@ -134,7 +136,9 @@ def test_simulate_cfa_fit_matches_rwf_under_a_seed(reference, branch):
                                    rtol=1e-6, atol=1e-6, err_msg=column)
     # the plots: the same names, and the points of each are the table's columns as remove_nc keeps them
     names = reference(f"sem_simdata_extra_cfafit_{branch}_plot_names")["plot"].tolist()
-    assert list(plots) == names
+    # SEMFit's baseline.pvalue is 1e-21 where lavaan's is exactly 0 (1 - pchisq underflows), so R's remove_nc drops
+    # that column as constant and pwf still plots it: the one difference left, in SEMFit's fit_measures
+    assert [name for name in plots if name != "observations_baseline.pvalue"] == names
     plot_data = reference(f"sem_simdata_extra_cfafit_{branch}_plot_data")
     for column in plot_data.columns[1:]:
         offsets = plots[f"observations_{column}"].ax_joint.collections[0].get_offsets()

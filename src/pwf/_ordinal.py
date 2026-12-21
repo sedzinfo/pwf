@@ -779,7 +779,8 @@ class OrdinalSEM:
             diag = 1 / scale ** 2 - np.diag(common)
         else:
             diag = state["tdiag"]
-            scale = 1 / np.sqrt(np.diag(common) + diag)
+            # dscale is lavaan's freed ~*~ parameter in theta: an extra amount added to the derived scale
+            scale = 1 / np.sqrt(np.diag(common) + diag) + state.get("dscale", 0)
         resid = state["toff"] + np.diag(diag)
         correlations = np.outer(scale, scale) * (common + resid)
         owner = np.array([self._ov[name.split("|")[0]] for name in self.stats.th_names])
@@ -817,7 +818,7 @@ class OrdinalSEM:
         i22 = jac.T @ (weights[:, None] * jac)
         delta_param = self.parameterization == "delta"
         state = {"lam": lam, "psi": psi, "toff": resid - np.diag(np.diag(resid)), "tdiag": np.diag(resid).copy(),
-                 "scale": scale.copy(), "tau": np.array([tau[tuple(name.split("|"))] for name in self.stats.th_names])}
+                 "scale": scale.copy(), "dscale": np.zeros(p), "tau": np.array([tau[tuple(name.split("|"))] for name in self.stats.th_names])}
         sd_lv = np.sqrt(np.diag(psi))
         sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
         free = {(r["lhs"], r["op"], r["rhs"]): r["free"] for r in self.table}
@@ -850,9 +851,10 @@ class OrdinalSEM:
                 i, j = ov[r["lhs"]], ov[r["rhs"]]
                 entries.append((2.5, r["lhs"], "~~", r["rhs"], r["free"], "toff", (i, j),
                                 1 / np.sqrt(resid[i, i] * resid[j, j]), False))
-        if delta_param:
-            for i, name in enumerate(self.observed):
-                entries.append((3, name, "~*~", name, False, "scale", i, 1.0, False))
+        # lavaan lists the scale rows in both parameterizations; in theta the row is NA unless a fixed or
+        # equal loading makes freeing the scale informative, which the generic v < eps test below finds.
+        for i, name in enumerate(self.observed):
+            entries.append((3, name, "~*~", name, False, "scale" if delta_param else "dscale", i, 1.0, False))
         listed = {(e[1], e[2], e[3]) for e in entries} | {(e[3], e[2], e[1]) for e in entries if e[2] == "~~"}
         for k, factor in enumerate(self.latent):
             for i, name in enumerate(self.observed):
@@ -900,7 +902,7 @@ class OrdinalSEM:
                 size = abs(estimate)
             else:
                 size = abs(epc)
-            sepc = np.sign(epc) * (1.0 if key == "scale" else size * factor)  # lavaan: scales give +-1
+            sepc = np.sign(epc) * (1.0 if key in ("scale", "dscale") else size * factor)  # lavaan: scales give +-1
             rows.append({"lhs": lhs, "op": op, "rhs": rhs, "mi": mi, "mi.scaled": mi_scaled, "epc": epc,
                          "sepc.all": sepc})
         table = pd.DataFrame(rows)

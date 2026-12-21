@@ -1,6 +1,9 @@
 """pwf._r_random must reproduce R's random numbers exactly (references: make_reference.R, "R RANDOM")."""
 from pathlib import Path
 
+import os
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -101,8 +104,6 @@ def test_single_number_sample_and_errors():
     assert RRandom(1).sample(10, 3).tolist() == [9, 4, 7]
     with pytest.raises(ValueError):
         RRandom(1).sample_int(5, 6)
-    with pytest.raises(RuntimeError):
-        RRandom().runif(1)
     with pytest.raises(ValueError):
         next_rng_stream([10403, 1, 2, 3, 4, 5, 6])
 
@@ -242,3 +243,127 @@ def test_sample_int_invalid_first_argument_like_r(n, size, replace):
 
 def test_sample_int_empty_population_with_size_zero_like_r():
     assert RRandom(1).sample_int(0, 0, True).tolist() == []
+
+
+# ---------------------------------------------------------------------- degenerate arguments (R's C code)
+INF, NAN = np.inf, np.nan
+DEGENERATE = {
+    "rnorm(3,0,0)": lambda r: r.rnorm(3, 0, 0), "rnorm(3,Inf,1)": lambda r: r.rnorm(3, INF, 1),
+    "rnorm(3,-Inf,0)": lambda r: r.rnorm(3, -INF, 0), "rnorm(3,NaN,1)": lambda r: r.rnorm(3, NAN, 1),
+    "rnorm(3,NA,1)": lambda r: r.rnorm(3, NAN, 1), "rnorm(3,0,-1)": lambda r: r.rnorm(3, 0, -1),
+    "rnorm(3,0,NaN)": lambda r: r.rnorm(3, 0, NAN), "rnorm(3,0,Inf)": lambda r: r.rnorm(3, 0, INF),
+    "rnorm(3,Inf,Inf)": lambda r: r.rnorm(3, INF, INF), "rnorm(0)": lambda r: r.rnorm(0),
+    "rnorm(-1)": lambda r: r.rnorm(-1), "rnorm(NA_real_)": lambda r: r.rnorm(NAN), "rnorm(2.7)": lambda r: r.rnorm(2.7),
+    "rnorm(0.5)": lambda r: r.rnorm(0.5), "rnorm(c(1,2,3))": lambda r: r.rnorm([1, 2, 3]),
+    "rnorm(4,c(0,1),c(0,1))": lambda r: r.rnorm(4, [0, 1], [0, 1]), "rnorm(4,0,c(1,0,-1,1))": lambda r: r.rnorm(4, 0, [1, 0, -1, 1]),
+    "rnorm(3,numeric(0))": lambda r: r.rnorm(3, []), "rnorm(3,0,numeric(0))": lambda r: r.rnorm(3, 0, []),
+    "rnorm(2,c(0,1,2),1)": lambda r: r.rnorm(2, [0, 1, 2], 1), "rnorm(Inf)": lambda r: r.rnorm(INF),
+    "rnorm(0,numeric(0))": lambda r: r.rnorm(0, []),
+    "rnorm(3,c(Inf,0,NaN),c(1,0,1))": lambda r: r.rnorm(3, [INF, 0, NAN], [1, 0, 1]),
+    "runif(3,1,1)": lambda r: r.runif(3, 1, 1), "runif(3,2,1)": lambda r: r.runif(3, 2, 1),
+    "runif(3,-Inf,1)": lambda r: r.runif(3, -INF, 1), "runif(3,0,Inf)": lambda r: r.runif(3, 0, INF),
+    "runif(3,NA,1)": lambda r: r.runif(3, NAN, 1), "runif(0)": lambda r: r.runif(0),
+    "runif(4,c(0,1),c(1,1))": lambda r: r.runif(4, [0, 1], [1, 1]),
+    "runif(4,c(0,5,1),c(1,1,2))": lambda r: r.runif(4, [0, 5, 1], [1, 1, 2]),
+    "runif(3,numeric(0),1)": lambda r: r.runif(3, [], 1), "runif(2.5)": lambda r: r.runif(2.5),
+    "runif(-2)": lambda r: r.runif(-2), "runif(NA_real_)": lambda r: r.runif(NAN), "runif(c(5,5))": lambda r: r.runif([5, 5]),
+    "sample(5,0)": lambda r: r.sample(5, 0), "sample.int(0)": lambda r: r.sample_int(0), "sample.int(0,0)": lambda r: r.sample_int(0, 0),
+    "sample.int(1,1,TRUE)": lambda r: r.sample_int(1, 1, True), "sample.int(1,3,TRUE)": lambda r: r.sample_int(1, 3, True),
+    "sample.int(1,1)": lambda r: r.sample_int(1, 1), "sample.int(5,0,TRUE)": lambda r: r.sample_int(5, 0, True),
+    "sample.int(5,-1)": lambda r: r.sample_int(5, -1), "sample.int(5,6)": lambda r: r.sample_int(5, 6),
+    "sample.int(5,6,TRUE)": lambda r: r.sample_int(5, 6, True), "sample.int(-1)": lambda r: r.sample_int(-1),
+    "sample.int(NaN)": lambda r: r.sample_int(NAN), "sample.int(5,NaN)": lambda r: r.sample_int(5, NAN),
+    "sample.int(Inf)": lambda r: r.sample_int(INF), "sample.int(5,Inf)": lambda r: r.sample_int(5, INF),
+    "sample.int(2.7,2)": lambda r: r.sample_int(2.7, 2), "sample.int(5,2.7)": lambda r: r.sample_int(5, 2.7),
+    "sample.int(5,-0.5)": lambda r: r.sample_int(5, -0.5), "sample.int(0.5)": lambda r: r.sample_int(0.5),
+    "sample.int(0,1,TRUE)": lambda r: r.sample_int(0, 1, True), "sample(numeric(0))": lambda r: r.sample([]),
+    "sample(numeric(0),1)": lambda r: r.sample([], 1), "sample(0.5)": lambda r: r.sample(0.5),
+    "sample(c('a'),1)": lambda r: r.sample("a", 1),
+    "sample(5,3,prob=c(1,0,0,0,0))": lambda r: r.sample(5, 3, prob=[1, 0, 0, 0, 0]),
+    "sample(3,2,prob=c(1,-1,1))": lambda r: r.sample(3, 2, prob=[1, -1, 1]),
+    "sample(3,2,prob=c(0,0,0))": lambda r: r.sample(3, 2, prob=[0, 0, 0]),
+    "sample(3,2,prob=c(1,NA,1))": lambda r: r.sample(3, 2, prob=[1, NAN, 1]),
+    "sample(3,2,prob=c(1,1))": lambda r: r.sample(3, 2, prob=[1, 1]),
+    "sample(3,3,TRUE,prob=c(0,0,0))": lambda r: r.sample(3, 3, True, prob=[0, 0, 0]),
+    "sample.int(1e10,2)": lambda r: r.sample_int(1e10, 2), "sample.int(5e15,2)": lambda r: r.sample_int(5e15, 2),
+}
+_DEG_REF = pd.read_csv(REF / "rng_degenerate.csv", dtype=str, keep_default_na=False)
+
+
+def test_degenerate_cases_are_all_checked():
+    assert set(_DEG_REF["label"]) == set(DEGENERATE)
+
+
+@pytest.mark.parametrize("label", list(DEGENERATE))
+def test_degenerate_arguments_as_r(label):
+    """Value, warning, error text and the uniforms consumed (the next runif(1)) equal R's, case by case."""
+    row = _DEG_REF[_DEG_REF["label"] == label].iloc[0]
+    r = RRandom(5)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            got = DEGENERATE[label](r)
+            err = ""
+        except ValueError as e:
+            got, err = [], str(e)
+    assert err == row["error"]
+    assert [str(w.message) for w in caught] == ([row["warning"]] if row["warning"] else [])
+    expected = [v for v in row["values"].split(";") if v != ""]
+    got = np.asarray(got).reshape(-1)
+    assert len(got) == len(expected)
+    for g, e in zip(got.tolist(), expected):
+        if isinstance(g, str):
+            assert g == e
+        else:
+            ev = float("nan") if e in ("NaN", "NA") else float(e)
+            assert (np.isnan(g) and np.isnan(ev)) or g == ev
+    assert r.runif(1)[0] == float(row["next_runif"])
+
+
+def test_qnorm_keeps_the_shape_and_equals_the_elementwise_values():
+    p = np.array([[0.5, 0.975, 1e-10], [0.0, 1.0, 0.3], [1e-300, 0.999999, np.nan]])
+    flat = qnorm(p.ravel())
+    for shape in [(3, 3), (9,), (3, 1, 3), (1, 9)]:
+        got = qnorm(p.reshape(shape))
+        assert got.shape == shape
+        np.testing.assert_array_equal(got.ravel(), flat)
+    np.testing.assert_array_equal(qnorm(0.3), qnorm([0.3]))
+    assert qnorm(np.empty((0, 2))).shape == (0, 2)
+
+
+# ---------------------------------------------------------------------- an unseeded generator seeds itself, as R
+def test_unseeded_generator_is_time_seeded_like_r():
+    a, b = RRandom(), RRandom()
+    a.runif(1)  # first use seeds it (R: Randomize -> RNG_Init(kind, TimeToSeed()))
+    assert a._seeded and not b._seeded
+    state = a.random_seed
+    assert state[0] == 10403 and len(state) == 626  # a valid .Random.seed of Mersenne-Twister
+    assert 0.0 < a.runif(1)[0] < 1.0
+    # the stream is the one RNG_Init gives for that seed: re-seeding with the same integer reproduces it
+    seed = RRandom._time_seed()
+    assert 0 <= seed < 2 ** 32
+    c = RRandom()
+    c._init(seed)
+    np.testing.assert_array_equal(RRandom(seed).runif(5), c.runif(5))
+
+
+def test_time_seed_follows_timetoseed_of_rng_c(monkeypatch):
+    # seed = ((tv_nsec << 16) ^ tv_sec) ^ (pid << 16), as unsigned int
+    monkeypatch.setattr("time.time_ns", lambda: 1_700_000_000 * 1_000_000_000 + 123_456_789)
+    monkeypatch.setattr("os.getpid", lambda: 4242)
+    expected = ((((123_456_789 << 16) ^ 1_700_000_000) & 0xFFFFFFFF) ^ ((4242 << 16) & 0xFFFFFFFF))
+    assert RRandom._time_seed() == expected
+
+
+def test_unseeded_lecuyer_and_set_seed_afterwards():
+    r = RRandom(kind="L'Ecuyer-CMRG")
+    assert 0.0 < r.runif(1)[0] < 1.0 and r.random_seed[0] == 10407
+    r.set_seed(1)  # explicit seeding still gives R's numbers
+    np.testing.assert_array_equal(r.runif(3), RRandom(1, kind="L'Ecuyer-CMRG").runif(3))
+    assert RRandom(1).runif(3).tolist() == RRandom().set_seed(1).runif(3).tolist()
+
+
+def test_zero_length_request_does_not_seed():
+    r = RRandom()
+    r.runif(0), r.rnorm(0), r.sample_int(5, 0)
+    assert not r._seeded

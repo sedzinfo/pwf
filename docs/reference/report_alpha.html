@@ -288,7 +288,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="21d74322" class="cell" data-execution_count="2">
+<div id="d8ace350" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
@@ -302,48 +302,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">12345</span>)   <span class="co"># the bootstrap draws, as set.seed() before rwf's n.iter</span></span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, reverse<span class="op">=</span>{<span class="st">"f1"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>], <span class="st">"f2"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>]}, n_iter<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, n_iter<span class="op">=</span><span class="dv">2</span>, <span class="bu">file</span><span class="op">=</span><span class="st">"alpha"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">RuntimeError</span>                              Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 7</span>
-<span class="ansi-green-fg">      3</span> <span style="font-weight:bold;color:rgb(0,135,0)">from</span> functions_generate_data <span style="font-weight:bold;color:rgb(0,135,0)">import</span> generate_correlation_matrix
-<span class="ansi-green-fg">      4</span> np.random.seed(<span class="ansi-green-fg">12345</span>)
-<span class="ansi-green-fg">      5</span> corr = np.full((<span class="ansi-green-fg">6</span>, <span class="ansi-green-fg">6</span>), <span class="ansi-green-fg">.5</span>)
-<span class="ansi-green-fg">      6</span> np.fill_diagonal(corr, <span class="ansi-green-fg">1</span>)
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">7</span> df = pd.DataFrame(np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5,
-<span class="ansi-green-fg">      8</span>                   columns=[<span class="ansi-yellow-fg">"X1"</span>, <span class="ansi-yellow-fg">"X2"</span>, <span class="ansi-yellow-fg">"X3"</span>, <span class="ansi-yellow-fg">"X4"</span>, <span class="ansi-yellow-fg">"X5"</span>, <span class="ansi-yellow-fg">"X6"</span>])
-<span class="ansi-green-fg">      9</span> key = {<span class="ansi-yellow-fg">"f1"</span>: [<span class="ansi-yellow-fg">"X1"</span>, <span class="ansi-yellow-fg">"X2"</span>, <span class="ansi-yellow-fg">"X3"</span>], <span class="ansi-yellow-fg">"f2"</span>: [<span class="ansi-yellow-fg">"X4"</span>, <span class="ansi-yellow-fg">"X5"</span>, <span class="ansi-yellow-fg">"X6"</span>]}
-<span class="ansi-green-fg">     10</span> report_alpha(df=df, key=key, cumulative=<span style="font-weight:bold;color:rgb(0,135,0)">True</span>, n_iter=<span class="ansi-green-fg">1</span>)
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/functions_generate_data.py:276</span>, in <span class="ansi-cyan-fg">generate_correlation_matrix</span><span class="ansi-blue-fg">(correlation_matrix, nrows)</span>
-<span class="ansi-green-fg">    274</span> nvars = L.shape[<span class="ansi-green-fg">0</span>]
-<span class="ansi-green-fg">    275</span> <span style="font-style:italic;color:rgb(95,135,135)"># rnorm(nvars * nrows) fills matrix(nrow = nvars, ncol = nrows) column by column</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">276</span> z = <span class="ansi-black-fg ansi-yellow-bg">get_rng</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">rnorm</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">nvars</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">nrows</span><span class="ansi-black-fg ansi-yellow-bg">)</span>.reshape((nvars, nrows), order=<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">F</span><span class="ansi-yellow-fg">"</span>)
-<span class="ansi-green-fg">    277</span> r = L @ z
-<span class="ansi-green-fg">    278</span> <span style="font-weight:bold;color:rgb(0,135,0)">return</span> pd.DataFrame(r.T, columns=columns <span style="font-weight:bold;color:rgb(175,0,255)">or</span> [<span class="ansi-yellow-fg">f</span><span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">X</span><span style="font-weight:bold;color:rgb(175,95,135)">{</span>i+<span class="ansi-green-fg">1</span><span style="font-weight:bold;color:rgb(175,95,135)">}</span><span class="ansi-yellow-fg">"</span> <span style="font-weight:bold;color:rgb(0,135,0)">for</span> i <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(nvars)])
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:493</span>, in <span class="ansi-cyan-fg">RRandom.rnorm</span><span class="ansi-blue-fg">(self, n, mean, sd)</span>
-<span class="ansi-green-fg">    491</span> <span style="font-weight:bold;color:rgb(0,135,0)">for</span> top <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(<span class="ansi-green-fg">0</span>, n, _SUPER):  <span style="font-style:italic;color:rgb(95,135,135)"># uniforms in big blocks (the L'Ecuyer lanes like long runs) ...</span>
-<span class="ansi-green-fg">    492</span>     mt = <span style="color:rgb(0,135,0)">min</span>(_SUPER, n - top)
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">493</span>     u = <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_unif</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">2</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">mt</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    494</span>     <span style="font-weight:bold;color:rgb(0,135,0)">for</span> lo <span style="font-weight:bold;color:rgb(175,0,255)">in</span> <span style="color:rgb(0,135,0)">range</span>(<span class="ansi-green-fg">0</span>, mt, _BLOCK):  <span style="font-style:italic;color:rgb(95,135,135)"># ... and qnorm in small ones, so its arrays stay in cache</span>
-<span class="ansi-green-fg">    495</span>         m = <span style="color:rgb(0,135,0)">min</span>(_BLOCK, mt - lo)
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:461</span>, in <span class="ansi-cyan-fg">RRandom._unif</span><span class="ansi-blue-fg">(self, n)</span>
-<span class="ansi-green-fg">    459</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_unif</span>(<span style="color:rgb(0,135,0)">self</span>, n: <span style="color:rgb(0,135,0)">int</span>) -&gt; np.ndarray:
-<span class="ansi-green-fg">    460</span> <span style="color:rgb(188,188,188)">    </span><span style="font-style:italic" class="ansi-yellow-fg">"""``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1)."""</span>
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">461</span>     <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_require_seed</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
-<span class="ansi-green-fg">    462</span>     n = <span style="color:rgb(0,135,0)">int</span>(n)
-<span class="ansi-green-fg">    463</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> n &lt;= <span class="ansi-green-fg">0</span>:
-
-<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">~/GitHub/pwf/src/pwf/_r_random.py:428</span>, in <span class="ansi-cyan-fg">RRandom._require_seed</span><span class="ansi-blue-fg">(self)</span>
-<span class="ansi-green-fg">    426</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">_require_seed</span>(<span style="color:rgb(0,135,0)">self</span>) -&gt; <span style="font-weight:bold;color:rgb(0,135,0)">None</span>:
-<span class="ansi-green-fg">    427</span>     <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="font-weight:bold;color:rgb(175,0,255)">not</span> <span style="color:rgb(0,135,0)">self</span>._seeded:
-<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">428</span>         <span style="font-weight:bold;color:rgb(0,135,0)">raise</span> <span style="font-weight:bold;color:rgb(215,95,95)">RuntimeError</span>(<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</span><span class="ansi-yellow-fg">"</span>)
-
-<span class="ansi-red-fg">RuntimeError</span>: call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible</pre>
+<div class="cell-output cell-output-stderr">
+<pre><code>/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/xlsxwriter/workbook.py:547: UserWarning: Calling close() on already closed file.</code></pre>
 </div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase      mean        sd  median_r  boot_ci_2_5%  boot_ci_50%  boot_ci_97_5%      alpha_criterion
+ 0        f1      3                 1   0.714077   0.714365  0.626102   0.454642  2.500969  0.015663  5.014333  0.840470  0.443598      0.705285     0.709379       0.713473  Good and Acceptable
+ 1        f2      3                 1   0.724004   0.724420  0.636858   0.467019  2.628715  0.015093  4.975333  0.841883  0.469041      0.711393     0.720138       0.728882  Good and Acceptable,
+ 'result_boot':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase    unidim   goodfit     var_r  median_r
+ 0        f1      3                 1   0.705069   0.704821  0.618023   0.443184  2.387778  0.259470  0.775234  0.993767  0.002917  0.460110
+ 1        f1      3                 1   0.713689   0.714630  0.626416   0.454964  2.504227  0.246226  0.789314  0.998205  0.000801  0.453131
+ 2        f2      3                 1   0.710932   0.711023  0.621699   0.450598  2.460479  0.249627  0.785069  0.999226  0.000351  0.443657
+ 3        f2      3                 1   0.729343   0.730585  0.643903   0.474767  2.711747  0.218580  0.809822  0.999908  0.000038  0.477931,
+ 'result_item_statistics':   dimension question  raw_alpha     n     raw_r     std_r     r_cor    r_drop   mean        sd      1      2      3      4      5      6      7      8      9  miss
+ 0        f1       X1   0.714077  1000  0.784503  0.784264  0.599708  0.508354  5.004  1.055034  0.001  0.005  0.062  0.240  0.380  0.249  0.052  0.010  0.001   0.0
+ 1        f1       X2   0.714077  1000  0.801529  0.806650  0.651762  0.549850  5.036  1.028475  0.000  0.005  0.052  0.248  0.363  0.267  0.059  0.006  0.000   0.0
+ 2        f1       X3   0.714077  1000  0.807146  0.802379  0.642262  0.541213  5.003  1.077103  0.000  0.007  0.066  0.251  0.350  0.251  0.069  0.006  0.000   0.0
+ 3        f2       X4   0.724004  1000  0.810318  0.802079  0.638903  0.543934  4.944  1.087219  0.002  0.011  0.076  0.229  0.387  0.230  0.059  0.006    NaN   0.0
+ 4        f2       X5   0.724004  1000  0.807599  0.808014  0.652436  0.554824  4.990  1.046420  0.000  0.002  0.080  0.225  0.384  0.240  0.066  0.003    NaN   0.0
+ 5        f2       X6   0.724004  1000  0.790544  0.798664  0.630931  0.537243  4.992  1.011414  0.000  0.005  0.062  0.232  0.401  0.241  0.055  0.004    NaN   0.0,
+ 'result_dropped':   dimension question  scale_alpha  raw_alpha  std_alpha   g6(smc)  average_r       s/n  alpha se  var_r     med_r
+ 0        f1       X1     0.714077   0.654496   0.654966  0.486951   0.486951  1.898261  0.021821    NaN  0.486951
+ 1        f1       X2     0.714077   0.604603   0.604693  0.433376   0.433376  1.529680  0.025001    NaN  0.433376
+ 2        f1       X3     0.714077   0.614434   0.614572  0.443598   0.443598  1.594520  0.024375    NaN  0.443598
+ 3        f2       X4     0.724004   0.638316   0.638568  0.469041   0.469041  1.766770  0.022858    NaN  0.469041
+ 4        f2       X5     0.724004   0.624069   0.625190  0.454746   0.454746  1.668015  0.023698    NaN  0.454746
+ 5        f2       X6     0.724004   0.645830   0.646150  0.477269   0.477269  1.826057  0.022378    NaN  0.477269}</code></pre>
 </div>
 </div>
 <!-- source d12fdd095460 -->

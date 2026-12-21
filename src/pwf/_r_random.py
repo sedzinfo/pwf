@@ -709,6 +709,8 @@ class RRandom:
         dn = float(n)
         if math.isnan(dn):
             raise ValueError("missing value where TRUE/FALSE needed")  # R's message for sample.int(NaN)
+        if math.isinf(dn) and dn > 0:  # R coerces an infinite n to integer first, which warns, then fails
+            warnings.warn("NAs introduced by coercion to integer range", RuntimeWarning, stacklevel=2)
         if dn < 0 or dn > 4.5e15:  # also infinite: R "invalid first argument"
             raise ValueError("invalid first argument")
         n = int(dn)  # truncated, as R: sample.int(2.7) is sample.int(2)

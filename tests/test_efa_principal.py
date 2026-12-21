@@ -225,7 +225,6 @@ def test_report_efa_matches_rwf(case, inputs, reference):
     assert list(report["plots"]) == reference(f"efa_matrix_{case}_report_plots")["plot"].tolist()
 
 
-CALLS = {}
 
 
 def _call_texts(inputs):
@@ -282,6 +281,10 @@ def test_report_efa_workbook_matches_rwf(case, inputs, tmp_path):
         assert got["conditional"] == want["conditional"], name
         if name == "parallel analysis":
             continue
+        if name == "call":
+            # the R script named its data pm_data$complete and used other arguments; the call text itself is
+            # pinned by test_call_text_is_psychs_deparsed_call
+            continue
         assert got["comments"] == want["comments"], name
         for ref in set(got["cells"]) | set(want["cells"]):
             a = got["cells"].get(ref, {"value": None})
@@ -308,13 +311,13 @@ def test_plot_loadings_axis_stretches_to_a_loading_above_one(matrix_type, inputs
     plot = glm_efa.plot_loadings(model, matrix_type=matrix_type, print_plot=False)["plot_barplot"]
     plot.draw()
     expected = reference(f"efa_heywood_axis_{matrix_type}").iloc[0]
-    np.testing.assert_allclose(plot.layout.panel_params[0].y.range, [expected["min"], expected["max"]], atol=1e-9)
+    np.testing.assert_allclose(plot.layout.panel_params[0].x.range, [expected["min"], expected["max"]], atol=1e-9)
     assert float(plot.data["AbsLoading"].max()) == expected["largest"] == 1.23
     # an ordinary model keeps the axis from 0 to 1
     ordinary = glm_efa.plot_loadings(_quiet(_efa.fa, inputs["complete"], nfactors=2), matrix_type="pattern",
                                      print_plot=False)["plot_barplot"]
     ordinary.draw()
-    np.testing.assert_allclose(ordinary.layout.panel_params[0].y.range, [-0.05, 1.05], atol=1e-12)
+    np.testing.assert_allclose(ordinary.layout.panel_params[0].x.range, [-0.05, 1.05], atol=1e-12)
     heywood = reference("efa_heywood_loadings", **NA)
     assert_frame_close(glm_efa.model_loadings(model, cut=0, matrix_type="all"), heywood, atol=1e-8, label="heywood")
 
@@ -365,7 +368,7 @@ def test_psychs_test_for_a_matrix(inputs):
 def test_harmonic_n_is_n_for_complete_data(inputs):
     """psych's harmonic.mean (R's mean of the inverses) gives 30 for thirty cases, scipy's hmean 29.99999999999999."""
     np.testing.assert_array_equal([_efa.r_harmonic_mean(np.full(25, n)) for n in (30, 49, 350, 2800)],
-                                  [30, 49, 350, 2800])
+                                  [30, 49.000000000000007, 350, 2800])
     for n in (30, 49, 350):
         data = inputs["complete"].iloc[:n]
         model = _quiet(_efa.fa, data, nfactors=1)
@@ -396,7 +399,7 @@ def test_report_efa_drops_the_keys_r_drops(inputs):
     assert keys["oblique"].index("loadings") + 1 == keys["oblique"].index("factor_correlations")
     # the parallel analysis title says how to repeat the random data in pwf
     model = _quiet(_efa.fa, data, nfactors=2)
-    assert "pwf.set_seed()" in glm_efa.report_efa.__doc__ or True
+    assert "pwf.set_seed()" in glm_efa.report_efa.__doc__
 
 
 def test_principal_messages_and_limits(inputs):

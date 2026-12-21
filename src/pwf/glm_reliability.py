@@ -48,10 +48,14 @@ Deviations from the R original, by design:
 import inspect
 import itertools
 import re
+import sys
+import warnings
 
 import numpy as np
 import pandas as pd
+import scipy.linalg
 from scipy import stats
+from scipy.linalg import lapack as scipy_lapack
 
 from pwf._r_random import get_rng
 from plotnine import (
@@ -276,61 +280,245 @@ def plot_mtmm(df, key, method, subject, title=""):
                     axis_text_x=element_text(angle=45, hjust=1), legend_title=element_blank())
             + scale_fill_brewer(type="seq", palette=1))
 ##########################################################################################
-# SMC (internal, mirrors psych::smc)
+# R's WARNINGS AND MESSAGES (internal)
 ##########################################################################################
-def _smc(R):
-    """Squared multiple correlation of each variable regressed on the rest of R."""
-    # psych::smc inverts with Pinv (SVD pseudo-inverse), so a singular bootstrap
-    # correlation matrix (tiny n) gives numbers instead of an error.
+def _r_warn(message):
+    """R's warning(): a RuntimeWarning with R's text (collected by the caller, e.g. pytest.warns)."""
+    warnings.warn(message, RuntimeWarning, stacklevel=2)
+
+
+def _r_message(text):
+    """R's message(): the text and a newline on stderr (not a warning, as in R)."""
+    sys.stderr.write(text + "\n")
+
+
+def _r_sqrt(x):
+    """R's sqrt(): NaN for a negative number, with the warning "NaNs produced" once per call."""
+    x = np.asarray(x, dtype=float)
+    with np.errstate(invalid="ignore"):
+        out = np.sqrt(x)
+    if np.any(np.isnan(out) & ~np.isnan(x)):
+        _r_warn("NaNs produced")
+    return out
+
+
+def _r_cov2cor(V):
+    """
+    stats::cov2cor: (Is * V) * Is with Is = 1 / sqrt(diag(V)) and the diagonal set to 1, also for a zero or NaN
+    variance (which makes its row and column NaN); warns when a variance is not positive.
+    """
+    V = np.asarray(V, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        inv_sd = 1 / np.sqrt(np.diag(V))
+        if not np.all(np.isfinite(inv_sd)):
+            _r_warn("diag(V) had non-positive or NA entries; the non-finite result may be dubious")
+        r = (inv_sd[:, None] * V) * inv_sd[None, :]
+    np.fill_diagonal(r, 1.0)
+    return r
+
+
+def _r_pairwise(x):
+    """
+    cov(x, use = "pairwise") and cor(x, use = "pairwise") of a data frame, and whether R would warn "the standard
+    deviation is zero" (a pair of at least 2 complete rows in which one of the two is constant).
+    """
+    values = x.to_numpy(dtype=float)
+    p = values.shape[1]
+    sd_zero = False
+    for i in range(p):
+        for j in range(i, p):
+            both = ~np.isnan(values[:, i]) & ~np.isnan(values[:, j])
+            if both.sum() >= 2 and (np.ptp(values[both, i]) == 0 or np.ptp(values[both, j]) == 0):
+                sd_zero = True
+    return x.cov(ddof=1).to_numpy(), x.corr().to_numpy(), sd_zero
+##########################################################################################
+# SMC (internal, mirrors psych::smc, also with NA in the correlations)
+##########################################################################################
+def _pinv(R):
+    """psych::Pinv: the SVD pseudo-inverse (R's svd() refuses empty and non-finite input)."""
+    if R.size == 0:
+        raise ValueError("a dimension is zero")
     if not np.all(np.isfinite(R)):
-        # zero-variance resample: psych's NA branch ends with NaN for G6 here
-        return np.full(R.shape[0], np.nan)
+        raise ValueError("infinite or missing values in 'x'")
     u, d, vt = np.linalg.svd(R)
     keep = d > max(np.sqrt(np.finfo(float).eps) * d[0], 0)
-    r_inv = (vt.T[:, keep] * (1 / d[keep])) @ u[:, keep].T
-    # psych::smc then sets smcs > 1 to 1 and smcs < 0 to 0
-    return np.clip(1 - 1 / np.diag(r_inv), 0.0, 1.0)
+    return (vt.T[:, keep] * (1 / d[keep])) @ u[:, keep].T
+
+
+def _na_removal_order(R):
+    """
+    The variables psych::smc (and principal) drop one round at a time to get rid of the NA in R: each round
+    takes the variable(s) with the most NA cells, R[-wcl, -wcl] is tested again, and the next round's positions
+    are counted in the already reduced matrix but added to the same list (psych's own quirk, kept). 1-based.
+    """
+    wcl = []
+    reduced = R
+    for _ in range(10 * R.shape[0] + 10):
+        cells = np.argwhere(np.isnan(reduced))
+        counts = np.bincount(cells.ravel(), minlength=reduced.shape[0])
+        wcl += [int(i) + 1 for i in np.flatnonzero(counts == counts.max())]
+        keep = [i for i in range(R.shape[0]) if (i + 1) not in wcl]
+        reduced = R[np.ix_(keep, keep)]
+        if not np.isnan(reduced).any():
+            return wcl
+    raise RuntimeError("psych::smc's NA loop does not end (R hangs here)")
+
+
+def _smc(R, names=None):
+    """
+    psych::smc of a correlation matrix: the squared multiple correlation of each variable with the others, from
+    the SVD pseudo-inverse, > 1 set to 1 and < 0 set to 0 (a message each). With NA in R the variables with the
+    most NA are left out, their values replaced by their largest absolute correlation (a warning), as psych does,
+    quirks included; psych's own errors are raised ("a dimension is zero", "infinite or missing values in 'x'").
+    """
+    R = np.asarray(R, dtype=float)
+    p = R.shape[0]
+    names = [f"V{i + 1}" for i in range(p)] if names is None else list(names)
+    R = _r_cov2cor(R)
+    wcl = wcc = maxr = None
+    kept = list(range(p))
+    if np.isnan(R).any():
+        offdiag = R.copy()
+        np.fill_diagonal(offdiag, 0)
+        maxr = np.nanmax(np.abs(offdiag), axis=0)
+        wcl = _na_removal_order(R)
+        _r_warn("Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all "
+                "variables.  \nI will try to estimate SMCs for those variables by their non-NA  correlations.")
+        print("\nSMC(s) for variables ", *[names[i - 1] for i in wcl],
+              "were replaced (if possible) with smcs based upon their  (its) non-NA correlations\n")
+        wcc = sorted({int(i) + 1 for i in np.argwhere(np.isnan(R[:, [i - 1 for i in wcl]]))[:, 0]})
+        # R[-wcc, -wcc] with an empty wcc selects nothing
+        temp = R[np.ix_([i for i in range(p) if (i + 1) not in wcc], [i for i in range(p) if (i + 1) not in wcc])] \
+            if wcc else np.empty((0, 0))
+        kept = [i for i in range(p) if (i + 1) not in wcl]
+        R = R[np.ix_(kept, kept)]
+    inverse = _pinv(R)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        smc = 1 - 1 / np.diag(inverse)
+    if wcl is not None and temp.size > 0:
+        _pinv(temp)  # psych computes it (and fails on NA in it); only its names are lost, so it is never used
+    if np.all(np.isnan(smc)):
+        _r_message("Something is seriously wrong the correlation matrix.\nIn smc, smcs were set to 1.0")
+        smc[np.isnan(smc)] = 1
+    if np.nanmax(smc) > 1:
+        _r_message("In smc, smcs > 1 were set to 1.0")
+        smc[smc > 1] = 1
+    if np.nanmin(smc) < 0:
+        _r_message("In smc, smcs < 0 were set to .0")
+        smc[smc < 0] = 0
+    smc_all = np.full(p, np.nan)
+    if wcl is None:
+        smc_all[:] = smc
+    elif len(kept) > 1:  # a single variable left has no names in R, so nothing is matched
+        smc_all[kept] = smc
+    if maxr is not None and np.isnan(smc_all).any():
+        _r_warn("The SMCs with NA values were replaced by their maximum correlation.")
+        print("\nSMC(s) for variables ", *[names[i] for i in np.flatnonzero(np.isnan(smc_all))],
+              "were replaced with their maximum correlation \n")
+        smc_all[np.isnan(smc_all)] = maxr[np.isnan(smc_all)]
+    return smc_all
+##########################################################################################
+# PRINCIPAL (internal, the checks of psych::principal that psych::alpha runs)
+##########################################################################################
+def _principal_checks(r, names):
+    """
+    What psych::principal(x, scores = FALSE) does that psych::alpha shows: an error for NA in the correlations,
+    the warnings of factor.stats (a correlation matrix that is not positive definite, a singular model) and the
+    first component's loadings, returned.
+    """
+    if np.isnan(r).any():
+        wcl = _na_removal_order(r)
+        print("\nLikely variables with missing values are ", *[names[i - 1] for i in wcl], " \n")
+        raise ValueError("I am sorry: missing values (NAs) in the correlation matrix do not allow me to "
+                         "continue.\nPlease drop those variables and try again.")
+    # R's eigen() of a symmetric matrix is LAPACK's dsyevr: its rounding decides whether a zero eigenvalue is
+    # -1e-16 or +1e-16, which is what cor.smooth's test sees
+    values, vectors = scipy.linalg.eigh(r, driver="evr")
+    values, vectors = values[::-1], vectors[:, ::-1]
+    eps = np.finfo(float).eps
+    loadings = vectors[:, 0] * np.sqrt(max(values[0], eps))
+    if loadings.sum() < 0:
+        loadings = -loadings
+    # fa.stats: cor.smooth(r) warns when r is not positive definite (its smoothed matrix only matters to the
+    # singularity test of solve(model, r), which is about model alone)
+    # A singular r has a smallest eigenvalue of pure rounding (-9e-16 in R, +2e-16 in another LAPACK build), so
+    # anything within the numerical-rank tolerance counts as not positive definite, which is what R's rounding gives
+    # in practice for the rank-deficient matrices that matter here (R: min < .Machine$double.eps).
+    if values.min() < max(eps, values.max() * len(values) * eps):
+        _r_warn("Matrix was not positive definite, smoothing was done")
+    model = np.outer(loadings, loadings)
+    np.fill_diagonal(model, np.diag(r))
+    lu, piv, info = scipy_lapack.dgetrf(model)
+    rcond = 0.0
+    if info == 0:
+        rcond = scipy_lapack.dgecon(lu, np.linalg.norm(model, 1), norm="1")[0]
+    if info > 0 or rcond < eps:
+        _r_warn("the model inverse times the r matrix is singular, replaced with Identity matrix which means "
+                "fits are wrong")
+    return loadings
 ##########################################################################################
 # ALPHA STATS (internal, mirrors psych::alpha's alpha.1(C,R) helper)
 ##########################################################################################
 def _alpha_stats(C, R):
-    n = C.shape[0]
-    trC = np.trace(C)
-    sumC = C.sum()
-    alpha_raw = (1 - trC / sumC) * (n / (n - 1))
-    sumR = R.sum()
-    alpha_std = (1 - n / sumR) * (n / (n - 1))
-    smc_r = _smc(R)
-    g6 = 1 - (n - smc_r.sum()) / sumR
-    av_r = (sumR - n) / (n * (n - 1))
-    lower = R[np.tril_indices(n, k=-1)]
-    lower = lower[~np.isnan(lower)]  # psych: var/median with na.rm = TRUE
-    var_r = np.var(lower, ddof=1) if lower.size > 1 else np.nan
-    med_r = np.median(lower) if lower.size else np.nan
-    sn = n * av_r / (1 - av_r)
-    q = (2 * n ** 2 / ((n - 1) ** 2 * (sumC ** 3))) * \
-        (sumC * (np.trace(C @ C) + trC ** 2) - 2 * (trC * np.sum(C @ C)))
-    return {"raw": alpha_raw, "std": alpha_std, "G6": g6, "av_r": av_r, "sn": sn, "Q": q,
-            "var_r": var_r, "med_r": med_r}
+    """
+    psych's alpha.1(C, R): raw and standardized alpha, G6, average r, S/N, Feldt's Q, the two goodness-of-fit
+    indices (psych's "Unidim" and "Goodfit"), and the variance and median of the inter-item correlations.
+    Degenerate matrices (NaN, zero sums) give R's NaN / Inf, not Python errors.
+    """
+    n = float(C.shape[0])
+    with np.errstate(all="ignore"):
+        trC = np.trace(C)
+        sumC = C.sum()
+        alpha_raw = (1 - trC / sumC) * (n / (n - 1))
+        sumR = R.sum()
+        alpha_std = (1 - n / sumR) * (n / (n - 1))
+        smc_r = _smc(R)
+        g6 = 1 - (n - smc_r.sum()) / sumR
+        av_r = (sumR - n) / (n * (n - 1))
+        lower = R[np.tril_indices(int(n), k=-1)]
+        lower = lower[~np.isnan(lower)]  # psych: var/median with na.rm = TRUE
+        var_r = np.var(lower, ddof=1) if lower.size > 1 else np.nan
+        med_r = np.median(lower) if lower.size else np.nan
+        residual = R - av_r
+        gf1 = 1 - np.sum(residual ** 2) / np.sum(R ** 2)
+        # psych: Rd <- R - diag(R) takes each row's own diagonal element off its whole row
+        r_off = R - np.diag(R)[:, None]
+        np.fill_diagonal(residual, 0)
+        gf1_off = 1 - np.sum(residual ** 2) / np.sum(r_off ** 2)
+        sn = n * av_r / (1 - av_r)
+        q = (2 * n ** 2 / ((n - 1) ** 2 * (sumC ** 3))) * \
+            (sumC * (np.trace(C @ C) + trC ** 2) - 2 * (trC * np.sum(C @ C)))
+    return {"raw": alpha_raw, "std": alpha_std, "G6": g6, "av_r": av_r, "sn": sn, "Q": q, "GF1": gf1,
+            "GF1_off": gf1_off, "var_r": var_r, "med_r": med_r}
 ##########################################################################################
 # REVERSE CODE (internal, mirrors psych::reverse.code)
 ##########################################################################################
 def _reverse_code(df, keys, mini=None, maxi=None):
     """
-    psych::reverse.code, as rwf uses it: reversed items are renamed "item-",
-    which rwf's data.frame() turns into "item." (R's make.names).
+    psych::reverse.code, as rwf uses it: reversed items are renamed "item-", which rwf's data.frame() turns into
+    "item." (R's make.names). Keys follow psych: a vector of 1 / -1 (any number multiplies the item), or, shorter
+    than the number of items, the positions (or names) of the items to reverse. No keys for a scale (None) keep
+    every item as it is. Like psych, a result beyond +-999 becomes NA. mini and maxi are one number each (rwf
+    repeats them for every item) or None, the item's own minimum and maximum.
     """
-    df = df.copy()
-    names = []
-    for j, col in enumerate(df.columns):
-        k = keys[j] if hasattr(keys, "__getitem__") else keys
-        if k == -1:
-            colmax = maxi if maxi is not None else df[col].max()
-            colmin = mini if mini is not None else df[col].min()
-            df[col] = (colmax + colmin) - df[col]
-        names.append(f"{col}-" if k == -1 else str(col))
-    df.columns = r_make_names(names)
-    return df
+    nvar = df.shape[1]
+    values = df.to_numpy(dtype=float)
+    col_max = np.full(nvar, float(maxi)) if maxi is not None else np.nanmax(values, axis=0)
+    col_min = np.full(nvar, float(mini)) if mini is not None else np.nanmin(values, axis=0)
+    col_adj = col_max + col_min
+    keys = [] if keys is None else list(np.atleast_1d(keys))
+    if len(keys) < nvar:
+        position = [list(df.columns).index(k) if isinstance(k, str) else int(k) - 1 for k in keys]
+        keys = np.ones(nvar)
+        keys[position] = -1
+    keys = np.asarray(keys, dtype=float)
+    adj = np.abs(keys * col_adj)
+    adj[keys > 0] = 0
+    new = values * keys + adj
+    new[np.abs(new) > 999] = np.nan
+    out = pd.DataFrame(new, columns=r_make_names([f"{col}-" if k < 0 else str(col)
+                                                  for col, k in zip(df.columns, keys)]), index=df.index)
+    return out
 ##########################################################################################
 # RESPONSE FREQUENCY (internal, mirrors psych::responseFrequency)
 ##########################################################################################
@@ -422,73 +610,158 @@ def _alpha_call(df, key, questions, reverse, mini, maxi, file, cumulative, n_ite
 # PSYCH ALPHA (internal, mirrors the bulk of psych::alpha)
 ##########################################################################################
 def _psych_alpha(df, cumulative=False, n_iter=1):
-    n = df.shape[1]
-    nsub = df.shape[0]
-    C = df.cov(ddof=1).to_numpy()
-    R = df.corr().to_numpy()
+    """
+    psych::alpha(df, cumulative = cumulative, n.iter = n_iter) as rwf calls it, step by step in psych's order, so
+    that its warnings, messages and errors come in R's order: items without variance are dropped (a warning; the
+    deleted items still count in the score), the correlations must have no NA (principal's error), items that
+    correlate negatively with the first component warn, and the bootstrap stops with psych's own errors.
+    """
+    x = df
+    nvar = x.shape[1]
+    nsub = x.shape[0]
+    item_sd = x.std(ddof=1)
+    bad = ((item_sd <= 0) | item_sd.isna()).to_numpy()
+    n_bad = int(bad.sum())
+    first_bad = None
+    if n_bad:
+        for name in x.columns[bad]:
+            _r_warn(f"Item = {name} had no variance and was deleted but still is counted in the score")
+        first_bad = x.iloc[0][bad]
+        x = x.loc[:, ~bad]
+        nvar -= n_bad
+        if nvar == 0:  # responseFrequency finds no item, then cov() has nothing to work with
+            _r_warn("no non-missing arguments to min; returning Inf")
+            _r_message("Number of categories should be increased  in order to count frequencies. ")
+            raise ValueError("'x' is empty")
+        if nvar == 1:  # x[, -bad] is then a vector and apply() fails in responseFrequency
+            raise ValueError("dim(X) must have a positive length")
+    frequency = _response_frequency(x)
+    if frequency is None:
+        _r_message("Number of categories should be increased  in order to count frequencies. ")
+    C, R, sd_zero = _r_pairwise(x)
+    if sd_zero:
+        _r_warn("the standard deviation is zero")
+    # principal(x): its own cor(x, use = "pairwise"), so the same warning again
+    if sd_zero:
+        _r_warn("the standard deviation is zero")
+    loadings = _principal_checks(R, list(x.columns))
+    if np.any(loadings < 0):
+        _r_warn("Some items were negatively correlated with the first principal component and probably \n"
+                "should be reversed.  \nTo do this, run the function again with the 'check.keys=TRUE' option")
+        print("Some items (", *[str(c) for c in x.columns[loadings < 0]],
+              ") were negatively correlated with the first principal component and \nprobably should be "
+              "reversed.  \nTo do this, run the function again with the 'check.keys=TRUE' option", end="")
+
+    total_scores = x.sum(axis=1, skipna=True) if cumulative else x.mean(axis=1, skipna=True)
+    if n_bad:
+        sum_bad = first_bad.sum(skipna=True)
+        total_scores = (total_scores + sum_bad if cumulative else
+                        (nvar * total_scores + sum_bad) / (nvar + n_bad))
+    mean_total = total_scores.mean()
+    sd_total = total_scores.std(ddof=1)
+    # cor(total, x, use = "pairwise")
+    raw_r = np.array([x[col].corr(total_scores) for col in x.columns])
+    for col in x.columns:
+        both = x[col].notna() & total_scores.notna()
+        if both.sum() >= 2 and (np.ptp(x.loc[both, col]) == 0 or np.ptp(total_scores[both]) == 0):
+            _r_warn("the standard deviation is zero")
+            break
+
     stats = _alpha_stats(C, R)
-    ase = np.sqrt(stats["Q"] / nsub)
+    drop_rows = []
+    if nvar > 2:
+        for i in range(nvar):
+            idx = [j for j in range(nvar) if j != i]
+            drop_rows.append(_alpha_stats(C[np.ix_(idx, idx)], R[np.ix_(idx, idx)]))
+        drop = [[s["raw"], s["std"], s["G6"], s["av_r"], s["sn"], s["Q"], s["var_r"], s["med_r"]]
+                for s in drop_rows]
+    else:  # two items: psych writes the two rows by hand (no alpha.1), and calls smc(R) for each
+        with np.errstate(all="ignore"):
+            drop = [[C[0, 1] / C[1, 1], R[0, 1], _smc(R)[0], R[0, 1], R[0, 1] / (1 - R[0, 1]), np.nan, 0.0, R[0, 1]],
+                    [C[0, 1] / C[0, 0], R[0, 1], _smc(R)[0], R[0, 1], R[0, 1] / (1 - R[0, 1]), np.nan, 0.0, R[0, 1]]]
+    drop = np.array(drop, dtype=float)
+    if nsub > nvar:
+        drop[:, 5] = _r_sqrt(drop[:, 5] / nsub)
+        alpha_drop = pd.DataFrame(drop, index=x.columns, columns=[
+            "raw_alpha", "std.alpha", "G6(smc)", "average_r", "S/N", "alpha se", "var.r", "med.r"])
+    else:
+        alpha_drop = pd.DataFrame(np.delete(drop, 5, axis=1), index=x.columns, columns=[
+            "raw_alpha", "std.alpha", "G6(smc)", "average_r", "S/N", "var.r", "med.r"])
 
-    total_scores = df.sum(axis=1, skipna=True) if cumulative else df.mean(axis=1, skipna=True)
-    total = pd.Series({
-        "raw_alpha": stats["raw"], "std_alpha": stats["std"], "G6(smc)": stats["G6"],
-        "average_r": stats["av_r"], "S/N": stats["sn"], "ase": ase,
-        "mean": total_scores.mean(), "sd": total_scores.std(ddof=1), "median_r": stats["med_r"],
-    })
-
-    vt = R.sum()
-    item_r = R.sum(axis=0) / np.sqrt(vt)
-    rc = R.copy()
-    np.fill_diagonal(rc, _smc(R))
-    vtc = rc.sum()
-    item_rc = rc.sum(axis=0) / np.sqrt(vtc)
-    raw_r = np.array([df[col].corr(total_scores) for col in df.columns])
-
-    r_drop = np.zeros(n)
-    for i in range(n):
-        idx = [j for j in range(n) if j != i]
-        v_drop = C[np.ix_(idx, idx)].sum()
-        c_drop = C[:, i].sum() - C[i, i]
-        r_drop[i] = c_drop / np.sqrt(C[i, i] * v_drop)
-
-    item_stats = pd.DataFrame({
-        "n": df.notna().sum().to_numpy(), "raw_r": raw_r, "std_r": item_r, "r_cor": item_rc, "r_drop": r_drop,
-        "mean": df.mean(skipna=True).to_numpy(), "sd": df.std(ddof=1, skipna=True).to_numpy(),
-    }, index=df.columns)
-    frequency = _response_frequency(df)
+    with np.errstate(all="ignore"):
+        item_r = R.sum(axis=0) / _r_sqrt(R.sum())
+        rc = R.copy()
+        np.fill_diagonal(rc, _smc(R))
+        item_rc = rc.sum(axis=0) / _r_sqrt(rc.sum())
+        r_drop = np.zeros(nvar)
+        for i in range(nvar):
+            idx = [j for j in range(nvar) if j != i]
+            v_drop = C[np.ix_(idx, idx)].sum()
+            c_drop = C[:, i].sum() - C[i, i]
+            r_drop[i] = c_drop / _r_sqrt(C[i, i] * v_drop)
+        item_stats = pd.DataFrame({
+            "n": x.notna().sum().to_numpy(), "raw_r": raw_r, "std_r": item_r, "r_cor": item_rc, "r_drop": r_drop,
+            "mean": x.mean(skipna=True).to_numpy(), "sd": x.std(ddof=1, skipna=True).to_numpy(),
+        }, index=x.columns)
+        ase = _r_sqrt(stats["Q"] / nsub)
     if frequency is not None:
         item_stats = pd.concat([item_stats, frequency], axis=1)
-
-    drop_rows = []
-    for i in range(n):
-        idx = [j for j in range(n) if j != i]
-        s = _alpha_stats(C[np.ix_(idx, idx)], R[np.ix_(idx, idx)])
-        ase_i = np.sqrt(s["Q"] / nsub) if nsub > n else np.nan
-        drop_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
-                           "average_r": s["av_r"], "S/N": s["sn"], "alpha se": ase_i,
-                           "var.r": s["var_r"], "med.r": s["med_r"]})
-    alpha_drop = pd.DataFrame(drop_rows, index=df.columns)
+    total = pd.Series({
+        "raw_alpha": stats["raw"], "std_alpha": stats["std"], "G6(smc)": stats["G6"],
+        "average_r": stats["av_r"], "S/N": stats["sn"], "ase": float(ase),
+        "mean": mean_total, "sd": sd_total, "median_r": stats["med_r"],
+    })
 
     boot = None
     boot_ci = None
     if n_iter > 1:
         boot_rows = []
         for _ in range(n_iter):
-            xi = df.iloc[get_rng().sample_int(nsub, replace=True) - 1]  # x[sample.int(nsub, replace = TRUE), ]
+            xi = x.iloc[get_rng().sample_int(nsub, replace=True) - 1]  # x[sample.int(nsub, replace = TRUE), ]
             Ci = xi.cov(ddof=1).to_numpy()
-            # psych: R <- cov2cor(C); xi.corr() would be pairwise and differ with NA
-            sd_i = np.sqrt(np.diag(Ci))
-            Ri = Ci / np.outer(sd_i, sd_i)
-            s = _alpha_stats(Ci, Ri)
+            s = _alpha_stats(Ci, _r_cov2cor(Ci))  # psych: R <- cov2cor(C), the diagonal 1 even for a constant item
             boot_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
-                               "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"],
-                               "var.r": s["var_r"], "median.r": s["med_r"]})
+                               "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"], "Unidim": s["GF1"],
+                               "Goodfit": s["GF1_off"], "var.r": s["var_r"], "median.r": s["med_r"]})
         boot = pd.DataFrame(boot_rows)
+        if boot["raw_alpha"].isna().any():
+            raise ValueError("missing values and NaN's not allowed if 'na.rm' is FALSE")  # quantile()
         q = boot["raw_alpha"].quantile([.025, .5, .975])
         boot_ci = {"2.5%": q.iloc[0], "50%": q.iloc[1], "97.5%": q.iloc[2]}
 
-    return {"nvar": n, "total": total, "item_stats": item_stats, "alpha_drop": alpha_drop,
+    return {"nvar": nvar, "total": total, "item_stats": item_stats, "alpha_drop": alpha_drop,
             "boot": boot, "boot_ci": boot_ci}
+##########################################################################################
+# REPORT ALPHA HELPERS (internal)
+##########################################################################################
+def _kaiser_criterion(temp):
+    """
+    rwf's number of eigenvalues > 1 of cor(temp, use = "pairwise.complete.obs"). When eigen() fails (a NaN in the
+    correlations: a constant item) rwf's try() leaves eigenvalues at NA, and length(NA[NA > 1]) is 1.
+    """
+    _, R, sd_zero = _r_pairwise(temp)
+    if sd_zero:
+        _r_warn("the standard deviation is zero")
+    if not np.all(np.isfinite(R)):
+        _r_message("Error in eigen(cor(temp, use = \"pairwise.complete.obs\")) : \n"
+                   "  infinite or missing values in 'x'")
+        return 1
+    return int(np.sum(scipy.linalg.eigh(R, eigvals_only=True, driver="evr") > 1))
+
+
+def _question_labels(names, labels, given):
+    """
+    rwf's paste(row.names(result$alpha.drop), questions[[sc]]): the shorter vector is recycled; a scale without
+    questions gives "item " (paste with a zero-length vector), and R's data.frame() then refuses lengths that do
+    not fit the item rows.
+    """
+    if not given:
+        return names
+    labels = [] if labels is None else list(labels)
+    length = max(len(names), len(labels)) if labels else len(names)
+    if length != len(names):
+        raise ValueError(f"arguments imply differing number of rows: {length}, {len(names)}")
+    return [f"{name} {labels[i % len(labels)] if labels else ''}" for i, name in enumerate(names)]
 ##########################################################################################
 # ALPHA OUTPUT
 ##########################################################################################
@@ -545,16 +818,16 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         items = [items] if isinstance(items, str) else list(items)  # one item name, not its letters
         if len(items) < 2:
             continue
+        missing = [i for i in items if i not in df.columns]
+        if missing:
+            raise ValueError("undefined columns selected")  # R: df[, key[[sc]]]
         temp = df[items].copy()
-        if reverse is not None and sc in reverse:
-            temp = _reverse_code(temp, reverse[sc], mini, maxi)
+        if reverse is not None:
+            # rwf reverses every scale when reverse is given: one without keys stays as it is (through psych)
+            temp = _reverse_code(temp, reverse.get(sc), mini, maxi)
 
         result = _psych_alpha(temp, cumulative=cumulative, n_iter=n_iter)
-        try:
-            eigenvalues = np.linalg.eigvalsh(temp.corr().to_numpy())
-        except Exception:
-            eigenvalues = np.array([np.nan])
-        kaiser_criterion = int(np.sum(eigenvalues > 1))
+        kaiser_criterion = _kaiser_criterion(temp)
 
         total_row = {"dimension": sc, "items": result["nvar"], "kaiser_criterion": kaiser_criterion}
         total_row.update(result["total"].to_dict())
@@ -568,8 +841,9 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
                 boot_rows.append({"dimension": sc, "items": result["nvar"],
                                    "kaiser_criterion": kaiser_criterion, **boot_row.to_dict()})
 
-        question_labels = (list(result["item_stats"].index) if questions is None else
-                            [f"{q} {questions[sc][i]}" for i, q in enumerate(result["item_stats"].index)])
+        names = list(result["item_stats"].index)
+        question_labels = _question_labels(names, None if questions is None else questions.get(sc, []),
+                                           questions is not None)
         item_row = result["item_stats"].copy()
         item_row.insert(0, "raw_alpha", result["total"]["raw_alpha"])
         item_row.insert(0, "question", question_labels)
@@ -596,6 +870,8 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     if not result_total.empty:
         # rwf's bands are open at both ends: an alpha of exactly .6, .7, .8 or .9 gets NA
         alpha = result_total["raw_alpha"]
+        if alpha.isna().any():  # R: result_total[NA, "alpha_criterion"] <- ... is refused
+            raise ValueError("missing values are not allowed in subscripted assignments of data frames")
         criterion = pd.Series(np.nan, index=result_total.index, dtype=object)
         for label, inside in [("Unacceptable", alpha < .6), ("Acceptable", (alpha < .7) & (alpha > .6)),
                               ("Good and Acceptable", (alpha < .8) & (alpha > .7)),

@@ -264,7 +264,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="21c10482" class="cell" data-execution_count="2">
+<div id="65fa238a" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>generate_uniform(<span class="dv">3</span>, <span class="dv">5</span>, mini<span class="op">=</span><span class="dv">0</span>, maxi<span class="op">=</span><span class="dv">10</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
@@ -282,33 +282,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">1</td>
-<td>4.50</td>
-<td>7.73</td>
-<td>4.29</td>
+<td>2.49</td>
+<td>8.27</td>
+<td>0.62</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">2</td>
-<td>4.61</td>
-<td>8.17</td>
-<td>3.76</td>
+<td>3.56</td>
+<td>6.21</td>
+<td>5.10</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">3</td>
-<td>7.85</td>
-<td>4.78</td>
-<td>0.40</td>
+<td>8.27</td>
+<td>7.93</td>
+<td>8.48</td>
 </tr>
 <tr class="even">
 <td data-quarto-table-cell-role="th">4</td>
-<td>3.83</td>
-<td>8.79</td>
-<td>4.36</td>
+<td>1.41</td>
+<td>3.89</td>
+<td>3.06</td>
 </tr>
 <tr class="odd">
 <td data-quarto-table-cell-role="th">5</td>
-<td>4.06</td>
-<td>2.63</td>
-<td>9.41</td>
+<td>9.48</td>
+<td>7.43</td>
+<td>7.17</td>
 </tr>
 </tbody>
 </table>
@@ -321,7 +321,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-notes anchored" data-anchor-id="notes">Notes</h2>
 <p>This function generates a DataFrame with <code>ncols</code> columns and <code>nrows</code> rows, where each column is populated with random values sampled from a uniform distribution between <code>mini</code> and <code>maxi</code>. The function uses <code>numpy.random.uniform</code> to generate the random values for each column. After generation, the values are rounded to the specified number of <code>decimals</code> places.</p>
 <p>The function first calls <code>populate_dataframe</code> to create an empty DataFrame with the specified shape, and then it fills each column with uniform random values.</p>
-<!-- source 0bffb341ffcc -->
+<p>Legacy function with no rwf namesake; it draws from numpy’s generator, not from pwf.get_rng(), so pwf.set_seed() does not fix its numbers and they do not equal R’s.</p>
+<!-- source eeef3a2a2868 -->
 
 
 </section>

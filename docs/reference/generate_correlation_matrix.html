@@ -238,14 +238,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td>pandas.DataFrame: nrows x ncol(correlation_matrix), columns named after the matrix’s columns when it is a DataFrame (R keeps its colnames), “X1”..”Xn” otherwise. Reproduced correlations approximate the target matrix, with accuracy improving as nrows increases.</td>
+<td>pandas.DataFrame: nrows x ncol(correlation_matrix), columns named after the matrix’s columns when it is a DataFrame (R keeps its colnames), “X1”..”Xn” otherwise. With one variable and no column names R names the column “t.r.” (data.frame() of a one-column matrix, an rwf artefact copied on purpose), and with the default matrix and nrows = 1 the name of generate_data()’s one column. Reproduced correlations approximate the target matrix, with accuracy improving as nrows increases.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="2d286cf5" class="cell" data-execution_count="2">
+<div id="ab6ace52" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">6</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.DataFrame([[<span class="dv">1</span>, <span class="fl">.999</span>], [<span class="fl">.999</span>, <span class="dv">1</span>]])</span>
@@ -280,7 +280,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source 3df0b63b25be -->
+<!-- source 75c5ec40981d -->
 
 
 </section>

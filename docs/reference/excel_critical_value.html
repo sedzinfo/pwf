@@ -277,7 +277,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="7b28e8c1" class="cell" data-execution_count="2">
+<div id="d7e12661" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pd.ExcelWriter(<span class="st">"out.xlsx"</span>, engine<span class="op">=</span><span class="st">"xlsxwriter"</span>) <span class="im">as</span> workbook:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    excel_critical_value(df_insurance, workbook, sheet<span class="op">=</span><span class="st">"critical"</span>,</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>                         critical<span class="op">=</span>{<span class="st">"charges"</span>: <span class="st">"&gt;20000"</span>, <span class="st">"age"</span>: [<span class="st">"&lt;25"</span>, <span class="st">"&gt;50"</span>]})</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
