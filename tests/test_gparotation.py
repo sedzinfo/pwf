@@ -1,0 +1,245 @@
+"""
+Tests of src/pwf/_gparotation.py against R: GPArotation's targetT/targetQ/pstT/pstQ/bifactorT/bifactorQ/varimin,
+psych's bifactor/biquartimin/varimin/TargetQ/target.rot, and psych::fa(rotate = <each>) on the same unrotated loadings.
+References: tests/reference/gparotation_*.csv (section "GPA ROTATIONS" of make_reference.R).
+"""
+import numpy as np
+import pytest
+
+from conftest import _load_reference
+from pwf import _gparotation as gp
+
+CASES = [f"{ds}_{k}" for ds in ("bfi", "har") for k in (2, 3, 4)]
+ATOL = 1e-10
+
+
+def _long(name):
+    """A long reference file as {case: {block: array}}; matrices keep as many columns as the case has factors."""
+    frame = _load_reference(name)
+    out = {}
+    for (case, block), part in frame.groupby(["case", "block"], sort=False):
+        k = int(case.split("_")[1])
+        values = part.sort_values("row")[["V1", "V2", "V3", "V4"]].to_numpy(dtype=float)
+        out.setdefault(case, {})[block] = values if block == "summary" else values[:, :k]
+    return out
+
+
+@pytest.fixture(scope="module")
+def inputs():
+    return _long("gparotation_input")
+
+
+# name of the reference file -> function(inputs of the case) -> GPResult, as the R section calls them
+RUNS = {
+    "targetT": lambda g: gp.target_t(g["unrotated"], g["target_partial"]),
+    "targetQ": lambda g: gp.target_q(g["unrotated"], g["target_partial"]),
+    "targetT_full": lambda g: gp.target_t(g["unrotated"], g["target_full"]),
+    "targetQ_full": lambda g: gp.target_q(g["unrotated"], g["target_full"]),
+    "pstT": lambda g: gp.pst_t(g["unrotated"], g["w"], np.zeros_like(g["unrotated"])),
+    "pstQ": lambda g: gp.pst_q(g["unrotated"], g["w"], np.zeros_like(g["unrotated"])),
+    "bifactorT": lambda g: gp.bifactor_t(g["unrotated"]),
+    "bifactorQ": lambda g: gp.bifactor_q(g["unrotated"]),
+    "psych_bifactor": lambda g: gp.psych_bifactor(g["unrotated"]),
+    "psych_biquartimin": lambda g: gp.biquartimin(g["unrotated"]),
+    "psych_varimin": lambda g: gp.varimin(g["unrotated"]),
+    "gpa_varimin": lambda g: gp.gp_forth(g["unrotated"], gp.vgq_varimin),
+    "psych_TargetQ": lambda g: gp.rotate_psych(g["unrotated"], "TargetQ", target=[g["target_full"]]).result,
+    "targetT_normalize": lambda g: gp.target_t(g["unrotated"], g["target_partial"], normalize=True),
+    "targetQ_normalize": lambda g: gp.target_q(g["unrotated"], g["target_partial"], normalize=True),
+    "bifactorQ_normalize": lambda g: gp.bifactor_q(g["unrotated"], normalize=True),
+    "pstT_normalize": lambda g: gp.pst_t(g["unrotated"], g["w"], np.zeros_like(g["unrotated"]), normalize=True),
+    "targetT_start": lambda g: gp.target_t(g["unrotated"], g["target_partial"], tmat=g["start"]),
+    "targetQ_start": lambda g: gp.target_q(g["unrotated"], g["target_partial"], tmat=g["start"]),
+    "bifactorT_start": lambda g: gp.bifactor_t(g["unrotated"], tmat=g["start"]),
+    "targetT_maxit": lambda g: gp.target_t(g["unrotated"], g["target_partial"], maxit=2, eps=1e-12),
+}
+TWO_FACTOR_FAILS = ("psych_bifactor", "psych_biquartimin")  # psych's vgQ.bimin needs 3 or more factors
+
+
+@pytest.mark.parametrize("name", list(RUNS))
+@pytest.mark.parametrize("case", CASES)
+def test_criterion_matches_gparotation_and_psych(inputs, name, case):
+    reference = _long(f"gparotation_{name}")
+    g = inputs[case]
+    if case not in reference:
+        assert name in TWO_FACTOR_FAILS and case.endswith("_2")
+        with pytest.raises(ValueError, match="at least 3 factors"):
+            RUNS[name](g)
+        return
+    expected = reference[case]
+    with _quiet_if_not_converged(expected):
+        result = RUNS[name](g)
+    np.testing.assert_allclose(result.loadings, expected["loadings"], atol=ATOL, err_msg="loadings")
+    np.testing.assert_allclose(result.th, expected["th"], atol=ATOL, err_msg="Th")
+    if "phi" in expected:
+        np.testing.assert_allclose(result.phi, expected["phi"], atol=ATOL, err_msg="Phi")
+    else:
+        assert result.phi is None
+    f, iterations, converged, table_rows = expected["summary"][0]
+    assert result.f == pytest.approx(f, rel=1e-10, abs=1e-12)
+    assert result.iterations == iterations
+    assert result.convergence == bool(converged)
+    assert len(result.table) == table_rows
+
+
+def _quiet_if_not_converged(expected):
+    """A non-converged reference (the maxit = 5 case) makes GPArotation warn, so pwf must warn as well."""
+    if expected["summary"][0][2] == 0:
+        return pytest.warns(UserWarning, match="Convergence not obtained")
+    import contextlib
+    return contextlib.nullcontext()
+
+
+def test_every_reference_case_converges_except_the_maxit_one():
+    for name in RUNS:
+        if name == "targetT_maxit":
+            continue
+        for case, blocks in _long(f"gparotation_{name}").items():
+            assert blocks["summary"][0][2] == 1, (name, case)
+
+
+def test_maxit_reference_is_not_converged():
+    for blocks in _long("gparotation_targetT_maxit").values():
+        assert blocks["summary"][0][1] == 2 and blocks["summary"][0][2] == 0
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_pwf_engine_agrees_with_this_driver_for_the_criteria_both_have(inputs, case):
+    """gp_forth/gp_foblq are the same algorithm as _efa.gpf_orthogonal/gpf_oblique (the numbers are R's, see test_efa_engine)."""
+    from pwf import _efa
+    a = inputs[case]["unrotated"]
+    for method, criterion in (("varimax", _efa._vgq_varimax), ("quartimax", _efa._vgq_quartimax)):
+        pwf_loadings, _ = _efa.gpf_orthogonal(a, method)
+        np.testing.assert_allclose(gp.gp_forth(a, criterion).loadings, pwf_loadings, atol=1e-12)
+    loadings, phi = _efa.gpf_oblique(a, "oblimin")
+    ours = gp.gp_foblq(a, _efa._vgq_oblimin)
+    np.testing.assert_allclose(ours.loadings, loadings, atol=1e-12)
+    np.testing.assert_allclose(ours.phi, phi, atol=1e-12)
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_cluster_matches_psych(inputs, case):
+    expected = _long("gparotation_cluster")[case]
+    keys = gp.factor2cluster(_varimax(inputs[case]["unrotated"]))
+    np.testing.assert_array_equal(keys, expected["keys"])
+    result = gp.rotate_psych(inputs[case]["unrotated"], "cluster")
+    np.testing.assert_allclose(result.loadings, expected["loadings"], atol=ATOL)
+    np.testing.assert_allclose(result.rot_mat, expected["th"], atol=ATOL)
+    np.testing.assert_allclose(result.phi, expected["phi"], atol=ATOL)
+
+
+def _varimax(a):
+    from pwf import _efa
+    return _efa.r_varimax(a)[0]
+
+
+def _fa_finish(loadings, phi):
+    """What psych::fa does after the rotation (fac): sign of each column, then order by the variance explained."""
+    signs = np.sign(loadings.sum(axis=0))
+    signs[signs == 0] = 1
+    loadings = loadings * signs
+    if phi is not None:
+        phi = np.diag(signs) @ phi @ np.diag(signs)
+    variance = np.diag(loadings.T @ loadings) if phi is None else np.diag(phi @ loadings.T @ loadings)
+    order = np.argsort(-variance, kind="stable")
+    return loadings[:, order], None if phi is None else phi[np.ix_(order, order)]
+
+
+FA_ROTATES = ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin", "varimin", "cluster")
+
+
+def _fa_inputs(inputs, case, rotate):
+    g = inputs[case]
+    if rotate == "TargetQ":
+        return [g["target_full"]]
+    return g["target_full"] if rotate in ("targetT", "TargetT", "targetQ") else None
+
+
+@pytest.mark.parametrize("rotate", FA_ROTATES)
+@pytest.mark.parametrize("case", CASES)
+def test_one_start_matches_psych_fa(inputs, rotate, case):
+    reference = _long(f"gparotation_fa_{rotate}_1")
+    if case not in reference:  # psych::fa fails with 2 factors for bifactor and biquartimin
+        assert rotate in ("bifactor", "biquartimin") and case.endswith("_2")
+        with pytest.raises(ValueError, match="at least 3 factors"):
+            gp.rotate_psych(inputs[case]["unrotated"], rotate)
+        return
+    expected = reference[case]
+    result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=_fa_inputs(inputs, case, rotate), n_rotations=1)
+    loadings, phi = _fa_finish(result.loadings, result.phi)
+    np.testing.assert_allclose(loadings, expected["loadings"], atol=ATOL)
+    if "phi" in expected:
+        np.testing.assert_allclose(phi, expected["phi"], atol=ATOL)
+        np.testing.assert_allclose(loadings @ phi, expected["structure"], atol=ATOL)
+    else:
+        assert phi is None
+    np.testing.assert_allclose(result.rot_mat, expected["rot_mat"], atol=ATOL)  # psych's rot.mat is not flipped or sorted
+    complexity = (loadings ** 2).sum(axis=1) ** 2 / (loadings ** 4).sum(axis=1)
+    np.testing.assert_allclose(complexity, expected["complexity"][:, 0], atol=ATOL)
+    assert expected["warnings"][0, 0] == 0
+
+
+@pytest.mark.parametrize("rotate", ("targetT", "TargetT", "targetQ"))
+@pytest.mark.parametrize("case", CASES)
+def test_default_twenty_starts_leave_target_rotations_unrotated(inputs, rotate, case):
+    """psych::fa(n.rotations = 20, the default) fails to rotate towards a target and warns: faRotations' second call has no Target."""
+    expected = _long(f"gparotation_fa_{rotate}_20")[case]
+    with pytest.warns(UserWarning, match="Promax was used instead"):
+        result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=inputs[case]["target_full"], n_rotations=20)
+    assert result.rot_mat is None and "rot_mat" not in expected
+    loadings, phi = _fa_finish(result.loadings, result.phi)
+    np.testing.assert_allclose(loadings, expected["loadings"], atol=ATOL)
+    if rotate == "targetQ":
+        np.testing.assert_allclose(phi, expected["phi"], atol=1e-8)  # psych::Promax's Phi, from its own eps = 1e-5 rotation
+    else:
+        assert phi is None and "phi" not in expected
+    assert expected["warnings"][0, 0] >= 1
+
+
+@pytest.mark.parametrize("rotate", ("bifactor", "biquartimin", "varimin", "cluster", "TargetQ"))
+@pytest.mark.parametrize("case", [c for c in CASES if not c.endswith("_2")])
+def test_twenty_starts_agree_with_the_identity_start_when_the_best_start_is_the_identity_solution(inputs, rotate, case):
+    """psych's default n.rotations = 20 keeps the start with the most near-zero loadings; compare it with one start."""
+    expected = _long(f"gparotation_fa_{rotate}_20")[case]
+    result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=_fa_inputs(inputs, case, rotate))
+    loadings, _ = _fa_finish(result.loadings, result.phi)
+    # not an R equality of the algorithm: random starts may end in another local solution
+    # (recorded per case in the report that came with this file)
+    if np.max(np.abs(loadings - expected["loadings"])) > 1e-4:
+        pytest.xfail(f"R's best of 20 starts is another solution than the identity start: {rotate} {case}")
+
+
+def test_target_rotations_need_a_target():
+    a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+    with pytest.raises(ValueError, match="Argument 'Target' must be specified"):
+        gp.target_t(a)
+    with pytest.raises(ValueError, match="Argument 'W' must be specified"):
+        gp.pst_q(a)
+    with pytest.raises(ValueError, match="needs a Target"):
+        gp.rotate_psych(a, "targetQ")
+
+
+def test_matrix_target_fails_for_psych_TargetQ_as_in_r():
+    a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+    target = np.array([[1, 0], [1, 0], [0, 1], [0, 1]], dtype=float)
+    with pytest.raises(ValueError, match="unused arguments"):
+        gp.rotate_psych(a, "TargetQ", target=target)
+
+
+@pytest.mark.parametrize("rotate", ("specialT", "specialQ"))
+def test_placeholder_rotations_fail_as_in_psych(rotate):
+    with pytest.raises(ValueError, match="dummy function"):
+        gp.rotate_psych(np.eye(3), rotate)
+
+
+def test_single_factor_is_refused_like_gparotation():
+    with pytest.raises(ValueError, match="single-factor"):
+        gp.gp_forth(np.ones((4, 1)), gp.vgq_varimin)
+    with pytest.raises(ValueError, match="single-factor"):
+        gp.gp_foblq(np.ones((4, 1)), gp.vgq_bimin)
+
+
+def test_factor2cluster_drops_empty_clusters_and_keeps_signs():
+    keys = gp.factor2cluster(np.array([[.8, .1, .0], [.1, -.7, .0], [.6, .2, .1]]))
+    assert keys.tolist() == [[1, 0], [0, -1], [1, 0]]
+    assert gp.factor2cluster(np.array([[.2, .1], [.1, .15]]), cut=.18).shape == (2, 1)

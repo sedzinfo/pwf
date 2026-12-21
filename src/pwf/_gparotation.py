@@ -176,7 +176,8 @@ def gp_forth(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
         m = t.T @ g
         gp = g - t @ ((m + m.T) / 2)
         s = np.sqrt(np.sum(gp ** 2))
-        rows.append((iteration, f, np.log10(s), alpha))
+        with np.errstate(divide="ignore"):  # R's log10(0) is -Inf without a warning
+            rows.append((iteration, f, np.log10(s), alpha))
         if s < eps:
             break
         if t_prev is not None:
@@ -249,7 +250,8 @@ def gp_foblq(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
     for iteration in range(maxit + 1):
         gp = g - t @ np.diag(np.sum(t * g, axis=0))
         s = np.sqrt(np.sum(gp ** 2))
-        rows.append((iteration, f, np.log10(s), alpha))
+        with np.errstate(divide="ignore"):  # R's log10(0) is -Inf without a warning
+            rows.append((iteration, f, np.log10(s), alpha))
         if s < eps:
             break
         if t_prev is not None:

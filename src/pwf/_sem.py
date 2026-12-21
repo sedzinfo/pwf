@@ -1270,16 +1270,19 @@ class SEMFit:
                          "std.nox": std_nox})
             index.append(k)
         position = len(self.table) + 1
+        simple = {(e["lhs"], e["op"], e["rhs"]) for e in self._inequalities if e["simple"]}
         for row in self._extra_rows(z_crit, standardized):
+            if (row["lhs"], row["op"], row["rhs"]) in simple:
+                continue  # a simple bound is a bound of the parameter in lavaan's table, not a row
             if row["op"] in (">", "<") and remove_ineq:
-                continue  # lavaan's remove.ineq = TRUE: the rows are gone and the row names stay consecutive
+                position += 1  # lavaan's remove.ineq = TRUE drops the row but keeps the others' row names
+                continue
             if row["op"] in (":=", ">", "<") or not remove_eq:
                 rows.append(row)
                 index.append(position)
             position += 1
         first_r2 = len(self.table) + len(self._extras) + self._system_eq + 1
-        if remove_ineq:
-            first_r2 -= len(self._inequalities)
+        first_r2 -= sum(1 for e in self._inequalities if e["simple"])
         for k, (name, value) in enumerate(self.rsquare().items(), start=first_r2):
             rows.append({"lhs": name, "op": "r2", "rhs": name, "label": "", "est": value, "se": np.nan, "z": np.nan,
                          "pvalue": np.nan, "ci.lower": np.nan, "ci.upper": np.nan, "std.lv": np.nan,
@@ -1348,7 +1351,9 @@ class SEMFit:
             jacobian = self._definition_jacobian(names)
             variances = np.diag(jacobian @ self.vcov @ jacobian.T)
             # a defined parameter with no variance (its parts are constrained equal) has no standard error
-            se = dict(zip(names, np.where(variances > 1e-12, np.sqrt(np.clip(variances, 0, None)), np.nan)))
+            # (lavaan: NA next to simple bounds, 0 next to a non-simple inequality; both unverified elsewhere)
+            zero = 0.0 if any(not e["simple"] for e in self._inequalities) else np.nan
+            se = dict(zip(names, np.where(variances > 1e-12, np.sqrt(np.clip(variances, 0, None)), zero)))
         labels, labels_lv, labels_all, labels_nox = (self._label_values(v) for v in (values, std_lv, std_all, std_nox))
         rows = []
         for extra in self._extras:

@@ -3268,7 +3268,7 @@ gp_run <- list(
   targetT_start = function(g) GPArotation::targetT(g$u, Tmat = g$start, Target = g$tgt_part),
   targetQ_start = function(g) GPArotation::targetQ(g$u, Tmat = g$start, Target = g$tgt_part),
   bifactorT_start = function(g) GPArotation::bifactorT(g$u, Tmat = g$start),
-  targetT_maxit = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, maxit = 5, eps = 1e-12))
+  targetT_maxit = function(g) GPArotation::targetT(g$u, Target = g$tgt_part, maxit = 2, eps = 1e-12))
 for (crit in names(gp_run)) {
   out <- NULL
   for (case in names(gp_cases)) {

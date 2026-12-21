@@ -242,20 +242,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 6%">
-<col style="width: 6%">
-<col style="width: 86%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>column -&gt; plotnine.ggplot, with data columns id, obs and Outlier (missing values dropped), as in rwf.</td>
 </tr>
@@ -264,30 +261,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="97feea8f" class="cell" data-execution_count="2">
+<div id="e2321caa" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>plot_outlier(df<span class="op">=</span>df_blood_pressure[[<span class="st">"bp_before"</span>, <span class="st">"bp_after"</span>]], method<span class="op">=</span><span class="st">"boxplot"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>{'bp_before': &lt;plotnine.ggplot.ggplot object at 0x7f45ec77b6e0&gt;,
- 'bp_after': &lt;plotnine.ggplot.ggplot object at 0x7f45ec7dae40&gt;}</code></pre>
+<pre><code>{'bp_before': &lt;plotnine.ggplot.ggplot object at 0x73e080bbff50&gt;,
+ 'bp_after': &lt;plotnine.ggplot.ggplot object at 0x73e080bce330&gt;}</code></pre>
 </div>
 </div>
-<div id="740ee998" class="cell" data-execution_count="3">
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="plot_outlier_files/figure-html/cell-4-output-1.png" width="385" height="275" class="figure-img"></p>
-</figure>
-</div>
-</div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="plot_outlier_files/figure-html/cell-4-output-2.png" width="385" height="275" class="figure-img"></p>
-</figure>
-</div>
-</div>
-</div>
-<!-- source d7883f3a44e3 -->
+<!-- source c239546324d7 -->
 
 
 </section>

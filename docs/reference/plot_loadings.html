@@ -198,10 +198,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 9%">
-<col style="width: 5%">
-<col style="width: 61%">
-<col style="width: 24%">
+<col style="width: 6%">
+<col style="width: 3%">
+<col style="width: 73%">
+<col style="width: 16%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -215,7 +215,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>model</td>
 <td></td>
-<td>An EFA model from _fit_efa.</td>
+<td>An EFA model from fa() / _fit_efa() or principal().</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -239,7 +239,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>color</td>
 <td>tuple</td>
-<td>(low, mid, high) fill colors. Defaults to (“#5E912C”, “white”, “#5F2C91”).</td>
+<td>(low, mid, high) fill colors: negative loadings and correlations are the first color, positive ones the last. Defaults to (“#5E912C”, “white”, “#5F2C91”).</td>
 <td><code>('#5E912C', 'white', '#5F2C91')</code></td>
 </tr>
 <tr class="even">
@@ -261,20 +261,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 3%">
-<col style="width: 3%">
-<col style="width: 92%">
+<col style="width: 50%">
+<col style="width: 50%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
 <th>Type</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
 <td>dict</td>
 <td>{‘correlation_loadings’: list of matplotlib Figures (via plot_multiplot: correlation heatmap + stacked loadings side by side), ‘plot_barplot’: plotnine.ggplot (per-factor faceted bars)}.</td>
 </tr>
@@ -283,22 +280,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="31ec87b2" class="cell" data-execution_count="2">
+<div id="5c6721ef" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> _fit_efa(df_insurance.select_dtypes(<span class="st">"number"</span>), n_factors<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>plot_loadings(model<span class="op">=</span>model, matrix_type<span class="op">=</span><span class="st">"pattern"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">NameError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> model = _fit_efa(df_insurance.select_dtypes(<span class="ansi-yellow-fg">"number"</span>), n_factors=<span class="ansi-green-fg">2</span>)
-<span class="ansi-green-fg">      2</span> plot_loadings(model=model, matrix_type=<span class="ansi-yellow-fg">"pattern"</span>)
-
-<span class="ansi-red-fg">NameError</span>: name '_fit_efa' is not defined</pre>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="plot_loadings_files/figure-html/cell-3-output-1.png" class="img-fluid figure-img"></p>
+</figure>
 </div>
 </div>
+<div class="cell-output cell-output-stdout">
+<pre><code>&lt;ggplot: (385 x 275)&gt;</code></pre>
 </div>
-<!-- source 3b77b1339256 -->
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'correlation_loadings': [&lt;Figure size 1000x400 with 2 Axes&gt;],
+ 'plot_barplot': &lt;plotnine.ggplot.ggplot object at 0x7715ba4c3fe0&gt;}</code></pre>
+</div>
+</div>
+<!-- source 42fedf6384cb -->
 
 
 </section>

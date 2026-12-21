@@ -1166,14 +1166,14 @@
     "href": "reference/plot_oneway_diagnostics.html#returns",
     "title": "plot_oneway_diagnostics",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“iv_dv”: plotnine composition of the six panels, or None when the IV has fewer than 2 levels with more than one observation each}."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{“iv_dv”: plotnine composition of the six panels, or None when the IV has fewer than 2 levels with more than one observation each}."
   },
   {
     "objectID": "reference/plot_oneway_diagnostics.html#examples",
     "href": "reference/plot_oneway_diagnostics.html#examples",
     "title": "plot_oneway_diagnostics",
     "section": "Examples",
-    "text": "Examples\n\nplot_oneway_diagnostics(df=df_insurance, dv=[7], iv=[5, 6])\n\n{'smoker_charges': &lt;plotnine.composition._stack.Stack object at 0x704383fa57f0&gt;,\n 'region_charges': &lt;plotnine.composition._stack.Stack object at 0x704381b3ef00&gt;}"
+    "text": "Examples\n\nplot_oneway_diagnostics(df=df_insurance, dv=[7], iv=[5, 6])\n\n{'smoker_charges': &lt;plotnine.composition._stack.Stack object at 0x74a9ac51e5a0&gt;,\n 'region_charges': &lt;plotnine.composition._stack.Stack object at 0x74a9ac5ec620&gt;}"
   },
   {
     "objectID": "reference/plot_normality_diagnostics.html",
@@ -1194,7 +1194,7 @@
     "href": "reference/plot_normality_diagnostics.html#returns",
     "title": "plot_normality_diagnostics",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{column: matplotlib.figure.Figure}; columns with fewer than 3 values or no variance are skipped, with a message, as rwf."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{column: matplotlib.figure.Figure}; columns with fewer than 3 values or no variance are skipped, with a message, as rwf."
   },
   {
     "objectID": "reference/plot_normality_diagnostics.html#examples",
@@ -1250,14 +1250,14 @@
     "href": "reference/plot_logistic_model.html#returns",
     "title": "plot_logistic_model",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_logistic_model.html#examples",
     "href": "reference/plot_logistic_model.html#examples",
     "title": "plot_logistic_model",
     "section": "Examples",
-    "text": "Examples\n\nimport pandas as pd, numpy as np\nnp.random.seed(0)\ndf = pd.DataFrame({\n    \"outcome\": [1]*10 + [0]*10,\n    \"pd1\": [1]*11 + [0]*9,\n    \"pd2\": [1]*9 + [0]*11,\n    \"pc1\": np.concatenate([np.random.normal(5, 1, 10), np.random.normal(10, 1, 10)]),\n    \"pc2\": np.concatenate([np.random.normal(5, 1, 10), np.random.normal(20, 1, 10)]),\n})\nplot_logistic_model(df=df, base_size=15)\n\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n\n\n\n\n\n\n\n\n\n\n\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified"
+    "text": "Examples\n\nimport pandas as pd, numpy as np\nnp.random.seed(0)\ndf = pd.DataFrame({\n    \"outcome\": [1]*10 + [0]*10,\n    \"pd1\": [1]*11 + [0]*9,\n    \"pd2\": [1]*9 + [0]*11,\n    \"pc1\": np.concatenate([np.random.normal(5, 1, 10), np.random.normal(10, 1, 10)]),\n    \"pc2\": np.concatenate([np.random.normal(5, 1, 10), np.random.normal(20, 1, 10)]),\n})\nplot_logistic_model(df=df, base_size=15)\n\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified\n/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/statsmodels/genmod/generalized_linear_model.py:1269: PerfectSeparationWarning: Perfect separation or prediction detected, parameter may not be identified"
   },
   {
     "objectID": "reference/plot_irt_onefactor.html",
@@ -1278,7 +1278,7 @@
     "href": "reference/plot_irt_onefactor.html#returns",
     "title": "plot_irt_onefactor",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot: Faceted (by “type”: total / Item Information / Expected Score) line+point plot of value vs. theta, one series per item plus a “total” series."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nplotnine.ggplot: Faceted (by “type”: total / Item Information / Expected Score) line+point plot of value vs. theta, one series per item plus a “total” series."
   },
   {
     "objectID": "reference/plot_irt_onefactor.html#examples",
@@ -1306,7 +1306,7 @@
     "href": "reference/plot_icc_thurstonian.html#returns",
     "title": "plot_icc_thurstonian",
     "section": "Returns",
-    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nplotnine.ggplot"
+    "text": "Returns\n\n\n\nType\nDescription\n\n\n\n\nplotnine.ggplot"
   },
   {
     "objectID": "reference/plot_icc_thurstonian.html#examples",
@@ -5401,14 +5401,14 @@
     "href": "reference/plot_interaction.html#returns",
     "title": "plot_interaction",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘plot_data’: {…}, ‘plot_data_df’: …, ‘plots’: {…}}, keyed “iv1_iv2_dv”."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{‘plot_data’: {…}, ‘plot_data_df’: …, ‘plots’: {…}}, keyed “iv1_iv2_dv”."
   },
   {
     "objectID": "reference/plot_interaction.html#examples",
     "href": "reference/plot_interaction.html#examples",
     "title": "plot_interaction",
     "section": "Examples",
-    "text": "Examples\n\nplot_interaction(df=df_insurance, dv=[7], iv=[2, 5])\n\n{'plot_data': {'smoker_sex_charges':   smoker     sex    N       charges            sd           se           ci\n  0     no  female  547   8762.297300   6060.775970   259.140068   509.033574\n  1     no    male  517   8087.204731   5908.108989   259.838336   510.471127\n  2    yes  female  115  30678.996276  11907.536381  1110.383493  2199.661147\n  3    yes    male  159  33042.005975  11202.670862   888.429589  1754.730239,\n  'sex_smoker_charges':       sex smoker    N       charges            sd           se           ci\n  0  female     no  547   8762.297300   6060.775970   259.140068   509.033574\n  1  female    yes  115  30678.996276  11907.536381  1110.383493  2199.661147\n  2    male     no  517   8087.204731   5908.108989   259.838336   510.471127\n  3    male    yes  159  33042.005975  11202.670862   888.429589  1754.730239},\n 'plot_data_df':       sex smoker       charges    N            sd           se           ci\n 0  female     no   8762.297300  547   6060.775970   259.140068   509.033574\n 1    male     no   8087.204731  517   5908.108989   259.838336   510.471127\n 2  female    yes  30678.996276  115  11907.536381  1110.383493  2199.661147\n 3    male    yes  33042.005975  159  11202.670862   888.429589  1754.730239\n 4  female     no   8762.297300  547   6060.775970   259.140068   509.033574\n 5  female    yes  30678.996276  115  11907.536381  1110.383493  2199.661147\n 6    male     no   8087.204731  517   5908.108989   259.838336   510.471127\n 7    male    yes  33042.005975  159  11202.670862   888.429589  1754.730239,\n 'plots': {'smoker_sex_charges': &lt;plotnine.ggplot.ggplot object at 0x73d88c7ac140&gt;,\n  'sex_smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x73d7f2d85ca0&gt;}}"
+    "text": "Examples\n\nplot_interaction(df=df_insurance, dv=[7], iv=[2, 5])\n\n{'plot_data': {'smoker_sex_charges':   smoker     sex    N       charges            sd           se           ci\n  0     no  female  547   8762.297300   6060.775970   259.140068   509.033574\n  1     no    male  517   8087.204731   5908.108989   259.838336   510.471127\n  2    yes  female  115  30678.996276  11907.536381  1110.383493  2199.661147\n  3    yes    male  159  33042.005975  11202.670862   888.429589  1754.730239,\n  'sex_smoker_charges':       sex smoker    N       charges            sd           se           ci\n  0  female     no  547   8762.297300   6060.775970   259.140068   509.033574\n  1  female    yes  115  30678.996276  11907.536381  1110.383493  2199.661147\n  2    male     no  517   8087.204731   5908.108989   259.838336   510.471127\n  3    male    yes  159  33042.005975  11202.670862   888.429589  1754.730239},\n 'plot_data_df':       sex smoker       charges    N            sd           se           ci\n 0  female     no   8762.297300  547   6060.775970   259.140068   509.033574\n 1    male     no   8087.204731  517   5908.108989   259.838336   510.471127\n 2  female    yes  30678.996276  115  11907.536381  1110.383493  2199.661147\n 3    male    yes  33042.005975  159  11202.670862   888.429589  1754.730239\n 4  female     no   8762.297300  547   6060.775970   259.140068   509.033574\n 5  female    yes  30678.996276  115  11907.536381  1110.383493  2199.661147\n 6    male     no   8087.204731  517   5908.108989   259.838336   510.471127\n 7    male    yes  33042.005975  159  11202.670862   888.429589  1754.730239,\n 'plots': {'smoker_sex_charges': &lt;plotnine.ggplot.ggplot object at 0x75f082752cf0&gt;,\n  'sex_smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x75f07df32a20&gt;}}"
   },
   {
     "objectID": "reference/plot_loadings.html",
@@ -5422,21 +5422,21 @@
     "href": "reference/plot_loadings.html#parameters",
     "title": "plot_loadings",
     "section": "Parameters",
-    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\n\nAn EFA model from _fit_efa.\nrequired\n\n\nmatrix_type\nstr\n“pattern” or “structure” (required).\nNone\n\n\ntitle\nstr\nAppended to the faceted plot’s title. Defaults to ““.\n''\n\n\nbase_size\nint\nBase font size. Defaults to 10.\n10\n\n\ncolor\ntuple\n(low, mid, high) fill colors. Defaults to (“#5E912C”, “white”, “#5F2C91”).\n('#5E912C', 'white', '#5F2C91')\n\n\nsort\nbool\nSort loadings by dominant factor. Defaults to True.\nTrue\n\n\nprint_plot\nbool\nShow the plots (rwf prints them). Defaults to True; the plots are returned either way.\nTrue"
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\n\nAn EFA model from fa() / _fit_efa() or principal().\nrequired\n\n\nmatrix_type\nstr\n“pattern” or “structure” (required).\nNone\n\n\ntitle\nstr\nAppended to the faceted plot’s title. Defaults to ““.\n''\n\n\nbase_size\nint\nBase font size. Defaults to 10.\n10\n\n\ncolor\ntuple\n(low, mid, high) fill colors: negative loadings and correlations are the first color, positive ones the last. Defaults to (“#5E912C”, “white”, “#5F2C91”).\n('#5E912C', 'white', '#5F2C91')\n\n\nsort\nbool\nSort loadings by dominant factor. Defaults to True.\nTrue\n\n\nprint_plot\nbool\nShow the plots (rwf prints them). Defaults to True; the plots are returned either way.\nTrue"
   },
   {
     "objectID": "reference/plot_loadings.html#returns",
     "href": "reference/plot_loadings.html#returns",
     "title": "plot_loadings",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘correlation_loadings’: list of matplotlib Figures (via plot_multiplot: correlation heatmap + stacked loadings side by side), ‘plot_barplot’: plotnine.ggplot (per-factor faceted bars)}."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{‘correlation_loadings’: list of matplotlib Figures (via plot_multiplot: correlation heatmap + stacked loadings side by side), ‘plot_barplot’: plotnine.ggplot (per-factor faceted bars)}."
   },
   {
     "objectID": "reference/plot_loadings.html#examples",
     "href": "reference/plot_loadings.html#examples",
     "title": "plot_loadings",
     "section": "Examples",
-    "text": "Examples\n\nmodel = _fit_efa(df_insurance.select_dtypes(\"number\"), n_factors=2)\nplot_loadings(model=model, matrix_type=\"pattern\")\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = _fit_efa(df_insurance.select_dtypes(\"number\"), n_factors=2)\n      2 plot_loadings(model=model, matrix_type=\"pattern\")\n\nNameError: name '_fit_efa' is not defined"
+    "text": "Examples\n\nmodel = _fit_efa(df_insurance.select_dtypes(\"number\"), n_factors=2)\nplot_loadings(model=model, matrix_type=\"pattern\")\n\n\n\n\n\n\n\n\n&lt;ggplot: (385 x 275)&gt;\n\n\n{'correlation_loadings': [&lt;Figure size 1000x400 with 2 Axes&gt;],\n 'plot_barplot': &lt;plotnine.ggplot.ggplot object at 0x7715ba4c3fe0&gt;}"
   },
   {
     "objectID": "reference/plot_mosaic.html",
@@ -5457,14 +5457,14 @@
     "href": "reference/plot_mosaic.html#returns",
     "title": "plot_mosaic",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n“first second” -&gt; plotnine.ggplot, with data columns v1, v2, Freq, marginVar1, var2height, var1Center as in rwf."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n“first second” -&gt; plotnine.ggplot, with data columns v1, v2, Freq, marginVar1, var2height, var1Center as in rwf."
   },
   {
     "objectID": "reference/plot_mosaic.html#examples",
     "href": "reference/plot_mosaic.html#examples",
     "title": "plot_mosaic",
     "section": "Examples",
-    "text": "Examples\n\nplot_mosaic(df=df_insurance, factor_index=[\"sex\", \"smoker\"])\n\n{'sex smoker': &lt;plotnine.ggplot.ggplot object at 0x758b33bceff0&gt;,\n 'smoker sex': &lt;plotnine.ggplot.ggplot object at 0x758b3317ba10&gt;}"
+    "text": "Examples\n\nplot_mosaic(df=df_insurance, factor_index=[\"sex\", \"smoker\"])\n\n{'sex smoker': &lt;plotnine.ggplot.ggplot object at 0x77d450ba6cc0&gt;,\n 'smoker sex': &lt;plotnine.ggplot.ggplot object at 0x77d496cdd880&gt;}"
   },
   {
     "objectID": "reference/plot_multiplot.html",
@@ -5485,7 +5485,7 @@
     "href": "reference/plot_multiplot.html#returns",
     "title": "plot_multiplot",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nThe single plot directly if only one was given; otherwise a list of matplotlib.figure.Figure, one per page."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\n\nThe single plot directly if only one was given; otherwise a list of matplotlib.figure.Figure, one per page."
   },
   {
     "objectID": "reference/plot_multiplot.html#examples",
@@ -5513,14 +5513,14 @@
     "href": "reference/plot_oneway.html#returns",
     "title": "plot_oneway",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{ ‘plot_data’: {“iv_dv”: summary DataFrame or None}, one per pair, ‘plot_data_df’: all summary DataFrames combined row-wise, ‘plots’: {“iv_dv”: plotnine.ggplot or None}, one per pair, } Pairs where the IV has fewer than 2 observed levels (after dropping incomplete rows) get None in both plot_data and plots."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\n{ ‘plot_data’: {“iv_dv”: summary DataFrame or None}, one per pair, ‘plot_data_df’: all summary DataFrames combined row-wise, ‘plots’: {“iv_dv”: plotnine.ggplot or None}, one per pair, } Pairs where the IV has fewer than 2 observed levels (after dropping incomplete rows) get None in both plot_data and plots."
   },
   {
     "objectID": "reference/plot_oneway.html#examples",
     "href": "reference/plot_oneway.html#examples",
     "title": "plot_oneway",
     "section": "Examples",
-    "text": "Examples\n\nplot_oneway(df=df_insurance, dv=[3, 7], iv=[2, 5, 6])\nplot_oneway(df=df_insurance, dv=[7], iv=[5], type=\"ci\")\n\n{'plot_data': {'smoker_charges':   smoker     N       charges            sd          se           ci\n  0     no  1064   8434.268298   5993.781819  183.751171   360.556210\n  1    yes   274  32050.231832  11541.547176  697.250364  1372.670949},\n 'plot_data_df':   smoker       charges     N            sd          se           ci\n 0     no   8434.268298  1064   5993.781819  183.751171   360.556210\n 1    yes  32050.231832   274  11541.547176  697.250364  1372.670949,\n 'plots': {'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x7606ad753dd0&gt;}}"
+    "text": "Examples\n\nplot_oneway(df=df_insurance, dv=[3, 7], iv=[2, 5, 6])\nplot_oneway(df=df_insurance, dv=[7], iv=[5], type=\"ci\")\n\n{'plot_data': {'smoker_charges':   smoker     N       charges            sd          se           ci\n  0     no  1064   8434.268298   5993.781819  183.751171   360.556210\n  1    yes   274  32050.231832  11541.547176  697.250364  1372.670949},\n 'plot_data_df':   smoker       charges     N            sd          se           ci\n 0     no   8434.268298  1064   5993.781819  183.751171   360.556210\n 1    yes  32050.231832   274  11541.547176  697.250364  1372.670949,\n 'plots': {'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x7539e7e4e030&gt;}}"
   },
   {
     "objectID": "reference/plot_outlier.html",
@@ -5541,14 +5541,14 @@
     "href": "reference/plot_outlier.html#returns",
     "title": "plot_outlier",
     "section": "Returns",
-    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\ncolumn -&gt; plotnine.ggplot, with data columns id, obs and Outlier (missing values dropped), as in rwf."
+    "text": "Returns\n\n\n\n\n\n\n\nType\nDescription\n\n\n\n\ndict\ncolumn -&gt; plotnine.ggplot, with data columns id, obs and Outlier (missing values dropped), as in rwf."
   },
   {
     "objectID": "reference/plot_outlier.html#examples",
     "href": "reference/plot_outlier.html#examples",
     "title": "plot_outlier",
     "section": "Examples",
-    "text": "Examples\n\nplot_outlier(df=df_blood_pressure[[\"bp_before\", \"bp_after\"]], method=\"boxplot\")\n\n{'bp_before': &lt;plotnine.ggplot.ggplot object at 0x7f45ec77b6e0&gt;,\n 'bp_after': &lt;plotnine.ggplot.ggplot object at 0x7f45ec7dae40&gt;}"
+    "text": "Examples\n\nplot_outlier(df=df_blood_pressure[[\"bp_before\", \"bp_after\"]], method=\"boxplot\")\n\n{'bp_before': &lt;plotnine.ggplot.ggplot object at 0x73e080bbff50&gt;,\n 'bp_after': &lt;plotnine.ggplot.ggplot object at 0x73e080bce330&gt;}"
   },
   {
     "objectID": "reference/plot_qq.html",
