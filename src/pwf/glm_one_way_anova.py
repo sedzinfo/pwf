@@ -1064,7 +1064,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     pwf raises the same message. (The two-step collapse of within_full is kept
     as ez does it, but it equals the plain collapse whenever rwf finishes.)
 
-    type: 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
+    type: 1, 2 or 3 (a string "1".."3" is accepted, as in R); 4, which ez lets through on within-only designs,
+    is not ported. 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
     1 ez's sequential aov strata (aov with an Error term). On a balanced
     between-subjects-only design, type 1 stops in R (match.arg) and pwf raises
     R's message.
@@ -1104,6 +1105,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     # one name, a list of one name (as in R) or none; more than one stops in ez
     diffs = [] if diff is None else [diff] if isinstance(diff, str) else list(diff)
     diff_name = diffs[0] if len(diffs) == 1 else None
+    if isinstance(type, str) and type in ("1", "2", "3"):
+        type = int(type)  # R compares type == 1, so "2" works there too
     if type not in (1, 2, 3):
         raise ValueError("type must be 1, 2 or 3")
     if observed is not None and white_adjust:
@@ -1117,7 +1120,14 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
     testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
-    _check_ez_design(testdata, wid, within, within_full, between, diffs)
+    try:
+        _check_ez_design(testdata, wid, within, within_full, between, diffs)
+    except ValueError as error:
+        # on a balanced between-only design ez's match.arg(type) stops before emmeans does
+        if (type == 1 and not within and not diffs and between and str(error).startswith("No variable named")
+                and testdata.groupby(between)[wid].nunique().nunique() == 1):
+            raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
+        raise
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
     descriptives = compute_aggregate(df=testdata, iv=factor_columns, file=None)
 
@@ -1137,6 +1147,14 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         design = _Design(long, dependent, wid, within, between)
         counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
         balanced = counts is None or counts.nunique() == 1
+        if type == 1 and not within and diff_name:
+            # a diff on a within covariate leaves only rounding noise: ez has reached car's residual check
+            # (balanced: before its match.arg) or, unbalanced, aov's strata table, which then fails in R's
+            # own indexing
+            residual = design.y[:, 0] - design.x @ (np.linalg.pinv(design.x) @ design.y[:, 0])
+            if residual @ residual < np.sqrt(np.finfo(float).eps):
+                raise ValueError("residual sum of squares is 0 (within rounding error)" if balanced
+                                 else "incorrect number of dimensions")
         if type == 1 and not within and balanced:
             # R: car::Anova has no type 1, and ez's match.arg(type) stops
             raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")

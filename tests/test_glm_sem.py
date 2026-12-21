@@ -7,6 +7,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
+import pwf  # noqa: E402
 from pwf import glm_sem  # noqa: E402
 
 SEM_MODEL = "E =~ E1 + E2 + 0.8*E3 + E4; N =~ N1 + N2 + N3 + N4; A =~ A1 + A2 + A3; A ~ E + N; E1 ~~ E2"
@@ -104,6 +105,7 @@ def test_plot_cfa_gg_cross_loadings_match_rwf(reference):
 
 @pytest.mark.filterwarnings("ignore:More than 20 figures have been opened")  # one plot per fit index, as in rwf
 def test_simulate_cfa_fit():
+    pwf.set_seed(1)  # the draws are R's, from the session generator
     sim_results, plots = glm_sem.simulate_cfa_fit(model_sim="F =~ 1*X1 + 0.8*X2 + 0.6*X3 + 0.9*X4",
                                                   model="F =~ X1 + X2 + X3 + X4", minnobs=100, maxnobs=300,
                                                   stepping=100)

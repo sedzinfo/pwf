@@ -159,7 +159,7 @@ def test_report_factorial_anova_writes_excel(df_factorial, tmp_path):
 def test_report_factorial_anova_diff_fails_as_in_r(df_factorial):
     # within_covariates, between_covariates and types 1/2 are ported (tests/test_factorial_anova_options.py);
     # diff stops in R too (rwf's emmeans loop asks for the diff factor)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="No variable named W2 in the reference grid"):
         anova.report_factorial_anova(df=df_factorial[df_factorial["W2"] != "F"], wid="id", dv="DV1",
                                      within=["W1"], within_full=["W2"], diff="W2")
 

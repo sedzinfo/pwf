@@ -63,3 +63,81 @@ def test_degenerate_fits_give_nan_and_keep_r_state():
         out = _durbin_watson_test(smf.ols(formula, data=data).fit())
         assert out[["dw.r", "dw.dw", "dw.p"]].isna().all().all()
         assert abs(pwf.get_rng().runif(1)[0] - after) < 1e-7
+
+
+# ---------------------------------------------------------------------- degenerate and tiny fits
+# references: rng_dw_degenerate (make_reference.R, "RNG DEGENERATE CASES AND DURBIN-WATSON EDGE CASES"). R's residuals,
+# dw and p for a fit with an explanatory variable and few residual degrees of freedom change with the BLAS (R's own noise),
+# so the *_refblas columns are from R with the reference BLAS, which pwf reproduces bit for bit; fits with an
+# intercept only are the same under every BLAS (p_same_blas).
+import pandas as pd  # noqa: E402
+from pwf import glm_linear_regression as _g  # noqa: E402
+
+_DEG = _load_reference("rng_dw_degenerate")
+
+
+def _hex(cell, shape=None):
+    v = np.array([np.nan if t in ("NaN", "NA") else float.fromhex(t) for t in str(cell).split(";")])
+    return v if shape is None else v.reshape(shape, order="F")
+
+
+def _degenerate_fit(row):
+    n, k = int(row["n"]), int(row["k"])
+    d = pd.DataFrame(_hex(row["X"], (n, k + 1))[:, 1:], columns=[f"x{i}" for i in range(1, k + 1)])
+    d["y"] = _hex(row["y"])
+    return smf.ols("y ~ " + (" + ".join(f"x{i}" for i in range(1, k + 1)) or "1"), data=d).fit()
+
+
+@pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
+@pytest.mark.parametrize("i", range(len(_DEG)), ids=[f"n{r.n}_k{r.k}_df{r.df}_{r.id}" for r in _DEG.itertuples()])
+def test_tiny_and_saturated_fits_equal_r(i):
+    row = _DEG.iloc[i]
+    fit = _degenerate_fit(row)
+    pwf.set_seed(int(row["seed"]))
+    out = glm_linear_regression._durbin_watson_test(fit)
+    ref_p = np.nan if str(row["p_refblas"]) in ("NaN", "NA") else float(row["p_refblas"])
+    got_p = out["dw.p"][0]
+    assert (np.isnan(got_p) and np.isnan(ref_p)) or abs(got_p - ref_p) < 1e-12
+    for col, key in [("dw.r", "r_refblas"), ("dw.dw", "dw_refblas")]:
+        ref = _hex(row[key])[0]
+        got = out[col][0]
+        assert (np.isnan(got) and np.isnan(ref)) or got == ref  # the same double
+    assert pwf.get_rng().runif(1)[0] == float.fromhex(row["next_runif_refblas"])  # the draw is always made
+
+
+def test_exact_residuals_are_r_lm_fit_residuals_bit_for_bit():
+    checked = 0
+    for _, row in _DEG.iterrows():
+        n, k = int(row["n"]), int(row["k"])
+        if n < 2:
+            continue
+        X, y = _hex(row["X"], (n, k + 1)), _hex(row["y"])
+        got = glm_linear_regression._lm_residuals_exact(X, y[:, None])[:, 0]
+        np.testing.assert_array_equal(got, _hex(row["resid_refblas"]))
+        checked += 1
+    assert checked > 50
+
+
+def test_intercept_only_fits_do_not_depend_on_the_blas():
+    # n = 2 with an intercept only (1 residual df): half of the bootstrap columns repeat one residual; R's p is a
+    # number or NA by the last bit of its QR, the same under the default and the reference BLAS
+    stable = _DEG[(_DEG["k"] == 0) & (_DEG["n"] >= 2)]
+    assert len(stable) >= 6 and stable["p_same_blas"].astype(str).eq("True").all()
+    assert stable["resid_same_blas"].astype(str).eq("True").all()
+
+
+def test_na_p_in_r_is_na_here_n2_intercept_only():
+    # car 3.1.5, set.seed(7); durbinWatsonTest(lm(y ~ 1, data.frame(y = c(2.5, 1.1)))): r -0.5, dw 2, p NA, runif(1) 0.8937254
+    fit = smf.ols("y ~ 1", data=pd.DataFrame({"y": [2.5, 1.1]})).fit()
+    pwf.set_seed(7)
+    out = glm_linear_regression._durbin_watson_test(fit)
+    assert abs(out["dw.r"][0] + 0.5) < 1e-12 and abs(out["dw.dw"][0] - 2.0) < 1e-12 and np.isnan(out["dw.p"][0])
+    assert abs(pwf.get_rng().runif(1)[0] - 0.8937254) < 1e-7
+
+
+def test_unseeded_session_generator_is_time_seeded_not_an_error():
+    pwf.get_rng()._seeded = False  # a fresh session: R seeds from the time at the first draw
+    fit = _fit("a")
+    out = glm_linear_regression._durbin_watson_test(fit)
+    assert 0.0 <= out["dw.p"][0] <= 1.0
+    pwf.set_seed(1)

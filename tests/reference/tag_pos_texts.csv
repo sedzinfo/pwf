@@ -1,0 +1,582 @@
+"text"
+"The generated Lorem Ipsum is therefore always free from repetition."
+"Hello, world!"
+"Hello"
+"Hi"
+"a"
+"I"
+"!"
+"?!"
+"..."
+"--"
+"42"
+"3.14"
+"-7"
+"1,000,000"
+"$5.99"
+"50%"
+"It's a dog's life, isn't it?"
+"I can't believe they're gone; we've tried."
+"Don't, won't, shan't, y'all'd've."
+"She said, ""I will go,"" and left."
+"He asked 'why?' and nobody answered."
+"""Quoted."""
+"'Single'"
+"(parenthesis) [bracket] {brace}"
+"Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th."
+"The U.S.A. and the U.K. signed it."
+"e.g. this, i.e. that, etc."
+"Prof. A. B. Carter, Ph.D., works at M.I.T."
+"St. Louis, Mt. Everest, Ft. Worth."
+"state-of-the-art well-known twenty-one co-operate"
+"A long-term, high-risk, low-cost plan."
+"re-enter pre-war post-war anti-hero"
+"Visit http://www.example.com/page?id=5&x=y for details."
+"Mail john.doe@example.org or sales@shop.co.uk today."
+"https://github.com/user/repo.git"
+"www.example.com"
+"user@example.com"
+"ftp://files.example.net/file.zip"
+"THIS IS ALL CAPS AND VERY LOUD."
+"NASA and NATO and the FBI are agencies."
+"IBM, AT&T, and P&G reported earnings."
+"The café serves crème brûlée to naïve tourists."
+"Über-cool à la carte façade"
+"Zürich, München, København, Kraków"
+"Καλημέρα κόσμε"
+"Café “quoted” ‘single’ — dash – en dash … ellipsis"
+"Prices rose 3.5% in 2023, up from 2.1% in 2022."
+"He was born on 12/05/1990 at 10:30."
+"Call 555-1234 or (555) 123-4567 now."
+"The year 1999 was followed by 2000; 3 of 4 agreed."
+"Page 3 of 10, section 2.1.4, item (a)."
+"1st 2nd 3rd 4th 21st"
+"x = y + 2 * (z - 1)"
+"The quick brown fox jumps over the lazy dog."
+"Colorless green ideas sleep furiously."
+"Time flies like an arrow; fruit flies like a banana."
+"John gave Mary a book yesterday."
+"Who did you see at the party last night?"
+"Run!"
+"Stop. Go. Wait."
+"Yes, no, maybe so."
+"What a wonderful day it is today!"
+"Please close the door when you leave."
+"If it rains, we will stay home."
+"The cat that chased the mouse that ate the cheese was black."
+"Having finished the work, he went home."
+"They have been working on it since morning."
+"She will have been waiting for hours."
+"I would have gone had I known."
+"Apple Inc. announced a new iPhone in California on Tuesday."
+"Barack Obama was born in Hawaii."
+"London is the capital of England."
+"Amazon, Google, and Microsoft lead cloud computing."
+"The Beatles released Abbey Road in 1969."
+"Tabs	and
+newlines
+are	whitespace."
+"  leading and trailing spaces  "
+"multiple    spaces   between   words"
+"line one
+line two
+
+line four"
+"non breaking spaces here"
+"em space and thin space"
+"tab	only"
+" "
+"word."
+"word,"
+".word"
+",word"
+"word.word"
+"word,word"
+"word;word"
+"a.b.c.d"
+"end.Start of next"
+"no-space,after,commas"
+"a/b and/or c"
+"either/or choice"
+"and/or"
+"24/7 service"
+"AC/DC rocks"
+"R&D and Q&A sessions"
+"rock'n'roll"
+"o'clock"
+"Mc Donald's and McDonald's and O'Neil and d'Artagnan"
+"'Twas the night before Christmas."
+"the '90s and the 1990's"
+"dogs' bones and children's toys"
+"a_b c_d snake_case_word"
+"CamelCaseWord and camelCase"
+"#hashtag @mention"
+"C++ and C# and F# programming"
+"node.js and ASP.NET"
+"3D 4K 5G 2FA"
+"COVID-19 and H1N1"
+"H2O and CO2 and O3"
+"10km 5kg 3m 100m2"
+"10 km, 5 kg, 3 m"
+"$1,234.56 £200 €300 ¥50"
+"+1 (555) 000-0000"
+"2023-12-31T23:59:59Z"
+"v1.2.3-beta+build.5"
+"He said: ""Don't go (please)!"" [sic]"
+"Wait... what?! No way!!!"
+"Really?? Yes!!"
+"A -- B - C"
+"foo -- bar"
+"first, second; third: fourth."
+"'s"
+"'"
+""""
+"``"
+"''"
+"` ` `"
+"...!?"
+"("
+")"
+"()"
+"[]"
+"{}"
+"<>"
+"<b>bold</b> and <i>italic</i>"
+"&amp; &lt; &gt; &quot;"
+"&#8364; &nbsp;"
+"100 percent sure"
+"one two three four five six seven eight nine ten"
+"twenty-one thirty-two forty-three"
+"first second third"
+"Is this the real life? Is this just fantasy?"
+"To be, or not to be, that is the question."
+"All that glitters is not gold."
+"It was the best of times, it was the worst of times."
+"Call me Ishmael."
+"In the beginning God created the heaven and the earth."
+"Mary had a little lamb whose fleece was white as snow."
+"Four score and seven years ago our fathers brought forth on this continent a new nation."
+"Customers who bought this item also bought these products."
+"Thank you for your order #12345; it ships in 3-5 business days."
+"The meeting is scheduled for Monday, March 3rd, at 9:00 a.m. in Room 4B."
+"Re: Fwd: Meeting notes (final) - v2"
+"lowercase sentence without a period at the end"
+"UPPERCASE and lowercase and MiXeD cAsE"
+"iPhone eBay iTunes YouTube PayPal"
+"The data show that p < .05 and r = .45, N = 120."
+"Mean = 3.45 (SD = 1.2), t(98) = 2.31, p = .023."
+"Figure 1. Results of the study (n = 50)."
+"In 2020, 45.6% of 1,200 respondents (n = 547) agreed."
+"Section 3.2 describes the method; see also [1], [2-4]."
+"Smith et al. (2019) found no effect."
+"Smith & Jones, 2010; Brown, 2012"
+"pp. 12-15, vol. 3, no. 2"
+"Fig. 3 shows the U-shaped curve."
+"Mr. and Mrs. Smith's house"
+"the 5 o'clock news"
+"Tom's, Dick's, and Harry's"
+"its vs it's, their vs they're"
+"Whose is it? Who's there?"
+"gonna wanna gotta lemme"
+"cannot"
+"can not"
+"wouldn't've"
+"ain't"
+"Jim's going. Jim's gone. Jim's a doctor."
+"I'd go. I'd gone. He'd better."
+"We'll see. Well, well."
+"I'm Im Ill I'll"
+"1/2 cup, 3/4 teaspoon"
+"50-50 chance"
+"9-to-5 job"
+"Hello    "
+"    Hello"
+"Hello
+"
+"
+Hello"
+"Hello
+
+World"
+"A
+B
+C"
+"Dear Sir or Madam,
+
+I am writing to complain.
+
+Yours faithfully,
+J. Smith"
+"The words are: apple, banana, cherry."
+"Items: 1) one 2) two 3) three"
+"a) first b) second"
+"Q: What? A: That."
+"Name: John; Age: 30; City: Paris."
+"J. R. R. Tolkien"
+"T. S. Eliot and e. e. cummings"
+"U.S. Army"
+"Washington, D.C."
+"N.Y.C."
+"a.m. p.m. A.D. B.C."
+"Inc. Ltd. Corp. Co."
+"Jr. Sr. II III"
+"vs. v. approx. est. dept. govt."
+"Jan. Feb. Mar. Apr. Aug. Sept. Oct. Nov. Dec."
+"Mon. Tue. Wed. Thu. Fri."
+"No. 5, Nos. 6-7"
+"etc., etc.; et al."
+"okay"
+"OK"
+"ok."
+"Ok, so"
+"yeah yeah yeah"
+"hmm... uh-huh. um, well"
+"lol omg wtf"
+"haha!!!"
+":) :( ;-) :D"
+"<3 xoxo"
+"Good morning!!! How r u?"
+"“Smart quotes” are ‘different’ from ""straight"" ones."
+"It’s Jim’s book."
+"Don’t go."
+"café’s menu"
+"« guillemets » and „ low quotes “"
+"Αθήνα είναι η πρωτεύουσα."
+"Москва — столица"
+"中文字符 and English"
+"日本語のテキスト"
+"مرحبا world"
+"naïve résumé"
+"façade"
+"über"
+"señor niño"
+"Ångström"
+"Łódź"
+"æon œuvre"
+"straße"
+"¿Qué tal? ¡Hola!"
+"© 2023 Company™ ®"
+"5 °C and 10 °F, 3 × 4 = 12, 8 ÷ 2"
+"α + β = γ"
+"∑ x² ≤ ∞"
+"Mix of Ascii and éèêë and üöä and ñ in one sentence."
+"ÉCOLE ÉLÉMENTAIRE"
+"İstanbul ı ş ğ"
+"A small child is looking for Mr. Brown's invention at 5 p.m."
+"Everyone in Paris quickly finished Mr. Brown's invention -- really."
+"The company's CEO has never seen THE FINAL ANSWER today"
+"She might reject some high-quality data at 5 p.m."
+"The 3 largest banks has never seen the new CEO's plan at 5 p.m."
+"A small child has been building this ridiculous idea."
+"She will probably buy 50% of the budget"
+"The old man rarely visits an old photo of St. Louis, however."
+"They didn't expect http://example.com/a?b=c: a surprise."
+"The committee didn't expect their U.S. headquarters in 1999, 2005 and 2010."
+"Young students rarely visits the new CEO's plan at 5 p.m."
+"The committee can easily explain three well-known books -- really."
+"Several researchers didn't expect $2.5 million in 2021 -- really."
+"A small child carefully read 50% of the budget."
+"My best friend has been building the long-awaited report?"
+"Young students quickly finished the e-mail from john@example.com, however."
+"Young students was awarded Mr. Brown's invention..."
+"Several researchers has never seen the new CEO's plan."
+"Our new manager rarely visits this ridiculous idea on Monday."
+"Our new manager carefully read the long-awaited report..."
+"Our new manager keeps repeating 50% of the budget -- really."
+"Dr. Garcia will probably buy Mr. Brown's invention at 5 p.m."
+"She didn't expect Mr. Brown's invention"
+"The committee keeps repeating the long-awaited report; it didn't matter."
+"Young students didn't expect the e-mail from john@example.com..."
+"A small child suddenly noticed a very expensive car?"
+"They quickly finished a very expensive car -- really."
+"Dr. Garcia keeps repeating the e-mail from john@example.com, however."
+"Everyone in Paris suddenly noticed the long-awaited report..."
+"Dr. Garcia can easily explain $2.5 million in 2021..."
+"Young students must have forgotten three well-known books in 1999, 2005 and 2010."
+"The 3 largest banks keeps repeating Mr. Brown's invention..."
+"The 3 largest banks suddenly noticed 50% of the budget (see Figure 2)."
+"Everyone in Paris has never seen an old photo of St. Louis: a surprise."
+"Our new manager has been building a very expensive car."
+"She keeps repeating a very expensive car..."
+"She is looking for some high-quality data on Monday."
+"The old man has never seen $2.5 million in 2021 today"
+"Several researchers has been building this ridiculous idea at 5 p.m."
+"Several researchers has never seen the long-awaited report in 1999, 2005 and 2010."
+"The Prime Minister is looking for three well-known books"
+"Everyone in Paris carefully read the e-mail from john@example.com (see Figure 2)."
+"A small child has never seen Mr. Brown's invention: a surprise."
+"The old man will probably buy 50% of the budget."
+"A small child carefully read the long-awaited report; it didn't matter."
+"Nobody must have forgotten the new CEO's plan (see Figure 2)."
+"Several researchers suddenly noticed their U.S. headquarters."
+"Our new manager keeps repeating an old photo of St. Louis; it didn't matter."
+"Young students rarely visits their U.S. headquarters today"
+"They is looking for three well-known books: a surprise."
+"They didn't expect $2.5 million in 2021; it didn't matter."
+"Our new manager is looking for Mr. Brown's invention."
+"The 3 largest banks is looking for 50% of the budget; it didn't matter."
+"The company's CEO must have forgotten http://example.com/a?b=c at 5 p.m."
+"The old man might reject the e-mail from john@example.com."
+"The 3 largest banks rarely visits the new CEO's plan -- really."
+"The company's CEO can easily explain THE FINAL ANSWER -- really."
+"They quickly finished 50% of the budget at 5 p.m."
+"A small child will probably buy http://example.com/a?b=c, however."
+"The old man rarely visits the long-awaited report?"
+"Several researchers keeps repeating this ridiculous idea -- really."
+"Everyone in Paris carefully read 50% of the budget."
+"Dr. Garcia was awarded three well-known books: a surprise."
+"They rarely visits Mr. Brown's invention in 1999, 2005 and 2010."
+"The company's CEO suddenly noticed http://example.com/a?b=c?"
+"Several researchers keeps repeating the new CEO's plan on Monday."
+"She has never seen 50% of the budget (see Figure 2)."
+"The committee can easily explain an old photo of St. Louis: a surprise."
+"The company's CEO can easily explain $2.5 million in 2021 (see Figure 2)."
+"The 3 largest banks rarely visits the new CEO's plan."
+"She suddenly noticed some high-quality data, however."
+"A small child carefully read $2.5 million in 2021!"
+"The Prime Minister can easily explain their U.S. headquarters in 1999, 2005 and 2010."
+"The old man suddenly noticed a very expensive car"
+"Nobody didn't expect Mr. Brown's invention at 5 p.m."
+"Our new manager rarely visits a very expensive car, however."
+"Everyone in Paris quickly finished three well-known books..."
+"Our new manager suddenly noticed some high-quality data; it didn't matter."
+"The old man will probably buy $2.5 million in 2021!"
+"They quickly finished Mr. Brown's invention at 5 p.m."
+"Dr. Garcia suddenly noticed the e-mail from john@example.com in 1999, 2005 and 2010."
+"The 3 largest banks quickly finished this ridiculous idea?"
+"A small child was awarded $2.5 million in 2021 (see Figure 2)."
+"The company's CEO was awarded three well-known books: a surprise."
+"The 3 largest banks was awarded the e-mail from john@example.com -- really."
+"A small child rarely visits a very expensive car at 5 p.m."
+"Our new manager might reject the e-mail from john@example.com."
+"Dr. Garcia keeps repeating the new CEO's plan."
+"A small child was awarded three well-known books?"
+"Dr. Garcia must have forgotten http://example.com/a?b=c at 5 p.m."
+"The Prime Minister suddenly noticed http://example.com/a?b=c (see Figure 2)."
+"A small child has been building the long-awaited report; it didn't matter."
+"The committee can easily explain 50% of the budget (see Figure 2)."
+"Dr. Garcia didn't expect some high-quality data, however."
+"Everyone in Paris is looking for Mr. Brown's invention?"
+"They didn't expect the new CEO's plan"
+"They were discussing an old photo of St. Louis?"
+"Several researchers might reject an old photo of St. Louis?"
+"Everyone in Paris must have forgotten the new CEO's plan (see Figure 2)."
+"The company's CEO can easily explain ""the truth""!"
+"Our new manager was awarded some high-quality data in 1999, 2005 and 2010."
+"Several researchers must have forgotten their U.S. headquarters in 1999, 2005 and 2010."
+"My best friend rarely visits some high-quality data; it didn't matter."
+"Young students didn't expect their U.S. headquarters"
+"My best friend has been building the e-mail from john@example.com at 5 p.m."
+"The Prime Minister keeps repeating http://example.com/a?b=c -- really."
+"The old man rarely visits ""the truth""; it didn't matter."
+"A small child didn't expect the long-awaited report (see Figure 2)."
+"A small child must have forgotten http://example.com/a?b=c"
+"The old man carefully read some high-quality data"
+"Everyone in Paris didn't expect the long-awaited report, however."
+"Dr. Garcia keeps repeating ""the truth""!"
+"The old man quickly finished $2.5 million in 2021 at 5 p.m."
+"Nobody were discussing the new CEO's plan, however."
+"Our new manager can easily explain ""the truth"" (see Figure 2)."
+"They carefully read the long-awaited report?"
+"Our new manager might reject an old photo of St. Louis: a surprise."
+"The 3 largest banks quickly finished THE FINAL ANSWER!"
+"Dr. Garcia suddenly noticed 50% of the budget: a surprise."
+"The company's CEO is looking for an old photo of St. Louis in 1999, 2005 and 2010."
+"Young students suddenly noticed http://example.com/a?b=c!"
+"Everyone in Paris might reject the new CEO's plan on Monday."
+"Our new manager will probably buy the new CEO's plan."
+"Dr. Garcia must have forgotten a very expensive car."
+"My best friend might reject an old photo of St. Louis, however."
+"The Prime Minister must have forgotten http://example.com/a?b=c at 5 p.m."
+"They rarely visits $2.5 million in 2021"
+"Young students was awarded ""the truth""; it didn't matter."
+"Young students has been building their U.S. headquarters!"
+"My best friend must have forgotten their U.S. headquarters (see Figure 2)."
+"Our new manager keeps repeating THE FINAL ANSWER today"
+"Several researchers was awarded http://example.com/a?b=c in 1999, 2005 and 2010."
+"The Prime Minister might reject an old photo of St. Louis"
+"They has never seen their U.S. headquarters: a surprise."
+"Dr. Garcia has been building the long-awaited report today"
+"Our new manager quickly finished the long-awaited report; it didn't matter."
+"Our new manager didn't expect the e-mail from john@example.com..."
+"Our new manager was awarded Mr. Brown's invention in 1999, 2005 and 2010."
+"She didn't expect their U.S. headquarters: a surprise."
+"Several researchers will probably buy some high-quality data today"
+"The company's CEO quickly finished http://example.com/a?b=c (see Figure 2)."
+"Our new manager has been building http://example.com/a?b=c: a surprise."
+"She is looking for the long-awaited report in 1999, 2005 and 2010."
+"The Prime Minister carefully read the e-mail from john@example.com (see Figure 2)."
+"Our new manager must have forgotten this ridiculous idea; it didn't matter."
+"A small child will probably buy some high-quality data in 1999, 2005 and 2010."
+"Several researchers has been building their U.S. headquarters on Monday."
+"She were discussing the long-awaited report in 1999, 2005 and 2010."
+"The company's CEO rarely visits an old photo of St. Louis -- really."
+"Young students keeps repeating 50% of the budget in 1999, 2005 and 2010."
+"My best friend was awarded some high-quality data?"
+"A small child might reject a very expensive car: a surprise."
+"The company's CEO quickly finished 50% of the budget..."
+"Dr. Garcia carefully read the e-mail from john@example.com at 5 p.m."
+"Young students might reject 50% of the budget..."
+"They might reject THE FINAL ANSWER?"
+"The old man keeps repeating THE FINAL ANSWER -- really."
+"Nobody suddenly noticed ""the truth""..."
+"Dr. Garcia carefully read some high-quality data."
+"A small child didn't expect this ridiculous idea today"
+"A small child is looking for Mr. Brown's invention at 5 p.m. Young students must have forgotten three well-known books in 1999, 2005 and 2010."
+"Everyone in Paris quickly finished Mr. Brown's invention -- really. The 3 largest banks keeps repeating Mr. Brown's invention..."
+"The company's CEO has never seen THE FINAL ANSWER today The 3 largest banks suddenly noticed 50% of the budget (see Figure 2)."
+"She might reject some high-quality data at 5 p.m. Everyone in Paris has never seen an old photo of St. Louis: a surprise."
+"The 3 largest banks has never seen the new CEO's plan at 5 p.m. Our new manager has been building a very expensive car."
+"A small child has been building this ridiculous idea. She keeps repeating a very expensive car..."
+"She will probably buy 50% of the budget She is looking for some high-quality data on Monday."
+"The old man rarely visits an old photo of St. Louis, however. The old man has never seen $2.5 million in 2021 today"
+"They didn't expect http://example.com/a?b=c: a surprise. Several researchers has been building this ridiculous idea at 5 p.m."
+"The committee didn't expect their U.S. headquarters in 1999, 2005 and 2010. Several researchers has never seen the long-awaited report in 1999, 2005 and 2010."
+"Young students rarely visits the new CEO's plan at 5 p.m. The Prime Minister is looking for three well-known books"
+"The committee can easily explain three well-known books -- really. Everyone in Paris carefully read the e-mail from john@example.com (see Figure 2)."
+"Several researchers didn't expect $2.5 million in 2021 -- really. A small child has never seen Mr. Brown's invention: a surprise."
+"A small child carefully read 50% of the budget. The old man will probably buy 50% of the budget."
+"My best friend has been building the long-awaited report? A small child carefully read the long-awaited report; it didn't matter."
+"Young students quickly finished the e-mail from john@example.com, however. Nobody must have forgotten the new CEO's plan (see Figure 2)."
+"Young students was awarded Mr. Brown's invention... Several researchers suddenly noticed their U.S. headquarters."
+"Several researchers has never seen the new CEO's plan. Our new manager keeps repeating an old photo of St. Louis; it didn't matter."
+"Our new manager rarely visits this ridiculous idea on Monday. Young students rarely visits their U.S. headquarters today"
+"Our new manager carefully read the long-awaited report... They is looking for three well-known books: a surprise."
+"Our new manager keeps repeating 50% of the budget -- really. They didn't expect $2.5 million in 2021; it didn't matter."
+"Dr. Garcia will probably buy Mr. Brown's invention at 5 p.m. Our new manager is looking for Mr. Brown's invention."
+"She didn't expect Mr. Brown's invention The 3 largest banks is looking for 50% of the budget; it didn't matter."
+"The committee keeps repeating the long-awaited report; it didn't matter. The company's CEO must have forgotten http://example.com/a?b=c at 5 p.m."
+"Young students didn't expect the e-mail from john@example.com... The old man might reject the e-mail from john@example.com."
+"A small child suddenly noticed a very expensive car? The 3 largest banks rarely visits the new CEO's plan -- really."
+"They quickly finished a very expensive car -- really. The company's CEO can easily explain THE FINAL ANSWER -- really."
+"Dr. Garcia keeps repeating the e-mail from john@example.com, however. They quickly finished 50% of the budget at 5 p.m."
+"Everyone in Paris suddenly noticed the long-awaited report... A small child will probably buy http://example.com/a?b=c, however."
+"Dr. Garcia can easily explain $2.5 million in 2021... The old man rarely visits the long-awaited report?"
+"A small child is looking for Mr. Brown's invention at 5 p.m. Everyone in Paris quickly finished Mr. Brown's invention -- really. The company's CEO has never seen THE FINAL ANSWER today She might reject some high-quality data at 5 p.m. The 3 largest banks has never seen the new CEO's plan at 5 p.m. A small child has been building this ridiculous idea. She will probably buy 50% of the budget The old man rarely visits an old photo of St. Louis, however. They didn't expect http://example.com/a?b=c: a surprise. The committee didn't expect their U.S. headquarters in 1999, 2005 and 2010. Young students rarely visits the new CEO's plan at 5 p.m. The committee can easily explain three well-known books -- really."
+"Several researchers didn't expect $2.5 million in 2021 -- really. A small child carefully read 50% of the budget. My best friend has been building the long-awaited report? Young students quickly finished the e-mail from john@example.com, however. Young students was awarded Mr. Brown's invention... Several researchers has never seen the new CEO's plan. Our new manager rarely visits this ridiculous idea on Monday. Our new manager carefully read the long-awaited report... Our new manager keeps repeating 50% of the budget -- really. Dr. Garcia will probably buy Mr. Brown's invention at 5 p.m. She didn't expect Mr. Brown's invention The committee keeps repeating the long-awaited report; it didn't matter. Young students didn't expect the e-mail from john@example.com... A small child suddenly noticed a very expensive car? They quickly finished a very expensive car -- really. Dr. Garcia keeps repeating the e-mail from john@example.com, however. Everyone in Paris suddenly noticed the long-awaited report... Dr. Garcia can easily explain $2.5 million in 2021... Young students must have forgotten three well-known books in 1999, 2005 and 2010. The 3 largest banks keeps repeating Mr. Brown's invention... The 3 largest banks suddenly noticed 50% of the budget (see Figure 2). Everyone in Paris has never seen an old photo of St. Louis: a surprise. Our new manager has been building a very expensive car. She keeps repeating a very expensive car... She is looking for some high-quality data on Monday. The old man has never seen $2.5 million in 2021 today Several researchers has been building this ridiculous idea at 5 p.m. Several researchers has never seen the long-awaited report in 1999, 2005 and 2010. The Prime Minister is looking for three well-known books Everyone in Paris carefully read the e-mail from john@example.com (see Figure 2). A small child has never seen Mr. Brown's invention: a surprise. The old man will probably buy 50% of the budget. A small child carefully read the long-awaited report; it didn't matter. Nobody must have forgotten the new CEO's plan (see Figure 2). Several researchers suddenly noticed their U.S. headquarters. Our new manager keeps repeating an old photo of St. Louis; it didn't matter. Young students rarely visits their U.S. headquarters today They is looking for three well-known books: a surprise. They didn't expect $2.5 million in 2021; it didn't matter. Our new manager is looking for Mr. Brown's invention. The 3 largest banks is looking for 50% of the budget; it didn't matter. The company's CEO must have forgotten http://example.com/a?b=c at 5 p.m. The old man might reject the e-mail from john@example.com. The 3 largest banks rarely visits the new CEO's plan -- really. The company's CEO can easily explain THE FINAL ANSWER -- really. They quickly finished 50% of the budget at 5 p.m. A small child will probably buy http://example.com/a?b=c, however. The old man rarely visits the long-awaited report?"
+"The generated Lorem Ipsum is therefore always free from repetition. Hello, world! Hello Hi a I ! ?! ... -- 42 3.14 -7 1,000,000 $5.99 50% It's a dog's life, isn't it? I can't believe they're gone; we've tried. Don't, won't, shan't, y'all'd've. She said, ""I will go,"" and left. He asked 'why?' and nobody answered. ""Quoted."" 'Single' (parenthesis) [bracket] {brace} Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th. The U.S.A. and the U.K. signed it. e.g. this, i.e. that, etc. Prof. A. B. Carter, Ph.D., works at M.I.T. St. Louis, Mt. Everest, Ft. Worth. state-of-the-art well-known twenty-one co-operate A long-term, high-risk, low-cost plan. re-enter pre-war post-war anti-hero Visit http://www.example.com/page?id=5&x=y for details. Mail john.doe@example.org or sales@shop.co.uk today. https://github.com/user/repo.git www.example.com user@example.com ftp://files.example.net/file.zip THIS IS ALL CAPS AND VERY LOUD. NASA and NATO and the FBI are agencies. The generated Lorem Ipsum is therefore always free from repetition. Hello, world! Hello Hi a I ! ?! ... -- 42 3.14 -7 1,000,000 $5.99 50% It's a dog's life, isn't it? I can't believe they're gone; we've tried. Don't, won't, shan't, y'all'd've. She said, ""I will go,"" and left. He asked 'why?' and nobody answered. ""Quoted."" 'Single' (parenthesis) [bracket] {brace} Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th. The U.S.A. and the U.K. signed it. e.g. this, i.e. that, etc. Prof. A. B. Carter, Ph.D., works at M.I.T. St. Louis, Mt. Everest, Ft. Worth. state-of-the-art well-known twenty-one co-operate A long-term, high-risk, low-cost plan. re-enter pre-war post-war anti-hero Visit http://www.example.com/page?id=5&x=y for details. Mail john.doe@example.org or sales@shop.co.uk today. https://github.com/user/repo.git www.example.com user@example.com ftp://files.example.net/file.zip THIS IS ALL CAPS AND VERY LOUD. NASA and NATO and the FBI are agencies. The generated Lorem Ipsum is therefore always free from repetition. Hello, world! Hello Hi a I ! ?! ... -- 42 3.14 -7 1,000,000 $5.99 50% It's a dog's life, isn't it? I can't believe they're gone; we've tried. Don't, won't, shan't, y'all'd've. She said, ""I will go,"" and left. He asked 'why?' and nobody answered. ""Quoted."" 'Single' (parenthesis) [bracket] {brace} Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th. The U.S.A. and the U.K. signed it. e.g. this, i.e. that, etc. Prof. A. B. Carter, Ph.D., works at M.I.T. St. Louis, Mt. Everest, Ft. Worth. state-of-the-art well-known twenty-one co-operate A long-term, high-risk, low-cost plan. re-enter pre-war post-war anti-hero Visit http://www.example.com/page?id=5&x=y for details. Mail john.doe@example.org or sales@shop.co.uk today. https://github.com/user/repo.git www.example.com user@example.com ftp://files.example.net/file.zip THIS IS ALL CAPS AND VERY LOUD. NASA and NATO and the FBI are agencies. The generated Lorem Ipsum is therefore always free from repetition. Hello, world! Hello Hi a I ! ?! ... -- 42 3.14 -7 1,000,000 $5.99 50% It's a dog's life, isn't it? I can't believe they're gone; we've tried. Don't, won't, shan't, y'all'd've. She said, ""I will go,"" and left. He asked 'why?' and nobody answered. ""Quoted."" 'Single' (parenthesis) [bracket] {brace} Dr. Smith met Mr. Jones and Mrs. Brown at 5 p.m. on Jan. 5th. The U.S.A. and the U.K. signed it. e.g. this, i.e. that, etc. Prof. A. B. Carter, Ph.D., works at M.I.T. St. Louis, Mt. Everest, Ft. Worth. state-of-the-art well-known twenty-one co-operate A long-term, high-risk, low-cost plan. re-enter pre-war post-war anti-hero Visit http://www.example.com/page?id=5&x=y for details. Mail john.doe@example.org or sales@shop.co.uk today. https://github.com/user/repo.git www.example.com user@example.com ftp://files.example.net/file.zip THIS IS ALL CAPS AND VERY LOUD. NASA and NATO and the FBI are agencies."
+"o'clock
+Mc Donald's and McDonald's and O'Neil and d'Artagnan
+'Twas the night before Christmas.
+the '90s and the 1990's
+dogs' bones and children's toys
+a_b c_d snake_case_word
+CamelCaseWord and camelCase
+#hashtag @mention
+C++ and C# and F# programming
+node.js and ASP.NET
+3D 4K 5G 2FA
+COVID-19 and H1N1
+H2O and CO2 and O3
+10km 5kg 3m 100m2
+10 km, 5 kg, 3 m
+$1,234.56 £200 €300 ¥50
++1 (555) 000-0000
+2023-12-31T23:59:59Z
+v1.2.3-beta+build.5
+He said: ""Don't go (please)!"" [sic]
+Wait... what?! No way!!!
+Really?? Yes!!
+A -- B - C
+foo -- bar
+first, second; third: fourth.
+'s
+'
+""
+``
+''
+` ` `
+...!?
+(
+)
+()
+[]
+{}
+<>
+<b>bold</b> and <i>italic</i>
+&amp; &lt; &gt; &quot;
+&#8364; &nbsp;"
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+"Several researchers keeps repeating this ridiculous idea -- really.
+
+Everyone in Paris carefully read 50% of the budget.
+
+Dr. Garcia was awarded three well-known books: a surprise.
+
+They rarely visits Mr. Brown's invention in 1999, 2005 and 2010.
+
+The company's CEO suddenly noticed http://example.com/a?b=c?
+
+Several researchers keeps repeating the new CEO's plan on Monday.
+
+She has never seen 50% of the budget (see Figure 2).
+
+The committee can easily explain an old photo of St. Louis: a surprise.
+
+The company's CEO can easily explain $2.5 million in 2021 (see Figure 2).
+
+The 3 largest banks rarely visits the new CEO's plan.
+
+She suddenly noticed some high-quality data, however.
+
+A small child carefully read $2.5 million in 2021!
+
+The Prime Minister can easily explain their U.S. headquarters in 1999, 2005 and 2010.
+
+The old man suddenly noticed a very expensive car
+
+Nobody didn't expect Mr. Brown's invention at 5 p.m.
+
+Our new manager rarely visits a very expensive car, however.
+
+Everyone in Paris quickly finished three well-known books...
+
+Our new manager suddenly noticed some high-quality data; it didn't matter.
+
+The old man will probably buy $2.5 million in 2021!
+
+They quickly finished Mr. Brown's invention at 5 p.m.
+
+Dr. Garcia suddenly noticed the e-mail from john@example.com in 1999, 2005 and 2010.
+
+The 3 largest banks quickly finished this ridiculous idea?
+
+A small child was awarded $2.5 million in 2021 (see Figure 2).
+
+The company's CEO was awarded three well-known books: a surprise.
+
+The 3 largest banks was awarded the e-mail from john@example.com -- really.
+
+A small child rarely visits a very expensive car at 5 p.m.
+
+Our new manager might reject the e-mail from john@example.com.
+
+Dr. Garcia keeps repeating the new CEO's plan.
+
+A small child was awarded three well-known books?
+
+Dr. Garcia must have forgotten http://example.com/a?b=c at 5 p.m.
+
+The Prime Minister suddenly noticed http://example.com/a?b=c (see Figure 2).
+
+A small child has been building the long-awaited report; it didn't matter.
+
+The committee can easily explain 50% of the budget (see Figure 2).
+
+Dr. Garcia didn't expect some high-quality data, however.
+
+Everyone in Paris is looking for Mr. Brown's invention?
+
+They didn't expect the new CEO's plan
+
+They were discussing an old photo of St. Louis?
+
+Several researchers might reject an old photo of St. Louis?
+
+Everyone in Paris must have forgotten the new CEO's plan (see Figure 2).
+
+The company's CEO can easily explain ""the truth""!"
+""
+" "
+"
+ 	"

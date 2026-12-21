@@ -4,7 +4,7 @@ import pytest
 from conftest import assert_matches_reference
 from pwf import ml_nlp
 
-# Penn Treebank tags, the tag set of both Apache OpenNLP (rwf) and NLTK (pwf)
+# Penn Treebank tags, the tag set of Apache OpenNLP
 PENN_TAGS = {"CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD", "NN", "NNS", "NNP", "NNPS", "PDT",
              "POS", "PRP", "PRP$", "RB", "RBR", "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
              "VBZ", "WDT", "WP", "WP$", "WRB", ".", ",", ":", "(", ")", "``", "''", "$", "#", "-LRB-", "-RRB-"}
@@ -61,13 +61,11 @@ def test_stat_word_char(nlp_texts, reference):
 
 
 def test_tag_pos(nlp_texts, reference):
-    """NLTK and OpenNLP use the same tag set but different models: same tokens, mostly the same tags."""
+    """The OpenNLP port gives rwf's tags exactly (many more texts in test_opennlp.py)."""
     result = ml_nlp.tag_pos(nlp_texts[2:5])
     expected = reference("tag_pos")["tag"].tolist()
-    assert len(result["POStags"]) == len(expected)
+    assert result["POStags"] == expected
     assert set(result["POStags"]) <= PENN_TAGS
-    agreement = np.mean([a == b for a, b in zip(result["POStags"], expected)])
-    assert agreement > 0.9
     assert result["POStagged"].split(" ")[0] == "All/" + result["POStags"][0]
 
 

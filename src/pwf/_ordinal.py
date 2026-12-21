@@ -80,7 +80,14 @@ class _Variable:
 
     def __init__(self, values, name):
         series = pd.Series(values)
-        levels = sorted(series.dropna().unique())
+        if isinstance(series.dtype, pd.CategoricalDtype):
+            # lavaan takes the order of an R factor's levels, not the sorted values (lexicographic for strings);
+            # categories that never occur are dropped, as lavaan's recoding to 1..k does
+            present = set(series.dropna().unique())
+            levels = [level for level in series.cat.categories if level in present]
+            series = series.astype(object)
+        else:
+            levels = sorted(series.dropna().unique())
         self.name, self.levels = name, levels
         codes = series.map({level: k for k, level in enumerate(levels)})
         self.codes = codes.to_numpy(dtype=float)
@@ -937,6 +944,10 @@ class OrdinalSEM:
         """
         self._derived_values()
         lam, psi, resid, tau, scale = self._matrices()
+        if np.any(np.diag(resid) < 0):
+            # an improper solution (negative residual variance, a Heywood case): lavaan's scores are all NaN
+            warnings.warn("negative residual variance (improper solution): the factor scores are NaN, as lavaan's")
+            return pd.DataFrame(np.full((self.n, self.m), np.nan), columns=self.latent)
         theta_sd = np.sqrt(np.diag(resid))
         psi_inv = np.linalg.inv(psi)
         cuts = []
@@ -1180,53 +1191,174 @@ def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="W
     return OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv, auto=True)
 
 
+# estimator values lavaan's lav_options_checkvalues accepts (upper case; "DEFAULT" picks ML or WLSMV)
+_LAVAAN_ESTIMATORS = {"DEFAULT", "ML", "MLM", "MLMV", "MLMVS", "MLF", "MLR", "GLS", "WLS", "DLS", "DWLS", "WLSM",
+                      "WLSMV", "ULS", "ULSM", "ULSMV", "PML", "FML", "REML", "NTRLS", "CATML", "BAYES"}
+
+
+def _estimator_name(estimator):
+    """Upper-case estimator, ValueError for a name lavaan does not know ("invalid value in estimator option")."""
+    name = "DEFAULT" if estimator is None else str(estimator).upper()
+    if name not in _LAVAAN_ESTIMATORS:
+        raise ValueError(f'invalid value in estimator option: "{estimator}"')
+    return name
+
+
 def check_continuous_estimator(estimator, ordered):
     """
-    The estimator check of cfa() and sem() without ordered variables: None or "ML" only. Without ordered,
-    lavaan stops for WLSMV, WLSM and DWLS ("typically used with categorical data only"); it fits WLS, ULS,
-    ULSM and ULSMV on continuous data (as WLS or ULS), and has MLR, MLM, GLS, ... as well: those are not ported.
+    The estimator check of cfa() and sem() without ordered variables: None, "default" or "ML" only. Without
+    ordered, lavaan stops for WLSMV, WLSM and DWLS ("typically used with categorical data only") and for a
+    name it does not know; it fits WLS, ULS, ULSM, ULSMV, MLR, MLM, GLS, ... on continuous data: those are not
+    ported (ValueError for unknown names, NotImplementedError for the valid ones).
     """
-    if estimator is None or str(estimator).upper() == "ML":
+    name = _estimator_name(estimator)
+    if name in ("DEFAULT", "ML"):
         return
-    name = str(estimator).upper()
     if ordered is None and name in ("WLSMV", "WLSM", "DWLS"):
         raise ValueError(f'estimator "{name}" is typically used with categorical data only: give ordered = True '
                          "(or the names of the ordered indicators), as lavaan asks")
-    if name in ("WLS", "ULS", "ULSM", "ULSMV", "WLSMV", "WLSM", "DWLS"):
-        raise NotImplementedError(f'estimator "{estimator}" on continuous data (lavaan fits it as WLS or ULS) is '
-                                  "not ported: only ML, and WLSMV/ULSMV with ordered")
-    raise NotImplementedError(f'estimator "{estimator}" is not ported for continuous data: only "ML"')
+    raise NotImplementedError(f'estimator "{estimator}" on continuous data is not ported: only "ML" '
+                              "(WLSMV and ULSMV are ported with ordered)")
+
+
+def check_ordinal_estimator(estimator):
+    """
+    The estimator of a categorical cfa()/sem(): upper-case "WLSMV" (the default) or "ULSMV". lavaan also fits
+    WLSM, DWLS, WLS, ULS and ULSM there (NotImplementedError: not ported) and stops for ML, MLR, GLS and the
+    like (ValueError); a name it does not know is a ValueError.
+    """
+    name = _estimator_name(estimator)
+    if name == "DEFAULT":
+        return "WLSMV"
+    if name in ("WLSMV", "ULSMV"):
+        return name
+    if name in ("WLSM", "DWLS", "WLS", "ULS", "ULSM"):
+        raise NotImplementedError(f'estimator "{estimator}" with ordered variables is not ported: only "WLSMV" '
+                                  'and "ULSMV"')
+    raise ValueError(f'estimator "{estimator}" is not supported for ordered data (lavaan stops; use WLSMV)')
+
+
+def check_missing(missing, categorical):
+    """
+    lavaan's missing option as the engines use it: "listwise" or "ml" (continuous data only). Case is ignored;
+    "default" is listwise, "fiml" and "direct" are "ml"; a value lavaan does not know is a ValueError ("invalid
+    value in missing option"). "pairwise" (also "available.cases"), the two-stage options and "ml.x" are
+    valid in lavaan but not ported (NotImplementedError); with ordered variables "ml" and its aliases raise
+    ValueError, as lavaan stops ("not available in the categorical setting").
+    """
+    value = str(missing).lower()
+    known = {"default", "listwise", "ml", "fiml", "direct", "ml.x", "fiml.x", "direct.x", "pairwise",
+             "available.cases", "two.stage", "twostage", "robust.two.stage", "robust.twostage", "doubly.robust"}
+    if value not in known:
+        raise ValueError(f'invalid value in missing option: "{missing}"')
+    if value in ("default", "listwise"):
+        return "listwise"
+    if value in ("ml", "fiml", "direct"):
+        if categorical:
+            raise ValueError('missing = "ml" is not available in the categorical setting (lavaan stops the same way)')
+        return "ml"
+    if value == "doubly.robust":
+        raise ValueError('missing = "doubly.robust" is only available for estimator PML (lavaan stops)')
+    if categorical and value in ("ml.x", "fiml.x", "direct.x", "two.stage", "twostage", "robust.two.stage",
+                                 "robust.twostage"):
+        raise ValueError(f'missing = "{missing}" is not available in the categorical setting (lavaan stops the same way)')
+    raise NotImplementedError(f'missing = "{missing}" is not ported: only "listwise" and "ml" (ml only for '
+                              "continuous data)")
+
+
+def check_cfa_inputs(model, data, indicators_must_vary=False):
+    """
+    Checks cfa() and sem() make before any fit: data a DataFrame (TypeError), a model with text ("Model syntax
+    is empty", as lavaan). With indicators_must_vary (continuous data) an indicator without values or without
+    variance is a ValueError, as lavaan's lav_data_full.
+    """
+    if not isinstance(data, pd.DataFrame):
+        raise TypeError("data must be a pandas DataFrame with named columns")
+    if not str(model).strip():
+        raise ValueError("Model syntax is empty.")
+    if indicators_must_vary:
+        try:  # continuous models may use syntax the ordinal parser lacks: then SEMFit's own checks apply
+            statements, _ = parse_lavaan(model)
+        except Exception:
+            return
+        names = [s["rhs"] for s in statements if s["op"] == "=~" and s["rhs"] in data.columns]
+        flat = [n for n in dict.fromkeys(names) if pd.api.types.is_numeric_dtype(data[n])
+                and not data[n].astype(float).dropna().nunique() > 1]
+        if flat:
+            raise ValueError("some variables have no values (only missings) or no variance: " + " ".join(flat))
 
 
 def empty_ordered(ordered):
     """True for ordered = [] (lavaan: no ordered variables, a continuous fit)."""
-    return ordered is not None and not isinstance(ordered, (bool, str)) and hasattr(ordered, "__len__") \
+    return ordered is not None and not isinstance(ordered, (bool, str, np.bool_)) and hasattr(ordered, "__len__") \
         and len(ordered) == 0
 
 
+def normalize_ordered(ordered):
+    """
+    The ordered argument of cfa()/sem() as None (continuous data), True, a name or a list of names: numpy
+    booleans become bool; any collection of names (Series, Index, array, tuple, set, dict keys, generator)
+    becomes a list; an empty collection or "" (lavaan: no ordered variable) becomes None. False stays False.
+    """
+    if isinstance(ordered, np.bool_):
+        ordered = bool(ordered)
+    if ordered is None or ordered is False or ordered is True:
+        return ordered  # False is lavaan's explicit "no ordered variables"
+    if isinstance(ordered, str):
+        return ordered if ordered != "" else None
+    if isinstance(ordered, (list, tuple)):
+        return ordered if len(ordered) else None  # kept as given: the call text names the caller's variable
+    try:
+        names = list(ordered)
+    except TypeError:
+        raise TypeError("ordered must be True, the name of a variable or a list of names "
+                        "(lavaan: 'ordered argument must be a character vector')") from None
+    return names if names else None
+
+
+def detect_ordered(model, data):
+    """
+    lavaan's automatic ordered: when ordered is not given, indicator columns that are ordered factors are
+    treated as ordered (WLSMV), as lavaan does. Returns True when every indicator is an ordered pandas
+    Categorical, None when none is a Categorical. An unordered Categorical is an error in lavaan ("unordered
+    factor(s) detected; make them numeric or ordered"), as is ValueError here; ordered Categoricals next to
+    numeric indicators (a mixed model, which lavaan fits) raise NotImplementedError.
+    """
+    if not isinstance(data, pd.DataFrame) or not any(isinstance(t, pd.CategoricalDtype) for t in data.dtypes):
+        return None
+    try:
+        statements, _ = parse_lavaan(model)
+    except Exception:
+        return None
+    indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+    present = [n for n in indicators if n in data.columns]
+    factors = [n for n in present if isinstance(data[n].dtype, pd.CategoricalDtype)]
+    if not factors:
+        return None
+    unordered = [n for n in factors if not data[n].cat.ordered]
+    if unordered:
+        raise ValueError("unordered factor(s) detected; make them numeric or ordered: " + " ".join(unordered))
+    if len(factors) < len(present):
+        raise NotImplementedError("ordered factors next to numeric indicators (a mixed ordered/continuous model) "
+                                  "are not ported: make every indicator an ordered factor or numeric")
+    return True
+
+
 def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, parameterization="delta", missing="listwise",
-                    frame=None):
+                    frame=None, detected=False):
     """
     The categorical branch of cfa() and sem(): lavaan's ordered = TRUE (or the names of the ordered variables)
     with estimator WLSMV (default) or ULSMV, fitted by OrdinalSEM; fit.r_call holds lavaan's fit@call lines as
     rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
     indicators raise NotImplementedError.
     """
-    # lavaan lowercases missing; "default" is listwise, "fiml" and "direct" are "ml"
-    missing_value = str(missing).lower()
-    if missing_value in ("ml", "fiml", "direct"):
-        raise ValueError('missing = "ml" is not available in the categorical setting (lavaan stops the same way)')
-    if missing_value == "pairwise":
-        raise NotImplementedError('with ordered variables only missing = "listwise" is ported (lavaan also has "pairwise")')
-    if missing_value not in ("listwise", "default"):
-        raise ValueError(f'invalid value in missing option: "{missing}"')
+    check_missing(missing, categorical=True)  # raises for ml, fiml, direct and the like; "pairwise" is not ported
     # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem without regressions (checked:
     # same estimates and rows), so they need no check here
     if not isinstance(data, pd.DataFrame):
         raise TypeError("data must be a pandas DataFrame with named columns")
-    estimator = "WLSMV" if estimator is None else estimator
-    if str(estimator).upper() not in ("WLSMV", "ULSMV"):
-        raise NotImplementedError('with ordered variables the estimator must be "WLSMV" or "ULSMV"')
+    estimator = check_ordinal_estimator(estimator)
+    parameterization = _parameterization(parameterization)
     statements, _ = parse_lavaan(model)
     indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
     lost = [n for n in indicators if n not in data.columns]
@@ -1241,7 +1373,7 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
         else:
             raise TypeError("ordered must be True, the name of a variable or a list of names "
                             "(lavaan: 'ordered argument must be a character vector')")
-        absent = [n for n in names if n not in data.columns]
+        absent = [n for n in names if n not in data.columns and n != ""]  # lavaan is silent for ""
         if absent:
             warnings.warn("ordered variable(s): " + ", ".join(absent) + " could not be found in the data and will "
                           "be ignored")
@@ -1281,7 +1413,8 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
         ordered_text = name_of(ordered, f'"{ordered}"') if frame is not None else f'"{ordered}"'
     else:
         ordered_text = name_of(ordered, "c(" + ", ".join(f'"{n}"' for n in ordered) + ")")
-    arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data")), ("ordered", ordered_text)]
+    arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data"))]
+    arguments += [] if detected else [("ordered", ordered_text)]  # ordered factors: lavaan's call has no ordered
     arguments += [("std.lv", "TRUE")] if std_lv else []
     arguments += [("estimator", f'"{str(estimator).upper()}"')] if str(estimator).upper() != "WLSMV" else []
     arguments += [("parameterization", '"theta"')] if parameterization == "theta" else []
@@ -1290,6 +1423,14 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
                                               "auto.cov.y", "auto.cov.rv", "auto.th", "auto.delta", "auto.efa"]]
     fit.r_call = [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
     return fit
+
+
+def _parameterization(parameterization):
+    """lavaan lowercases the parameterization ("Theta" works); ValueError for anything but delta and theta."""
+    value = str(parameterization).lower()
+    if value not in ("delta", "theta"):
+        raise ValueError(f'invalid value in parameterization option: "{parameterization}"')
+    return value
 
 
 def _incremental(t, df, tb, dfb):

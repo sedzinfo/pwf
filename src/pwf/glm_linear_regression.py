@@ -619,8 +619,10 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     is caught); the effects are lm's QR effects.
 
     Differences from rwf: the Durbin-Watson p value is a bootstrap (as
-    car's) drawn with R's generator (pwf.set_seed, as set.seed in R), so it
-    equals R's; the call names the data by the variable holding it in a calling
+    car's) drawn with R's generator (pwf.set_seed, as set.seed in R; unseeded it
+    is time-seeded, as R), so it equals R's (for fits with 1 to 3 residual degrees of
+    freedom or fewer than 13 observations R's own p depends on the BLAS: see
+    _durbin_watson_test); the call names the data by the variable holding it in a calling
     frame ("data" when none is found).
 
     Parameters:

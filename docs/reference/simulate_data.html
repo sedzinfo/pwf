@@ -57,7 +57,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </style>
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
@@ -99,9 +99,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
-
-<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
 
 <link rel="stylesheet" href="../styles.css">
@@ -187,16 +184,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>simulate_data(model, sample_nobs<span class="op">=</span><span class="dv">500</span>, orthogonal<span class="op">=</span><span class="va">False</span>, seed<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Normal data from a model with fixed values, as lavaan::simulateData(model, model.type = “cfa”, return.type = “data.frame”): unspecified variances are 1, everything else not given is 0, so latent variables are uncorrelated unless covariances are written. Draws use numpy, so values differ from R’s for the same seed.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>simulate_data(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    model,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    sample_nobs<span class="op">=</span><span class="dv">500</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    orthogonal<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    model_type<span class="op">=</span><span class="st">'sem'</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    return_type<span class="op">=</span><span class="st">'data.frame'</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Normal data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed) with lavaan’s defaults. Every parameter the syntax gives no value is 1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept, so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are written. Observed variables may be regressed on each other and on latent variables. The columns are lavaan’s: indicators, outcomes, predictors. The draws are R’s (lav_mvrnorm on rnorm), from pwf’s session generator: after pwf.set_seed(s) the data equal those of set.seed(s); simulateData(…) in R. With seed given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal simulateData(…, seed = seed) and the generator is left in R’s state.</p>
+<p>Not supported (lavaan’s skewness, kurtosis, ov.var, standardized, empirical, mass, ordered variables with thresholds, multilevel models and return.fit): a TypeError, or NotImplementedError for the syntax.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 9%">
+<col style="width: 4%">
+<col style="width: 7%">
+<col style="width: 81%">
 <col style="width: 5%">
-<col style="width: 76%">
-<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -215,21 +220,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td>sample_nobs</td>
-<td>int</td>
-<td>Number of rows. R’s sample.nobs. Defaults to 500.</td>
+<td>int or list of int</td>
+<td>Number of rows, R’s sample.nobs. A list gives one group per number (rows stacked, a column “group” of 1, 2, …), all with the same moments, as lavaan does with a model that has no group-specific values. Defaults to 500.</td>
 <td><code>500</code></td>
 </tr>
 <tr class="odd">
 <td>orthogonal</td>
 <td>bool</td>
-<td>Accepted for compatibility; latent variables are already uncorrelated unless the model gives covariances.</td>
+<td>R’s orthogonal. It only stops lavaan adding covariances among latent variables, which are 0 when unspecified anyway, so it changes nothing here. Defaults to False.</td>
 <td><code>False</code></td>
 </tr>
 <tr class="even">
 <td>seed</td>
 <td>int</td>
-<td>Seed of the random generator.</td>
+<td>Seeds the session generator (set.seed(seed)) before drawing. Without it the draws continue the session generator, so call pwf.set_seed(s) first.</td>
 <td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>model_type</td>
+<td>str</td>
+<td>R’s model.type (“cfa”, “sem” or “growth”). lavaan’s simulateData does not pass it on, so it changes nothing. Defaults to “sem”.</td>
+<td><code>'sem'</code></td>
+</tr>
+<tr class="even">
+<td>return_type</td>
+<td>str</td>
+<td>“data.frame” (a DataFrame), “matrix” (a DataFrame of the same values, R’s matrix with column names) or “cov” (the sample covariance matrix, divisor n - 1, of each group). Defaults to “data.frame”.</td>
+<td><code>'data.frame'</code></td>
 </tr>
 </tbody>
 </table>
@@ -237,6 +254,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="returns" class="level2 doc-section doc-section-returns">
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Type</th>
@@ -246,103 +267,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td>pandas.DataFrame: One column per observed variable.</td>
+<td>pandas.DataFrame: One column per observed variable (and group), or the covariance matrix.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="5e242163" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>simulate_data(<span class="st">"F =~ 1*x1 + 0.5*x2 + 1.5*x3"</span>, sample_nobs<span class="op">=</span><span class="dv">200</span>, seed<span class="op">=</span><span class="dv">1</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="c5fa406d" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.5*x2 + 1.5*x3"</span>, sample_nobs<span class="op">=</span><span class="dv">200</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="bu">list</span>(data.columns), data.shape</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>simulate_data(<span class="st">"y ~ 0.5*x"</span>, sample_nobs<span class="op">=</span><span class="dv">5</span>, seed<span class="op">=</span><span class="dv">1</span>).columns.tolist()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">x1</th>
-<th data-quarto-table-cell-role="th">x2</th>
-<th data-quarto-table-cell-role="th">x3</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>-0.112585</td>
-<td>-1.031237</td>
-<td>-0.495527</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>1.854897</td>
-<td>-0.195526</td>
-<td>2.276408</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">2</td>
-<td>0.916968</td>
-<td>-0.308497</td>
-<td>0.912165</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">3</td>
-<td>0.128542</td>
-<td>-0.286133</td>
-<td>-0.768519</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">4</td>
-<td>0.427595</td>
-<td>0.653573</td>
-<td>1.445553</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">195</td>
-<td>-3.272169</td>
-<td>0.845983</td>
-<td>-0.353781</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">196</td>
-<td>-1.401347</td>
-<td>1.032256</td>
-<td>3.394528</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">197</td>
-<td>-0.800619</td>
-<td>0.758642</td>
-<td>1.225764</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">198</td>
-<td>1.218617</td>
-<td>1.371707</td>
-<td>2.652688</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">199</td>
-<td>-2.764680</td>
-<td>-0.802720</td>
-<td>-1.222738</td>
-</tr>
-</tbody>
-</table>
-
-<p>200 rows × 3 columns</p>
+<pre><code>['y', 'x']</code></pre>
 </div>
 </div>
-</div>
-<!-- source c9ae141ab6bb -->
+<!-- source 1a64282ff086 -->
 
 
 </section>

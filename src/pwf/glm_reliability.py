@@ -317,20 +317,122 @@ def _r_cov2cor(V):
     return r
 
 
-def _r_pairwise(x):
+def _r_pair(x, y, cor=True):
     """
-    cov(x, use = "pairwise") and cor(x, use = "pairwise") of a data frame, and whether R would warn "the standard
-    deviation is zero" (a pair of at least 2 complete rows in which one of the two is constant).
+    One cell of R's cov(use = "pairwise") / cor(use = "pairwise") (stats/src/cov.c): the complete pairs only, the
+    means and sums in long double, the sums of squares divided by n - 1, the correlation clamped at 1 and NA for a
+    constant variable. Returns (covariance, correlation, a constant variable was met).
     """
-    values = x.to_numpy(dtype=float)
-    p = values.shape[1]
+    both = ~np.isnan(x) & ~np.isnan(y)
+    nobs = int(both.sum())
+    if nobs < 2:
+        return np.nan, np.nan, False
+    xl = x[both].astype(np.longdouble)
+    yl = y[both].astype(np.longdouble)
+    xm = xl - xl.sum() / nobs
+    ym = yl - yl.sum() / nobs
+    n1 = nobs - 1
+    cross = (xm * ym).sum()
+    xsd = (xm * xm).sum()
+    ysd = (ym * ym).sum()
+    cov = float(cross / n1)
+    if not cor:
+        return cov, np.nan, False
+    if xsd == 0 or ysd == 0:
+        return cov, np.nan, True
+    cor = (cross / n1) / (np.sqrt(xsd / n1) * np.sqrt(ysd / n1))
+    return cov, float(min(cor, 1)), False
+
+
+def _r_cov_cor(a, cor=True):
+    """
+    cov(a, use = "pairwise") and cor(a, use = "pairwise") of a matrix, with R's arithmetic (see _r_pair), and
+    whether R would warn "the standard deviation is zero".
+    """
+    a = np.asarray(a, dtype=float)
+    p = a.shape[1]
+    C = np.full((p, p), np.nan)
+    R = np.full((p, p), np.nan)
     sd_zero = False
     for i in range(p):
-        for j in range(i, p):
-            both = ~np.isnan(values[:, i]) & ~np.isnan(values[:, j])
-            if both.sum() >= 2 and (np.ptp(values[both, i]) == 0 or np.ptp(values[both, j]) == 0):
-                sd_zero = True
-    return x.cov(ddof=1).to_numpy(), x.corr().to_numpy(), sd_zero
+        for j in range(i + 1):
+            C[i, j], R[i, j], zero = _r_pair(a[:, i], a[:, j], cor)
+            C[j, i], R[j, i] = C[i, j], R[i, j]
+            sd_zero = sd_zero or zero
+    return C, R, sd_zero
+
+
+def _r_pairwise(x):
+    """cov and cor of a data frame, as R's use = "pairwise" gives them, and the "standard deviation is zero" flag."""
+    return _r_cov_cor(x.to_numpy(dtype=float))
+
+
+def _r_mean(v):
+    """R's mean(): the long double mean, refined by a second pass over the residuals (NaN removed first)."""
+    v = np.asarray(v, dtype=float)
+    v = v[~np.isnan(v)]
+    if v.size == 0:
+        return np.nan
+    vl = v.astype(np.longdouble)
+    m = vl.sum() / v.size
+    return float(m + (vl - m).sum() / v.size)
+
+
+def _r_sd(v):
+    """R's sd(v, na.rm = TRUE): var() takes the refined long double mean, then the sum of squares / (n - 1)."""
+    return float(np.sqrt(_r_var(v)))
+
+
+def _r_sum(a):
+    """R's sum(): long double accumulation in column-major order, rounded to double once."""
+    return np.float64(np.sum(np.asarray(a, dtype=np.longdouble).ravel(order="F")))  # numpy: x / 0 is Inf, not an error
+
+
+def _r_col_sums(a):
+    """colSums(a): the same long double accumulation per column."""
+    return np.sum(np.asarray(a, dtype=np.longdouble), axis=0).astype(float)
+
+
+def _r_var(v):
+    """var(v, na.rm = TRUE): _r_sd squared before the root, so NaN for fewer than two values."""
+    v = np.asarray(v, dtype=float)
+    v = v[~np.isnan(v)]
+    if v.size < 2:
+        return np.nan
+    vl = v.astype(np.longdouble)
+    m = vl.sum() / v.size
+    m = m + (vl - m).sum() / v.size
+    return np.float64(((vl - m) ** 2).sum() / (v.size - 1))
+
+
+def _r_matmul(a, b):
+    """a %*% b: BLAS for finite numbers, as R; with NaN or Inf R's own long double loops."""
+    if np.all(np.isfinite(a)) and np.all(np.isfinite(b)):
+        return a @ b
+    al, bl = a.astype(np.longdouble), b.astype(np.longdouble)
+    out = np.zeros((a.shape[0], b.shape[1]), dtype=np.longdouble)
+    for k in range(a.shape[1]):
+        out += al[:, [k]] * bl[[k], :]
+    return out.astype(float)
+
+
+def _r_row_scores(values, cumulative):
+    """rowSums / rowMeans(x, na.rm = TRUE): long double sums, NaN (0/0) for a row without an answer in the mean."""
+    vl = values.astype(np.longdouble)
+    answered = ~np.isnan(vl)
+    sums = np.where(answered, vl, 0).sum(axis=1)
+    if cumulative:
+        return sums.astype(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (sums / answered.sum(axis=1)).astype(float)
+
+
+def _r_col_means(values):
+    """colMeans(x, na.rm = TRUE): the long double sum over the answered values / their number."""
+    vl = values.astype(np.longdouble)
+    answered = ~np.isnan(vl)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (np.where(answered, vl, 0).sum(axis=0) / answered.sum(axis=0)).astype(float)
 ##########################################################################################
 # SMC (internal, mirrors psych::smc, also with NA in the correlations)
 ##########################################################################################
@@ -340,9 +442,10 @@ def _pinv(R):
         raise ValueError("a dimension is zero")
     if not np.all(np.isfinite(R)):
         raise ValueError("infinite or missing values in 'x'")
-    u, d, vt = np.linalg.svd(R)
+    u, d, vt = np.linalg.svd(R, full_matrices=False)  # R: dgesdd with jobz = "S"
     keep = d > max(np.sqrt(np.finfo(float).eps) * d[0], 0)
-    return (vt.T[:, keep] * (1 / d[keep])) @ u[:, keep].T
+    # psych: v %*% (1 / d * t(u)): the scaling goes on t(u) first, as R rounds it
+    return vt.T[:, keep] @ ((1 / d[keep])[:, None] * u[:, keep].T)
 
 
 def _na_removal_order(R):
@@ -439,13 +542,16 @@ def _principal_checks(r, names):
     loadings = vectors[:, 0] * np.sqrt(max(values[0], eps))
     if loadings.sum() < 0:
         loadings = -loadings
-    # fa.stats: cor.smooth(r) warns when r is not positive definite (its smoothed matrix only matters to the
-    # singularity test of solve(model, r), which is about model alone)
+    # fa.stats: r <- cor.smooth(r) (a warning when r is not positive definite), then solve(model, r)
+    smoothed = r
     # A singular r has a smallest eigenvalue of pure rounding (-9e-16 in R, +2e-16 in another LAPACK build), so
     # anything within the numerical-rank tolerance counts as not positive definite, which is what R's rounding gives
     # in practice for the rank-deficient matrices that matter here (R: min < .Machine$double.eps).
     if values.min() < max(eps, values.max() * len(values) * eps):
         _r_warn("Matrix was not positive definite, smoothing was done")
+        floor = np.where(values < 1e-12, 100e-12, values)
+        floor = floor * len(values) / floor.sum()
+        smoothed = _r_cov2cor((vectors * floor) @ vectors.T)
     model = np.outer(loadings, loadings)
     np.fill_diagonal(model, np.diag(r))
     lu, piv, info = scipy_lapack.dgetrf(model)
@@ -455,6 +561,8 @@ def _principal_checks(r, names):
     if info > 0 or rcond < eps:
         _r_warn("the model inverse times the r matrix is singular, replaced with Identity matrix which means "
                 "fits are wrong")
+    elif np.linalg.slogdet(np.linalg.solve(model, smoothed))[0] < 0:
+        _r_warn("NaNs produced")  # log(det(m.inv.r)) of a negative determinant
     return loadings
 ##########################################################################################
 # ALPHA STATS (internal, mirrors psych::alpha's alpha.1(C,R) helper)
@@ -467,27 +575,28 @@ def _alpha_stats(C, R):
     """
     n = float(C.shape[0])
     with np.errstate(all="ignore"):
-        trC = np.trace(C)
-        sumC = C.sum()
+        trC = _r_sum(np.diag(C))
+        sumC = _r_sum(C)
         alpha_raw = (1 - trC / sumC) * (n / (n - 1))
-        sumR = R.sum()
+        sumR = _r_sum(R)
         alpha_std = (1 - n / sumR) * (n / (n - 1))
         smc_r = _smc(R)
-        g6 = 1 - (n - smc_r.sum()) / sumR
+        g6 = 1 - (n - _r_sum(smc_r)) / sumR
         av_r = (sumR - n) / (n * (n - 1))
         lower = R[np.tril_indices(int(n), k=-1)]
-        lower = lower[~np.isnan(lower)]  # psych: var/median with na.rm = TRUE
-        var_r = np.var(lower, ddof=1) if lower.size > 1 else np.nan
+        var_r = _r_var(lower)  # psych: var/median with na.rm = TRUE
+        lower = lower[~np.isnan(lower)]
         med_r = np.median(lower) if lower.size else np.nan
         residual = R - av_r
-        gf1 = 1 - np.sum(residual ** 2) / np.sum(R ** 2)
+        gf1 = 1 - _r_sum(residual ** 2) / _r_sum(R ** 2)
         # psych: Rd <- R - diag(R) takes each row's own diagonal element off its whole row
         r_off = R - np.diag(R)[:, None]
         np.fill_diagonal(residual, 0)
-        gf1_off = 1 - np.sum(residual ** 2) / np.sum(r_off ** 2)
+        gf1_off = 1 - _r_sum(residual ** 2) / _r_sum(r_off ** 2)
         sn = n * av_r / (1 - av_r)
+        cc = _r_matmul(C, C)
         q = (2 * n ** 2 / ((n - 1) ** 2 * (sumC ** 3))) * \
-            (sumC * (np.trace(C @ C) + trC ** 2) - 2 * (trC * np.sum(C @ C)))
+            (sumC * (_r_sum(np.diag(cc)) + trC ** 2) - 2 * (trC * _r_sum(cc)))
     return {"raw": alpha_raw, "std": alpha_std, "G6": g6, "av_r": av_r, "sn": sn, "Q": q, "GF1": gf1,
             "GF1_off": gf1_off, "var_r": var_r, "med_r": med_r}
 ##########################################################################################
@@ -619,8 +728,8 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
     x = df
     nvar = x.shape[1]
     nsub = x.shape[0]
-    item_sd = x.std(ddof=1)
-    bad = ((item_sd <= 0) | item_sd.isna()).to_numpy()
+    item_sd = np.array([_r_sd(x[col]) for col in x.columns])
+    bad = (item_sd <= 0) | np.isnan(item_sd)
     n_bad = int(bad.sum())
     first_bad = None
     if n_bad:
@@ -652,20 +761,18 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
               ") were negatively correlated with the first principal component and \nprobably should be "
               "reversed.  \nTo do this, run the function again with the 'check.keys=TRUE' option", end="")
 
-    total_scores = x.sum(axis=1, skipna=True) if cumulative else x.mean(axis=1, skipna=True)
+    total_scores = pd.Series(_r_row_scores(x.to_numpy(dtype=float), cumulative), index=x.index)
     if n_bad:
         sum_bad = first_bad.sum(skipna=True)
         total_scores = (total_scores + sum_bad if cumulative else
                         (nvar * total_scores + sum_bad) / (nvar + n_bad))
-    mean_total = total_scores.mean()
-    sd_total = total_scores.std(ddof=1)
+    mean_total = _r_mean(total_scores)
+    sd_total = _r_sd(total_scores)
     # cor(total, x, use = "pairwise")
-    raw_r = np.array([x[col].corr(total_scores) for col in x.columns])
-    for col in x.columns:
-        both = x[col].notna() & total_scores.notna()
-        if both.sum() >= 2 and (np.ptp(x.loc[both, col]) == 0 or np.ptp(total_scores[both]) == 0):
-            _r_warn("the standard deviation is zero")
-            break
+    pairs = [_r_pair(total_scores.to_numpy(), x[col].to_numpy(dtype=float)) for col in x.columns]
+    raw_r = np.array([pair[1] for pair in pairs])
+    if any(pair[2] for pair in pairs):
+        _r_warn("the standard deviation is zero")
 
     stats = _alpha_stats(C, R)
     drop_rows = []
@@ -689,19 +796,19 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
             "raw_alpha", "std.alpha", "G6(smc)", "average_r", "S/N", "var.r", "med.r"])
 
     with np.errstate(all="ignore"):
-        item_r = R.sum(axis=0) / _r_sqrt(R.sum())
+        item_r = _r_col_sums(R) / _r_sqrt(_r_sum(R))
         rc = R.copy()
         np.fill_diagonal(rc, _smc(R))
-        item_rc = rc.sum(axis=0) / _r_sqrt(rc.sum())
+        item_rc = _r_col_sums(rc) / _r_sqrt(_r_sum(rc))
         r_drop = np.zeros(nvar)
         for i in range(nvar):
             idx = [j for j in range(nvar) if j != i]
-            v_drop = C[np.ix_(idx, idx)].sum()
-            c_drop = C[:, i].sum() - C[i, i]
+            v_drop = _r_sum(C[np.ix_(idx, idx)])
+            c_drop = _r_sum(C[:, i]) - C[i, i]
             r_drop[i] = c_drop / _r_sqrt(C[i, i] * v_drop)
         item_stats = pd.DataFrame({
             "n": x.notna().sum().to_numpy(), "raw_r": raw_r, "std_r": item_r, "r_cor": item_rc, "r_drop": r_drop,
-            "mean": x.mean(skipna=True).to_numpy(), "sd": x.std(ddof=1, skipna=True).to_numpy(),
+            "mean": _r_col_means(x.to_numpy(dtype=float)), "sd": item_sd[~bad],
         }, index=x.columns)
         ase = _r_sqrt(stats["Q"] / nsub)
     if frequency is not None:
@@ -718,7 +825,7 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
         boot_rows = []
         for _ in range(n_iter):
             xi = x.iloc[get_rng().sample_int(nsub, replace=True) - 1]  # x[sample.int(nsub, replace = TRUE), ]
-            Ci = xi.cov(ddof=1).to_numpy()
+            Ci = _r_cov_cor(xi.to_numpy(dtype=float), cor=False)[0]
             s = _alpha_stats(Ci, _r_cov2cor(Ci))  # psych: R <- cov2cor(C), the diagonal 1 even for a constant item
             boot_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
                                "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"], "Unidim": s["GF1"],

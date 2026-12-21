@@ -26,8 +26,10 @@ Deviations from the R original, by design:
     model matrix), and the text summary written to the log is pwf's own
     layout, not lavaan's summary() print.
   - simulate_cfa_fit runs its sample sizes one after another (rwf runs them
-    in parallel with future.apply), and simulated data come from numpy, so
-    they differ from R's for the same seed.
+    in parallel with future.apply). Its draws are R's: every sample size
+    uses the L'Ecuyer-CMRG stream future.apply gives it, so after
+    pwf.set_seed(s) the results equal rwf's after set.seed(s) (the df
+    branch needs the same LAPACK as R, see simulate_correlation_from_sample).
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -35,6 +37,7 @@ Deviations from the R original, by design:
 import contextlib
 import io
 import os
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -345,7 +348,14 @@ def report_cfa(model, file=None, w=10, h=10):
     # rwf's data.frame(model@Data@X, lavaan::predict(model)): the data columns are X1, X2, ... as well
     data_part = (model.ordered_data if isinstance(model, OrdinalSEM) else model.data).reset_index(drop=True)
     data_part.columns = [f"X{k + 1}" for k in range(data_part.shape[1])]
-    predict = pd.concat([data_part, model.predict().reset_index(drop=True)], axis=1)
+    try:
+        scores = model.predict().reset_index(drop=True)
+    except NotImplementedError as error:
+        # lavaan scores a chain of three or more correlated indicators by GHK integration, which is not ported:
+        # keep the other nine components rather than lose the whole report, and say what is missing
+        warnings.warn(f"report_cfa: the factor scores are not computed, so predict holds the data only ({error})")
+        scores = pd.DataFrame(index=data_part.index)
+    predict = pd.concat([data_part, scores], axis=1)
     call_lines = getattr(model, "r_call", None) or _lavaan_call("sem", None, model.model_syntax, None, model.std_lv,
                                                                   "listwise", False)
     call_string = "\n".join(call_lines)
@@ -375,7 +385,10 @@ def report_cfa(model, file=None, w=10, h=10):
         filename = f"{file}.xlsx"
         if os.path.exists(filename):
             os.remove(filename)
-        with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
+        # strings_to_formulas off: the op column holds the text "=~", which xlsxwriter would store as a formula
+        # (shown as Err:510); openxlsx, as rwf's, writes it as text
+        with pd.ExcelWriter(filename, engine="xlsxwriter",
+                            engine_kwargs={"options": {"strings_to_formulas": False}}) as writer:
             excel_critical_value(r_squared, writer, sheet="R_Squared")  # rwf: the names are row names
             excel_critical_value(fit_indices, writer, sheet="Fit_Indices")
             excel_critical_value(parameters, writer, sheet="Parameters")

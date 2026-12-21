@@ -1012,7 +1012,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/simulate_data.html#pwf._sem.simulate_data">simulate_data</a></td>
-<td>Normal data from a model with fixed values, as lavaan::simulateData(model, model.type = “cfa”, return.type = “data.frame”): unspecified variances are 1, everything else not given is 0, so latent variables are uncorrelated unless covariances are written.</td>
+<td>Normal data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed) with lavaan’s defaults.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/set_seed.html#pwf._r_random.set_seed">set_seed</a></td>

@@ -196,6 +196,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    h<span class="op">=</span><span class="dv">10</span>,</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Fit a CFA at a range of sample sizes and collect its fit indices, for power and sample size planning (port of rwf::simulate_cfa_fit). Data come either from model_sim (lavaan syntax with fixed values, simulated with simulate_data) or from df (resampled from its correlations with simulate_correlation_from_sample).</p>
+<p>The draws are R’s, as rwf’s: rwf runs the sample sizes with future.apply (future.seed = TRUE), which gives every sample size its own L’Ecuyer-CMRG stream (nextRNGSubStream of the stream before it, the first from the session generator’s first draw) and uses up two draws of the session generator. After pwf.set_seed(s) the results equal those of set.seed(s); simulate_cfa_fit(…) in R, the session generator included. The sizes still run one after another.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -276,10 +277,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="9b0caf4e" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model_sim <span class="op">=</span> <span class="st">"LATENT =~ 1*X1 + 0.5*X2 + 1.5*X3 + 1.5*X4 + X5"</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="st">"LATENT =~ X1 + X2 + X3 + X4 + X5"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> simulate_cfa_fit(model_sim<span class="op">=</span>model_sim, model<span class="op">=</span>model, minnobs<span class="op">=</span><span class="dv">50</span>, maxnobs<span class="op">=</span><span class="dv">300</span>, stepping<span class="op">=</span><span class="dv">100</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div id="513aa89f" class="cell" data-execution_count="2">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model_sim <span class="op">=</span> <span class="st">"LATENT =~ 1*X1 + 0.5*X2 + 1.5*X3 + 1.5*X4 + X5"</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> <span class="st">"LATENT =~ X1 + X2 + X3 + X4 + X5"</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> simulate_cfa_fit(model_sim<span class="op">=</span>model_sim, model<span class="op">=</span>model, minnobs<span class="op">=</span><span class="dv">50</span>, maxnobs<span class="op">=</span><span class="dv">300</span>, stepping<span class="op">=</span><span class="dv">100</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/seaborn/axisgrid.py:1696: RuntimeWarning: More than 20 figures have been opened. Figures created through the pyplot interface (`matplotlib.pyplot.figure`) are retained until explicitly closed and may consume too much memory. (To control this warning, see the rcParam `figure.max_open_warning`). Consider using `matplotlib.pyplot.close()`.</code></pre>
 </div>
@@ -549,8 +552,29 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </figure>
 </div>
 </div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="simulate_cfa_fit_files/figure-html/cell-3-output-40.png" class="img-fluid figure-img"></p>
+</figure>
 </div>
-<!-- source df73deec8342 -->
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="simulate_cfa_fit_files/figure-html/cell-3-output-41.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="simulate_cfa_fit_files/figure-html/cell-3-output-42.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<!-- source 2df8af68e8d5 -->
 
 
 </section>

@@ -64,3 +64,10 @@ def test_ptukey_agrees_with_scipy_to_its_accuracy():
     from scipy import stats
     q = np.array([0.5, 1.5, 3.0, 4.5])
     assert np.allclose(ptukey(q, 5, 17), stats.studentized_range.cdf(q, 5, 17), rtol=0, atol=1e-6)
+
+
+def test_ptukey_scalar_in_float_out_and_array_flags_rejected():
+    # a scalar call gives a float (R has no 0-d arrays); lower_tail and log_p are single flags, as in R
+    assert isinstance(ptukey(3, 3, 10), float)
+    with pytest.raises(ValueError, match="single True/False"):
+        ptukey(3, 3, 10, lower_tail=[True, False])

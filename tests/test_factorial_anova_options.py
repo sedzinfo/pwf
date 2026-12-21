@@ -4,15 +4,13 @@ matplotlib.use("Agg")
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+import re
 import pytest  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
-# Unchanged from before the ptukey port (the atol decides for the tiny p-values). The port itself agrees with R to
-# ~1e-14 (tests/test_ptukey.py); the rest is the input of the p-value: t ratios and Satterthwaite df agree to ~1e-9,
-# and at p ~ 1e-10 that moves p by about q^2 times as much (measured: 6e-5 relative on p ~ 4e-10, 5e-15 absolute).
-FACTORIAL_P_TOL = (1e-6, 1e-9)
+from test_glm_one_way_anova import FACTORIAL_P_TOL  # noqa: E402  (one tolerance, explained there)
 
 
 CASES = {
@@ -217,3 +215,27 @@ def test_bootstrap_intervals_equal_r_with_the_same_seed(reference, seed, load_da
     pwf.set_seed(seed)
     friedman = anova.compute_friedman_test("uptake ~ conc | Plant", load_data("co2"), ci=True, nboot=300)
     assert_matches_reference(friedman, reference(f"anova_boot_friedman_seed{seed}"), rtol=1e-10)
+
+
+def _between_only_with_covariate_diff(n_drop=0):
+    # DV does not vary over the within covariate WC, so its difference score is exactly zero (rounding noise in R)
+    import pandas as pd
+    rows = [{"id": i, "B": "b1" if i % 2 else "b2", "WC": wc, "DV": float(i % 7)} for i in range(1, 25) for wc in ("a", "b")]
+    frame = pd.DataFrame(rows)
+    return frame[~frame["id"].isin(range(1, 1 + n_drop))] if n_drop else frame
+
+
+@pytest.mark.parametrize("n_drop, message", [
+    (0, "residual sum of squares is 0 (within rounding error)"),  # balanced: car's check comes before match.arg
+    (1, "incorrect number of dimensions"),  # unbalanced: aov's strata table fails in R (message as R gives on the verifier data)
+])
+def test_type1_between_only_covariate_diff_errors_as_in_r(n_drop, message):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        anova.report_factorial_anova(df=_between_only_with_covariate_diff(n_drop), dv="DV", wid="id", between=["B"],
+                                     within_covariates=["WC"], diff="WC", type=1)
+
+
+def test_type1_within_full_only_balanced_stops_on_match_arg_first():
+    with pytest.raises(ValueError, match="should be one of"):
+        anova.report_factorial_anova(df=_between_only_with_covariate_diff(), dv="DV", wid="id", between=["B"],
+                                     within_full=["WC"], type=1)

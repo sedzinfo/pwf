@@ -198,7 +198,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Report of a linear regression, as rwf::report_regression: R squared, coefficients (standardized, estimates, t tests, confidence intervals), the sequential ANOVA, deviance, coefficient covariances, car’s outlier and Durbin-Watson tests, VIFs, case diagnostics and the call, plus the 6-panel diagnostic plot; with file, a text log (file.txt), an Excel workbook (file.xlsx) and the plot PDF.</p>
 <p>The statsmodels model is viewed as R’s lm(): coefficients, ANOVA rows, covariances and diagnostics follow R’s term order (terms by degree, then formula order; patsy puts categorical terms first, which changes the sequential ANOVA) and R’s coefficient names ((Intercept), smokeryes, …). As in rwf the coefficient table is merged by row name, so the intercept, which has no standardized coefficient, comes last; vif is filled only when every predictor has one degree of freedom (rwf’s tolerance = 1 / car::vif fails on car’s GVIF table and is caught); the effects are lm’s QR effects.</p>
-<p>Differences from rwf: the Durbin-Watson p value is a bootstrap (as car’s) drawn with R’s generator (pwf.set_seed, as set.seed in R), so it equals R’s; the call names the data by the variable holding it in a calling frame (“data” when none is found).</p>
+<p>Differences from rwf: the Durbin-Watson p value is a bootstrap (as car’s) drawn with R’s generator (pwf.set_seed, as set.seed in R; unseeded it is time-seeded, as R), so it equals R’s (for fits with 1 to 3 residual degrees of freedom or fewer than 13 observations R’s own p depends on the BLAS: see _durbin_watson_test); the call names the data by the variable holding it in a calling frame (“data” when none is found).</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -279,10 +279,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="98b33991" class="cell" data-execution_count="2">
+<div id="2d856d07" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)  <span class="co"># the Durbin-Watson bootstrap draws R's numbers; unseeded raises RuntimeError</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)  <span class="co"># the Durbin-Watson bootstrap draws R's numbers; unseeded it is time-seeded, as R</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> smf.ols(<span class="st">"charges ~ age * bmi + smoker + region"</span>, data<span class="op">=</span>df_insurance).fit()</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> report_regression(model, plot_diagnostics<span class="op">=</span><span class="va">False</span>)</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>result[<span class="st">"coefficients"</span>]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -296,7 +296,7 @@ Dep. Variable:                charges   R-squared:                       0.749
 Model:                            OLS   Adj. R-squared:                  0.747
 Method:                 Least Squares   F-statistic:                     566.0
 Date:                Mon, 21 Dec 2026   Prob (F-statistic):               0.00
-Time:                        15:10:36   Log-Likelihood:                -13554.
+Time:                        15:40:43   Log-Likelihood:                -13554.
 No. Observations:                1338   AIC:                         2.712e+04
 Df Residuals:                    1330   BIC:                         2.717e+04
 Df Model:                           7                                         
@@ -487,7 +487,7 @@ CALL
 </div>
 </div>
 </div>
-<!-- source d605f78890a9 -->
+<!-- source 316954234486 -->
 
 
 </section>

@@ -227,7 +227,8 @@ def ptukey(q, nmeans, df, nranges=1, lower_tail=True, log_p=False):
     log_p (bool, optional): Return the log of the probability. Defaults to False.
 
     Returns:
-    numpy.ndarray: Probabilities with the broadcast shape of the arguments (NaN where R gives NaN).
+    float or numpy.ndarray: Probabilities with the broadcast shape of the arguments (NaN where R gives NaN);
+    a float when every argument is a scalar.
 
     Examples:
     >>> round(float(ptukey(3.5, 3, 20)), 6)
@@ -235,6 +236,8 @@ def ptukey(q, nmeans, df, nranges=1, lower_tail=True, log_p=False):
     >>> round(float(ptukey(3.5, 3, 20, lower_tail=False)), 6)
     0.054654
     """
+    if np.ndim(lower_tail) or np.ndim(log_p):
+        raise ValueError("lower_tail and log_p must be single True/False values, as in R")
     q, nmeans, df, nranges = np.broadcast_arrays(*(np.asarray(v, dtype=float) for v in (q, nmeans, df, nranges)))
     shape = q.shape
     q, cc, df, rr = (v.ravel() for v in (q, nmeans, df, nranges))
@@ -252,4 +255,5 @@ def ptukey(q, nmeans, df, nranges=1, lower_tail=True, log_p=False):
             result = np.log(result) if log_p else result
         else:  # R_DT_val: log1p(-x) or 0.5 - x + 0.5
             result = np.log1p(-result) if log_p else 0.5 - result + 0.5
-    return result.reshape(shape)
+    result = result.reshape(shape)
+    return float(result) if result.ndim == 0 else result  # a scalar in, a float out

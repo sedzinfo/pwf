@@ -3563,7 +3563,9 @@ cfa_fit_sim <- suppressWarnings(simulate_cfa_fit(model_sim = cfa_fit_model_sim, 
 cfa_fit_dump("sim", cfa_fit_sim)
 ref("sem_simdata_extra_cfafit_sim_after", data.frame(next_runif = runif(1)))
 cfa_fit_df <- suppressWarnings(lavaan::simulateData(cfa_fit_model_sim, sample.nobs = 200, seed = 3))
-ref("sem_simdata_extra_cfafit_df_input", cfa_fit_df)
+# 17 digits, not write.csv's 15: the signs of LAPACK's eigenvectors (and so MASS::mvrnorm's draws) flip under 1e-15 changes
+ref("sem_simdata_extra_cfafit_df_input", data.frame(lapply(cfa_fit_df, function(x) sprintf("%.17g", x))))
+cfa_fit_df <- utils::read.csv(file.path(out_dir, "sem_simdata_extra_cfafit_df_input.csv"))
 set.seed(2026)
 cfa_fit_resampled <- suppressWarnings(simulate_cfa_fit(df = cfa_fit_df, model = cfa_fit_model, minnobs = 100,
                                                        maxnobs = 300, stepping = 100))
@@ -3950,3 +3952,42 @@ for (col in c("resid", "r", "dw", "p", "next_runif")) dwd_out[[paste0(col, "_ref
 dwd_out$p_same_blas <- identical_p <- (dwd_a$p == dwd_b$p) | (is.na(dwd_a$p) & is.na(dwd_b$p))
 dwd_out$resid_same_blas <- dwd_a$resid == dwd_b$resid
 ref("rng_dw_degenerate", dwd_out)
+##########################################################################################
+# CFA ORDINAL SCALE ROWS (theta with a fixed or equal loading, categories of a factor, auto-detected ordered factors)
+##########################################################################################
+# In theta lavaan lists the ~*~ rows of modificationIndices too; they are NA unless a fixed or labelled loading
+# makes freeing the scale informative (the rows of eq_t: x2 and x3). Data: the Holzinger-Swineford items cut into
+# 4 quantile categories.
+sr_hs <- lavaan::HolzingerSwineford1939[, paste0("x", 1:6)]
+sr_data <- data.frame(lapply(sr_hs, function(x) as.integer(cut(x, stats::quantile(x, 0:4 / 4), include.lowest = TRUE))))
+ref("cfa_scale_data", sr_data)
+sr_cases <- list(
+  eq_t = list(model = "F =~ x1 + a*x2 + a*x3 + x4 + x5 + x6", args = list(parameterization = "theta")),
+  fix1_t = list(model = "F =~ x1 + 1*x2 + x3 + x4 + x5 + x6", args = list(parameterization = "theta")),
+  fixrc_t = list(model = "F =~ x1 + 0.7*x2 + x3 + x4 + x5 + x6; x1 ~~ x3", args = list(parameterization = "theta")),
+  slvfix_t = list(model = "F =~ x1 + 0.7*x2 + x3 + x4 + x5 + x6", args = list(parameterization = "theta", std.lv = TRUE)),
+  eq2f_t = list(model = "visual =~ x1 + a*x2 + b*x3; textual =~ x4 + a*x5 + b*x6", args = list(parameterization = "theta")),
+  fixfirst_t = list(model = "F =~ 0.8*x1 + x2 + x3 + x4 + x5 + x6", args = list(parameterization = "theta")))
+for (case in names(sr_cases)) {
+  spec <- sr_cases[[case]]
+  fit <- suppressWarnings(do.call(lavaan::cfa, c(list(spec$model, data = sr_data, ordered = TRUE), spec$args)))
+  ref(paste0("cfa_scale_", case, "_mi"), suppressWarnings(report_cfa(fit)$modification_indices))
+}
+# The category order of a factor: lavaan takes the order of the levels, not the sorted labels. The labels sort
+# in the reverse order of their meaning, so a pwf that sorted them would get other thresholds.
+sr_items <- paste0("E", 1:5)
+sr_values <- read.csv(file.path(out_dir, "lavaan_data.csv"))[, sr_items]
+sr_labels <- c("zz_low", "y", "x", "w", "v")
+sr_text <- data.frame(lapply(sr_values, function(x) sr_labels[x]))
+ref("cfa_scale_factor_data", sr_text)
+sr_model <- "E =~ E1 + E2 + E3 + E4 + E5"
+sr_asc <- data.frame(lapply(sr_text, function(x) factor(x, levels = sr_labels, ordered = TRUE)))
+sr_rev <- data.frame(lapply(sr_text, function(x) factor(x, levels = rev(sr_labels), ordered = TRUE)))
+ref("cfa_scale_factor_asc_parameters", lavaan::parameterEstimates(lavaan::cfa(sr_model, data = sr_asc), standardized = TRUE))
+ref("cfa_scale_factor_asc_thresholds", data.frame(name = names(lavaan::coef(lavaan::cfa(sr_model, data = sr_asc))),
+                                                  value = as.numeric(lavaan::coef(lavaan::cfa(sr_model, data = sr_asc)))))
+ref("cfa_scale_factor_rev_thresholds", data.frame(name = names(lavaan::coef(lavaan::cfa(sr_model, data = sr_rev))),
+                                                  value = as.numeric(lavaan::coef(lavaan::cfa(sr_model, data = sr_rev)))))
+# An improper solution (x1 gets a negative residual variance): lavPredict gives NaN for every case.
+sr_heywood <- suppressWarnings(lavaan::cfa("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; x1 ~~ x2", data = sr_data, ordered = TRUE))
+ref("cfa_scale_heywood_predict", suppressWarnings(as.data.frame(lavaan::lavPredict(sr_heywood))))

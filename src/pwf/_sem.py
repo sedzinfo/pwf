@@ -2071,16 +2071,24 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     >>> sem("E =~ E1 + E2 + E3", df_with_missing_values, missing="ml")
     >>> sem("E =~ E1 + E2 + E3; E ~ age + gender", df_ocean)
     """
-    from ._ordinal import categorical_fit, check_continuous_estimator, empty_ordered
-    if empty_ordered(ordered):  # ordered = [] means no ordered variables
-        ordered = None
+    from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
+                           detect_ordered, normalize_ordered)
+    check_cfa_inputs(model, data)
+    ordered = normalize_ordered(ordered)  # [] and "" mean no ordered variables
+    detected = False
+    if ordered is None:  # lavaan treats ordered factor columns as ordered without being told
+        detected = bool(detect_ordered(model, data))
+        ordered = True if detected else None
     if ordered is not None and ordered is not False:
         fit = categorical_fit("sem", model, data, ordered, std_lv=std_lv, estimator=estimator,
-                              parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back)
+                              parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back,
+                              detected=detected)
         if fit is not None:
             return fit
         ordered = None  # none of the names is an indicator: lavaan fits the continuous model
     check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
+    missing = check_missing(missing, categorical=False)
+    check_cfa_inputs(model, data, indicators_must_vary=True)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("sem", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)
@@ -2109,16 +2117,24 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     Returns:
     SEMFit, or with ordered an OrdinalSEM (lavaan's WLSMV/ULSMV CFA); see sem() for what ordered allows.
     """
-    from ._ordinal import categorical_fit, check_continuous_estimator, empty_ordered
-    if empty_ordered(ordered):  # ordered = [] means no ordered variables
-        ordered = None
+    from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
+                           detect_ordered, normalize_ordered)
+    check_cfa_inputs(model, data)
+    ordered = normalize_ordered(ordered)  # [] and "" mean no ordered variables
+    detected = False
+    if ordered is None:  # lavaan treats ordered factor columns as ordered without being told
+        detected = bool(detect_ordered(model, data))
+        ordered = True if detected else None
     if ordered is not None and ordered is not False:
         fit = categorical_fit("cfa", model, data, ordered, std_lv=std_lv, estimator=estimator,
-                              parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back)
+                              parameterization=parameterization, missing=missing, frame=inspect.currentframe().f_back,
+                              detected=detected)
         if fit is not None:
             return fit
         ordered = None  # none of the names is an indicator: lavaan fits the continuous model
     check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
+    missing = check_missing(missing, categorical=False)
+    check_cfa_inputs(model, data, indicators_must_vary=True)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("cfa", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
                               fixed_x)

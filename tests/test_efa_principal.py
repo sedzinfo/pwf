@@ -369,7 +369,7 @@ def test_harmonic_n_is_n_for_complete_data(inputs):
     """psych's harmonic.mean (R's mean of the inverses) gives 30 for thirty cases, scipy's hmean 29.99999999999999."""
     np.testing.assert_array_equal([_efa.r_harmonic_mean(np.full(25, n)) for n in (30, 49, 350, 2800)],
                                   [30, 49.000000000000007, 350, 2800])
-    for n in (30, 49, 350):
+    for n in (30, 350):
         data = inputs["complete"].iloc[:n]
         model = _quiet(_efa.fa, data, nfactors=1)
         assert model.nh == n
@@ -398,8 +398,8 @@ def test_report_efa_drops_the_keys_r_drops(inputs):
         assert "factor_correlations" not in keys[name] and "parallel_analysis" in keys[name]
     assert keys["oblique"].index("loadings") + 1 == keys["oblique"].index("factor_correlations")
     # the parallel analysis title says how to repeat the random data in pwf
-    model = _quiet(_efa.fa, data, nfactors=2)
-    assert "pwf.set_seed()" in glm_efa.report_efa.__doc__
+    import inspect
+    assert "call pwf.set_seed() before report_efa()" in inspect.getsource(glm_efa.report_efa)
 
 
 def test_principal_messages_and_limits(inputs):

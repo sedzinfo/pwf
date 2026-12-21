@@ -1,4 +1,6 @@
 """Categorical (WLSMV) cfa(ordered = ...) and what report_cfa / plot_cfa take from it, against rwf + lavaan."""
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -85,7 +87,7 @@ def test_sem_takes_ordered_too(df):
 def test_unported_options_raise(df, fit):
     with pytest.raises(NotImplementedError, match="mixing"):
         cfa(MODEL, df, ordered=["E1", "E2"])
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="not supported for ordered data"):  # lavaan: "ML for ordered data is not supported yet"
         cfa(MODEL, df, ordered=True, estimator="ML")
 
 
@@ -257,8 +259,11 @@ def test_missing_values_are_validated_as_lavaan_does(df):
 def test_ordered_edge_cases_as_lavaan(df):
     plain = cfa(MODEL, df).parameter_estimates()
     pd.testing.assert_frame_equal(cfa(MODEL, df, ordered=[]).parameter_estimates(), plain)  # no ordered variables
-    with pytest.warns(UserWarning, match="could not be found"):
+    with warnings.catch_warnings():  # lavaan 0.7.4 is silent for ordered = ""
+        warnings.simplefilter("error")
         pd.testing.assert_frame_equal(cfa(MODEL, df, ordered="").parameter_estimates(), plain)
+    with pytest.warns(UserWarning, match="could not be found"):  # a real name that is absent still warns
+        cfa(MODEL, df, ordered=["ZZ"])
     constant = df.copy()
     constant["E3"] = 1
     with pytest.raises(ValueError, match="only 1 level"):

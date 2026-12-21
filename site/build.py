@@ -115,6 +115,18 @@ def write_home():
     (SITE / "index.md").write_text(text, encoding="utf-8")
 
 
+def is_frozen(page):
+    """True when Quarto's freeze cache holds the results of this exact page (it keys them by the md5 of the .qmd)."""
+    import hashlib
+    import json
+
+    stored = SITE / "_freeze" / "reference" / page.stem / "execute-results" / "html.json"
+    try:
+        return json.loads(stored.read_text())["hash"] == hashlib.md5(page.read_bytes()).hexdigest()
+    except (OSError, KeyError, ValueError):
+        return False
+
+
 def run_pages(jobs):
     """Run the examples of the pages that changed, several pages at a time.
 
@@ -126,7 +138,8 @@ def run_pages(jobs):
     from concurrent.futures import ThreadPoolExecutor
 
     pages = sorted((SITE / "reference").glob("*.qmd"))
-    pages = [p for p in pages if p.name != "index.qmd"]
+    pages = [p for p in pages if p.name != "index.qmd" and not is_frozen(p)]
+    print(f"{len(pages)} pages have to run their examples")
 
     def render(page):
         done = subprocess.run(["quarto", "render", str(page), "--quiet"], capture_output=True, text=True)
