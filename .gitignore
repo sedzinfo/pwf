@@ -9,3 +9,11 @@ dist/
 Rplots.pdf
 .RData
 .Rhistory
+# help site (site/README.md): Quarto caches and the pages generated at every build
+.quarto/
+site/_freeze/
+site/reference/
+site/index.md
+site/_sidebar.yml
+site/objects.json
+site/_inv

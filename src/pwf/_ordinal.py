@@ -695,7 +695,10 @@ class OrdinalSEM:
             elif op == "~~":
                 i, j = self._ov[lhs], self._ov[rhs]
                 std_lv.append(value)
-                std_all.append(value / (sd_ov[i] * sd_ov[j]))
+                if i == j:
+                    std_all.append(value / sd_ov[i] ** 2)
+                else:  # lavaan: a residual covariance over the residual standard deviations
+                    std_all.append(value / np.sqrt(resid[i, i] * resid[j, j]))
             elif op == "~1":
                 std_lv.append(value)
                 std_all.append(value)
@@ -871,6 +874,12 @@ class OrdinalSEM:
             values = [tau[(v.name, f"t{k + 1}")] for k in range(v.n_thresholds)]
             cuts.append(np.concatenate([[-np.inf], values, [np.inf]]))
         codes = np.column_stack([v.codes for v in self.stats.variables])
+        off = np.argwhere(np.triu(resid != 0, 1))
+        blocks = [(int(a), int(b)) for a, b in off]
+        touched = [v for pair in blocks for v in pair]
+        if len(touched) != len(set(touched)):
+            raise NotImplementedError("factor scores with a residual covariance among three or more indicators "
+                                      "(lavaan's GHK integration) are not ported")
         scores = np.full((self.n, self.m), np.nan)
         cache = {}
         for i in range(self.n):
@@ -885,12 +894,26 @@ class OrdinalSEM:
                 upper = np.array([cuts[j][kk + 1] for j, kk in zip(variables, k)])
                 lower = np.array([cuts[j][kk] for j, kk in zip(variables, k)])
                 load, sd = lam[variables], theta_sd[variables]
+                # residual covariances: lavaan (lav_predict_theta_blocks) takes the joint probability of the
+                # observed categories of two correlated indicators, and the others one by one
+                position = {int(v): a for a, v in enumerate(variables)}
+                pairs_here = [(position[a], position[b]) for a, b in blocks if a in position and b in position]
+                single = np.ones(len(variables), dtype=bool)
+                for a, b in pairs_here:
+                    single[[a, b]] = False
+                rhos = [resid[variables[a], variables[b]] / (sd[a] * sd[b]) for a, b in pairs_here]
 
                 def objective(eta):
                     mean = load @ eta
-                    prob = scipy.special.ndtr((upper - mean) / sd) - scipy.special.ndtr((lower - mean) / sd)
-                    prob = np.maximum(prob, np.finfo(float).eps)
-                    return 0.5 * eta @ psi_inv @ eta - np.sum(np.log(prob))
+                    zu, zl = (upper - mean) / sd, (lower - mean) / sd
+                    prob = scipy.special.ndtr(zu[single]) - scipy.special.ndtr(zl[single])
+                    total = np.sum(np.log(np.maximum(prob, np.finfo(float).eps)))
+                    for (a, b), rho in zip(pairs_here, rhos):
+                        both = (_bvn_cdf(zu[a], zu[b], rho) - _bvn_cdf(zl[a], zu[b], rho)
+                                - _bvn_cdf(zu[a], zl[b], rho) + _bvn_cdf(zl[a], zl[b], rho))
+                        total += np.log(both) if np.isfinite(both) and both >= np.finfo(float).eps \
+                            else np.log(np.finfo(float).eps)
+                    return 0.5 * eta @ psi_inv @ eta - total
 
                 # R's optim(method = "BFGS", control = list(reltol = 1e-8, fnscale = 1.1)) with its numerical
                 # gradient (central differences, ndeps = 1e-3), so the scores stop where lavaan's do
@@ -919,7 +942,9 @@ class OrdinalSEM:
             sd_lv = np.sqrt(np.diag(psi))
             sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
             lam = lam * sd_lv[None, :] / sd_ov[:, None]
-            resid = resid / np.outer(sd_ov, sd_ov)
+            sd_resid = np.sqrt(np.diag(resid))
+            resid = resid / np.outer(sd_resid, sd_resid)
+            np.fill_diagonal(resid, np.diag(self._matrices()[2]) / sd_ov ** 2)
             psi = psi / np.outer(sd_lv, sd_lv)
             owner = np.array([self._ov[name.split("|")[0]] for name in names])
             thresholds = thresholds / sd_ov[owner]
@@ -1086,16 +1111,19 @@ def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="W
 
 def check_continuous_estimator(estimator, ordered):
     """
-    The estimator check of cfa() and sem() without ordered variables: None or "ML" only. lavaan stops with
-    a WLS-family estimator on data it does not know to be ordered (it asks for ordered = FALSE); the other
-    estimators (MLR, MLM, MLMV, GLS, WLS, ...) exist in lavaan but are not ported.
+    The estimator check of cfa() and sem() without ordered variables: None or "ML" only. Without ordered,
+    lavaan stops for WLSMV, WLSM and DWLS ("typically used with categorical data only"); it fits WLS, ULS,
+    ULSM and ULSMV on continuous data (as WLS or ULS), and has MLR, MLM, GLS, ... as well: those are not ported.
     """
     if estimator is None or str(estimator).upper() == "ML":
         return
     name = str(estimator).upper()
-    if ordered is None and name in ("WLSMV", "ULSMV", "WLSM", "ULSM", "WLS", "DWLS", "ULS"):
+    if ordered is None and name in ("WLSMV", "WLSM", "DWLS"):
         raise ValueError(f'estimator "{name}" is typically used with categorical data only: give ordered = True '
-                         "(or the names of the ordered indicators); lavaan stops the same way")
+                         "(or the names of the ordered indicators), as lavaan asks")
+    if name in ("WLS", "ULS", "ULSM", "ULSMV", "WLSMV", "WLSM", "DWLS"):
+        raise NotImplementedError(f'estimator "{estimator}" on continuous data (lavaan fits it as WLS or ULS) is '
+                                  "not ported: only ML, and WLSMV/ULSMV with ordered")
     raise NotImplementedError(f'estimator "{estimator}" is not ported for continuous data: only "ML"')
 
 

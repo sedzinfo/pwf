@@ -180,3 +180,28 @@ def test_ts_smoothing_friedman_and_splines_are_r_fits():
     assert len(lines) == 3
     for line, spar in zip(lines, [0.5, 1.0, 1.5]):
         np.testing.assert_array_equal(line.get_ydata(), smooth_spline(t, lh, spar=spar)["y"])
+
+
+def test_smooth_spline_errors_like_r():
+    """R stops on NA weights / NA spar, and on nknots = 3 (ratio NaN: 'NA lev[]...' after the spar-finding warnings)."""
+    import pytest
+    from pwf._smooth_spline import smooth_spline
+    x = np.arange(1, 31, dtype=float)
+    y = np.sin(x / 3)
+    with pytest.raises(ValueError, match="missing value where TRUE/FALSE needed"):
+        smooth_spline(x, y, w=np.r_[np.nan, np.ones(29)])
+    with pytest.raises(ValueError, match=r"NA/NaN/Inf in foreign function call \(arg 15\)"):
+        smooth_spline(x, y, spar=np.nan)
+    with pytest.warns(UserWarning, match="spar-finding: non-finite value nan; using BIG value"):
+        with pytest.raises(ValueError, match="NA lev"):
+            smooth_spline(x, y, nknots=3)
+
+
+def test_smooth_spline_cache_is_not_reused_for_other_data():
+    from pwf._smooth_spline import smooth_spline
+    x = np.arange(1, 31, dtype=float)
+    y = np.sin(x / 3)
+    cache = {}
+    smooth_spline(x, y, spar=.5, _cache=cache)
+    shared = smooth_spline(x, 3 * y, spar=.5, _cache=cache)
+    np.testing.assert_array_equal(shared["y"], smooth_spline(x, 3 * y, spar=.5)["y"])

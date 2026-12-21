@@ -1,4 +1,4 @@
-.PHONY: docs docs-serve test reference
+.PHONY: docs docs-serve test reference site
 
 RSCRIPT ?= Rscript
 
@@ -14,3 +14,8 @@ test:
 # Regenerate rwf reference outputs used by the parity tests (needs R with rwf installed).
 reference:
 	$(RSCRIPT) tests/reference/make_reference.R
+
+# The help website (quartodoc + Quarto): writes docs/. See site/README.md. Uses the Python it is run from.
+PYTHON ?= python
+site:
+	$(PYTHON) site/build.py

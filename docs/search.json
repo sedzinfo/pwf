@@ -1,0 +1,2158 @@
+[
+  {
+    "objectID": "reference/cfa.html",
+    "href": "reference/cfa.html",
+    "title": "cfa",
+    "section": "",
+    "text": "cfa(\n    model,\n    data,\n    std_lv=False,\n    missing='listwise',\n    meanstructure=False,\n    fixed_x=True,\n    ordered=None,\n    estimator=None,\n    parameterization='delta',\n)\nlavaan::cfa: the same fit as sem() (the defaults are the same for these models); only the call text rwf reports says cfa.\nParameters: as sem(): model, data, std_lv, missing, meanstructure, fixed_x: see sem(). ordered (bool, str or list of str, optional): True (all the variables of the model) or the names of the ordered (categorical) indicators, R’s ordered. It gives lavaan’s categorical CFA, fitted with the ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing from the data give a warning, as lavaan’s. Every indicator must be ordered; regressions are not ported for it. Defaults to None (continuous data). estimator (str, optional): None or “ML” (continuous data). With ordered: “WLSMV” (default) or “ULSMV”. Any other estimator raises NotImplementedError, and “WLSMV” without ordered raises ValueError, as lavaan stops. parameterization (str, optional): “delta” (default) or “theta”; only used with ordered, as in lavaan (lavaan ignores it on continuous data).\n\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nSEMFit, or with ordered an OrdinalSEM (lavaan’s WLSMV/ULSMV CFA); see sem() for what ordered allows."
+  },
+  {
+    "objectID": "reference/cfa.html#returns",
+    "href": "reference/cfa.html#returns",
+    "title": "cfa",
+    "section": "",
+    "text": "Name\nType\nDescription\n\n\n\n\n\n\nSEMFit, or with ordered an OrdinalSEM (lavaan’s WLSMV/ULSMV CFA); see sem() for what ordered allows."
+  },
+  {
+    "objectID": "reference/biserial.html",
+    "href": "reference/biserial.html",
+    "title": "biserial",
+    "section": "",
+    "text": "biserial(x, y)\nBiserial correlations between continuous variables and dichotomous variables, as psych::biserial(x, y): for each pair of complete cases r = (mean of x at the higher y - mean of x at the lower y) * p * q / (dnorm(qnorm(p)) * sd(x)), with p the proportion of the higher y value, clipped to [-1, 1]. When y is not dichotomous but x is, the two are swapped, as in psych.\nDifference from psych: when neither variable is dichotomous psych warns but still returns a number computed from the wrong variable; this function returns NaN."
+  },
+  {
+    "objectID": "reference/biserial.html#parameters",
+    "href": "reference/biserial.html#parameters",
+    "title": "biserial",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nx\npandas.DataFrame or array - like\nContinuous variable(s).\nrequired\n\n\ny\npandas.DataFrame or array - like\nDichotomous variable(s).\nrequired"
+  },
+  {
+    "objectID": "reference/biserial.html#returns",
+    "href": "reference/biserial.html#returns",
+    "title": "biserial",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per y variable and one column per x variable, as psych."
+  },
+  {
+    "objectID": "reference/biserial.html#examples",
+    "href": "reference/biserial.html#examples",
+    "title": "biserial",
+    "section": "Examples",
+    "text": "Examples\n\nbiserial(df_ocean[[\"E1\", \"E2\"]].sum(axis=1).to_frame(\"E\"), df_ocean[[\"N1\"]].gt(3).astype(int))\n\n\n\n\n\n\n\n\nE\n\n\n\n\nN1\n-0.044409"
+  },
+  {
+    "objectID": "reference/cdf.html",
+    "href": "reference/cdf.html",
+    "title": "cdf",
+    "section": "",
+    "text": "cdf(df, name_length=None, digits=2, nuniques=0, parallel=False, file=None)\nColumn-by-column diagnostic summary of a data frame, as rwf::cdf (the original version of cdff): missing, empty, NaN, infinite and finite counts, number of distinct values, mean, median, sd, min, max and R type of every column, and a summary row.\nIt differs from cdff in MIN and MAX: a double column gives its smallest and largest number (Inf and -Inf when it has no values, as R’s min and max of nothing), a Date or date-time R’s underlying number, and every other column (integer, text, factor, logical) the first and last of its distinct values as text in gtools::mixedsort order."
+  },
+  {
+    "objectID": "reference/cdf.html#parameters",
+    "href": "reference/cdf.html#parameters",
+    "title": "cdf",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nData to inspect.\nrequired\n\n\nname_length\nint\nMaximum characters kept of NAMES, MIN and MAX. Defaults to a third of pandas’ display width (R: a third of getOption(“width”)).\nNone\n\n\ndigits\nint\nDecimals for MEAN, MEDIAN and SD. Defaults to 2.\n2\n\n\nnuniques\nint\nIf &gt; 0, adds UNIQUES and, when any column is a factor, LEVELS. Defaults to 0.\n0\n\n\nparallel\nbool\nSummarize columns in parallel threads. Defaults to False.\nFalse\n\n\nfile\nstr\nExcel filename without extension; writes sheets “variables” and “summary”. Defaults to None.\nNone"
+  },
+  {
+    "objectID": "reference/cdf.html#returns",
+    "href": "reference/cdf.html#returns",
+    "title": "cdf",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“summary”: one-row DataFrame, “check”: one row per column}, as cdff."
+  },
+  {
+    "objectID": "reference/cdf.html#examples",
+    "href": "reference/cdf.html#examples",
+    "title": "cdf",
+    "section": "Examples",
+    "text": "Examples\n\ncdf(df_titanic)\ncdf(df_titanic, nuniques=3)\n\n{'summary':    COLUMNS  ROWS  TOTAL  EMPTY  null  NAN    na  INF   FIN  FACTOR\n 0       15  1309  19635   2403     0    0  1452    0  9020       0,\n 'check':           NAMES  EMPTY  null    na  NOT_NA  NAN  INF   FIN  RANGE    MEAN  MEDIAN      SD                  MIN                  MAX       MODE       TYPE      CLASS  FACTOR       UNIQUES\n 0   PassengerId      0     0     0    1309    0    0  1309   1309  655.00  655.00  378.02                    1                 1309    numeric    integer    integer   False  1309 Uniques\n 1      survived      0     0     0    1309    0    0  1309      2    0.38    0.00    0.49                    0                    1    numeric    integer    integer   False          0, 1\n 2        pclass      0     0     0    1309    0    0  1309      3    2.29    3.00    0.84                    1                    3    numeric    integer    integer   False       1, 2, 3\n 3          name      0     0     0    1309    0    0     0   1307     NaN     NaN     NaN  Abbing, Mr. Anthony   Zimmerman, Mr. Leo  character  character  character   False  1307 Uniques\n 4           sex      0     0     0    1309    0    0     0      2     NaN     NaN     NaN               female                 male  character  character  character   False  female, male\n 5           age      0     0   263    1046    0    0  1046     99   29.88   28.00   14.41               0.1667                   80    numeric     double    numeric   False    99 Uniques\n 6         sibsp      0     0     0    1309    0    0  1309      7    0.50    0.00    1.04                    0                    8    numeric    integer    integer   False     7 Uniques\n 7         parch      0     0     0    1309    0    0  1309      8    0.39    0.00    0.87                    0                    9    numeric    integer    integer   False     8 Uniques\n 8        ticket      0     0     0    1309    0    0     0    929     NaN     NaN     NaN                  680            WE/P 5735  character  character  character   False   929 Uniques\n 9          fare      0     0     1    1308    0    0  1308    282   33.30   14.45   51.76                    0             512.3292    numeric     double    numeric   False   282 Uniques\n 10        cabin   1014     0     0    1309    0    0     0    187     NaN     NaN     NaN                                         T  character  character  character   False   187 Uniques\n 11     embarked      2     0     0    1309    0    0     0      4     NaN     NaN     NaN                                         S  character  character  character   False     4 Uniques\n 12         boat    823     0     0    1309    0    0     0     28     NaN     NaN     NaN                                         D  character  character  character   False    28 Uniques\n 13         body      0     0  1188     121    0    0   121    122  160.81  155.00   97.70                    1                  328    numeric     double    numeric   False   122 Uniques\n 14    home.dest    564     0     0    1309    0    0     0    370     NaN     NaN     NaN                       Zurich, Switzerland  character  character  character   False   370 Uniques}"
+  },
+  {
+    "objectID": "reference/clear_stopwords.html",
+    "href": "reference/clear_stopwords.html",
+    "title": "clear_stopwords",
+    "section": "",
+    "text": "clear_stopwords(text, stopwords=None)\nRemove stopwords and one-letter words, then clean the text with clear_text (port of rwf::clear_stopwords). Matching is case sensitive, as in rwf, so capitalized stopwords stay."
+  },
+  {
+    "objectID": "reference/clear_stopwords.html#parameters",
+    "href": "reference/clear_stopwords.html#parameters",
+    "title": "clear_stopwords",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ntext\nstr or list of str\nText.\nrequired\n\n\nstopwords\nlist of str\nWords to remove. Defaults to the English Snowball list, as stopwords::stopwords(“english”).\nNone"
+  },
+  {
+    "objectID": "reference/clear_stopwords.html#returns",
+    "href": "reference/clear_stopwords.html#returns",
+    "title": "clear_stopwords",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: One cleaned string per input string."
+  },
+  {
+    "objectID": "reference/clear_stopwords.html#examples",
+    "href": "reference/clear_stopwords.html#examples",
+    "title": "clear_stopwords",
+    "section": "Examples",
+    "text": "Examples\n\nclear_stopwords([\"All the Lorem Ipsum generators on the Internet tend to repeat\"])\n\n['all lorem ipsum generators internet tend repeat']"
+  },
+  {
+    "objectID": "reference/compute_ability.html",
+    "href": "reference/compute_ability.html",
+    "title": "compute_ability",
+    "section": "",
+    "text": "compute_ability(response, eta, gamma, lambda_, psi, plot=False, map=None)\nML and MAP ability estimates for one respondent’s binary Thurstonian item responses, via brute-force grid search over eta."
+  },
+  {
+    "objectID": "reference/compute_ability.html#parameters",
+    "href": "reference/compute_ability.html#parameters",
+    "title": "compute_ability",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nresponse\narray - like\nBinary responses, one per item.\nrequired\n\n\neta\narray - like\nTheta grid to search over.\nrequired\n\n\ngamma, lambda_, psi\narray - like\nItem parameters (see icc_cfa).\nrequired\n\n\nplot\nbool\nIf True, draw the curves with the ML and MAP estimates in the title, as rwf prints them (the plot is not returned), with the likelihood and the posterior multiplied by 10 until their maximum reaches 0.1; as in rwf, “product” and “icc” then hold these scaled values. Defaults to False.\nFalse\n\n\nmap\narray - like\nPrior weights over eta. If None (default), computed via compute_map(eta, mean=0, sd=1).\nNone"
+  },
+  {
+    "objectID": "reference/compute_ability.html#returns",
+    "href": "reference/compute_ability.html#returns",
+    "title": "compute_ability",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“product”: likelihood at each theta, “icc”: DataFrame with product/map columns prepended, “ability_ml”: theta(s) maximizing the likelihood, “ability_map”: theta(s) maximizing likelihood*prior}."
+  },
+  {
+    "objectID": "reference/compute_ability.html#examples",
+    "href": "reference/compute_ability.html#examples",
+    "title": "compute_ability",
+    "section": "Examples",
+    "text": "Examples\n\ngamma = [0.556,-1.253,-1.729,0.618,0.937,0.295,-0.672,-1.127]\npsi = [2.172,1.883,2.055,1.869,2.231,2.100,1.762,1.803]\nlambda_ = [1.082,1.082,-1.297,-1.297,0.802,0.802,1.083,1.083]\nimport numpy as np\neta = np.arange(-6, 6.1, .1)\nmap_prior = compute_map(eta=eta, mean=0, sd=1)\ncompute_ability([0,0,0,0,0,0,0,0], eta, gamma, lambda_, psi, map=map_prior, plot=False)\n\n{'product': array([1.30331114e-18, 3.99050061e-18, 1.20150216e-17, 3.55748608e-17,\n        1.03582244e-16, 2.96586703e-16, 8.35108194e-16, 2.31237069e-15,\n        6.29641857e-15, 1.68595899e-14, 4.43926943e-14, 1.14941898e-13,\n        2.92641453e-13, 7.32603017e-13, 1.80325698e-12, 4.36393816e-12,\n        1.03825076e-11, 2.42824930e-11, 5.58225366e-11, 1.26125140e-10,\n        2.80034777e-10, 6.10905627e-10, 1.30921920e-09, 2.75575725e-09,\n        5.69591799e-09, 1.15577597e-08, 2.30172081e-08, 4.49750153e-08,\n        8.61963908e-08, 1.61977322e-07, 2.98334987e-07, 5.38351696e-07,\n        9.51386961e-07, 1.64583281e-06, 2.78581070e-06, 4.61155613e-06,\n        7.46207818e-06, 1.17969495e-05, 1.82118696e-05, 2.74402905e-05,\n        4.03315740e-05, 5.77958365e-05, 8.07079631e-05, 1.09769153e-04,\n        1.45334009e-04, 1.87223567e-04, 2.34557258e-04, 2.85645621e-04,\n        3.37986413e-04, 3.88396057e-04, 4.33285629e-04, 4.69058992e-04,\n        4.92577553e-04, 5.01610969e-04, 4.95185012e-04, 4.73751658e-04,\n        4.39140761e-04, 3.94299264e-04, 3.42869985e-04, 2.88694832e-04,\n        2.35337952e-04, 1.85711248e-04, 1.41853421e-04, 1.04874703e-04,\n        7.50440707e-05, 5.19724227e-05, 3.48374949e-05, 2.26023789e-05,\n        1.41944708e-05, 8.62927690e-06, 5.07877446e-06, 2.89412894e-06,\n        1.59698691e-06, 8.53421474e-07, 4.41735136e-07, 2.21491157e-07,\n        1.07599080e-07, 5.06502091e-08, 2.31066977e-08, 1.02174408e-08,\n        4.37983263e-09, 1.82031769e-09, 7.33624310e-10, 2.86746991e-10,\n        1.08713506e-10, 3.99841008e-11, 1.42681867e-11, 4.94065718e-12,\n        1.66031394e-12, 5.41549584e-13, 1.71466498e-13, 5.27061284e-14,\n        1.57299864e-14, 4.55850168e-15, 1.28286163e-15, 3.50618473e-16,\n        9.30713929e-17, 2.39965556e-17, 6.00970780e-18, 1.46199444e-18,\n        3.45491990e-19, 7.93118588e-20, 1.76868467e-20, 3.83156019e-21,\n        8.06327718e-22, 1.64836440e-22, 3.27335582e-23, 6.31425638e-24,\n        1.18312116e-24, 2.15328713e-25, 3.80651069e-26, 6.53567550e-27,\n        1.08987739e-27, 1.76511757e-28, 2.77628106e-29, 4.24064549e-30,\n        6.29019795e-31, 9.06036554e-32, 1.26724826e-32, 1.72106824e-33,\n        2.26955677e-34]),\n 'icc':           product           map         item1     item2     item3         item4     item5     item6     item7     item8  eta\n 0    1.303311e-18  7.918766e-28  8.665434e-07  0.000067  1.000000  9.999999e-01  0.000059  0.000212  0.000006  0.000032 -6.0\n 1    3.990501e-18  4.395841e-27  1.245447e-06  0.000092  1.000000  9.999999e-01  0.000074  0.000261  0.000008  0.000044 -5.9\n 2    1.201502e-17  2.375754e-26  1.780752e-06  0.000126  1.000000  9.999998e-01  0.000091  0.000321  0.000012  0.000062 -5.8\n 3    3.557486e-17  1.250085e-25  2.532956e-06  0.000171  1.000000  9.999996e-01  0.000113  0.000392  0.000017  0.000086 -5.7\n 4    1.035822e-16  6.404097e-25  3.584262e-06  0.000230  1.000000  9.999994e-01  0.000139  0.000479  0.000024  0.000118 -5.6\n ..            ...           ...           ...       ...       ...           ...       ...       ...       ...       ...  ...\n 116  6.290198e-31  3.888991e-39  9.999058e-01  1.000000  0.000057  4.086626e-09  0.991333  0.998108  1.000000  1.000000  5.6\n 117  9.060366e-32  3.183772e-40  9.999298e-01  1.000000  0.000039  2.318280e-09  0.992518  0.998416  1.000000  1.000000  5.7\n 118  1.267248e-32  2.505755e-41  9.999480e-01  1.000000  0.000027  1.303634e-09  0.993557  0.998678  1.000000  1.000000  5.8\n 119  1.721068e-33  1.895888e-42  9.999616e-01  1.000000  0.000018  7.266605e-10  0.994467  0.998900  1.000000  1.000000  5.9\n 120  2.269557e-34  1.378956e-43  9.999718e-01  1.000000  0.000012  4.015050e-10  0.995261  0.999087  1.000000  1.000000  6.0\n \n [121 rows x 11 columns],\n 'ability_ml': array([-0.7]),\n 'ability_map': array([-0.5])}"
+  },
+  {
+    "objectID": "reference/comparison_combinations.html",
+    "href": "reference/comparison_combinations.html",
+    "title": "comparison_combinations",
+    "section": "",
+    "text": "comparison_combinations(df, all_orders=True)\nGenerate a data frame of all pairwise combinations of column names."
+  },
+  {
+    "objectID": "reference/comparison_combinations.html#parameters",
+    "href": "reference/comparison_combinations.html#parameters",
+    "title": "comparison_combinations",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nData frame whose column names will be combined.\nrequired\n\n\nall_orders\nbool\nIf True (default), both orderings of each pair are included (n(n-1) rows for n columns); if False, only unique unordered pairs (n(n-1)/2 rows).\nTrue"
+  },
+  {
+    "objectID": "reference/comparison_combinations.html#returns",
+    "href": "reference/comparison_combinations.html#returns",
+    "title": "comparison_combinations",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Two string columns “X1”/“X2”, one row per pair."
+  },
+  {
+    "objectID": "reference/comparison_combinations.html#examples",
+    "href": "reference/comparison_combinations.html#examples",
+    "title": "comparison_combinations",
+    "section": "Examples",
+    "text": "Examples\n\nimport pandas as pd\ndf = pd.DataFrame(columns=['X1', 'X2', 'X3', 'X4'])\ncomparison_combinations(df)\ncomparison_combinations(df, all_orders=False)\n\n\n\n\n\n\n\n\nX1\nX2\n\n\n\n\n0\nX1\nX2\n\n\n1\nX1\nX3\n\n\n2\nX1\nX4\n\n\n3\nX2\nX3\n\n\n4\nX2\nX4\n\n\n5\nX3\nX4"
+  },
+  {
+    "objectID": "reference/clear_text.html",
+    "href": "reference/clear_text.html",
+    "title": "clear_text",
+    "section": "",
+    "text": "clear_text(text)\nLower-case text with digits and punctuation replaced by spaces and runs of white space collapsed (port of rwf::clear_text)."
+  },
+  {
+    "objectID": "reference/clear_text.html#parameters",
+    "href": "reference/clear_text.html#parameters",
+    "title": "clear_text",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ntext\nstr or list of str\nText.\nrequired"
+  },
+  {
+    "objectID": "reference/clear_text.html#returns",
+    "href": "reference/clear_text.html#returns",
+    "title": "clear_text",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: One cleaned string per input string; a missing value (None or NaN) stays missing, as R’s NA."
+  },
+  {
+    "objectID": "reference/clear_text.html#examples",
+    "href": "reference/clear_text.html#examples",
+    "title": "clear_text",
+    "section": "Examples",
+    "text": "Examples\n\nclear_text([\"word_one word_two\", \"It uses a dictionary of over 200 Latin words.\"])\n\n['word one word two', 'it uses a dictionary of over latin words']"
+  },
+  {
+    "objectID": "reference/combine_files.html",
+    "href": "reference/combine_files.html",
+    "title": "combine_files",
+    "section": "",
+    "text": "combine_files(\n    input_dir='functions',\n    output_file='all_functions.py',\n    pattern='\\\\.py$',\n    recursive=True,\n)\nConcatenate every file in input_dir whose name matches pattern into one output file, each preceded by a banner with its path (port of rwf::combine_files). The output file itself is skipped if it lies inside input_dir. Defaults are adapted to Python sources; rwf’s are “working_functions”, “all_functions.R” and “.[Rr]$”.\nAs rwf: the files are in R’s list.files() order (its collation, so “Z.R” comes after “a.R”), their lines are split at “”, “” and “ only (R’s readLines()), and the output has the platform’s line ends (CRLF on Windows, as R’s writeLines())."
+  },
+  {
+    "objectID": "reference/combine_files.html#parameters",
+    "href": "reference/combine_files.html#parameters",
+    "title": "combine_files",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ninput_dir\nstr\nDirectory to read. Defaults to “functions”.\n'functions'\n\n\noutput_file\nstr\nFile to write. Defaults to “all_functions.py”.\n'all_functions.py'\n\n\npattern\nstr\nRegular expression matched against file names (not paths). Defaults to r”.py\\(\". | `'\\\\.py\\)’| | recursive   | bool   | Include subdirectories. Defaults to True.                                        |True`"
+  },
+  {
+    "objectID": "reference/combine_files.html#returns",
+    "href": "reference/combine_files.html#returns",
+    "title": "combine_files",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: Paths of the files combined, in the order written."
+  },
+  {
+    "objectID": "reference/combine_files.html#examples",
+    "href": "reference/combine_files.html#examples",
+    "title": "combine_files",
+    "section": "Examples",
+    "text": "Examples\n\ncombine_files(input_dir=\"functions\", output_file=\"all_functions.py\")\n\nCombined 0 files into all_functions.py \n\n\n[]"
+  },
+  {
+    "objectID": "reference/check_rows.html",
+    "href": "reference/check_rows.html",
+    "title": "check_rows",
+    "section": "",
+    "text": "check_rows(df, filename=None)\ncdf() of the rows instead of the columns (cdf of the transposed data). Python-only helper."
+  },
+  {
+    "objectID": "reference/check_rows.html#parameters",
+    "href": "reference/check_rows.html#parameters",
+    "title": "check_rows",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nData to analyze.\nrequired\n\n\nfilename\nstr\nExcel filename without extension. Defaults to None.\nNone"
+  },
+  {
+    "objectID": "reference/check_rows.html#returns",
+    "href": "reference/check_rows.html#returns",
+    "title": "check_rows",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nAs cdf()."
+  },
+  {
+    "objectID": "reference/check_rows.html#examples",
+    "href": "reference/check_rows.html#examples",
+    "title": "check_rows",
+    "section": "Examples",
+    "text": "Examples\n\ncheck_rows(df_titanic.iloc[:5, :5])\n\n{'summary':    COLUMNS  ROWS  TOTAL  EMPTY  null  NAN  na  INF  FIN  FACTOR\n 0        5     5     25      0     0    0   0    0    0       0,\n 'check':   NAMES  EMPTY  null  na  NOT_NA  NAN  INF  FIN  RANGE  MEAN  MEDIAN  SD MIN     MAX       MODE       TYPE      CLASS  FACTOR\n 0     0      0     0   0       5    0    0    0      3   NaN     NaN NaN   1  female  character  character  character   False\n 1     1      0     0   0       5    0    0    0      4   NaN     NaN NaN   1    male  character  character  character   False\n 2     2      0     0   0       5    0    0    0      5   NaN     NaN NaN   0  female  character  character  character   False\n 3     3      0     0   0       5    0    0    0      5   NaN     NaN NaN   0    male  character  character  character   False\n 4     4      0     0   0       5    0    0    0      5   NaN     NaN NaN   0  female  character  character  character   False}"
+  },
+  {
+    "objectID": "reference/compute_adjustment.html",
+    "href": "reference/compute_adjustment.html",
+    "title": "compute_adjustment",
+    "section": "",
+    "text": "compute_adjustment(a, ntests)\nCompute Bonferroni and Sidak corrected alpha thresholds for multiple comparisons."
+  },
+  {
+    "objectID": "reference/compute_adjustment.html#parameters",
+    "href": "reference/compute_adjustment.html#parameters",
+    "title": "compute_adjustment",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\nfloat\nDesired family-wise alpha level (e.g. 0.05).\nrequired\n\n\nntests\nint\nNumber of tests/comparisons being performed.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_adjustment.html#returns",
+    "href": "reference/compute_adjustment.html#returns",
+    "title": "compute_adjustment",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘sidak’: 1 - (1-a)**(1/ntests), ‘bonferroni’: a/ntests}."
+  },
+  {
+    "objectID": "reference/compute_adjustment.html#examples",
+    "href": "reference/compute_adjustment.html#examples",
+    "title": "compute_adjustment",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_adjustment(0.05, 100)\n\n{'sidak': 0.0005128014162623096, 'bonferroni': 0.0005}"
+  },
+  {
+    "objectID": "reference/compute_alpha_diagnostics.html",
+    "href": "reference/compute_alpha_diagnostics.html",
+    "title": "compute_alpha_diagnostics",
+    "section": "",
+    "text": "compute_alpha_diagnostics(df)\nItem-total correlations and alpha-if-item-removed for a unidimensional scale."
+  },
+  {
+    "objectID": "reference/compute_alpha_diagnostics.html#parameters",
+    "href": "reference/compute_alpha_diagnostics.html#parameters",
+    "title": "compute_alpha_diagnostics",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nNumeric item columns of a single scale.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_alpha_diagnostics.html#returns",
+    "href": "reference/compute_alpha_diagnostics.html#returns",
+    "title": "compute_alpha_diagnostics",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per item — item, alpha.if.item.removed, item.total.correlation, item.total.correlation.r.drop."
+  },
+  {
+    "objectID": "reference/compute_alpha_diagnostics.html#examples",
+    "href": "reference/compute_alpha_diagnostics.html#examples",
+    "title": "compute_alpha_diagnostics",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_alpha_diagnostics(df=df)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 compute_alpha_diagnostics(df=df)\n\nNameError: name 'df' is not defined"
+  },
+  {
+    "objectID": "reference/compute_aggregate.html",
+    "href": "reference/compute_aggregate.html",
+    "title": "compute_aggregate",
+    "section": "",
+    "text": "compute_aggregate(df, iv, file=None)\nDescriptive statistics of every numeric column for each combination of the grouping variables, in long format (port of rwf::compute_aggregate). Missing values in a grouping variable form their own group, last."
+  },
+  {
+    "objectID": "reference/compute_aggregate.html#parameters",
+    "href": "reference/compute_aggregate.html#parameters",
+    "title": "compute_aggregate",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nInput data; every numeric column not in iv is summarized.\nrequired\n\n\niv\n(str, int or list)\nGrouping variables, as names or 1-based positions.\nrequired\n\n\nfile\nstr\nExcel filename without extension.\nNone"
+  },
+  {
+    "objectID": "reference/compute_aggregate.html#returns",
+    "href": "reference/compute_aggregate.html#returns",
+    "title": "compute_aggregate",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns statistic, the grouping variables, then one per numeric variable. statistic runs through mean, SD, median, mad, “trimmed mean” (50% trim, i.e. the median, as in rwf), N, min, max, range, skewness, kurtosis, IQR, SE."
+  },
+  {
+    "objectID": "reference/compute_aggregate.html#examples",
+    "href": "reference/compute_aggregate.html#examples",
+    "title": "compute_aggregate",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_aggregate(df=df_insurance, iv=[\"sex\", \"smoker\"])\n\n\n\n\n\n\n\n\nstatistic\nsex\nsmoker\nage\nbmi\nchildren\ncharges\n\n\n\n\n0\nmean\nfemale\nno\n39.691042\n30.539525\n1.087751\n8762.297300\n\n\n1\nmean\nfemale\nyes\n38.608696\n29.608261\n1.008696\n30678.996276\n\n\n2\nmean\nmale\nno\n39.061896\n30.770580\n1.092843\n8087.204731\n\n\n3\nmean\nmale\nyes\n38.446541\n31.504182\n1.188679\n33042.005975\n\n\n4\nSD\nfemale\nno\n14.025538\n5.901781\n1.204226\n6060.775970\n\n\n5\nSD\nfemale\nyes\n14.217419\n6.663802\n1.135516\n11907.536381\n\n\n6\nSD\nmale\nno\n14.150768\n6.192641\n1.233844\n5908.108989\n\n\n7\nSD\nmale\nyes\n13.751247\n5.952028\n1.170144\n11202.670862\n\n\n8\nmedian\nfemale\nno\n40.000000\n30.210000\n1.000000\n7639.417450\n\n\n9\nmedian\nfemale\nyes\n39.000000\n28.380000\n1.000000\n28950.469200\n\n\n10\nmedian\nmale\nno\n39.000000\n30.495000\n1.000000\n6985.506950\n\n\n11\nmedian\nmale\nyes\n38.000000\n31.130000\n1.000000\n36085.219000\n\n\n12\nmad\nfemale\nno\n17.791200\n5.915574\n1.482600\n5479.425771\n\n\n13\nmad\nfemale\nyes\n17.791200\n7.005285\n1.482600\n15099.678694\n\n\n14\nmad\nmale\nno\n19.273800\n6.197268\n1.482600\n5359.660306\n\n\n15\nmad\nmale\nyes\n16.308600\n6.182442\n1.482600\n13578.695440\n\n\n16\ntrimmed mean\nfemale\nno\n40.000000\n30.210000\n1.000000\n7639.417450\n\n\n17\ntrimmed mean\nfemale\nyes\n39.000000\n28.380000\n1.000000\n28950.469200\n\n\n18\ntrimmed mean\nmale\nno\n39.000000\n30.495000\n1.000000\n6985.506950\n\n\n19\ntrimmed mean\nmale\nyes\n38.000000\n31.130000\n1.000000\n36085.219000\n\n\n20\nN\nfemale\nno\n547.000000\n547.000000\n547.000000\n547.000000\n\n\n21\nN\nfemale\nyes\n115.000000\n115.000000\n115.000000\n115.000000\n\n\n22\nN\nmale\nno\n517.000000\n517.000000\n517.000000\n517.000000\n\n\n23\nN\nmale\nyes\n159.000000\n159.000000\n159.000000\n159.000000\n\n\n24\nmin\nfemale\nno\n18.000000\n16.815000\n0.000000\n1607.510100\n\n\n25\nmin\nfemale\nyes\n18.000000\n17.195000\n0.000000\n13844.506000\n\n\n26\nmin\nmale\nno\n18.000000\n15.960000\n0.000000\n1121.873900\n\n\n27\nmin\nmale\nyes\n18.000000\n17.290000\n0.000000\n12829.455100\n\n\n28\nmax\nfemale\nno\n64.000000\n48.070000\n5.000000\n36910.608030\n\n\n29\nmax\nfemale\nyes\n64.000000\n47.600000\n5.000000\n63770.428010\n\n\n30\nmax\nmale\nno\n64.000000\n53.130000\n5.000000\n32108.662820\n\n\n31\nmax\nmale\nyes\n64.000000\n52.580000\n4.000000\n62592.873090\n\n\n32\nrange\nfemale\nno\n46.000000\n31.255000\n5.000000\n35303.097930\n\n\n33\nrange\nfemale\nyes\n46.000000\n30.405000\n5.000000\n49925.922010\n\n\n34\nrange\nmale\nno\n46.000000\n37.170000\n5.000000\n30986.788920\n\n\n35\nrange\nmale\nyes\n46.000000\n35.290000\n4.000000\n49763.417990\n\n\n36\nskewness\nfemale\nno\n-0.002570\n0.206759\n0.943418\n1.599001\n\n\n37\nskewness\nfemale\nyes\n0.175886\n0.445476\n0.838398\n0.379920\n\n\n38\nskewness\nmale\nno\n0.064050\n0.332919\n1.053209\n1.460335\n\n\n39\nskewness\nmale\nyes\n0.136990\n0.279266\n0.504319\n-0.056840\n\n\n40\nkurtosis\nfemale\nno\n-1.275092\n-0.292262\n0.191333\n3.506140\n\n\n41\nkurtosis\nfemale\nyes\n-1.132580\n-0.214681\n-0.123201\n-0.952076\n\n\n42\nkurtosis\nmale\nno\n-1.275198\n0.090896\n0.523180\n2.608887\n\n\n43\nkurtosis\nmale\nyes\n-1.173602\n0.147844\n-1.005249\n-1.050361\n\n\n44\nIQR\nfemale\nno\n25.000000\n7.950000\n2.000000\n7520.567500\n\n\n45\nIQR\nfemale\nyes\n22.000000\n9.702500\n2.000000\n21221.882400\n\n\n46\nIQR\nmale\nno\n25.000000\n8.210000\n2.000000\n7299.984000\n\n\n47\nIQR\nmale\nyes\n22.500000\n8.205000\n2.000000\n20556.062175\n\n\n48\nSE\nfemale\nno\n0.599689\n0.252342\n0.051489\n259.140068\n\n\n49\nSE\nfemale\nyes\n1.325781\n0.621403\n0.105887\n1110.383493\n\n\n50\nSE\nmale\nno\n0.622350\n0.272352\n0.054264\n259.838336\n\n\n51\nSE\nmale\nyes\n1.090545\n0.472027\n0.092798\n888.429589"
+  },
+  {
+    "objectID": "reference/compute_aov_es.html",
+    "href": "reference/compute_aov_es.html",
+    "title": "compute_aov_es",
+    "section": "",
+    "text": "compute_aov_es(model, ss='I')\nEta, partial eta, omega, partial omega and epsilon squared and Cohen’s f for every term of an ANOVA model, from its Type I, II or III sums of squares table (port of rwf::compute_aov_es). Type III needs sum-to-zero contrasts, e.g. C(factor, Sum) in the formula."
+  },
+  {
+    "objectID": "reference/compute_aov_es.html#parameters",
+    "href": "reference/compute_aov_es.html#parameters",
+    "title": "compute_aov_es",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nstatsmodels RegressionResultsWrapper\nA fitted statsmodels.formula.api.ols(…) model (R: an aov fit).\nrequired\n\n\nss\nstr\n“I” (default), “II” or “III”.\n'I'"
+  },
+  {
+    "objectID": "reference/compute_aov_es.html#returns",
+    "href": "reference/compute_aov_es.html#returns",
+    "title": "compute_aov_es",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns call, ss, comparisons, Df, Sum Sq, Mean Sq, F value, Pr(&gt;F), etasq, partial_etasq, omegasq, partial_omegasq, epsilonsq, cohens_f; one row per term, then (Intercept) (Type III) and Residuals, whose effect sizes are missing. Term names drop the C(…) wrapper, as R prints them."
+  },
+  {
+    "objectID": "reference/compute_aov_es.html#examples",
+    "href": "reference/compute_aov_es.html#examples",
+    "title": "compute_aov_es",
+    "section": "Examples",
+    "text": "Examples\n\nimport statsmodels.formula.api as smf\ncompute_aov_es(smf.ols(\"uptake ~ Treatment\", data=df_co2).fit(), ss=\"I\")\ncompute_aov_es(smf.ols(\"uptake ~ C(Treatment, Sum) * C(Type, Sum)\", data=df_co2).fit(), ss=\"III\")\n\n\n\n\n\n\n\n\ncall\nss\ncomparisons\nDf\nSum Sq\nMean Sq\nF value\nPr(&gt;F)\netasq\npartial_etasq\nomegasq\npartial_omegasq\nepsilonsq\ncohens_f\n\n\n\n\n0\nuptake ~ Treatment * Type\nIII\nTreatment\n1.0\n988.114405\n988.114405\n15.416412\n1.817080e-04\n0.101794\n0.161570\n0.094567\n0.146484\n0.095191\n0.438982\n\n\n1\nuptake ~ Treatment * Type\nIII\nType\n1.0\n3365.534405\n3365.534405\n52.508562\n2.377680e-10\n0.346713\n0.396265\n0.337879\n0.380113\n0.340110\n0.810159\n\n\n2\nuptake ~ Treatment * Type\nIII\nTreatment:Type\n1.0\n225.729643\n225.729643\n3.521800\n6.421283e-02\n0.023254\n0.042166\n0.016542\n0.029146\n0.016651\n0.209815\n\n\n3\nuptake ~ Treatment * Type\nIII\n(Intercept)\n1.0\n62206.414405\n62206.414405\n970.535129\n1.709930e-46\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN\n\n\n4\nuptake ~ Treatment * Type\nIII\nResiduals\n80.0\n5127.597143\n64.094964\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN"
+  },
+  {
+    "objectID": "reference/compute_confidence_interval.html",
+    "href": "reference/compute_confidence_interval.html",
+    "title": "compute_confidence_interval",
+    "section": "",
+    "text": "compute_confidence_interval(vector)\nCompute the half-width of the 95% confidence interval of the mean (i.e. the margin of error: z * se). NaNs are removed before computation."
+  },
+  {
+    "objectID": "reference/compute_confidence_interval.html#parameters",
+    "href": "reference/compute_confidence_interval.html#parameters",
+    "title": "compute_confidence_interval",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nNumeric vector.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_confidence_interval.html#returns",
+    "href": "reference/compute_confidence_interval.html#returns",
+    "title": "compute_confidence_interval",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nHalf-width of the 95% CI."
+  },
+  {
+    "objectID": "reference/compute_confidence_interval.html#examples",
+    "href": "reference/compute_confidence_interval.html#examples",
+    "title": "compute_confidence_interval",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nnp.random.seed(1)\ncompute_confidence_interval(np.random.normal(size=1000))\n\nnp.float64(0.06083257278240957)"
+  },
+  {
+    "objectID": "reference/compute_cohens_d.html",
+    "href": "reference/compute_cohens_d.html",
+    "title": "compute_cohens_d",
+    "section": "",
+    "text": "compute_cohens_d(formula, data)\nCohen’s d for a two-level grouping factor, using the pooled standard deviation sqrt((sd1^2 + sd2^2) / 2) (port of rwf::compute_cohens_d)."
+  },
+  {
+    "objectID": "reference/compute_cohens_d.html#parameters",
+    "href": "reference/compute_cohens_d.html#parameters",
+    "title": "compute_cohens_d",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nformula\nstr\n“dv ~ group”; group must have exactly 2 levels.\nrequired\n\n\ndata\npandas.DataFrame\nData containing both variables. Rows with a missing value in either are dropped.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_cohens_d.html#returns",
+    "href": "reference/compute_cohens_d.html#returns",
+    "title": "compute_cohens_d",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nAbsolute Cohen’s d."
+  },
+  {
+    "objectID": "reference/compute_cohens_d.html#examples",
+    "href": "reference/compute_cohens_d.html#examples",
+    "title": "compute_cohens_d",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_cohens_d(\"bp_before ~ sex\", df_blood_pressure)\n\n0.508437073003574"
+  },
+  {
+    "objectID": "reference/compute_dummy_comparisons.html",
+    "href": "reference/compute_dummy_comparisons.html",
+    "title": "compute_dummy_comparisons",
+    "section": "",
+    "text": "compute_dummy_comparisons(items)\nNumber of unique pairwise comparisons among items items."
+  },
+  {
+    "objectID": "reference/compute_dummy_comparisons.html#parameters",
+    "href": "reference/compute_dummy_comparisons.html#parameters",
+    "title": "compute_dummy_comparisons",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nitems\nint or array - like\nNumber of items, or several numbers, as R’s arithmetic takes a vector.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_dummy_comparisons.html#returns",
+    "href": "reference/compute_dummy_comparisons.html#returns",
+    "title": "compute_dummy_comparisons",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: items * (items - 1) / 2."
+  },
+  {
+    "objectID": "reference/compute_dummy_comparisons.html#examples",
+    "href": "reference/compute_dummy_comparisons.html#examples",
+    "title": "compute_dummy_comparisons",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_dummy_comparisons(3)\ncompute_dummy_comparisons(range(1, 7))\n\narray([ 0.,  1.,  3.,  6., 10., 15.])"
+  },
+  {
+    "objectID": "reference/compute_descriptives.html",
+    "href": "reference/compute_descriptives.html",
+    "title": "compute_descriptives",
+    "section": "",
+    "text": "compute_descriptives(df, dv, iv=None, file=None)\nDescriptive statistics of continuous variables, optionally per level of grouping variables (port of rwf::compute_descriptives, which uses psych::describe)."
+  },
+  {
+    "objectID": "reference/compute_descriptives.html#parameters",
+    "href": "reference/compute_descriptives.html#parameters",
+    "title": "compute_descriptives",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nInput data.\nrequired\n\n\ndv\n(str, int or list)\nVariables to describe, as names or 1-based positions.\nrequired\n\n\niv\n(str, int or list)\nGrouping variables; each is used separately (not crossed). Rows missing the dv or the iv are dropped, and a pair with fewer than 2 complete rows is skipped.\nNone\n\n\nfile\nstr\nExcel filename without extension.\nNone"
+  },
+  {
+    "objectID": "reference/compute_descriptives.html#returns",
+    "href": "reference/compute_descriptives.html#returns",
+    "title": "compute_descriptives",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per variable (and level): [factor,] variable, [levels,] n, mean, sd, median, trimmed (10% trimmed mean), mad, min, max, range, skew, kurtosis, se, IQR, Q0.1, Q0.25, Q0.5, Q0.75, Q0.9."
+  },
+  {
+    "objectID": "reference/compute_descriptives.html#examples",
+    "href": "reference/compute_descriptives.html#examples",
+    "title": "compute_descriptives",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_descriptives(df=df_insurance, dv=[\"age\", \"bmi\", \"charges\"])\ncompute_descriptives(df=df_insurance, dv=[1, 7], iv=[2, 4])\n\n\n\n\n\n\n\n\nfactor\nvariable\nlevels\nn\nmean\nsd\nmedian\ntrimmed\nmad\nmin\nmax\nrange\nskew\nkurtosis\nse\nIQR\nQ0.1\nQ0.25\nQ0.5\nQ0.75\nQ0.9\n\n\n\n\n0\nsex\nage\nfemale\n662\n39.503021\n14.054223\n40.00000\n39.362264\n17.791200\n18.0000\n64.00000\n46.00000\n0.028803\n-1.249601\n0.546233\n24.750000\n20.000000\n27.000000\n40.00000\n51.750000\n59.000000\n\n\n1\nsex\nage\nmale\n676\n38.917160\n14.050141\n39.00000\n38.656827\n17.791200\n18.0000\n64.00000\n46.00000\n0.081676\n-1.248494\n0.540390\n25.000000\n19.000000\n26.000000\n39.00000\n51.000000\n58.500000\n\n\n2\nchildren\nage\n0\n574\n38.444251\n16.436228\n36.00000\n37.976087\n23.721600\n18.0000\n64.00000\n46.00000\n0.151783\n-1.580043\n0.686035\n33.000000\n19.000000\n22.000000\n36.00000\n55.000000\n61.000000\n\n\n3\nchildren\nage\n1\n324\n39.453704\n12.067445\n40.00000\n39.488462\n13.343400\n18.0000\n64.00000\n46.00000\n-0.033404\n-0.942939\n0.670414\n19.000000\n22.000000\n30.000000\n40.00000\n49.000000\n55.000000\n\n\n4\nchildren\nage\n2\n240\n39.445833\n11.588715\n40.00000\n39.421875\n13.343400\n18.0000\n64.00000\n46.00000\n0.009546\n-0.799070\n0.748048\n18.000000\n23.000000\n30.000000\n40.00000\n48.000000\n54.100000\n\n\n5\nchildren\nage\n3\n157\n41.566879\n12.206174\n41.00000\n41.598425\n16.308600\n18.0000\n64.00000\n46.00000\n-0.032315\n-1.090725\n0.974159\n21.000000\n25.000000\n31.000000\n41.00000\n52.000000\n59.000000\n\n\n6\nchildren\nage\n4\n25\n39.000000\n12.138094\n39.00000\n38.952381\n14.826000\n18.0000\n61.00000\n43.00000\n0.007650\n-1.228348\n2.427619\n19.000000\n24.400000\n29.000000\n39.00000\n48.000000\n54.000000\n\n\n7\nchildren\nage\n5\n18\n35.611111\n10.123583\n39.00000\n35.625000\n9.636900\n19.0000\n52.00000\n33.00000\n-0.240703\n-1.204045\n2.386151\n13.750000\n20.000000\n28.750000\n39.00000\n42.500000\n46.900000\n\n\n8\nsex\ncharges\nfemale\n662\n12569.578844\n11128.703801\n9412.96250\n10455.156489\n7129.076244\n1607.5101\n63770.42801\n62162.91791\n1.721117\n2.706970\n432.529356\n9569.533125\n2709.402410\n4885.158700\n9412.96250\n14454.691825\n28334.959731\n\n\n9\nsex\ncharges\nmale\n676\n13956.751178\n12971.025915\n9369.61575\n11825.402042\n8121.534725\n1121.8739\n62592.87309\n61470.99919\n1.329893\n0.791769\n498.885612\n14370.456250\n1983.017600\n4619.134000\n9369.61575\n18989.590250\n37675.051700\n\n\n10\nchildren\ncharges\n0\n574\n12365.975602\n12023.293942\n9856.95190\n10155.209322\n10067.289032\n1121.8739\n63770.42801\n62648.55411\n1.530384\n1.953012\n501.842593\n11705.702675\n1733.386700\n2734.421150\n9856.95190\n14440.123825\n33855.544640\n\n\n11\nchildren\ncharges\n1\n324\n12731.171832\n11823.631451\n8483.87015\n10364.797560\n5859.456367\n1711.0268\n58571.07448\n56860.04768\n1.661145\n1.972763\n656.868414\n10840.408875\n3179.855195\n4791.643175\n8483.87015\n15632.052050\n31183.986193\n\n\n12\nchildren\ncharges\n2\n240\n15073.563734\n12891.368347\n9264.97915\n12895.815684\n6587.430499\n2304.0022\n49577.66240\n47273.66020\n1.277901\n0.352852\n832.134249\n14094.337310\n4333.013390\n6284.939438\n9264.97915\n20379.276748\n38739.754600\n\n\n13\nchildren\ncharges\n3\n157\n15355.318367\n12330.869484\n10600.54830\n13220.708902\n6918.061418\n3443.0640\n60021.39897\n56578.33497\n1.445235\n1.214775\n984.110521\n12547.415200\n4833.711360\n6652.528800\n10600.54830\n19199.944000\n37977.748290\n\n\n14\nchildren\ncharges\n4\n25\n13850.656311\n9139.223321\n11033.66170\n12401.810891\n7109.304260\n4504.6624\n40182.24600\n35677.58360\n1.454178\n1.591821\n1827.844664\n9616.159080\n5210.335430\n7512.267000\n11033.66170\n17128.426080\n23391.989524\n\n\n15\nchildren\ncharges\n5\n18\n8786.035247\n3808.435525\n8589.56505\n8402.348591\n3631.714246\n4687.7970\n19023.26000\n14335.46300\n1.044397\n0.539558\n897.656862\n4144.970075\n4889.730895\n5874.973900\n8589.56505\n10019.943975\n13158.273195"
+  },
+  {
+    "objectID": "reference/compute_critical_loading.html",
+    "href": "reference/compute_critical_loading.html",
+    "title": "compute_critical_loading",
+    "section": "",
+    "text": "compute_critical_loading(n)\nSmallest factor loading that is significant for a sample size, from the table of Hair et al. (2010): the row of the largest tabled sample size (50, 60, …, 350) that n reaches, .75 below 50 cases and .30 from 350 cases (port of rwf::compute_critical_loading)."
+  },
+  {
+    "objectID": "reference/compute_critical_loading.html#parameters",
+    "href": "reference/compute_critical_loading.html#parameters",
+    "title": "compute_critical_loading",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nn\nint or float or array - like\nSample size, one or more.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_critical_loading.html#returns",
+    "href": "reference/compute_critical_loading.html#returns",
+    "title": "compute_critical_loading",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: The critical loading of each sample size; NaN when the sample size is missing."
+  },
+  {
+    "objectID": "reference/compute_critical_loading.html#examples",
+    "href": "reference/compute_critical_loading.html#examples",
+    "title": "compute_critical_loading",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_critical_loading(n=[32, 96, 100, 349, 2800])\n\narray([0.75, 0.6 , 0.55, 0.35, 0.3 ])"
+  },
+  {
+    "objectID": "reference/compute_factor_reliability.html",
+    "href": "reference/compute_factor_reliability.html",
+    "title": "compute_factor_reliability",
+    "section": "",
+    "text": "compute_factor_reliability(model, cut=None)\nStandardized alpha and omega of the items that load saliently on each factor of an EFA model (port of rwf::compute_factor_reliability). Each item goes to the factor of its largest absolute pattern loading when that loading reaches cut, and items with negative loadings are reversed."
+  },
+  {
+    "objectID": "reference/compute_factor_reliability.html#parameters",
+    "href": "reference/compute_factor_reliability.html#parameters",
+    "title": "compute_factor_reliability",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nFAResult\nA model from fa() / _fit_efa().\nrequired\n\n\ncut\nfloat\nSmallest absolute pattern loading that assigns an item to its factor. By default the critical loading for the sample size (see compute_critical_loading()).\nNone"
+  },
+  {
+    "objectID": "reference/compute_factor_reliability.html#returns",
+    "href": "reference/compute_factor_reliability.html#returns",
+    "title": "compute_factor_reliability",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per factor: factor, items (the number of items assigned to it), alpha, omega (both NaN for fewer than 2 items) and item_names (the items, joined with “,”)."
+  },
+  {
+    "objectID": "reference/compute_factor_reliability.html#examples",
+    "href": "reference/compute_factor_reliability.html#examples",
+    "title": "compute_factor_reliability",
+    "section": "Examples",
+    "text": "Examples\n\nmodel = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\ncompute_factor_reliability(model=model)\ncompute_factor_reliability(model=model, cut=0.4)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\n      2 compute_factor_reliability(model=model)\n      3 compute_factor_reliability(model=model, cut=0.4)\n\nNameError: name 'fa' is not defined"
+  },
+  {
+    "objectID": "reference/compute_frequencies.html",
+    "href": "reference/compute_frequencies.html",
+    "title": "compute_frequencies",
+    "section": "",
+    "text": "compute_frequencies(df, file=None)\nFrequency, proportion and percent of every value of every column, most frequent first within each column (port of rwf::compute_frequencies). Missing values are not counted."
+  },
+  {
+    "objectID": "reference/compute_frequencies.html#parameters",
+    "href": "reference/compute_frequencies.html#parameters",
+    "title": "compute_frequencies",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nColumns to tabulate.\nrequired\n\n\nfile\nstr\nExcel filename without extension.\nNone"
+  },
+  {
+    "objectID": "reference/compute_frequencies.html#returns",
+    "href": "reference/compute_frequencies.html#returns",
+    "title": "compute_frequencies",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns variable, Observation, Frequency, Proportion, Percent."
+  },
+  {
+    "objectID": "reference/compute_frequencies.html#examples",
+    "href": "reference/compute_frequencies.html#examples",
+    "title": "compute_frequencies",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_frequencies(df=df_insurance[[\"sex\", \"children\", \"smoker\", \"region\"]])\n\n\n\n\n\n\n\n\nvariable\nObservation\nFrequency\nProportion\nPercent\n\n\n\n\n0\nsex\nmale\n676\n0.505232\n50.523169\n\n\n1\nsex\nfemale\n662\n0.494768\n49.476831\n\n\n2\nchildren\n0\n574\n0.428999\n42.899851\n\n\n3\nchildren\n1\n324\n0.242152\n24.215247\n\n\n4\nchildren\n2\n240\n0.179372\n17.937220\n\n\n5\nchildren\n3\n157\n0.117339\n11.733931\n\n\n6\nchildren\n4\n25\n0.018685\n1.868460\n\n\n7\nchildren\n5\n18\n0.013453\n1.345291\n\n\n8\nsmoker\nno\n1064\n0.795217\n79.521674\n\n\n9\nsmoker\nyes\n274\n0.204783\n20.478326\n\n\n10\nregion\nsoutheast\n364\n0.272048\n27.204783\n\n\n11\nregion\nnorthwest\n325\n0.242900\n24.289985\n\n\n12\nregion\nsouthwest\n325\n0.242900\n24.289985\n\n\n13\nregion\nnortheast\n324\n0.242152\n24.215247"
+  },
+  {
+    "objectID": "reference/compute_efa_cfa.html",
+    "href": "reference/compute_efa_cfa.html",
+    "title": "compute_efa_cfa",
+    "section": "",
+    "text": "compute_efa_cfa(\n    dimensions,\n    df_response,\n    filename='efa_cfa_models.xlsx',\n    mini=1,\n    maxi=5,\n)\nExploratory and confirmatory factor analyses of every dimension of a questionnaire, written to an Excel workbook (port of rwf::compute_efa_cfa).\nFor each dimension: EFAs with 1, 2 and 3 factors (maximum likelihood, oblimin; Models 1-3) and, with at least 4 items, a one-factor CFA (Model 4) and a one-factor CFA with a random intercept (Model 5), both by full information maximum likelihood so missing responses are used."
+  },
+  {
+    "objectID": "reference/compute_efa_cfa.html#parameters",
+    "href": "reference/compute_efa_cfa.html#parameters",
+    "title": "compute_efa_cfa",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndimensions\npandas.DataFrame\nColumns dimension, subquestion_text (item column names in df_response) and key (1 for reverse-scored items, -1 for items scored as they are).\nrequired\n\n\ndf_response\npandas.DataFrame\nResponses, one column per item.\nrequired\n\n\nfilename\nstr\nExcel file to write. Defaults to “efa_cfa_models.xlsx”.\n'efa_cfa_models.xlsx'\n\n\nmini, maxi\nint\nLowest and highest possible response, used to reverse-score items. Defaults to 1 and 5.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_efa_cfa.html#returns",
+    "href": "reference/compute_efa_cfa.html#returns",
+    "title": "compute_efa_cfa",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nefa_cfa_models (one row per item: EFA loadings F1, S2F1-P3F3 and fit, CFA loadings and fit), cfa_scores (Model 4 factor scores, one column per dimension), plots_scree (empty, as in rwf) and cfa_coefficients (Model 4 loadings, residual variances and intercepts), as in rwf."
+  },
+  {
+    "objectID": "reference/compute_efa_cfa.html#examples",
+    "href": "reference/compute_efa_cfa.html#examples",
+    "title": "compute_efa_cfa",
+    "section": "Examples",
+    "text": "Examples\n\nitems = [f\"E{i}\" for i in range(1, 11)]\ndimensions = pd.DataFrame({\"dimension\": \"E\", \"subquestion_text\": items,\n                           \"key\": [1 if i in (\"E2\", \"E4\") else -1 for i in items]})\nresult = compute_efa_cfa(dimensions, df_ocean[items], filename=\"efa_cfa.xlsx\")\n\n/home/dimitrios/GitHub/pwf/src/pwf/glm_validity.py:232: UserWarning: some responses are outside 1-5 (for example a missing-data code such as 0); recode them to NA first\n\n\nDimension: E"
+  },
+  {
+    "objectID": "reference/compute_games_howell.html",
+    "href": "reference/compute_games_howell.html",
+    "title": "compute_games_howell",
+    "section": "",
+    "text": "compute_games_howell(y, x, digits=4)\nGames-Howell pairwise post-hoc comparisons (does not assume equal variances or equal group sizes), via a Welch-style t approximation."
+  },
+  {
+    "objectID": "reference/compute_games_howell.html#parameters",
+    "href": "reference/compute_games_howell.html#parameters",
+    "title": "compute_games_howell",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ny\narray - like\nContinuous outcome values.\nrequired\n\n\nx\narray - like\nGroup labels, same length as y.\nrequired\n\n\ndigits\nint\nRounding for the returned tables. Defaults to 4.\n4"
+  },
+  {
+    "objectID": "reference/compute_games_howell.html#returns",
+    "href": "reference/compute_games_howell.html#returns",
+    "title": "compute_games_howell",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“descriptives”: pandas.DataFrame (n, mean, variance per group), “posthoc”: pandas.DataFrame (t, df, p per pairwise comparison, indexed “group_a:group_b”)}."
+  },
+  {
+    "objectID": "reference/compute_games_howell.html#examples",
+    "href": "reference/compute_games_howell.html#examples",
+    "title": "compute_games_howell",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_games_howell(y=df_blood_pressure[\"bp_before\"], x=df_blood_pressure[\"agegrp\"])\n\n{'descriptives':         n     mean  variance\n 30-45  40  151.675   85.7122\n 46-59  40  155.100  131.3231\n 60+    40  162.575  115.0712,\n 'posthoc':                   t       df       p\n 30-45:46-59  1.4704  74.7008  0.0410\n 30-45:60+    4.8651  76.3672  0.0000\n 46-59:60+    3.0118  77.6621  0.0001}"
+  },
+  {
+    "objectID": "reference/compute_info_1pl.html",
+    "href": "reference/compute_info_1pl.html",
+    "title": "compute_info_1pl",
+    "section": "",
+    "text": "compute_info_1pl(b, theta)\nItem/test information for a 1PL (Rasch) model."
+  },
+  {
+    "objectID": "reference/compute_info_1pl.html#parameters",
+    "href": "reference/compute_info_1pl.html#parameters",
+    "title": "compute_info_1pl",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nb\nfloat or array - like\nDifficulty parameter.\nrequired\n\n\ntheta\nfloat or array - like\nAbility value(s).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_info_1pl.html#returns",
+    "href": "reference/compute_info_1pl.html#returns",
+    "title": "compute_info_1pl",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Information at each theta."
+  },
+  {
+    "objectID": "reference/compute_info_1pl.html#examples",
+    "href": "reference/compute_info_1pl.html#examples",
+    "title": "compute_info_1pl",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_info_1pl(b=1, theta=0)\nimport numpy as np\nti = compute_info_1pl(b=1, theta=np.arange(-6, 6.01, .01))"
+  },
+  {
+    "objectID": "reference/compute_icc_thurstonian.html",
+    "href": "reference/compute_icc_thurstonian.html",
+    "title": "compute_icc_thurstonian",
+    "section": "",
+    "text": "compute_icc_thurstonian(eta, gamma, lambda_, psi, plot=False)\nItem characteristic curves for a set of binary Thurstonian-coded items along a single dimension."
+  },
+  {
+    "objectID": "reference/compute_icc_thurstonian.html#parameters",
+    "href": "reference/compute_icc_thurstonian.html#parameters",
+    "title": "compute_icc_thurstonian",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\neta\narray - like\nLatent trait grid.\nrequired\n\n\ngamma\narray - like\nThreshold parameters, one per item.\nrequired\n\n\nlambda_\narray - like\nLoading parameters, one per item.\nrequired\n\n\npsi\narray - like\nResidual variances, one per item.\nrequired\n\n\nplot\nbool\nIf True, also build the ICC plot via plot_icc_thurstonian. Defaults to False.\nFalse"
+  },
+  {
+    "objectID": "reference/compute_icc_thurstonian.html#returns",
+    "href": "reference/compute_icc_thurstonian.html#returns",
+    "title": "compute_icc_thurstonian",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“icc”: pandas.DataFrame (columns item1..itemN, eta), “plot”: plotnine.ggplot if plot=True, else the literal value False — see module docstring}."
+  },
+  {
+    "objectID": "reference/compute_icc_thurstonian.html#examples",
+    "href": "reference/compute_icc_thurstonian.html#examples",
+    "title": "compute_icc_thurstonian",
+    "section": "Examples",
+    "text": "Examples\n\ngamma = [0.556,-1.253,-1.729,0.618,0.937,0.295,-0.672,-1.127]\npsi = [2.172,1.883,2.055,1.869,2.231,2.100,1.762,1.803]\nlambda_ = [1.082,1.082,-1.297,-1.297,0.802,0.802,1.083,1.083]\nimport numpy as np\ncompute_icc_thurstonian(eta=np.arange(-6, 6.01, .01), gamma=gamma, lambda_=lambda_, psi=psi, plot=False)\n\n{'icc':              item1     item2     item3         item4     item5     item6     item7     item8   eta\n 0     8.665434e-07  0.000067  1.000000  9.999999e-01  0.000059  0.000212  0.000006  0.000032 -6.00\n 1     8.987634e-07  0.000069  1.000000  9.999999e-01  0.000061  0.000217  0.000006  0.000033 -5.99\n 2     9.321330e-07  0.000072  1.000000  9.999999e-01  0.000062  0.000221  0.000006  0.000034 -5.98\n 3     9.666913e-07  0.000074  1.000000  9.999999e-01  0.000063  0.000226  0.000006  0.000035 -5.97\n 4     1.002479e-06  0.000076  1.000000  9.999999e-01  0.000065  0.000231  0.000007  0.000036 -5.96\n ...            ...       ...       ...           ...       ...       ...       ...       ...   ...\n 1196  9.999681e-01  1.000000  0.000014  5.095718e-10  0.994957  0.999016  1.000000  1.000000  5.96\n 1197  9.999691e-01  1.000000  0.000014  4.801579e-10  0.995034  0.999034  1.000000  1.000000  5.97\n 1198  9.999700e-01  1.000000  0.000013  4.524020e-10  0.995111  0.999052  1.000000  1.000000  5.98\n 1199  9.999710e-01  1.000000  0.000013  4.262132e-10  0.995186  0.999069  1.000000  1.000000  5.99\n 1200  9.999718e-01  1.000000  0.000012  4.015050e-10  0.995261  0.999087  1.000000  1.000000  6.00\n \n [1201 rows x 9 columns],\n 'plot': False}"
+  },
+  {
+    "objectID": "reference/compute_info_2pl.html",
+    "href": "reference/compute_info_2pl.html",
+    "title": "compute_info_2pl",
+    "section": "",
+    "text": "compute_info_2pl(a, b, theta)\nItem/test information for a 2PL model."
+  },
+  {
+    "objectID": "reference/compute_info_2pl.html#parameters",
+    "href": "reference/compute_info_2pl.html#parameters",
+    "title": "compute_info_2pl",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\nfloat or array - like\nDiscrimination parameter.\nrequired\n\n\nb\nfloat or array - like\nDifficulty parameter.\nrequired\n\n\ntheta\nfloat or array - like\nAbility value(s).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_info_2pl.html#returns",
+    "href": "reference/compute_info_2pl.html#returns",
+    "title": "compute_info_2pl",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Information at each theta."
+  },
+  {
+    "objectID": "reference/compute_info_2pl.html#examples",
+    "href": "reference/compute_info_2pl.html#examples",
+    "title": "compute_info_2pl",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_info_2pl(a=1.5, b=1, theta=0)\nimport numpy as np\nti = compute_info_2pl(a=2, b=0, theta=np.arange(-6, 6.01, .01))"
+  },
+  {
+    "objectID": "reference/compute_info_3pl.html",
+    "href": "reference/compute_info_3pl.html",
+    "title": "compute_info_3pl",
+    "section": "",
+    "text": "compute_info_3pl(a, b, g, theta)\nItem/test information for a 3PL model."
+  },
+  {
+    "objectID": "reference/compute_info_3pl.html#parameters",
+    "href": "reference/compute_info_3pl.html#parameters",
+    "title": "compute_info_3pl",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\nfloat or array - like\nDiscrimination parameter.\nrequired\n\n\nb\nfloat or array - like\nDifficulty parameter.\nrequired\n\n\ng\nfloat or array - like\nGuessing parameter.\nrequired\n\n\ntheta\nfloat or array - like\nAbility value(s).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_info_3pl.html#returns",
+    "href": "reference/compute_info_3pl.html#returns",
+    "title": "compute_info_3pl",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Information at each theta."
+  },
+  {
+    "objectID": "reference/compute_info_3pl.html#examples",
+    "href": "reference/compute_info_3pl.html#examples",
+    "title": "compute_info_3pl",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_info_3pl(a=1.5, b=1, g=.2, theta=0)\nimport numpy as np\nti = compute_info_3pl(a=1.5, b=1, g=.2, theta=np.arange(-6, 6.01, .01))"
+  },
+  {
+    "objectID": "reference/compute_item_checks.html",
+    "href": "reference/compute_item_checks.html",
+    "title": "compute_item_checks",
+    "section": "",
+    "text": "compute_item_checks(model, cut=None, residual_cut=0.05)\nFlags the items of an EFA model that are Heywood cases or that load on several factors or on none, and lists the item pairs with large residual correlations (port of rwf::compute_item_checks)."
+  },
+  {
+    "objectID": "reference/compute_item_checks.html#parameters",
+    "href": "reference/compute_item_checks.html#parameters",
+    "title": "compute_item_checks",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nFAResult\nA model from fa() / _fit_efa().\nrequired\n\n\ncut\nfloat\nSmallest absolute pattern loading that counts as salient. By default the critical loading of Hair et al. (2010) for the sample size (see compute_critical_loading()).\nNone\n\n\nresidual_cut\nfloat\nSmallest absolute residual correlation of the pairs listed. Defaults to 0.05.\n0.05"
+  },
+  {
+    "objectID": "reference/compute_item_checks.html#returns",
+    "href": "reference/compute_item_checks.html#returns",
+    "title": "compute_item_checks",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nitems (DataFrame indexed by item: primary_factor, primary_loading, secondary_factor, secondary_loading, salient_loadings, cross_loading, no_salient_loading, communality, heywood, largest_residual, largest_residual_with), residual_pairs (DataFrame: item_1, item_2, observed, reproduced, residual; absolute residual above residual_cut, largest first) and cut (the salient loading cut used)."
+  },
+  {
+    "objectID": "reference/compute_item_checks.html#examples",
+    "href": "reference/compute_item_checks.html#examples",
+    "title": "compute_item_checks",
+    "section": "Examples",
+    "text": "Examples\n\nmodel = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\ncompute_item_checks(model=model)\ncompute_item_checks(model=model, cut=0.4, residual_cut=0.1)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\n      2 compute_item_checks(model=model)\n      3 compute_item_checks(model=model, cut=0.4, residual_cut=0.1)\n\nNameError: name 'fa' is not defined"
+  },
+  {
+    "objectID": "reference/compute_kruskal_wallis_test.html",
+    "href": "reference/compute_kruskal_wallis_test.html",
+    "title": "compute_kruskal_wallis_test",
+    "section": "",
+    "text": "compute_kruskal_wallis_test(formula, df, ci=False, conf_level=0.95, nboot=1000)\nKruskal-Wallis rank sum test with eta-squared and epsilon-squared effect sizes, optionally with percentile bootstrap confidence intervals for both (port of rwf::compute_kruskal_wallis_test). Rows with a missing value in either variable are dropped."
+  },
+  {
+    "objectID": "reference/compute_kruskal_wallis_test.html#parameters",
+    "href": "reference/compute_kruskal_wallis_test.html#parameters",
+    "title": "compute_kruskal_wallis_test",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nformula\nstr\n“dv ~ group”.\nrequired\n\n\ndf\npandas.DataFrame\nData containing the DV and group columns.\nrequired\n\n\nci\nbool\nIf True, adds bootstrap confidence intervals for etasq and epsilonsq. Defaults to False.\nFalse\n\n\nconf_level\nfloat\nConfidence level. R’s conf.level. Defaults to 0.95.\n0.95\n\n\nnboot\nint\nNumber of bootstrap resamples. Defaults to 1000. The row indices are drawn with pwf.get_rng() (R’s sample.int(n, replace = TRUE), one resample after the other), so pwf.set_seed(s) gives the same intervals as set.seed(s) in rwf.\n1000"
+  },
+  {
+    "objectID": "reference/compute_kruskal_wallis_test.html#returns",
+    "href": "reference/compute_kruskal_wallis_test.html#returns",
+    "title": "compute_kruskal_wallis_test",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row with formula, method, etasq, epsilonsq, H, df, p; with ci=True, etasq_lower/etasq_upper follow etasq and epsilonsq_lower/epsilonsq_upper follow epsilonsq."
+  },
+  {
+    "objectID": "reference/compute_kruskal_wallis_test.html#examples",
+    "href": "reference/compute_kruskal_wallis_test.html#examples",
+    "title": "compute_kruskal_wallis_test",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_kruskal_wallis_test(formula=\"bp_before ~ agegrp\", df=df_blood_pressure)\npwf.set_seed(1)\ncompute_kruskal_wallis_test(formula=\"bp_before ~ agegrp\", df=df_blood_pressure, ci=True)\n\n\n\n\n\n\n\n\nformula\nmethod\netasq\netasq_lower\netasq_upper\nepsilonsq\nepsilonsq_lower\nepsilonsq_upper\nH\ndf\np\n\n\n\n\n0\nbp_before ~ agegrp\nKruskal-Wallis rank sum test\n0.150123\n0.051613\n0.296386\n0.164407\n0.067552\n0.308211\n19.564417\n2\n0.000056"
+  },
+  {
+    "objectID": "reference/compute_kurtosis.html",
+    "href": "reference/compute_kurtosis.html",
+    "title": "compute_kurtosis",
+    "section": "",
+    "text": "compute_kurtosis(vector)\nCompute excess kurtosis using the b2 formula consistent with MINITAB and BMDP (matches e1071::kurtosis() with type=2). NaNs are removed before computation."
+  },
+  {
+    "objectID": "reference/compute_kurtosis.html#parameters",
+    "href": "reference/compute_kurtosis.html#parameters",
+    "title": "compute_kurtosis",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nNumeric vector.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_kurtosis.html#returns",
+    "href": "reference/compute_kurtosis.html#returns",
+    "title": "compute_kurtosis",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\n0 = normal distribution, positive = heavier tails (leptokurtic), negative = lighter tails (platykurtic)."
+  },
+  {
+    "objectID": "reference/compute_kurtosis.html#examples",
+    "href": "reference/compute_kurtosis.html#examples",
+    "title": "compute_kurtosis",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nnp.random.seed(1)\ncompute_kurtosis(np.random.normal(size=1000))\n\nnp.float64(0.22713740603912624)"
+  },
+  {
+    "objectID": "reference/compute_mean_sd_alpha.html",
+    "href": "reference/compute_mean_sd_alpha.html",
+    "title": "compute_mean_sd_alpha",
+    "section": "",
+    "text": "compute_mean_sd_alpha(df, divisor=None)\nMean and SD of scale scores."
+  },
+  {
+    "objectID": "reference/compute_mean_sd_alpha.html#parameters",
+    "href": "reference/compute_mean_sd_alpha.html#parameters",
+    "title": "compute_mean_sd_alpha",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nNumeric item columns of a single scale.\nrequired\n\n\ndivisor\nfloat\nIf given, scale score = row sum / divisor. If None (default), scale score = row mean.\nNone"
+  },
+  {
+    "objectID": "reference/compute_mean_sd_alpha.html#returns",
+    "href": "reference/compute_mean_sd_alpha.html#returns",
+    "title": "compute_mean_sd_alpha",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row with columns MEAN, SD (or Mean, SD when divisor is given, matching R’s inconsistent capitalization between the two branches)."
+  },
+  {
+    "objectID": "reference/compute_mean_sd_alpha.html#examples",
+    "href": "reference/compute_mean_sd_alpha.html#examples",
+    "title": "compute_mean_sd_alpha",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_mean_sd_alpha(df)\ncompute_mean_sd_alpha(df, divisor=100)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 compute_mean_sd_alpha(df)\n      2 compute_mean_sd_alpha(df, divisor=100)\n\nNameError: name 'df' is not defined"
+  },
+  {
+    "objectID": "reference/compute_moving_average.html",
+    "href": "reference/compute_moving_average.html",
+    "title": "compute_moving_average",
+    "section": "",
+    "text": "compute_moving_average(df, w)\nCentered moving average of every column, as rwf::compute_moving_average: each row becomes the mean of the rows from w before to w after it (fewer near the ends)."
+  },
+  {
+    "objectID": "reference/compute_moving_average.html#parameters",
+    "href": "reference/compute_moving_average.html#parameters",
+    "title": "compute_moving_average",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nNumeric columns.\nrequired\n\n\nw\nint\nRows on each side.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_moving_average.html#returns",
+    "href": "reference/compute_moving_average.html#returns",
+    "title": "compute_moving_average",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: The averages, same shape as df."
+  },
+  {
+    "objectID": "reference/compute_moving_average.html#examples",
+    "href": "reference/compute_moving_average.html#examples",
+    "title": "compute_moving_average",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_moving_average(df=pd.DataFrame({\"x\": range(20)}), w=2)\n\n\n\n\n\n\n\n\nx\n\n\n\n\n0\n1.0\n\n\n1\n1.5\n\n\n2\n2.0\n\n\n3\n3.0\n\n\n4\n4.0\n\n\n5\n5.0\n\n\n6\n6.0\n\n\n7\n7.0\n\n\n8\n8.0\n\n\n9\n9.0\n\n\n10\n10.0\n\n\n11\n11.0\n\n\n12\n12.0\n\n\n13\n13.0\n\n\n14\n14.0\n\n\n15\n15.0\n\n\n16\n16.0\n\n\n17\n17.0\n\n\n18\n17.5\n\n\n19\n18.0"
+  },
+  {
+    "objectID": "reference/compute_one_way_test.html",
+    "href": "reference/compute_one_way_test.html",
+    "title": "compute_one_way_test",
+    "section": "",
+    "text": "compute_one_way_test(formula, df, var_equal=True)\nOne-way ANOVA F test with sums and mean squares and effect sizes (port of rwf::compute_one_way_test): Fisher’s test assuming equal variances (var_equal=True) or Welch’s test (var_equal=False). Rows missing either variable are dropped."
+  },
+  {
+    "objectID": "reference/compute_one_way_test.html#parameters",
+    "href": "reference/compute_one_way_test.html#parameters",
+    "title": "compute_one_way_test",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nformula\nstr\n“dv ~ group”.\nrequired\n\n\ndf\npandas.DataFrame\nData containing both variables.\nrequired\n\n\nvar_equal\nbool\nAssume equal group variances. R’s var.equal. Defaults to True.\nTrue"
+  },
+  {
+    "objectID": "reference/compute_one_way_test.html#returns",
+    "href": "reference/compute_one_way_test.html#returns",
+    "title": "compute_one_way_test",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row with formula, method, ss_effect, ss_error, ms_effect, ms_error, etasq, partial.etasq, omegasq, partial.omegasq, cohens.f, power, statistic, df_effect, df_error, p."
+  },
+  {
+    "objectID": "reference/compute_one_way_test.html#examples",
+    "href": "reference/compute_one_way_test.html#examples",
+    "title": "compute_one_way_test",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_one_way_test(formula=\"bp_before ~ agegrp\", df=df_blood_pressure, var_equal=True)\ncompute_one_way_test(formula=\"bp_before ~ agegrp\", df=df_blood_pressure, var_equal=False)\n\n\n\n\n\n\n\n\nformula\nmethod\nss_effect\nss_error\nms_effect\nms_error\netasq\npartial.etasq\nomegasq\npartial.omegasq\ncohens.f\npower\nstatistic\ndf_effect\ndf_error\np\n\n\n\n\n0\nbp_before ~ agegrp\nAssuming heteroscedasticity\n48.007247\n156.026628\n24.003624\n2.017238\n0.235291\n0.235291\n0.213407\n0.213407\n0.554695\n0.999863\n11.89925\n2\n77.346647\n0.000031"
+  },
+  {
+    "objectID": "reference/compute_parallel_analysis.html",
+    "href": "reference/compute_parallel_analysis.html",
+    "title": "compute_parallel_analysis",
+    "section": "",
+    "text": "compute_parallel_analysis(model, n_obs=None, n_iter=20)\nCompares the eigenvalues of the correlation matrix of an EFA model with those of random data of the same size, to suggest how many factors and components to keep (port of rwf::compute_parallel_analysis, which calls psych::fa.parallel on model$r).\nThe random data come from numpy’s global generator: call np.random.seed() first to repeat the results. They are not R’s random numbers, so the random eigenvalues agree with rwf’s up to the simulation error, not to the digit; the eigenvalues of the data agree exactly."
+  },
+  {
+    "objectID": "reference/compute_parallel_analysis.html#parameters",
+    "href": "reference/compute_parallel_analysis.html#parameters",
+    "title": "compute_parallel_analysis",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nFAResult\nA model from fa() / _fit_efa().\nrequired\n\n\nn_obs\nint\nNumber of cases the correlations come from. Defaults to model.n_obs.\nNone\n\n\nn_iter\nint\nNumber of random data sets. Defaults to 20.\n20"
+  },
+  {
+    "objectID": "reference/compute_parallel_analysis.html#returns",
+    "href": "reference/compute_parallel_analysis.html#returns",
+    "title": "compute_parallel_analysis",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\neigenvalues (DataFrame: number, fa_observed, fa_random, pc_observed, pc_random; the random ones are the 95th percentile), factors and components (the suggested numbers; NaN when the data beat the random data throughout), and fm (the extraction method of the factor eigenvalues: the model’s, minres when psych cannot use it)."
+  },
+  {
+    "objectID": "reference/compute_parallel_analysis.html#examples",
+    "href": "reference/compute_parallel_analysis.html#examples",
+    "title": "compute_parallel_analysis",
+    "section": "Examples",
+    "text": "Examples\n\nmodel = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\ncompute_parallel_analysis(model=model)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = fa(df_sim, nfactors=2, rotate=\"oblimin\", fm=\"minres\")\n      2 compute_parallel_analysis(model=model)\n\nNameError: name 'fa' is not defined"
+  },
+  {
+    "objectID": "reference/compute_raw_alpha.html",
+    "href": "reference/compute_raw_alpha.html",
+    "title": "compute_raw_alpha",
+    "section": "",
+    "text": "compute_raw_alpha(df)\nCronbach’s alpha computed directly from the (pairwise-complete) covariance matrix of a unidimensional set of items."
+  },
+  {
+    "objectID": "reference/compute_raw_alpha.html#parameters",
+    "href": "reference/compute_raw_alpha.html#parameters",
+    "title": "compute_raw_alpha",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nNumeric item columns of a single scale.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_raw_alpha.html#returns",
+    "href": "reference/compute_raw_alpha.html#returns",
+    "title": "compute_raw_alpha",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nCronbach’s alpha."
+  },
+  {
+    "objectID": "reference/compute_raw_alpha.html#examples",
+    "href": "reference/compute_raw_alpha.html#examples",
+    "title": "compute_raw_alpha",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np, pandas as pd\nnp.random.seed(12345)\nfrom functions_generate_data import generate_correlation_matrix\ncorr = np.full((6, 6), .5)\nnp.fill_diagonal(corr, 1)\ndf = np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5\ncompute_raw_alpha(df=pd.DataFrame(df))\n\n\n---------------------------------------------------------------------------\nRuntimeError                              Traceback (most recent call last)\nCell In[2], line 6\n      2 np.random.seed(12345)\n      3 from functions_generate_data import generate_correlation_matrix\n      4 corr = np.full((6, 6), .5)\n      5 np.fill_diagonal(corr, 1)\n----&gt; 6 df = np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5\n      7 compute_raw_alpha(df=pd.DataFrame(df))\n\nFile ~/GitHub/pwf/src/pwf/functions_generate_data.py:276, in generate_correlation_matrix(correlation_matrix, nrows)\n    274 nvars = L.shape[0]\n    275 # rnorm(nvars * nrows) fills matrix(nrow = nvars, ncol = nrows) column by column\n--&gt; 276 z = get_rng().rnorm(nvars * nrows).reshape((nvars, nrows), order=\"F\")\n    277 r = L @ z\n    278 return pd.DataFrame(r.T, columns=columns or [f\"X{i+1}\" for i in range(nvars)])\n\nFile ~/GitHub/pwf/src/pwf/_r_random.py:472, in RRandom.rnorm(self, n, mean, sd)\n    470 for top in range(0, n, _SUPER):  # uniforms in big blocks (the L'Ecuyer lanes like long runs) ...\n    471     mt = min(_SUPER, n - top)\n--&gt; 472     u = self._unif(2 * mt)\n    473     for lo in range(0, mt, _BLOCK):  # ... and qnorm in small ones, so its arrays stay in cache\n    474         m = min(_BLOCK, mt - lo)\n\nFile ~/GitHub/pwf/src/pwf/_r_random.py:440, in RRandom._unif(self, n)\n    438 def _unif(self, n: int) -&gt; np.ndarray:\n    439     \"\"\"``unif_rand()`` n times, with R's ``fixup`` to the open interval (0, 1).\"\"\"\n--&gt; 440     self._require_seed()\n    441     n = int(n)\n    442     if n &lt;= 0:\n\nFile ~/GitHub/pwf/src/pwf/_r_random.py:407, in RRandom._require_seed(self)\n    405 def _require_seed(self) -&gt; None:\n    406     if not self._seeded:\n--&gt; 407         raise RuntimeError(\"call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible\")\n\nRuntimeError: call set_seed() first: an unseeded R generator is time-seeded, which is not reproducible"
+  },
+  {
+    "objectID": "reference/compute_power_r.html",
+    "href": "reference/compute_power_r.html",
+    "title": "compute_power_r",
+    "section": "",
+    "text": "compute_power_r(\n    n=100,\n    r=None,\n    sig_level=0.05,\n    alternative='two.sided',\n    title='',\n    base_size=10,\n)\nCompute and plot a statistical power curve for a correlation test, across sample sizes 10..n."
+  },
+  {
+    "objectID": "reference/compute_power_r.html#parameters",
+    "href": "reference/compute_power_r.html#parameters",
+    "title": "compute_power_r",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nn\nint\nMaximum sample size. Defaults to 100.\n100\n\n\nr\nfloat\nCorrelation coefficient to power against.\nNone\n\n\nsig_level\nfloat\nAlpha (Type I error rate). Defaults to 0.05.\n0.05\n\n\nalternative\nstr\n“two.sided” (default), “less” or “greater”, as R’s.\n'two.sided'\n\n\ntitle\nstr\nPlot title. Defaults to ““.\n''\n\n\nbase_size\nint\nBase font size. Defaults to 10.\n10"
+  },
+  {
+    "objectID": "reference/compute_power_r.html#returns",
+    "href": "reference/compute_power_r.html#returns",
+    "title": "compute_power_r",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘plot’: plotnine.ggplot, ‘power_table’: pandas.DataFrame}. As pwr::pwr.r.test, the table’s r is |r| for a two-sided test and -r for “less”."
+  },
+  {
+    "objectID": "reference/compute_power_r.html#examples",
+    "href": "reference/compute_power_r.html#examples",
+    "title": "compute_power_r",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_power_r(n=100, r=.5, sig_level=.05, alternative=\"two.sided\")\n\n{'plot': &lt;plotnine.ggplot.ggplot object at 0x7c36a17055b0&gt;,\n 'power_table':       n    r     p     power alternative                                             method\n 0    10  0.5  0.05  0.329075   two.sided  approximate correlation power calculation (arc...\n 1    11  0.5  0.05  0.365100   two.sided  approximate correlation power calculation (arc...\n 2    12  0.5  0.05  0.400174   two.sided  approximate correlation power calculation (arc...\n 3    13  0.5  0.05  0.434188   two.sided  approximate correlation power calculation (arc...\n 4    14  0.5  0.05  0.467058   two.sided  approximate correlation power calculation (arc...\n ..  ...  ...   ...       ...         ...                                                ...\n 86   96  0.5  0.05  0.999612   two.sided  approximate correlation power calculation (arc...\n 87   97  0.5  0.05  0.999650   two.sided  approximate correlation power calculation (arc...\n 88   98  0.5  0.05  0.999684   two.sided  approximate correlation power calculation (arc...\n 89   99  0.5  0.05  0.999715   two.sided  approximate correlation power calculation (arc...\n 90  100  0.5  0.05  0.999743   two.sided  approximate correlation power calculation (arc...\n \n [91 rows x 6 columns]}"
+  },
+  {
+    "objectID": "reference/compute_posthoc.html",
+    "href": "reference/compute_posthoc.html",
+    "title": "compute_posthoc",
+    "section": "",
+    "text": "compute_posthoc(y, x)\nTukey (Tukey-Kramer) and Games-Howell pairwise comparisons of the group means of y (port of rwf::compute_posthoc). p values come from the studentized range distribution (R’s ptukey)."
+  },
+  {
+    "objectID": "reference/compute_posthoc.html#parameters",
+    "href": "reference/compute_posthoc.html#parameters",
+    "title": "compute_posthoc",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ny\narray - like\nOutcome values.\nrequired\n\n\nx\narray - like\nGroup labels, same length as y.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_posthoc.html#returns",
+    "href": "reference/compute_posthoc.html#returns",
+    "title": "compute_posthoc",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{“input”: {“x”: x, “y”: y}, “output”: {“tukey”: DataFrame, “games.howell”: DataFrame}}; each table has columns t, df, p and one row per pair of levels, indexed “level1:level2”."
+  },
+  {
+    "objectID": "reference/compute_posthoc.html#examples",
+    "href": "reference/compute_posthoc.html#examples",
+    "title": "compute_posthoc",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_posthoc(df_blood_pressure[\"bp_before\"], df_blood_pressure[\"agegrp\"])\n\n{'input': {'x': 0      30-45\n  1      30-45\n  2      30-45\n  3      30-45\n  4      30-45\n         ...  \n  115      60+\n  116      60+\n  117      60+\n  118      60+\n  119      60+\n  Name: agegrp, Length: 120, dtype: str,\n  'y': 0      143\n  1      163\n  2      153\n  3      153\n  4      146\n        ... \n  115    152\n  116    161\n  117    165\n  118    149\n  119    185\n  Name: bp_before, Length: 120, dtype: int64},\n 'output': {'tukey':                     t     df         p\n  30-45:46-59  1.455786  117.0  0.316022\n  30-45:60+    4.633013  117.0  0.000028\n  46-59:60+    3.177227  117.0  0.005365,\n  'games.howell':                     t         df         p\n  30-45:46-59  1.470366  74.700849  0.310917\n  30-45:60+    4.865110  76.367199  0.000018\n  46-59:60+    3.011799  77.662124  0.009704}}"
+  },
+  {
+    "objectID": "reference/compute_power_r_matrix.html",
+    "href": "reference/compute_power_r_matrix.html",
+    "title": "compute_power_r_matrix",
+    "section": "",
+    "text": "compute_power_r_matrix(m, **kwargs)\nCompute power curves for the min/max/mean/median absolute correlation in a correlation matrix."
+  },
+  {
+    "objectID": "reference/compute_power_r_matrix.html#parameters",
+    "href": "reference/compute_power_r_matrix.html#parameters",
+    "title": "compute_power_r_matrix",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nm\narray - like\nCorrelation matrix (diagonal is ignored).\nrequired\n\n\n**kwargs\n\nForwarded to compute_power_r (e.g. n, sig_level, alternative).\n{}"
+  },
+  {
+    "objectID": "reference/compute_power_r_matrix.html#returns",
+    "href": "reference/compute_power_r_matrix.html#returns",
+    "title": "compute_power_r_matrix",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘plot’: list of 4 matplotlib Figures (via plot_multiplot), ‘power_table’: combined pandas.DataFrame}."
+  },
+  {
+    "objectID": "reference/compute_power_r_matrix.html#examples",
+    "href": "reference/compute_power_r_matrix.html#examples",
+    "title": "compute_power_r_matrix",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_power_r_matrix(m=df_insurance.select_dtypes(\"number\").corr().to_numpy(), n=100)\n\n{'plot': [&lt;Figure size 1000x800 with 4 Axes&gt;],\n 'power_table':        n         r     p     power alternative                                             method\n 0     10  0.012759  0.05  0.048989   two.sided  approximate correlation power calculation (arc...\n 1     11  0.012759  0.05  0.049038   two.sided  approximate correlation power calculation (arc...\n 2     12  0.012759  0.05  0.049101   two.sided  approximate correlation power calculation (arc...\n 3     13  0.012759  0.05  0.049168   two.sided  approximate correlation power calculation (arc...\n 4     14  0.012759  0.05  0.049236   two.sided  approximate correlation power calculation (arc...\n ..   ...       ...   ...       ...         ...                                                ...\n 359   96  0.088635  0.05  0.138074   two.sided  approximate correlation power calculation (arc...\n 360   97  0.088635  0.05  0.139042   two.sided  approximate correlation power calculation (arc...\n 361   98  0.088635  0.05  0.140011   two.sided  approximate correlation power calculation (arc...\n 362   99  0.088635  0.05  0.140980   two.sided  approximate correlation power calculation (arc...\n 363  100  0.088635  0.05  0.141949   two.sided  approximate correlation power calculation (arc...\n \n [364 rows x 6 columns]}"
+  },
+  {
+    "objectID": "reference/compute_residual_stats.html",
+    "href": "reference/compute_residual_stats.html",
+    "title": "compute_residual_stats",
+    "section": "",
+    "text": "compute_residual_stats(model, data=None)\nRoot Mean Squared Residual, count and proportion of large (&gt;0.05) absolute residuals. Accepts an EFA model, or two correlation/covariance matrices to compare directly."
+  },
+  {
+    "objectID": "reference/compute_residual_stats.html#parameters",
+    "href": "reference/compute_residual_stats.html#parameters",
+    "title": "compute_residual_stats",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\n\nAn EFA model from _fit_efa (uses model.residual), or a correlation/covariance matrix if data is given.\nrequired\n\n\ndata\narray - like\nA second matrix to subtract from model directly (residuals = model - data), instead of using a fitted EFA model’s own residual matrix. As rwf, every element of model - data counts then (both triangles and the diagonal), and the proportion divides by its number of rows.\nNone"
+  },
+  {
+    "objectID": "reference/compute_residual_stats.html#returns",
+    "href": "reference/compute_residual_stats.html#returns",
+    "title": "compute_residual_stats",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: 3 rows (RMSR, count, proportion), with ‘value’, ‘critical’, and ‘formula’ columns."
+  },
+  {
+    "objectID": "reference/compute_residual_stats.html#examples",
+    "href": "reference/compute_residual_stats.html#examples",
+    "title": "compute_residual_stats",
+    "section": "Examples",
+    "text": "Examples\n\nmodel = _fit_efa(df_insurance.select_dtypes(\"number\"), n_factors=2)\ncompute_residual_stats(model)\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = _fit_efa(df_insurance.select_dtypes(\"number\"), n_factors=2)\n      2 compute_residual_stats(model)\n\nNameError: name '_fit_efa' is not defined"
+  },
+  {
+    "objectID": "reference/compute_scaling.html",
+    "href": "reference/compute_scaling.html",
+    "title": "compute_scaling",
+    "section": "",
+    "text": "compute_scaling(x, min_input=None, max_input=None, min_output=1, max_output=10)\nRescale a numeric vector linearly from its range to a new range: y = min_output + (x - min_input) * (max_output - min_output) / (max_input - min_input)."
+  },
+  {
+    "objectID": "reference/compute_scaling.html#parameters",
+    "href": "reference/compute_scaling.html#parameters",
+    "title": "compute_scaling",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nx\narray - like\nNumeric values.\nrequired\n\n\nmin_input\nfloat\nMinimum of the scale of x; by default the smallest value of x.\nNone\n\n\nmax_input\nfloat\nMaximum of the scale of x; by default the largest value of x.\nNone\n\n\nmin_output\nfloat\nMinimum of the output scale.\n1\n\n\nmax_output\nfloat\nMaximum of the output scale.\n10"
+  },
+  {
+    "objectID": "reference/compute_scaling.html#returns",
+    "href": "reference/compute_scaling.html#returns",
+    "title": "compute_scaling",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: The rescaled values (NaN stays NaN)."
+  },
+  {
+    "objectID": "reference/compute_scaling.html#examples",
+    "href": "reference/compute_scaling.html#examples",
+    "title": "compute_scaling",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_scaling([1, 100, 564], min_input=1, max_input=564, min_output=1, max_output=10)\ncompute_scaling([1, 2, 3, 4, 5], min_input=1, max_input=5, min_output=1, max_output=10)\n\narray([ 1.  ,  3.25,  5.5 ,  7.75, 10.  ])"
+  },
+  {
+    "objectID": "reference/compute_se_theta.html",
+    "href": "reference/compute_se_theta.html",
+    "title": "compute_se_theta",
+    "section": "",
+    "text": "compute_se_theta(info)\nStandard error of theta from test/item information."
+  },
+  {
+    "objectID": "reference/compute_se_theta.html#parameters",
+    "href": "reference/compute_se_theta.html#parameters",
+    "title": "compute_se_theta",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ninfo\nfloat or array - like\nInformation value(s).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_se_theta.html#returns",
+    "href": "reference/compute_se_theta.html#returns",
+    "title": "compute_se_theta",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: 1 / sqrt(info)."
+  },
+  {
+    "objectID": "reference/compute_se_theta.html#examples",
+    "href": "reference/compute_se_theta.html#examples",
+    "title": "compute_se_theta",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_se_theta(1)\nimport numpy as np\nti = compute_info_2pl(a=10, b=0, theta=np.arange(-3, 3.01, .01))\ncompute_se_theta(ti)\n\narray([3.26901737e+05, 3.10958551e+05, 2.95792924e+05, 2.81366933e+05,\n       2.67644506e+05, 2.54591329e+05, 2.42174763e+05, 2.30363761e+05,\n       2.19128788e+05, 2.08441750e+05, 1.98275926e+05, 1.88605895e+05,\n       1.79407477e+05, 1.70657671e+05, 1.62334599e+05, 1.54417447e+05,\n       1.46886419e+05, 1.39722684e+05, 1.32908328e+05, 1.26426312e+05,\n       1.20260428e+05, 1.14395258e+05, 1.08816136e+05, 1.03509110e+05,\n       9.84609111e+04, 9.36589158e+04, 8.90911166e+04, 8.47460916e+04,\n       8.06129759e+04, 7.66814347e+04, 7.29416370e+04, 6.93842314e+04,\n       6.60003225e+04, 6.27814488e+04, 5.97195614e+04, 5.68070040e+04,\n       5.40364937e+04, 5.14011028e+04, 4.88942415e+04, 4.65096412e+04,\n       4.42413392e+04, 4.20836636e+04, 4.00312191e+04, 3.80788735e+04,\n       3.62217450e+04, 3.44551896e+04, 3.27747902e+04, 3.11763448e+04,\n       2.96558565e+04, 2.82095233e+04, 2.68337287e+04, 2.55250323e+04,\n       2.42801618e+04, 2.30960043e+04, 2.19695989e+04, 2.08981289e+04,\n       1.98789151e+04, 1.89094090e+04, 1.79871862e+04, 1.71099408e+04,\n       1.62754791e+04, 1.54817147e+04, 1.47266625e+04, 1.40084347e+04,\n       1.33252353e+04, 1.26753559e+04, 1.20571715e+04, 1.14691363e+04,\n       1.09097799e+04, 1.03777037e+04, 9.87157710e+03, 9.39013461e+03,\n       8.93217234e+03, 8.49654515e+03, 8.08216376e+03, 7.68799198e+03,\n       7.31304418e+03, 6.95638281e+03, 6.61711602e+03, 6.29439546e+03,\n       5.98741417e+03, 5.69540454e+03, 5.41763638e+03, 5.15341514e+03,\n       4.90208012e+03, 4.66300285e+03, 4.43558552e+03, 4.21925946e+03,\n       4.01348375e+03, 3.81774383e+03, 3.63155027e+03, 3.45443747e+03,\n       3.28596257e+03, 3.12570429e+03, 2.97326189e+03, 2.82825420e+03,\n       2.69031861e+03, 2.55911022e+03, 2.43430095e+03, 2.31557869e+03,\n       2.20264658e+03, 2.09522224e+03, 1.99303705e+03, 1.89583549e+03,\n       1.80337450e+03, 1.71542289e+03, 1.63176073e+03, 1.55217882e+03,\n       1.47647816e+03, 1.40446947e+03, 1.33597269e+03, 1.27081653e+03,\n       1.20883808e+03, 1.14988235e+03, 1.09380193e+03, 1.04045658e+03,\n       9.89712916e+02, 9.41444048e+02, 8.95529282e+02, 8.51853804e+02,\n       8.10308405e+02, 7.70789199e+02, 7.33197368e+02, 6.97438911e+02,\n       6.63424416e+02, 6.31068827e+02, 6.00291238e+02, 5.71014691e+02,\n       5.43165978e+02, 5.16675462e+02, 4.91476904e+02, 4.67507295e+02,\n       4.44706697e+02, 4.23018098e+02, 4.02387264e+02, 3.82762608e+02,\n       3.64095058e+02, 3.46337935e+02, 3.29446838e+02, 3.13379529e+02,\n       2.98095832e+02, 2.83557530e+02, 2.69728270e+02, 2.56573471e+02,\n       2.44060239e+02, 2.32157285e+02, 2.20834844e+02, 2.10064607e+02,\n       1.99819640e+02, 1.90074326e+02, 1.80804297e+02, 1.71986373e+02,\n       1.63598504e+02, 1.55619717e+02, 1.48030060e+02, 1.40810556e+02,\n       1.33943151e+02, 1.27410674e+02, 1.21196790e+02, 1.15285961e+02,\n       1.09663407e+02, 1.04315069e+02, 9.92275723e+01, 9.43881966e+01,\n       8.97848405e+01, 8.54059933e+01, 8.12407056e+01, 7.72785620e+01,\n       7.35096550e+01, 6.99245604e+01, 6.65143136e+01, 6.32703873e+01,\n       6.01846699e+01, 5.72494456e+01, 5.44573746e+01, 5.18014755e+01,\n       4.92751071e+01, 4.68719520e+01, 4.45860013e+01, 4.24115388e+01,\n       4.03431272e+01, 3.83755945e+01, 3.65040207e+01, 3.47237260e+01,\n       3.30302587e+01, 3.14193843e+01, 2.98870747e+01, 2.84294983e+01,\n       2.70430105e+01, 2.57241443e+01, 2.44696019e+01, 2.32762462e+01,\n       2.21410933e+01, 2.10613046e+01, 2.00341802e+01, 1.90571516e+01,\n       1.81277758e+01, 1.72437290e+01, 1.64028004e+01, 1.56028874e+01,\n       1.48419897e+01, 1.41182047e+01, 1.34297226e+01, 1.27748218e+01,\n       1.21518647e+01, 1.15592936e+01, 1.09956268e+01, 1.04594547e+01,\n       9.94943675e+00, 9.46429755e+00, 9.00282403e+00, 8.56386226e+00,\n       8.14631460e+00, 7.74913697e+00, 7.37133623e+00, 7.01196766e+00,\n       6.67013266e+00, 6.34497647e+00, 6.03568603e+00, 5.74148794e+00,\n       5.46164657e+00, 5.19546215e+00, 4.94226910e+00, 4.70143430e+00,\n       4.47235553e+00, 4.25445997e+00, 4.04720279e+00, 3.85006572e+00,\n       3.66255582e+00, 3.48420421e+00, 3.31456493e+00, 3.15321379e+00,\n       2.99974733e+00, 2.85378180e+00, 2.71495221e+00, 2.58291141e+00,\n       2.45732924e+00, 2.33789167e+00, 2.22430005e+00, 2.11627033e+00,\n       2.01353240e+00, 1.91582934e+00, 1.82291686e+00, 1.73456262e+00,\n       1.65054568e+00, 1.57065597e+00, 1.49469372e+00, 1.42246899e+00,\n       1.35380116e+00, 1.28851854e+00, 1.22645790e+00, 1.16746403e+00,\n       1.11138943e+00, 1.05809389e+00, 1.00744413e+00, 9.59313506e-01,\n       9.13581666e-01, 8.70134255e-01, 8.28862634e-01, 7.89663601e-01,\n       7.52439138e-01, 7.17096165e-01, 6.83546306e-01, 6.51705669e-01,\n       6.21494635e-01, 5.92837662e-01, 5.65663092e-01, 5.39902974e-01,\n       5.15492894e-01, 4.92371816e-01, 4.70481923e-01, 4.49768480e-01,\n       4.30179693e-01, 4.11666579e-01, 3.94182846e-01, 3.77684775e-01,\n       3.62131113e-01, 3.47482968e-01, 3.33703711e-01, 3.20758887e-01,\n       3.08616127e-01, 2.97245068e-01, 2.86617277e-01, 2.76706178e-01,\n       2.67486989e-01, 2.58936657e-01, 2.51033801e-01, 2.43758661e-01,\n       2.37093044e-01, 2.31020283e-01, 2.25525193e-01, 2.20594034e-01,\n       2.16214474e-01, 2.12375564e-01, 2.09067703e-01, 2.06282620e-01,\n       2.04013351e-01, 2.02254222e-01, 2.01000834e-01, 2.00250052e-01,\n       2.00000000e-01, 2.00250052e-01, 2.01000834e-01, 2.02254222e-01,\n       2.04013351e-01, 2.06282620e-01, 2.09067703e-01, 2.12375564e-01,\n       2.16214474e-01, 2.20594034e-01, 2.25525193e-01, 2.31020283e-01,\n       2.37093044e-01, 2.43758661e-01, 2.51033801e-01, 2.58936657e-01,\n       2.67486989e-01, 2.76706178e-01, 2.86617277e-01, 2.97245068e-01,\n       3.08616127e-01, 3.20758887e-01, 3.33703711e-01, 3.47482968e-01,\n       3.62131113e-01, 3.77684775e-01, 3.94182846e-01, 4.11666579e-01,\n       4.30179693e-01, 4.49768480e-01, 4.70481923e-01, 4.92371816e-01,\n       5.15492894e-01, 5.39902974e-01, 5.65663092e-01, 5.92837662e-01,\n       6.21494635e-01, 6.51705669e-01, 6.83546306e-01, 7.17096165e-01,\n       7.52439138e-01, 7.89663601e-01, 8.28862634e-01, 8.70134255e-01,\n       9.13581666e-01, 9.59313506e-01, 1.00744413e+00, 1.05809389e+00,\n       1.11138943e+00, 1.16746403e+00, 1.22645790e+00, 1.28851854e+00,\n       1.35380116e+00, 1.42246899e+00, 1.49469372e+00, 1.57065597e+00,\n       1.65054568e+00, 1.73456262e+00, 1.82291686e+00, 1.91582934e+00,\n       2.01353240e+00, 2.11627033e+00, 2.22430005e+00, 2.33789167e+00,\n       2.45732924e+00, 2.58291141e+00, 2.71495221e+00, 2.85378180e+00,\n       2.99974733e+00, 3.15321379e+00, 3.31456493e+00, 3.48420421e+00,\n       3.66255582e+00, 3.85006572e+00, 4.04720279e+00, 4.25445997e+00,\n       4.47235553e+00, 4.70143430e+00, 4.94226910e+00, 5.19546215e+00,\n       5.46164657e+00, 5.74148794e+00, 6.03568603e+00, 6.34497647e+00,\n       6.67013266e+00, 7.01196766e+00, 7.37133623e+00, 7.74913697e+00,\n       8.14631460e+00, 8.56386226e+00, 9.00282403e+00, 9.46429755e+00,\n       9.94943675e+00, 1.04594547e+01, 1.09956268e+01, 1.15592936e+01,\n       1.21518647e+01, 1.27748218e+01, 1.34297226e+01, 1.41182047e+01,\n       1.48419897e+01, 1.56028874e+01, 1.64028004e+01, 1.72437290e+01,\n       1.81277758e+01, 1.90571516e+01, 2.00341802e+01, 2.10613046e+01,\n       2.21410933e+01, 2.32762462e+01, 2.44696019e+01, 2.57241443e+01,\n       2.70430105e+01, 2.84294983e+01, 2.98870747e+01, 3.14193843e+01,\n       3.30302587e+01, 3.47237260e+01, 3.65040207e+01, 3.83755945e+01,\n       4.03431272e+01, 4.24115388e+01, 4.45860013e+01, 4.68719520e+01,\n       4.92751071e+01, 5.18014755e+01, 5.44573746e+01, 5.72494456e+01,\n       6.01846699e+01, 6.32703873e+01, 6.65143136e+01, 6.99245604e+01,\n       7.35096550e+01, 7.72785620e+01, 8.12407056e+01, 8.54059933e+01,\n       8.97848405e+01, 9.43881966e+01, 9.92275723e+01, 1.04315069e+02,\n       1.09663407e+02, 1.15285961e+02, 1.21196790e+02, 1.27410674e+02,\n       1.33943151e+02, 1.40810556e+02, 1.48030060e+02, 1.55619717e+02,\n       1.63598504e+02, 1.71986373e+02, 1.80804297e+02, 1.90074326e+02,\n       1.99819640e+02, 2.10064607e+02, 2.20834845e+02, 2.32157285e+02,\n       2.44060239e+02, 2.56573471e+02, 2.69728270e+02, 2.83557530e+02,\n       2.98095832e+02, 3.13379529e+02, 3.29446838e+02, 3.46337935e+02,\n       3.64095058e+02, 3.82762608e+02, 4.02387264e+02, 4.23018098e+02,\n       4.44706697e+02, 4.67507295e+02, 4.91476904e+02, 5.16675462e+02,\n       5.43165977e+02, 5.71014690e+02, 6.00291237e+02, 6.31068826e+02,\n       6.63424416e+02, 6.97438910e+02, 7.33197366e+02, 7.70789201e+02,\n       8.10308405e+02, 8.51853807e+02, 8.95529282e+02, 9.41444044e+02,\n       9.89712913e+02, 1.04045658e+03, 1.09380193e+03, 1.14988237e+03,\n       1.20883807e+03, 1.27081652e+03, 1.33597269e+03, 1.40446947e+03,\n       1.47647816e+03, 1.55217883e+03, 1.63176074e+03, 1.71542287e+03,\n       1.80337449e+03, 1.89583547e+03, 1.99303707e+03, 2.09522228e+03,\n       2.20264654e+03, 2.31557875e+03, 2.43430092e+03, 2.55911025e+03,\n       2.69031861e+03, 2.82825419e+03, 2.97326182e+03, 3.12570430e+03,\n       3.28596251e+03, 3.45443741e+03, 3.63155007e+03, 3.81774363e+03,\n       4.01348346e+03, 4.21925907e+03, 4.43558514e+03, 4.66300331e+03,\n       4.90207982e+03, 5.15341519e+03, 5.41763678e+03, 5.69540508e+03,\n       5.98741357e+03, 6.29439643e+03, 6.61711467e+03, 6.95638212e+03,\n       7.31304611e+03, 7.68799241e+03, 8.08216206e+03, 8.49654250e+03,\n       8.93217342e+03, 9.39013580e+03, 9.87157681e+03, 1.03777063e+04,\n       1.09097752e+04, 1.14691377e+04, 1.20571729e+04, 1.26753458e+04,\n       1.33252479e+04, 1.40084308e+04, 1.47266684e+04, 1.54817057e+04,\n       1.62754765e+04, 1.71099238e+04, 1.79871928e+04, 1.89093828e+04,\n       1.98788948e+04, 2.08981785e+04, 2.19696316e+04, 2.30959929e+04,\n       2.42800883e+04, 2.55249827e+04, 2.68336726e+04, 2.82094548e+04,\n       2.96558912e+04, 3.11763525e+04, 3.27746583e+04, 3.44551479e+04,\n       3.62216549e+04, 3.80790542e+04, 4.00309428e+04, 4.20838289e+04,\n       4.42416194e+04, 4.65092702e+04, 4.88947794e+04, 5.14006540e+04,\n       5.40357743e+04, 5.68066798e+04, 5.97190102e+04, 6.27816575e+04,\n       6.59994961e+04, 6.93837856e+04, 7.29401087e+04, 7.66820743e+04,\n       8.06145195e+04, 8.47444932e+04, 8.90912847e+04, 9.36595259e+04,\n       9.84661660e+04, 1.03514262e+05, 1.08822005e+05, 1.14403036e+05,\n       1.20259829e+05, 1.26418139e+05, 1.32895354e+05, 1.39719200e+05,\n       1.46898940e+05, 1.54405906e+05, 1.62333763e+05, 1.70677056e+05,\n       1.79420073e+05, 1.88609270e+05, 1.98238306e+05, 2.08396542e+05,\n       2.19118208e+05, 2.30317025e+05, 2.42158254e+05, 2.54558431e+05,\n       2.67580564e+05, 2.81334993e+05, 2.95716987e+05, 3.10875809e+05,\n       3.27068590e+05])"
+  },
+  {
+    "objectID": "reference/compute_scores.html",
+    "href": "reference/compute_scores.html",
+    "title": "compute_scores",
+    "section": "",
+    "text": "compute_scores(mydata, *args, **kwargs)\ncompute_ability’s MAP estimate for every row (respondent) in mydata."
+  },
+  {
+    "objectID": "reference/compute_scores.html#parameters",
+    "href": "reference/compute_scores.html#parameters",
+    "title": "compute_scores",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmydata\npandas.DataFrame\nOne row per respondent, one column per binary item response.\nrequired\n\n\n*args, **kwargs\n\nR’s ...: passed on to compute_ability by position or by name (eta, gamma, lambda_, psi, plot, map).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_scores.html#returns",
+    "href": "reference/compute_scores.html#returns",
+    "title": "compute_scores",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: One MAP ability estimate per row (rwf also prints a progress bar)."
+  },
+  {
+    "objectID": "reference/compute_scores.html#examples",
+    "href": "reference/compute_scores.html#examples",
+    "title": "compute_scores",
+    "section": "Examples",
+    "text": "Examples\n\ngamma = [0.556,-1.253,-1.729,0.618,0.937,0.295,-0.672,-1.127]\npsi = [2.172,1.883,2.055,1.869,2.231,2.100,1.762,1.803]\nlambda_ = [1.082,1.082,-1.297,-1.297,0.802,0.802,1.083,1.083]\nimport numpy as np, pandas as pd\neta = np.arange(-6, 6.1, .1)\nmap_prior = compute_map(eta=eta, mean=0, sd=1)\nresponse_df = pd.DataFrame([[0]*8, [1]*8, [1,0]*4, [0,1]*4])\ncompute_scores(response_df, eta, gamma, lambda_, psi, map=map_prior, plot=False)\n\narray([-5.00000000e-01,  5.00000000e-01, -1.00000000e-01, -2.13162821e-14])"
+  },
+  {
+    "objectID": "reference/compute_solve.html",
+    "href": "reference/compute_solve.html",
+    "title": "compute_solve",
+    "section": "",
+    "text": "compute_solve(a, b=None)\nSolve A X = B via Gauss-Jordan elimination with partial pivoting, or invert A when B is omitted."
+  },
+  {
+    "objectID": "reference/compute_solve.html#parameters",
+    "href": "reference/compute_solve.html#parameters",
+    "title": "compute_solve",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\narray - like\nSquare matrix A.\nrequired\n\n\nb\narray - like\nVector or matrix B. If None (default), the identity matrix is used (so the result is the inverse of A).\nNone"
+  },
+  {
+    "objectID": "reference/compute_solve.html#returns",
+    "href": "reference/compute_solve.html#returns",
+    "title": "compute_solve",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: X solving A X = B (1D if b was 1D; a plain matrix inverse if b was omitted)."
+  },
+  {
+    "objectID": "reference/compute_solve.html#examples",
+    "href": "reference/compute_solve.html#examples",
+    "title": "compute_solve",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nA = np.array([[2., 1.], [1., 3.]])\nb = np.array([1., 2.])\nx = compute_solve(A, b)\nA @ x  # should equal b\nB = np.column_stack([[1., 2.], [0., 1.]])\nX = compute_solve(A, B)\nA @ X  # should equal B\nA_inv = compute_solve(A)\nA @ A_inv  # should be the identity\n\narray([[ 1.00000000e+00,  0.00000000e+00],\n       [-5.55111512e-17,  1.00000000e+00]])"
+  },
+  {
+    "objectID": "reference/compute_text_similarity.html",
+    "href": "reference/compute_text_similarity.html",
+    "title": "compute_text_similarity",
+    "section": "",
+    "text": "compute_text_similarity(text1, text2)\nWord-overlap measures of two texts given as lists of words (port of rwf::compute_text_similarity)."
+  },
+  {
+    "objectID": "reference/compute_text_similarity.html#parameters",
+    "href": "reference/compute_text_similarity.html#parameters",
+    "title": "compute_text_similarity",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ntext1, text2\nlist of str\nWords of each text.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_text_similarity.html#returns",
+    "href": "reference/compute_text_similarity.html#returns",
+    "title": "compute_text_similarity",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row with tversky (Sorensen-Dice of the word sets), intersect (number of distinct shared words), intersect_weight (sum over shared words of count in text1 x count in text2), setdiff1 and setdiff2 (distinct words only in text1 / text2), lengtht1 and lengtht2 (numbers of words)."
+  },
+  {
+    "objectID": "reference/compute_text_similarity.html#examples",
+    "href": "reference/compute_text_similarity.html#examples",
+    "title": "compute_text_similarity",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_text_similarity(\"word_one word_two word_three\".split(), \"word_three word_four word_six\".split())\n\n\n\n\n\n\n\n\ntversky\nintersect\nintersect_weight\nsetdiff1\nsetdiff2\nlengtht1\nlengtht2\n\n\n\n\n0\n0.333333\n1\n1\n2\n2\n3\n3"
+  },
+  {
+    "objectID": "reference/compute_skewness.html",
+    "href": "reference/compute_skewness.html",
+    "title": "compute_skewness",
+    "section": "",
+    "text": "compute_skewness(vector)\nCompute skewness using the b1 formula consistent with MINITAB and BMDP (matches e1071::skewness() with type=2). NaNs are removed before computation."
+  },
+  {
+    "objectID": "reference/compute_skewness.html#parameters",
+    "href": "reference/compute_skewness.html#parameters",
+    "title": "compute_skewness",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nNumeric vector.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_skewness.html#returns",
+    "href": "reference/compute_skewness.html#returns",
+    "title": "compute_skewness",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nPositive = right skew, negative = left skew."
+  },
+  {
+    "objectID": "reference/compute_skewness.html#examples",
+    "href": "reference/compute_skewness.html#examples",
+    "title": "compute_skewness",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nnp.random.seed(1)\ncompute_skewness(np.random.normal(size=1000))\n\nnp.float64(-0.06824977846936488)"
+  },
+  {
+    "objectID": "reference/compute_standard_error.html",
+    "href": "reference/compute_standard_error.html",
+    "title": "compute_standard_error",
+    "section": "",
+    "text": "compute_standard_error(vector)\nCompute the standard error of the mean. NaNs are removed before computation."
+  },
+  {
+    "objectID": "reference/compute_standard_error.html#parameters",
+    "href": "reference/compute_standard_error.html#parameters",
+    "title": "compute_standard_error",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nNumeric vector.\nrequired"
+  },
+  {
+    "objectID": "reference/compute_standard_error.html#returns",
+    "href": "reference/compute_standard_error.html#returns",
+    "title": "compute_standard_error",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nStandard error of the mean."
+  },
+  {
+    "objectID": "reference/compute_standard_error.html#examples",
+    "href": "reference/compute_standard_error.html#examples",
+    "title": "compute_standard_error",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nnp.random.seed(1)\ncompute_standard_error(np.random.normal(size=1000))\n\nnp.float64(0.031037597252933802)"
+  },
+  {
+    "objectID": "reference/compute_standard.html",
+    "href": "reference/compute_standard.html",
+    "title": "compute_standard",
+    "section": "",
+    "text": "compute_standard(vector, mean=0, sd=1, type='z', input='non_standard')\nTransform a numeric vector into one of several standard score formats. Can operate on raw scores or pre-standardized z-scores."
+  },
+  {
+    "objectID": "reference/compute_standard.html#parameters",
+    "href": "reference/compute_standard.html#parameters",
+    "title": "compute_standard",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nRaw scores, or z-scores when input=“standard”.\nrequired\n\n\nmean\nfloat\nPopulation mean, used by type=“uz” and type=“normal_density”. Defaults to 0.\n0\n\n\nsd\nfloat\nPopulation standard deviation, used by type=“uz” and type=“normal_density”. Defaults to 1.\n1\n\n\ntype\nstr\nOne of: - “z”: z-scores (mean=0, sd=1). - “uz”: un-standardize z-scores back to raw scores using the given mean/sd. - “sten”: sten scores (1-10, mean=5.5, sd=2). - “t”: T-scores (mean=50, sd=10). - “stanine”: stanine scores (1-9, mean=5, sd=2). - “center”: mean-centered scores. - “center_reversed”: reversed mean-centered scores. - “percent”: percentage of the maximum observed value. - “percentile”: cumulative normal percentile (0-100). - “scale_zero_one”: min-max scaled (0-1). - “normal_density”: the normal density of the values with the given mean and sd, 1/(sdsqrt(2pi)) * exp(-((x-mean)/sd)^2/2), as rwf. - “cumulative_density”: cumulative sum of the input vector. - “all”: data frame with every score type, sorted by z-score (stable, missing last), keeping the original row index as R’s row names. Defaults to “z”.\n'z'\n\n\ninput\nstr\n“non_standard” (vector holds raw scores) or “standard” (vector already holds z-scores). Defaults to “non_standard”.\n'non_standard'"
+  },
+  {
+    "objectID": "reference/compute_standard.html#returns",
+    "href": "reference/compute_standard.html#returns",
+    "title": "compute_standard",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray of transformed scores, or a pandas.DataFrame when type=“all”."
+  },
+  {
+    "objectID": "reference/compute_standard.html#examples",
+    "href": "reference/compute_standard.html#examples",
+    "title": "compute_standard",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nvector = np.concatenate([np.random.normal(size=10), [np.nan], np.random.normal(size=10)])\ncompute_standard(vector, type=\"z\")\ncompute_standard(vector, mean=0, sd=1, type=\"uz\")\ncompute_standard(vector, type=\"all\")\n\n\n\n\n\n\n\n\nscore\nz\nsten\nt\nstanine\npercent\npercentile\nscale_0_1\n\n\n\n\n5\n-1.174671\n-1.594781\n2.0\n34.052190\n2.0\n-67.764628\n5.538061\n0.000000\n\n\n15\n-1.064354\n-1.458383\n3.0\n35.416170\n2.0\n-61.400612\n7.236751\n0.037934\n\n\n2\n-0.940561\n-1.305325\n3.0\n36.946755\n2.0\n-54.259260\n9.589118\n0.080502\n\n\n4\n-0.833564\n-1.173032\n3.0\n38.269685\n3.0\n-48.086774\n12.039158\n0.117294\n\n\n9\n-0.382976\n-0.615919\n4.0\n43.840814\n4.0\n-22.093172\n26.897412\n0.272235\n\n\n6\n-0.382462\n-0.615283\n4.0\n43.847172\n4.0\n-22.063509\n26.918398\n0.272412\n\n\n12\n-0.292574\n-0.504145\n4.0\n44.958548\n4.0\n-16.878082\n30.707969\n0.303321\n\n\n19\n-0.246996\n-0.447792\n5.0\n45.522082\n4.0\n-14.248766\n32.715172\n0.318994\n\n\n1\n0.049406\n-0.081316\n5.0\n49.186837\n5.0\n2.850136\n46.759521\n0.420916\n\n\n17\n0.053779\n-0.075909\n5.0\n49.240908\n5.0\n3.102419\n46.974568\n0.422419\n\n\n11\n0.059846\n-0.068409\n5.0\n49.315915\n5.0\n3.452383\n47.273022\n0.424506\n\n\n14\n0.228581\n0.140219\n6.0\n51.402185\n5.0\n13.186438\n55.575633\n0.482528\n\n\n16\n0.354985\n0.296505\n6.0\n52.965050\n6.0\n20.478404\n61.657777\n0.525993\n\n\n18\n0.445681\n0.408643\n6.0\n54.086427\n6.0\n25.710490\n65.859906\n0.557180\n\n\n13\n0.721395\n0.749539\n7.0\n57.495390\n6.0\n41.615923\n77.323380\n0.651988\n\n\n3\n0.811600\n0.861070\n7.0\n58.610704\n7.0\n46.819721\n80.540036\n0.683007\n\n\n7\n0.820184\n0.871684\n7.0\n58.716835\n7.0\n47.314904\n80.830947\n0.685958\n\n\n0\n0.875032\n0.939498\n7.0\n59.394981\n7.0\n50.478978\n82.626247\n0.704818\n\n\n20\n1.467690\n1.672268\n9.0\n66.722681\n8.0\n84.668331\n95.276427\n0.908612\n\n\n8\n1.733458\n2.000867\n10.0\n70.008671\n9.0\n100.000000\n97.729664\n1.000000\n\n\n10\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN\nNaN"
+  },
+  {
+    "objectID": "reference/compute_tversky_index.html",
+    "href": "reference/compute_tversky_index.html",
+    "title": "compute_tversky_index",
+    "section": "",
+    "text": "compute_tversky_index(x, y, alpha=0.5, beta=0.5)\nTversky index of two sets, |x and y| / (|x and y| + alpha |x - y| + beta |y - x|) (port of rwf::compute_tversky_index). alpha = beta = 0.5 gives the Sorensen-Dice coefficient, alpha = beta = 1 the Jaccard index. Values are compared as text and duplicates are ignored."
+  },
+  {
+    "objectID": "reference/compute_tversky_index.html#parameters",
+    "href": "reference/compute_tversky_index.html#parameters",
+    "title": "compute_tversky_index",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nx, y\nlist\nThe two sets.\nrequired\n\n\nalpha\nfloat\nWeight of the elements only in x. Defaults to 0.5.\n0.5\n\n\nbeta\nfloat\nWeight of the elements only in y. Defaults to 0.5.\n0.5"
+  },
+  {
+    "objectID": "reference/compute_tversky_index.html#returns",
+    "href": "reference/compute_tversky_index.html#returns",
+    "title": "compute_tversky_index",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nBetween 0 (no overlap) and 1 (the same sets); NaN for two empty sets (R’s 0 / 0)."
+  },
+  {
+    "objectID": "reference/compute_tversky_index.html#examples",
+    "href": "reference/compute_tversky_index.html#examples",
+    "title": "compute_tversky_index",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_tversky_index([\"a\", \"b\", \"c\", \"d\"], [\"b\", \"c\", \"d\", \"e\"])\n\n0.75"
+  },
+  {
+    "objectID": "reference/compute_unidimensional_ability.html",
+    "href": "reference/compute_unidimensional_ability.html",
+    "title": "compute_unidimensional_ability",
+    "section": "",
+    "text": "compute_unidimensional_ability(a, b, g=None, d=1.702, u=None, lim_theta=(-6, 6))\nMaximum-likelihood ability (theta) estimate via Newton-Raphson, given a set of item parameters and a response pattern."
+  },
+  {
+    "objectID": "reference/compute_unidimensional_ability.html#parameters",
+    "href": "reference/compute_unidimensional_ability.html#parameters",
+    "title": "compute_unidimensional_ability",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\narray - like\nDiscrimination parameters, one per item.\nrequired\n\n\nb\narray - like\nDifficulty parameters, one per item.\nrequired\n\n\ng\narray - like\nGuessing parameters, one per item. If None (default), treated as all zeros (2PL).\nNone\n\n\nd\nfloat\nScaling constant. Defaults to 1.702.\n1.702\n\n\nu\narray - like\nBinary responses (0/1), one per item.\nNone\n\n\nlim_theta\ntuple\n(min, max) bounds theta is clamped to. Defaults to (-6, 6).\n(-6, 6)"
+  },
+  {
+    "objectID": "reference/compute_unidimensional_ability.html#returns",
+    "href": "reference/compute_unidimensional_ability.html#returns",
+    "title": "compute_unidimensional_ability",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nEstimated theta."
+  },
+  {
+    "objectID": "reference/compute_unidimensional_ability.html#examples",
+    "href": "reference/compute_unidimensional_ability.html#examples",
+    "title": "compute_unidimensional_ability",
+    "section": "Examples",
+    "text": "Examples\n\na = [0.39,0.45,0.52,0.3,0.35,0.43,0.42,0.44,0.34,0.42]\nb = [-1.96,-1.9,-1.38,-0.58,0.48,-0.81,-0.35,1.59,1.33,2.93]\nu = [1,1,1,1,0,0,1,0,1,0]\ncompute_unidimensional_ability(a=a, b=b, u=u, d=1.7, g=None)  # 0.484014962072778\n\nnp.float64(0.4840149620727783)"
+  },
+  {
+    "objectID": "reference/compute_unidimensional_theta.html",
+    "href": "reference/compute_unidimensional_theta.html",
+    "title": "compute_unidimensional_theta",
+    "section": "",
+    "text": "compute_unidimensional_theta(a, b=0, g=0, i=1, d=1.702, theta=0)\nItem response function for unidimensional 2PL/3PL/4PL models: g + (i - g) / (1 + exp(-a * d * (theta - b)))."
+  },
+  {
+    "objectID": "reference/compute_unidimensional_theta.html#parameters",
+    "href": "reference/compute_unidimensional_theta.html#parameters",
+    "title": "compute_unidimensional_theta",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\na\nfloat or array - like\nDiscrimination parameter.\nrequired\n\n\nb\nfloat or array - like\nDifficulty parameter. Defaults to 0.\n0\n\n\ng\nfloat or array - like\nGuessing parameter. Defaults to 0.\n0\n\n\ni\nfloat\nInattentiveness parameter, the upper asymptote. Defaults to 1 (no inattentiveness: a 2PL/3PL response).\n1\n\n\nd\nfloat\nScaling constant (commonly 1.702 or 1.749). Defaults to 1.702.\n1.702\n\n\ntheta\nfloat or array - like\nAbility value(s). Defaults to 0.\n0"
+  },
+  {
+    "objectID": "reference/compute_unidimensional_theta.html#returns",
+    "href": "reference/compute_unidimensional_theta.html#returns",
+    "title": "compute_unidimensional_theta",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Probability of a correct/positive response."
+  },
+  {
+    "objectID": "reference/compute_unidimensional_theta.html#examples",
+    "href": "reference/compute_unidimensional_theta.html#examples",
+    "title": "compute_unidimensional_theta",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_unidimensional_theta(a=10, b=0)\nimport numpy as np\nx = np.arange(-3, 3.01, .01)\ncompute_unidimensional_theta(a=5, b=0, theta=x)\ncompute_unidimensional_theta(a=10, b=0, g=.5, theta=x)\ncompute_unidimensional_theta(a=10, b=0, g=0, i=.9, theta=x)\n\narray([6.01403932e-23, 7.12989582e-23, 8.45279050e-23, 1.00211376e-22,\n       1.18804789e-22, 1.40848059e-22, 1.66981281e-22, 1.97963311e-22,\n       2.34693807e-22, 2.78239350e-22, 3.29864418e-22, 3.91068101e-22,\n       4.63627634e-22, 5.49650002e-22, 6.51633128e-22, 7.72538400e-22,\n       9.15876670e-22, 1.08581020e-21, 1.28727353e-21, 1.52611675e-21,\n       1.80927541e-21, 2.14497187e-21, 2.54295410e-21, 3.01477873e-21,\n       3.57414661e-21, 4.23730069e-21, 5.02349767e-21, 5.95556715e-21,\n       7.06057461e-21, 8.37060729e-21, 9.92370597e-21, 1.17649696e-20,\n       1.39478648e-20, 1.65357787e-20, 1.96038591e-20, 2.32411970e-20,\n       2.75534137e-20, 3.26657274e-20, 3.87265897e-20, 4.59119962e-20,\n       5.44305968e-20, 6.45297551e-20, 7.65027308e-20, 9.06971956e-20,\n       1.07525329e-19, 1.27475787e-19, 1.51127891e-19, 1.79168452e-19,\n       2.12411714e-19, 2.51822994e-19, 2.98546720e-19, 3.53939657e-19,\n       4.19610306e-19, 4.97465614e-19, 5.89766347e-19, 6.99192737e-19,\n       8.28922311e-19, 9.82722162e-19, 1.16505833e-18, 1.38122551e-18,\n       1.63750077e-18, 1.94132583e-18, 2.30152319e-18, 2.72855225e-18,\n       3.23481312e-18, 3.83500661e-18, 4.54656116e-18, 5.39013892e-18,\n       6.39023573e-18, 7.57589244e-18, 8.98153819e-18, 1.06479902e-17,\n       1.26236389e-17, 1.49658533e-17, 1.77426467e-17, 2.10346517e-17,\n       2.49374617e-17, 2.95644066e-17, 3.50498438e-17, 4.15530597e-17,\n       4.92628949e-17, 5.84032278e-17, 6.92394757e-17, 8.20863021e-17,\n       9.73167535e-17, 1.15373092e-16, 1.36779639e-16, 1.62157998e-16,\n       1.92245107e-16, 2.27914637e-16, 2.70202360e-16, 3.20336228e-16,\n       3.79772033e-16, 4.50235671e-16, 5.33773269e-16, 6.32810594e-16,\n       7.50223497e-16, 8.89421417e-16, 1.05444639e-15, 1.25009041e-15,\n       1.48203461e-15, 1.75701418e-15, 2.08301399e-15, 2.46950044e-15,\n       2.92769633e-15, 3.47090678e-15, 4.11490554e-15, 4.87839308e-15,\n       5.78353958e-15, 6.85662871e-15, 8.12882088e-15, 9.63705804e-15,\n       1.14251364e-14, 1.35449784e-14, 1.60581399e-14, 1.90375983e-14,\n       2.25698711e-14, 2.67575287e-14, 3.17221723e-14, 3.76079656e-14,\n       4.45858204e-14, 5.28583598e-14, 6.26658022e-14, 7.42929365e-14,\n       8.80773917e-14, 1.04419441e-13, 1.23793627e-13, 1.46762536e-13,\n       1.73993141e-13, 2.06276165e-13, 2.44549044e-13, 2.89923148e-13,\n       3.43716050e-13, 4.07489791e-13, 4.83096236e-13, 5.72730846e-13,\n       6.78996436e-13, 8.04978750e-13, 9.54336065e-13, 1.13140543e-12,\n       1.34132858e-12, 1.59020128e-12, 1.88525031e-12, 2.23504330e-12,\n       2.64973756e-12, 3.14137499e-12, 3.72423179e-12, 4.41523297e-12,\n       5.23444384e-12, 6.20565269e-12, 7.35706150e-12, 8.72210493e-12,\n       1.03404212e-11, 1.22590029e-11, 1.45335621e-11, 1.72301473e-11,\n       2.04270622e-11, 2.42171389e-11, 2.87104337e-11, 3.40374232e-11,\n       4.03527925e-11, 4.78399278e-11, 5.67162406e-11, 6.72394817e-11,\n       7.97152253e-11, 9.45057425e-11, 1.12040521e-10, 1.32828736e-10,\n       1.57474037e-10, 1.86692075e-10, 2.21331284e-10, 2.62397518e-10,\n       3.11083262e-10, 3.68802253e-10, 4.37230537e-10, 5.18355137e-10,\n       6.14531752e-10, 7.28553163e-10, 8.63730328e-10, 1.02398852e-09,\n       1.21398134e-09, 1.43922578e-09, 1.70626252e-09, 2.02284577e-09,\n       2.39816849e-09, 2.84312932e-09, 3.37064903e-09, 3.99604578e-09,\n       4.73747984e-09, 5.61648102e-09, 6.65857378e-09, 7.89401843e-09,\n       9.35868988e-09, 1.10951193e-08, 1.31537292e-08, 1.55942975e-08,\n       1.84876936e-08, 2.19179360e-08, 2.59846322e-08, 3.08058709e-08,\n       3.65216517e-08, 4.32979493e-08, 5.13315342e-08, 6.08556857e-08,\n       7.21469666e-08, 8.55332532e-08, 1.01403257e-07, 1.20217811e-07,\n       1.42523253e-07, 1.68967288e-07, 2.00317799e-07, 2.37485141e-07,\n       2.81548580e-07, 3.33787629e-07, 3.95719205e-07, 4.69141674e-07,\n       5.56187075e-07, 6.59383026e-07, 7.81726123e-07, 9.26768952e-07,\n       1.09872325e-06, 1.30258219e-06, 1.54426540e-06, 1.83079081e-06,\n       2.17047846e-06, 2.57319208e-06, 3.05062550e-06, 3.61664219e-06,\n       4.28767779e-06, 5.08321733e-06, 6.02636100e-06, 7.14449481e-06,\n       8.47008574e-06, 1.00416243e-05, 1.19047421e-05, 1.41135363e-05,\n       1.67321405e-05, 1.98365858e-05, 2.35170082e-05, 2.78802642e-05,\n       3.30530325e-05, 3.91854891e-05, 4.64556653e-05, 5.50746119e-05,\n       6.52925207e-05, 7.74059795e-05, 9.17665704e-05, 1.08791059e-04,\n       1.28973471e-04, 1.52899392e-04, 1.81262928e-04, 2.14886773e-04,\n       2.54745995e-04, 3.01996200e-04, 3.58006871e-04, 4.24400835e-04,\n       5.03100970e-04, 5.96385442e-04, 7.06953032e-04, 8.38000332e-04,\n       9.93312931e-04, 1.17737303e-03, 1.39548639e-03, 1.65393181e-03,\n       1.96013717e-03, 2.32288615e-03, 2.75256079e-03, 3.26142552e-03,\n       3.86395872e-03, 4.57723894e-03, 5.42139291e-03, 6.42011313e-03,\n       7.60125267e-03, 8.99750421e-03, 1.06471691e-02, 1.25950194e-02,\n       1.48932525e-02, 1.76025293e-02, 2.07930807e-02, 2.45458496e-02,\n       2.89536196e-02, 3.41220553e-02, 4.01705468e-02, 4.72327116e-02,\n       5.54563603e-02, 6.50026809e-02, 7.60443488e-02, 8.87622277e-02,\n       1.03340317e-01, 1.19958632e-01, 1.38783811e-01, 1.59957429e-01,\n       1.83582345e-01, 2.09707776e-01, 2.38314349e-01, 2.69300814e-01,\n       3.02474497e-01, 3.37547594e-01, 3.74141084e-01, 4.11797177e-01,\n       4.50000000e-01, 4.88202823e-01, 5.25858916e-01, 5.62452406e-01,\n       5.97525503e-01, 6.30699186e-01, 6.61685651e-01, 6.90292224e-01,\n       7.16417655e-01, 7.40042571e-01, 7.61216189e-01, 7.80041368e-01,\n       7.96659683e-01, 8.11237772e-01, 8.23955651e-01, 8.34997319e-01,\n       8.44543640e-01, 8.52767288e-01, 8.59829453e-01, 8.65877945e-01,\n       8.71046380e-01, 8.75454150e-01, 8.79206919e-01, 8.82397471e-01,\n       8.85106748e-01, 8.87404981e-01, 8.89352831e-01, 8.91002496e-01,\n       8.92398747e-01, 8.93579887e-01, 8.94578607e-01, 8.95422761e-01,\n       8.96136041e-01, 8.96738574e-01, 8.97247439e-01, 8.97677114e-01,\n       8.98039863e-01, 8.98346068e-01, 8.98604514e-01, 8.98822627e-01,\n       8.99006687e-01, 8.99162000e-01, 8.99293047e-01, 8.99403615e-01,\n       8.99496899e-01, 8.99575599e-01, 8.99641993e-01, 8.99698004e-01,\n       8.99745254e-01, 8.99785113e-01, 8.99818737e-01, 8.99847101e-01,\n       8.99871027e-01, 8.99891209e-01, 8.99908233e-01, 8.99922594e-01,\n       8.99934707e-01, 8.99944925e-01, 8.99953544e-01, 8.99960815e-01,\n       8.99966947e-01, 8.99972120e-01, 8.99976483e-01, 8.99980163e-01,\n       8.99983268e-01, 8.99985886e-01, 8.99988095e-01, 8.99989958e-01,\n       8.99991530e-01, 8.99992856e-01, 8.99993974e-01, 8.99994917e-01,\n       8.99995712e-01, 8.99996383e-01, 8.99996949e-01, 8.99997427e-01,\n       8.99997830e-01, 8.99998169e-01, 8.99998456e-01, 8.99998697e-01,\n       8.99998901e-01, 8.99999073e-01, 8.99999218e-01, 8.99999341e-01,\n       8.99999444e-01, 8.99999531e-01, 8.99999604e-01, 8.99999666e-01,\n       8.99999718e-01, 8.99999763e-01, 8.99999800e-01, 8.99999831e-01,\n       8.99999857e-01, 8.99999880e-01, 8.99999899e-01, 8.99999914e-01,\n       8.99999928e-01, 8.99999939e-01, 8.99999949e-01, 8.99999957e-01,\n       8.99999963e-01, 8.99999969e-01, 8.99999974e-01, 8.99999978e-01,\n       8.99999982e-01, 8.99999984e-01, 8.99999987e-01, 8.99999989e-01,\n       8.99999991e-01, 8.99999992e-01, 8.99999993e-01, 8.99999994e-01,\n       8.99999995e-01, 8.99999996e-01, 8.99999997e-01, 8.99999997e-01,\n       8.99999998e-01, 8.99999998e-01, 8.99999998e-01, 8.99999999e-01,\n       8.99999999e-01, 8.99999999e-01, 8.99999999e-01, 8.99999999e-01,\n       8.99999999e-01, 8.99999999e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01, 9.00000000e-01, 9.00000000e-01, 9.00000000e-01,\n       9.00000000e-01])"
+  },
+  {
+    "objectID": "reference/data_path.html",
+    "href": "reference/data_path.html",
+    "title": "data_path",
+    "section": "",
+    "text": "data_path(filename)\nPath of a file in pwf’s data folder, e.g. data_path(“tirt_lavaan_model.txt”) (thurstonianIRT’s lavaan syntax for tirt_triplets) or data_path(“ocean_codebook.txt”).\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nfilename\nstr\nFile name.\nrequired\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npathlib.Path: The path."
+  },
+  {
+    "objectID": "reference/data_path.html#parameters",
+    "href": "reference/data_path.html#parameters",
+    "title": "data_path",
+    "section": "",
+    "text": "Name\nType\nDescription\nDefault\n\n\n\n\nfilename\nstr\nFile name.\nrequired"
+  },
+  {
+    "objectID": "reference/data_path.html#returns",
+    "href": "reference/data_path.html#returns",
+    "title": "data_path",
+    "section": "",
+    "text": "Name\nType\nDescription\n\n\n\n\n\n\npathlib.Path: The path."
+  },
+  {
+    "objectID": "reference/compute_wilcoxon_effect_size.html",
+    "href": "reference/compute_wilcoxon_effect_size.html",
+    "title": "compute_wilcoxon_effect_size",
+    "section": "",
+    "text": "compute_wilcoxon_effect_size(formula, data, mu=0, exact=None, correct=True)\nWilcoxon rank-sum effect size r = |Z| / sqrt(N), with Z recovered from the two-sided wilcox.test p value (port of rwf::compute_wilcoxon_effect_size)."
+  },
+  {
+    "objectID": "reference/compute_wilcoxon_effect_size.html#parameters",
+    "href": "reference/compute_wilcoxon_effect_size.html#parameters",
+    "title": "compute_wilcoxon_effect_size",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nformula\nstr\n“dv ~ group” with a two-level group.\nrequired\n\n\ndata\npandas.DataFrame\nData containing both variables.\nrequired\n\n\nmu\nfloat\nLocation shift. Defaults to 0.\n0\n\n\nexact\nbool\nExact p value; None (default) uses it when both groups have fewer than 50 values and there are no ties.\nNone\n\n\ncorrect\nbool\nContinuity correction. Defaults to True.\nTrue"
+  },
+  {
+    "objectID": "reference/compute_wilcoxon_effect_size.html#returns",
+    "href": "reference/compute_wilcoxon_effect_size.html#returns",
+    "title": "compute_wilcoxon_effect_size",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\nfloat\nEffect size r."
+  },
+  {
+    "objectID": "reference/compute_wilcoxon_effect_size.html#examples",
+    "href": "reference/compute_wilcoxon_effect_size.html#examples",
+    "title": "compute_wilcoxon_effect_size",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_wilcoxon_effect_size(\"bp_before ~ agegrp\",\n    df_blood_pressure[df_blood_pressure[\"agegrp\"].isin([\"30-45\", \"46-59\"])])\n\n0.14256894797914313"
+  },
+  {
+    "objectID": "reference/confusion_matrix_percent.html",
+    "href": "reference/confusion_matrix_percent.html",
+    "title": "confusion_matrix_percent",
+    "section": "",
+    "text": "confusion_matrix_percent(observed, predicted)\nConfusion matrix with totals and proportions, as rwf::confusion_matrix_percent: the counts of confusion() with a “sum” column and row, a “p” column with each predicted class’s precision (diagonal / row sum) and a “p” row with each observed class’s recall (diagonal / column sum), 1 for the sums and the overall accuracy in the corner (0 for 0/0). As rwf, every value is rounded to 2 decimals and returned as text with 2 decimals, right-aligned per column."
+  },
+  {
+    "objectID": "reference/confusion_matrix_percent.html#parameters",
+    "href": "reference/confusion_matrix_percent.html#parameters",
+    "title": "confusion_matrix_percent",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nobserved\narray - like\nObserved classes.\nrequired\n\n\npredicted\narray - like\nPredicted classes.\nrequired"
+  },
+  {
+    "objectID": "reference/confusion_matrix_percent.html#returns",
+    "href": "reference/confusion_matrix_percent.html#returns",
+    "title": "confusion_matrix_percent",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: The text table."
+  },
+  {
+    "objectID": "reference/confusion_matrix_percent.html#examples",
+    "href": "reference/confusion_matrix_percent.html#examples",
+    "title": "confusion_matrix_percent",
+    "section": "Examples",
+    "text": "Examples\n\nconfusion_matrix_percent(observed=[1, 2, 2, 2, 2], predicted=[1, 1, 2, 2, 2])\n\n\n\n\n\n\n\n\n1\n2\nsum\np\n\n\n\n\n1\n1.00\n1.00\n2.00\n0.50\n\n\n2\n0.00\n3.00\n3.00\n1.00\n\n\nsum\n1.00\n4.00\n5.00\n1.00\n\n\np\n1.00\n0.75\n1.00\n0.80"
+  },
+  {
+    "objectID": "reference/compute_y_logistic.html",
+    "href": "reference/compute_y_logistic.html",
+    "title": "compute_y_logistic",
+    "section": "",
+    "text": "compute_y_logistic(intercept, coefficient, x)\nLogistic function value(s) for a given intercept/coefficient/x."
+  },
+  {
+    "objectID": "reference/compute_y_logistic.html#parameters",
+    "href": "reference/compute_y_logistic.html#parameters",
+    "title": "compute_y_logistic",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nintercept\nfloat\nIntercept term.\nrequired\n\n\ncoefficient\nfloat\nSlope/coefficient term.\nrequired\n\n\nx\nfloat or array - like\nPredictor value(s).\nrequired"
+  },
+  {
+    "objectID": "reference/compute_y_logistic.html#returns",
+    "href": "reference/compute_y_logistic.html#returns",
+    "title": "compute_y_logistic",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray"
+  },
+  {
+    "objectID": "reference/compute_y_logistic.html#examples",
+    "href": "reference/compute_y_logistic.html#examples",
+    "title": "compute_y_logistic",
+    "section": "Examples",
+    "text": "Examples\n\ncompute_y_logistic(0, 1, range(-10, 11))\ncompute_y_logistic(0, 1, 1)\n\nnp.float64(0.7310585786300049)"
+  },
+  {
+    "objectID": "reference/confusion.html",
+    "href": "reference/confusion.html",
+    "title": "confusion",
+    "section": "",
+    "text": "confusion(observed, predicted)\nConfusion matrix, as rwf::confusion: counts of every predicted (rows) by observed (columns) class, over the classes of both, labeled and ordered as gtools::mixedsort of their R labels."
+  },
+  {
+    "objectID": "reference/confusion.html#parameters",
+    "href": "reference/confusion.html#parameters",
+    "title": "confusion",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nobserved\narray - like\nObserved classes.\nrequired\n\n\npredicted\narray - like\nPredicted classes.\nrequired"
+  },
+  {
+    "objectID": "reference/confusion.html#returns",
+    "href": "reference/confusion.html#returns",
+    "title": "confusion",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Counts; index “predicted”, columns “observed”."
+  },
+  {
+    "objectID": "reference/confusion.html#examples",
+    "href": "reference/confusion.html#examples",
+    "title": "confusion",
+    "section": "Examples",
+    "text": "Examples\n\nconfusion(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])\n\n\n\n\n\n\n\nobserved\n1\n2\n3\n4\n5\n10\n11\n\n\npredicted\n\n\n\n\n\n\n\n\n\n\n\n1\n1\n0\n0\n0\n0\n0\n0\n\n\n2\n0\n1\n0\n0\n0\n0\n0\n\n\n3\n0\n0\n1\n0\n0\n0\n0\n\n\n4\n0\n0\n0\n1\n0\n0\n0\n\n\n5\n0\n0\n0\n0\n1\n0\n0\n\n\n10\n0\n0\n0\n0\n0\n0\n0\n\n\n11\n0\n0\n0\n0\n0\n1\n0"
+  },
+  {
+    "objectID": "reference/convert_excel_unix_timestamp.html",
+    "href": "reference/convert_excel_unix_timestamp.html",
+    "title": "convert_excel_unix_timestamp",
+    "section": "",
+    "text": "convert_excel_unix_timestamp(timestamp)\nConvert between Excel and UNIX timestamp conventions."
+  },
+  {
+    "objectID": "reference/convert_excel_unix_timestamp.html#parameters",
+    "href": "reference/convert_excel_unix_timestamp.html#parameters",
+    "title": "convert_excel_unix_timestamp",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ntimestamp\nfloat or array - like\nA UNIX or Excel serial timestamp.\nrequired"
+  },
+  {
+    "objectID": "reference/convert_excel_unix_timestamp.html#returns",
+    "href": "reference/convert_excel_unix_timestamp.html#returns",
+    "title": "convert_excel_unix_timestamp",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\n{‘unix_timestamp’: …, ‘excel_timestamp’: …} (R’s named list): timestamp read as an Excel serial date converted to UNIX seconds, (timestamp - 25569) * 86400, and timestamp read as UNIX seconds converted with rwf’s formula (timestamp / 86400) + 24107. Both are always computed. Array input gives arrays."
+  },
+  {
+    "objectID": "reference/convert_excel_unix_timestamp.html#examples",
+    "href": "reference/convert_excel_unix_timestamp.html#examples",
+    "title": "convert_excel_unix_timestamp",
+    "section": "Examples",
+    "text": "Examples\n\nconvert_excel_unix_timestamp(1)\nconvert_excel_unix_timestamp([1, 45000])\n\n{'unix_timestamp': array([-2.2090752e+09,  1.6788384e+09]),\n 'excel_timestamp': array([24107.00001157, 24107.52083333])}"
+  },
+  {
+    "objectID": "reference/corr_test.html",
+    "href": "reference/corr_test.html",
+    "title": "corr_test",
+    "section": "",
+    "text": "corr_test(\n    x,\n    y=None,\n    use='pairwise',\n    method='pearson',\n    adjust='holm',\n    alpha=0.05,\n    ci=True,\n    minlength=5,\n)\nCorrelations with their t tests, as psych::corr.test(x, y, use, method, adjust, alpha, ci) with normal = TRUE.\nr is R’s cor (pairwise or complete cases; spearman ranks and kendall’s tau-b are computed on each pair’s complete cases); n counts each pair’s complete cases and becomes one number when they are all equal or use is “complete” (psych then takes the smallest pairwise count). For every r, t = r * sqrt(n - 2) / sqrt(1 - r^2), p is its two-sided t probability and se = sqrt((1 - r^2) / (n - 2)). Without y the upper triangle of p holds the p values adjusted by p.adjust(adjust); with y the adjusted values are in p_adj. The confidence intervals use Fisher’s z; their adjusted bounds use alpha / (2 * number of correlations), or for holm alpha / (2 * rank of |z|)."
+  },
+  {
+    "objectID": "reference/corr_test.html#parameters",
+    "href": "reference/corr_test.html#parameters",
+    "title": "corr_test",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nx\npandas.DataFrame\nNumeric variables.\nrequired\n\n\ny\npandas.DataFrame\nSecond set of variables. Defaults to None.\nNone\n\n\nuse\nstr\n“pairwise” (default) or “complete”.\n'pairwise'\n\n\nmethod\nstr\n“pearson” (default), “spearman” or “kendall”.\n'pearson'\n\n\nadjust\nstr\np.adjust method. Defaults to “holm”.\n'holm'\n\n\nalpha\nfloat\nConfidence interval alpha. Defaults to 0.05.\n0.05\n\n\nci\nbool\nCompute confidence intervals. Defaults to True.\nTrue\n\n\nminlength\nint\nLength of the abbreviated names of the CI rows. Defaults to 5.\n5"
+  },
+  {
+    "objectID": "reference/corr_test.html#returns",
+    "href": "reference/corr_test.html#returns",
+    "title": "corr_test",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nr, n, t, p, p_adj, se (DataFrames, or n a number), sef, ci, ci2 and ci_adj (DataFrames), sym, adjust."
+  },
+  {
+    "objectID": "reference/corr_test.html#examples",
+    "href": "reference/corr_test.html#examples",
+    "title": "corr_test",
+    "section": "Examples",
+    "text": "Examples\n\ncorr_test(df_insurance[[\"age\", \"bmi\", \"charges\"]])[\"ci\"]\n\n\n\n\n\n\n\n\nlower\nr\nupper\np\n\n\n\n\nage-bmi\n0.056009\n0.109272\n0.161915\n6.194289e-05\n\n\nage-chrgs\n0.249414\n0.299008\n0.347038\n4.886693e-29\n\n\nbmi-chrgs\n0.146305\n0.198341\n0.249282\n2.459086e-13"
+  },
+  {
+    "objectID": "reference/data_frame_index.html",
+    "href": "reference/data_frame_index.html",
+    "title": "data_frame_index",
+    "section": "",
+    "text": "data_frame_index(nrow, ncol)\nRow/column index pairs for every cell of an nrow x ncol table, column by column, 1-based (port of rwf::data_frame_index)."
+  },
+  {
+    "objectID": "reference/data_frame_index.html#parameters",
+    "href": "reference/data_frame_index.html#parameters",
+    "title": "data_frame_index",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nnrow\nint\nNumber of rows.\nrequired\n\n\nncol\nint\nNumber of columns.\nrequired"
+  },
+  {
+    "objectID": "reference/data_frame_index.html#returns",
+    "href": "reference/data_frame_index.html#returns",
+    "title": "data_frame_index",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: nrow*ncol rows with columns ri (row) and ci (column), rwf’s matrix’s names."
+  },
+  {
+    "objectID": "reference/data_frame_index.html#examples",
+    "href": "reference/data_frame_index.html#examples",
+    "title": "data_frame_index",
+    "section": "Examples",
+    "text": "Examples\n\ndata_frame_index(3, 2)\n\n\n\n\n\n\n\n\nri\nci\n\n\n\n\n0\n1\n1\n\n\n1\n2\n1\n\n\n2\n3\n1\n\n\n3\n1\n2\n\n\n4\n2\n2\n\n\n5\n3\n2"
+  },
+  {
+    "objectID": "reference/decompose_datetime.html",
+    "href": "reference/decompose_datetime.html",
+    "title": "decompose_datetime",
+    "section": "",
+    "text": "decompose_datetime(\n    x,\n    format='',\n    origin='1970-01-01',\n    tz='GMT',\n    extended=False,\n    breaks=(-1, 5, 13, 16, 20, 23),\n)\nDecompose date-time value(s) into data frame columns: YEAR, MONTH_NUMERIC, DAY_NUMERIC, HOUR, MINUTE, SECOND (MILLISECOND when there are fractional seconds), FULL_DATE and FULL_TIME, all as zero-padded text. Date-only input (every value at midnight) has no time columns, as in R."
+  },
+  {
+    "objectID": "reference/decompose_datetime.html#parameters",
+    "href": "reference/decompose_datetime.html#parameters",
+    "title": "decompose_datetime",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nx\n\nA date-time scalar or sequence: numbers (seconds since origin), text, or date/datetime/pandas Timestamp objects. Dates and naive datetimes are read as wall-clock times in tz (R’s as.POSIXct); timezone-aware values are converted to tz.\nrequired\n\n\nformat\nstr\nstrptime format for text input. “” (default) lets pandas infer it (see the module notes for how R differs).\n''\n\n\norigin\nstr\nOrigin of numeric input. Defaults to “1970-01-01” (the UNIX epoch).\n'1970-01-01'\n\n\ntz\nstr\nTime zone. Defaults to “GMT”.\n'GMT'\n\n\nextended\nbool\nIf True, the columns QUARTER (“Q1”..”Q4”), MONTH (month name), JULIAN (days since 1970-01-01 00:00 GMT, fractional, R’s julian()), WEEKDAY (weekday name) and DAY_PERIOD are put in front. Defaults to False.\nFalse\n\n\nbreaks\nsequence\nHour-of-day breaks (intervals closed on the right, as R’s cut()) labeling DAY_PERIOD “Night”, “Morning”, “Noon”, “Afternoon”, “Evening”. Defaults to (-1, 5, 13, 16, 20, 23). As in rwf, DAY_PERIOD is missing for date-only input.\n(-1, 5, 13, 16, 20, 23)"
+  },
+  {
+    "objectID": "reference/decompose_datetime.html#returns",
+    "href": "reference/decompose_datetime.html#returns",
+    "title": "decompose_datetime",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per value of x, with the columns above."
+  },
+  {
+    "objectID": "reference/decompose_datetime.html#examples",
+    "href": "reference/decompose_datetime.html#examples",
+    "title": "decompose_datetime",
+    "section": "Examples",
+    "text": "Examples\n\nimport datetime\nd1 = datetime.date(2026, 1, 15)\nd2 = pd.Timestamp(\"2026-01-15 14:30:00\", tz=\"GMT\")\ndecompose_datetime(x=d1)\ndecompose_datetime(x=d2)\ndecompose_datetime(x=d1, extended=True)\ndecompose_datetime(x=d2, extended=True)\ndecompose_datetime(x=\"01/15/1900\", format=\"%m/%e/%Y\")\ndecompose_datetime(x=\"01/15/1900\", format=\"%m/%e/%Y\", extended=True)\ndecompose_datetime(x=[0, 86400 * 365.25])\n\n\n\n\n\n\n\n\nYEAR\nMONTH_NUMERIC\nDAY_NUMERIC\nHOUR\nMINUTE\nSECOND\nFULL_DATE\nFULL_TIME\n\n\n\n\n0\n1970\n01\n01\n00\n00\n00\n1970-01-01\n00:00\n\n\n1\n1971\n01\n01\n06\n00\n00\n1971-01-01\n06:00"
+  },
+  {
+    "objectID": "reference/deg2rad.html",
+    "href": "reference/deg2rad.html",
+    "title": "deg2rad",
+    "section": "",
+    "text": "deg2rad(degrees)\nConvert degrees to radians: (degrees * pi) / 180."
+  },
+  {
+    "objectID": "reference/deg2rad.html#parameters",
+    "href": "reference/deg2rad.html#parameters",
+    "title": "deg2rad",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndegrees\nfloat or array - like\nAngle(s) in degrees.\nrequired"
+  },
+  {
+    "objectID": "reference/deg2rad.html#returns",
+    "href": "reference/deg2rad.html#returns",
+    "title": "deg2rad",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nfloat or numpy.ndarray: Angle(s) in radians (an array for array input)."
+  },
+  {
+    "objectID": "reference/deg2rad.html#examples",
+    "href": "reference/deg2rad.html#examples",
+    "title": "deg2rad",
+    "section": "Examples",
+    "text": "Examples\n\ndeg2rad(180)\ndeg2rad([0, 90, 180])\n\narray([0.        , 1.57079633, 3.14159265])"
+  },
+  {
+    "objectID": "reference/describe_by_mean.html",
+    "href": "reference/describe_by_mean.html",
+    "title": "describe_by_mean",
+    "section": "",
+    "text": "describe_by_mean(df, factorname=[])\nMean/min/max/SD of every numeric column, grouped separately by each of several factor columns."
+  },
+  {
+    "objectID": "reference/describe_by_mean.html#parameters",
+    "href": "reference/describe_by_mean.html#parameters",
+    "title": "describe_by_mean",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nData containing the factor and numeric columns.\nrequired\n\n\nfactorname\nlist of str\nGrouping column names. Each is summarized independently (not crossed). Defaults to [].\n[]"
+  },
+  {
+    "objectID": "reference/describe_by_mean.html#returns",
+    "href": "reference/describe_by_mean.html#returns",
+    "title": "describe_by_mean",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: Columns Statistic, Factor, Level, then one column per numeric variable in df."
+  },
+  {
+    "objectID": "reference/describe_by_mean.html#examples",
+    "href": "reference/describe_by_mean.html#examples",
+    "title": "describe_by_mean",
+    "section": "Examples",
+    "text": "Examples\n\nimport pandas as pd\ntitanic = load_dataset(\"titanic\")\ndescribe_by_mean(df=titanic, factorname=[\"survived\", \"pclass\", \"sex\"])\n\n\n\n\n\n\n\n\nStatistic\nFactor\nLevel\nPassengerId\npclass\nage\nsibsp\nparch\nfare\nbody\nsurvived\n\n\n\n\n14\nMax\npclass\n1\n323.000000\nNaN\n80.000000\n3.000000\n4.000000\n512.329200\n307.000000\n1.000000\n\n\n15\nMax\npclass\n2\n600.000000\nNaN\n70.000000\n3.000000\n3.000000\n73.500000\n322.000000\n1.000000\n\n\n16\nMax\npclass\n3\n1309.000000\nNaN\n74.000000\n8.000000\n9.000000\n69.550000\n328.000000\n1.000000\n\n\n24\nMax\nsex\nfemale\n1306.000000\n3.000000\n76.000000\n8.000000\n9.000000\n512.329200\n328.000000\n1.000000\n\n\n25\nMax\nsex\nmale\n1309.000000\n3.000000\n80.000000\n8.000000\n9.000000\n512.329200\n322.000000\n1.000000\n\n\n4\nMax\nsurvived\n0\n1309.000000\n3.000000\n74.000000\n8.000000\n9.000000\n263.000000\n328.000000\nNaN\n\n\n5\nMax\nsurvived\n1\n1301.000000\n3.000000\n80.000000\n4.000000\n5.000000\n512.329200\nNaN\nNaN\n\n\n8\nMean\npclass\n1\n162.000000\nNaN\n39.159918\n0.436533\n0.365325\n87.508992\n162.828571\n0.619195\n\n\n9\nMean\npclass\n2\n462.000000\nNaN\n29.506705\n0.393502\n0.368231\n21.179196\n167.387097\n0.429603\n\n\n10\nMean\npclass\n3\n955.000000\nNaN\n24.816367\n0.568406\n0.400564\n13.302889\n155.818182\n0.255289\n\n\n20\nMean\nsex\nfemale\n591.673820\n2.154506\n28.687071\n0.652361\n0.633047\n46.198097\n166.625000\n0.727468\n\n\n21\nMean\nsex\nmale\n690.005931\n2.372479\n30.585233\n0.413998\n0.247924\n26.154601\n160.398230\n0.190985\n\n\n0\nMean\nsurvived\n0\n742.254635\n2.500618\n30.545369\n0.521632\n0.328801\n23.353831\n160.809917\nNaN\n\n\n1\nMean\nsurvived\n1\n513.822000\n1.962000\n28.918228\n0.462000\n0.476000\n49.361184\nNaN\nNaN\n\n\n11\nMin\npclass\n1\n1.000000\nNaN\n0.916700\n0.000000\n0.000000\n0.000000\n16.000000\n0.000000\n\n\n12\nMin\npclass\n2\n324.000000\nNaN\n0.666700\n0.000000\n0.000000\n0.000000\n15.000000\n0.000000\n\n\n13\nMin\npclass\n3\n601.000000\nNaN\n0.166700\n0.000000\n0.000000\n0.000000\n1.000000\n0.000000\n\n\n22\nMin\nsex\nfemale\n1.000000\n1.000000\n0.166700\n0.000000\n0.000000\n6.750000\n7.000000\n0.000000\n\n\n23\nMin\nsex\nmale\n2.000000\n1.000000\n0.333300\n0.000000\n0.000000\n0.000000\n1.000000\n0.000000\n\n\n2\nMin\nsurvived\n0\n3.000000\n1.000000\n0.333300\n0.000000\n0.000000\n0.000000\n1.000000\nNaN\n\n\n3\nMin\nsurvived\n1\n1.000000\n1.000000\n0.166700\n0.000000\n0.000000\n0.000000\nNaN\nNaN\n\n\n17\nSD\npclass\n1\n93.386294\nNaN\n14.548059\n0.609064\n0.715602\n80.447178\n82.652172\n0.486338\n\n\n18\nSD\npclass\n2\n80.107220\nNaN\n13.638628\n0.590100\n0.692717\n13.607122\n107.077753\n0.495915\n\n\n19\nSD\npclass\n3\n204.814957\nNaN\n11.958202\n1.299681\n0.981639\n11.494358\n102.403720\n0.436331\n\n\n26\nSD\nsex\nfemale\n378.901560\n0.866181\n14.576995\n1.101009\n1.049579\n63.292599\n138.110657\n0.445741\n\n\n27\nSD\nsex\nmale\n373.167664\n0.811908\n14.280571\n0.997928\n0.708938\n42.486877\n95.035289\n0.393310\n\n\n6\nSD\nsurvived\n0\n357.093804\n0.744825\n13.922539\n1.210449\n0.912332\n34.145096\n97.696922\nNaN\n\n\n7\nSD\nsurvived\n1\n368.483767\n0.872972\n15.061481\n0.685197\n0.776292\n68.648795\nNaN\nNaN"
+  },
+  {
+    "objectID": "reference/detach_package.html",
+    "href": "reference/detach_package.html",
+    "title": "detach_package",
+    "section": "",
+    "text": "detach_package(package)\nRemove a package (and any of its submodules) from sys.modules, so the next import re-executes its module code from scratch. Does nothing if the package isn’t currently imported."
+  },
+  {
+    "objectID": "reference/detach_package.html#parameters",
+    "href": "reference/detach_package.html#parameters",
+    "title": "detach_package",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\npackage\nstr\nName of the package/module to unload, e.g. “numpy”.\nrequired"
+  },
+  {
+    "objectID": "reference/detach_package.html#returns",
+    "href": "reference/detach_package.html#returns",
+    "title": "detach_package",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+  },
+  {
+    "objectID": "reference/detach_package.html#examples",
+    "href": "reference/detach_package.html#examples",
+    "title": "detach_package",
+    "section": "Examples",
+    "text": "Examples\n\nimport json\ndetach_package(\"json\")"
+  },
+  {
+    "objectID": "reference/display_upper_lower_diagonal.html",
+    "href": "reference/display_upper_lower_diagonal.html",
+    "title": "display_upper_lower_diagonal",
+    "section": "",
+    "text": "display_upper_lower_diagonal(m_upper, m_lower, value=np.nan)\nCombine the upper and lower triangular parts of two matrices, filling the diagonal elements with a specified value."
+  },
+  {
+    "objectID": "reference/display_upper_lower_diagonal.html#parameters",
+    "href": "reference/display_upper_lower_diagonal.html#parameters",
+    "title": "display_upper_lower_diagonal",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nm_upper\nnumpy.ndarray\nThe upper triangular matrix (2D NumPy array). The shape of the matrix must be (n, n).\nrequired\n\n\nm_lower\nnumpy.ndarray\nThe lower triangular matrix (2D NumPy array). The shape of the matrix must be (n, n).\nrequired\n\n\nvalue\nscalar\nThe value to fill for the diagonal elements of the combined matrix.\nnp.nan"
+  },
+  {
+    "objectID": "reference/display_upper_lower_diagonal.html#returns",
+    "href": "reference/display_upper_lower_diagonal.html#returns",
+    "title": "display_upper_lower_diagonal",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nnumpy.ndarray\nA new matrix obtained by combining the upper and lower triangular parts, with diagonal elements filled with the specified value."
+  },
+  {
+    "objectID": "reference/display_upper_lower_diagonal.html#examples",
+    "href": "reference/display_upper_lower_diagonal.html#examples",
+    "title": "display_upper_lower_diagonal",
+    "section": "Examples",
+    "text": "Examples\n\nimport numpy as np\nm_upper = np.array([[1, 2, 3], [0, 4, 5], [0, 0, 6]])\nm_lower = np.array([[1, 0, 0], [4, 2, 0], [7, 8, 3]])\ndisplay_upper_lower_diagonal(m_upper, m_lower, value=0)\n\narray([[0., 2., 3.],\n       [4., 0., 5.],\n       [7., 8., 0.]])"
+  },
+  {
+    "objectID": "reference/dotnames.html",
+    "href": "reference/dotnames.html",
+    "title": "dotnames",
+    "section": "",
+    "text": "dotnames(*args, **kwargs)\nThe arguments of the call as written, one string per argument (port of rwf::dotnames). dotnames(a, b + c) returns [“a”, “b + c”]. Keyword arguments give their value expression, as R drops argument names.\nR captures unevaluated arguments; Python cannot, so the expressions are read back from the caller’s source code and normalized with ast.unparse (spacing as R’s deparse: b+c -&gt; “b + c”). Where no source is available (plain interactive interpreter), it falls back to each argument’s .name attribute (e.g. a pandas Series) or its repr."
+  },
+  {
+    "objectID": "reference/dotnames.html#parameters",
+    "href": "reference/dotnames.html#parameters",
+    "title": "dotnames",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\n*args, **kwargs\n\nAny expressions.\nrequired"
+  },
+  {
+    "objectID": "reference/dotnames.html#returns",
+    "href": "reference/dotnames.html#returns",
+    "title": "dotnames",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nlist of str: One string per argument, positional arguments first."
+  },
+  {
+    "objectID": "reference/dotnames.html#examples",
+    "href": "reference/dotnames.html#examples",
+    "title": "dotnames",
+    "section": "Examples",
+    "text": "Examples\n\nx, y = 1, 2\ndotnames(x, y, x + y)\n\n['x', 'y', 'x + y']"
+  },
+  {
+    "objectID": "reference/display_upper_lower_triangle.html",
+    "href": "reference/display_upper_lower_triangle.html",
+    "title": "display_upper_lower_triangle",
+    "section": "",
+    "text": "display_upper_lower_triangle(m_upper, m_lower, diagonal=np.nan)\nCombine the upper triangle of one matrix with the lower triangle of another, e.g. to show two correlation matrices, or correlations and p values, in a single table."
+  },
+  {
+    "objectID": "reference/display_upper_lower_triangle.html#parameters",
+    "href": "reference/display_upper_lower_triangle.html#parameters",
+    "title": "display_upper_lower_triangle",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nm_upper\narray - like or pandas.DataFrame\nSquare numeric matrix supplying the upper triangle.\nrequired\n\n\nm_lower\narray - like or pandas.DataFrame\nSquare numeric matrix of the same size supplying the lower triangle.\nrequired\n\n\ndiagonal\noptional\nWhat to place on the diagonal: NaN/None (default) for missing, “upper” for the diagonal of m_upper, “lower” for the diagonal of m_lower, or any other value(s), a single value or one per diagonal element.\nnp.nan"
+  },
+  {
+    "objectID": "reference/display_upper_lower_triangle.html#returns",
+    "href": "reference/display_upper_lower_triangle.html#returns",
+    "title": "display_upper_lower_triangle",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray or pandas.DataFrame: The combined matrix, with the labels of m_lower when it is a DataFrame. It is numeric unless diagonal contains text: then, as in R, the whole matrix becomes text (numbers written as R’s as.character() writes them, missing cells stay missing)."
+  },
+  {
+    "objectID": "reference/display_upper_lower_triangle.html#examples",
+    "href": "reference/display_upper_lower_triangle.html#examples",
+    "title": "display_upper_lower_triangle",
+    "section": "Examples",
+    "text": "Examples\n\nm1 = np.arange(1, 10).reshape(3, 3, order='F')\nm2 = np.arange(11, 20).reshape(3, 3, order='F')\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=\"upper\")\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=\"lower\")\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=np.nan)\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=1)\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=[\"X1\", \"X2\", \"X3\"])\ndisplay_upper_lower_triangle(m_upper=m1, m_lower=m2, diagonal=[1, 2, 3])\n\narray([[ 1.,  4.,  7.],\n       [12.,  2.,  8.],\n       [13., 16.,  3.]])"
+  },
+  {
+    "objectID": "reference/dummy_arrange.html",
+    "href": "reference/dummy_arrange.html",
+    "title": "dummy_arrange",
+    "section": "",
+    "text": "dummy_arrange(vector)\nDummy-code a multiple response vector into a binary data frame: each element is split on “,” and every response value seen anywhere becomes a column marking whether that element contains it. Single-value responses are also accepted.\nAs in rwf, pieces are not trimmed of spaces (“A, B” gives a column ” B”), only of tabs and newlines; empty pieces, missing values and “Inf”/“-Inf” are not responses."
+  },
+  {
+    "objectID": "reference/dummy_arrange.html#parameters",
+    "href": "reference/dummy_arrange.html#parameters",
+    "title": "dummy_arrange",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nvector\narray - like\nElements holding one or more comma-separated response values. Numbers are written as R writes them (2.0 -&gt; “2”).\nrequired"
+  },
+  {
+    "objectID": "reference/dummy_arrange.html#returns",
+    "href": "reference/dummy_arrange.html#returns",
+    "title": "dummy_arrange",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: One row per element of vector, one column per unique response value, sorted as R’s sort() orders text (case-insensitive, “10” before “2”). As in rwf the cells are the strings “1” (selected) and “0” (not selected). When there is only one response value, R drops the data frame to a vector: the port returns a numpy array of “1”/“0” too."
+  },
+  {
+    "objectID": "reference/dummy_arrange.html#examples",
+    "href": "reference/dummy_arrange.html#examples",
+    "title": "dummy_arrange",
+    "section": "Examples",
+    "text": "Examples\n\ndummy_arrange(['Agree,Hi', 'All', 'Hi,All,Agree', 'Hi'])\ndummy_arrange([1, 3, 2, 4, 1])\ndummy_arrange(['2,10', '1', '10,3'])\n\n\n\n\n\n\n\n\n1\n10\n2\n3\n\n\n\n\n0\n0\n1\n1\n0\n\n\n1\n1\n0\n0\n0\n\n\n2\n0\n1\n0\n1"
+  },
+  {
+    "objectID": "reference/drop_levels.html",
+    "href": "reference/drop_levels.html",
+    "title": "drop_levels",
+    "section": "",
+    "text": "drop_levels(df, factor_index=None, minimum_frequency=5)\nCollapse rare factor levels into “Other” and drop unused levels: in each processed column every level whose frequency is at or below minimum_frequency (unused levels included) is renamed “Other”, then the unused levels are dropped."
+  },
+  {
+    "objectID": "reference/drop_levels.html#parameters",
+    "href": "reference/drop_levels.html#parameters",
+    "title": "drop_levels",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nData frame with one or more categorical columns.\nrequired\n\n\nfactor_index\n(int, str or list)\nColumns to process, as 1-based positions (R’s names(df)[factor_index]) or names. If None (default), every categorical column is processed. As in rwf, a column that is not categorical has no levels, so all of its values become missing (a categorical with no categories).\nNone\n\n\nminimum_frequency\nint\nLevels with a frequency less than or equal to this value are collapsed into “Other”. Defaults to 5.\n5"
+  },
+  {
+    "objectID": "reference/drop_levels.html#returns",
+    "href": "reference/drop_levels.html#returns",
+    "title": "drop_levels",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: A copy of df with rare levels renamed “Other” (added after the existing levels) and all unused levels dropped."
+  },
+  {
+    "objectID": "reference/drop_levels.html#examples",
+    "href": "reference/drop_levels.html#examples",
+    "title": "drop_levels",
+    "section": "Examples",
+    "text": "Examples\n\nimport pandas as pd\nfactor1 = pd.Categorical(['A'] * 10 + ['B'] * 10, categories=['A', 'B', 'C', 'D'])\ndf = pd.DataFrame({'numeric1': range(1, 21), 'factor1': factor1, 'factor2': factor1})\ndrop_levels(df=df, minimum_frequency=9)\ndrop_levels(df=df, minimum_frequency=10)\ndrop_levels(df=df, factor_index=2, minimum_frequency=10)\n\n\n\n\n\n\n\n\nnumeric1\nfactor1\nfactor2\n\n\n\n\n0\n1\nOther\nA\n\n\n1\n2\nOther\nA\n\n\n2\n3\nOther\nA\n\n\n3\n4\nOther\nA\n\n\n4\n5\nOther\nA\n\n\n5\n6\nOther\nA\n\n\n6\n7\nOther\nA\n\n\n7\n8\nOther\nA\n\n\n8\n9\nOther\nA\n\n\n9\n10\nOther\nA\n\n\n10\n11\nOther\nB\n\n\n11\n12\nOther\nB\n\n\n12\n13\nOther\nB\n\n\n13\n14\nOther\nB\n\n\n14\n15\nOther\nB\n\n\n15\n16\nOther\nB\n\n\n16\n17\nOther\nB\n\n\n17\n18\nOther\nB\n\n\n18\n19\nOther\nB\n\n\n19\n20\nOther\nB"
+  },
+  {
+    "objectID": "reference/environment_options.html",
+    "href": "reference/environment_options.html",
+    "title": "environment_options",
+    "section": "",
+    "text": "environment_options()\nSet session-wide display/warning options, the Python analogue of rwf’s options() calls: pandas and numpy print floats as R does with options(digits = 4, scipen = 999) (4 significant digits, never in scientific notation), DataFrames show all their columns and rows, and the warnings filter is reset to its default behavior."
+  },
+  {
+    "objectID": "reference/environment_options.html#returns",
+    "href": "reference/environment_options.html#returns",
+    "title": "environment_options",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone."
+  },
+  {
+    "objectID": "reference/environment_options.html#examples",
+    "href": "reference/environment_options.html#examples",
+    "title": "environment_options",
+    "section": "Examples",
+    "text": "Examples\n\nenvironment_options()"
+  },
+  {
+    "objectID": "reference/excel_confusion_matrix.html",
+    "href": "reference/excel_confusion_matrix.html",
+    "title": "excel_confusion_matrix",
+    "section": "",
+    "text": "excel_confusion_matrix(df, workbook, title='Rows: Expected Columns: Observed')\nWrite a confusion matrix of confusion_matrix_percent (counts with “sum” and “p” margins) to the worksheet “Confusion Matrix”, as rwf::excel_confusion_matrix: whole-number format, a white-green color scale over the counts, the “sum” margins in yellow with whole numbers and the “p” margins in yellow with 2 decimals, and title as a comment on A1."
+  },
+  {
+    "objectID": "reference/excel_confusion_matrix.html#parameters",
+    "href": "reference/excel_confusion_matrix.html#parameters",
+    "title": "excel_confusion_matrix",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe table of confusion_matrix_percent (text or numbers).\nrequired\n\n\nworkbook\npandas.ExcelWriter\nOpen writer with the xlsxwriter engine.\nrequired\n\n\ntitle\nstr\nComment on cell A1. Defaults to “Rows: Expected Columns: Observed” (rwf’s text).\n'Rows: Expected Columns: Observed'"
+  },
+  {
+    "objectID": "reference/excel_confusion_matrix.html#returns",
+    "href": "reference/excel_confusion_matrix.html#returns",
+    "title": "excel_confusion_matrix",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+  },
+  {
+    "objectID": "reference/excel_confusion_matrix.html#examples",
+    "href": "reference/excel_confusion_matrix.html#examples",
+    "title": "excel_confusion_matrix",
+    "section": "Examples",
+    "text": "Examples\n\nwith pd.ExcelWriter(\"out.xlsx\", engine=\"xlsxwriter\") as workbook:\n    excel_confusion_matrix(confusion_matrix_percent([0, 1, 1, 0], [0, 1, 0, 0]), workbook)"
+  },
+  {
+    "objectID": "reference/excel_critical_value.html",
+    "href": "reference/excel_critical_value.html",
+    "title": "excel_critical_value",
+    "section": "",
+    "text": "excel_critical_value(\n    df,\n    workbook,\n    sheet='output',\n    title=None,\n    comment=None,\n    numFmt='#0.00',\n    critical=None,\n    **kwargs,\n)\nWrite a data frame to a new worksheet with highlighted critical values, as rwf::excel_critical_value: the data with its row names, formatted by excel_generic_format, and for each column named in critical a conditional rule on its non-missing cells: one rule (e.g. “&lt;0.05”) fills matching cells red; two rules (e.g. [“&lt;-1.96”, “&gt;1.96”]) fill the first red and the second purple. As rwf (its remove_nc()), cells with Inf, -Inf or an empty text count as missing, and a column that isn’t in df fails."
+  },
+  {
+    "objectID": "reference/excel_critical_value.html#parameters",
+    "href": "reference/excel_critical_value.html#parameters",
+    "title": "excel_critical_value",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe data.\nrequired\n\n\nworkbook\npandas.ExcelWriter\nOpen writer with the xlsxwriter engine.\nrequired\n\n\nsheet\nstr\nWorksheet name. Defaults to “output”.\n'output'\n\n\ntitle\nstr\nComment on cell A1. Defaults to None.\nNone\n\n\ncomment\ndict\nColumn name -&gt; header comment. Defaults to None.\nNone\n\n\nnumFmt\nstr\nExcel number format. Defaults to “#0.00”.\n'#0.00'\n\n\ncritical\ndict\nColumn name -&gt; rule or [rule, rule], Excel comparisons such as “&lt;0.05”. Defaults to None.\nNone"
+  },
+  {
+    "objectID": "reference/excel_critical_value.html#returns",
+    "href": "reference/excel_critical_value.html#returns",
+    "title": "excel_critical_value",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+  },
+  {
+    "objectID": "reference/excel_critical_value.html#examples",
+    "href": "reference/excel_critical_value.html#examples",
+    "title": "excel_critical_value",
+    "section": "Examples",
+    "text": "Examples\n\nwith pd.ExcelWriter(\"out.xlsx\", engine=\"xlsxwriter\") as workbook:\n    excel_critical_value(df_insurance, workbook, sheet=\"critical\",\n                         critical={\"charges\": \"&gt;20000\", \"age\": [\"&lt;25\", \"&gt;50\"]})"
+  },
+  {
+    "objectID": "reference/excel_generic_format.html",
+    "href": "reference/excel_generic_format.html",
+    "title": "excel_generic_format",
+    "section": "",
+    "text": "excel_generic_format(\n    df,\n    workbook,\n    sheet='output',\n    title=None,\n    comment=None,\n    numFmt='#0.00',\n    **kwargs,\n)\nFormat a worksheet holding df, as rwf::excel_generic_format: frozen header row and row-name column, Liberation Sans 10, thin gray cell borders, numFmt for numeric columns with decimals and “#0” for whole-number columns, black borders on the header and row names, automatic column widths, title as a comment on A1 and comment’s texts on the headers of the columns they name. When the sheet does not exist yet, df is first written to it with its row names (as rwf’s callers do with openxlsx::writeData)."
+  },
+  {
+    "objectID": "reference/excel_generic_format.html#parameters",
+    "href": "reference/excel_generic_format.html#parameters",
+    "title": "excel_generic_format",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe data on the sheet.\nrequired\n\n\nworkbook\npandas.ExcelWriter\nOpen writer with the xlsxwriter engine.\nrequired\n\n\nsheet\nstr\nWorksheet name. Defaults to “output”.\n'output'\n\n\ntitle\nstr\nComment on cell A1. Defaults to None.\nNone\n\n\ncomment\ndict\nColumn name -&gt; comment on that column’s header. Defaults to None.\nNone\n\n\nnumFmt\nstr\nExcel number format of non-integer numeric columns. Defaults to “#0.00”.\n'#0.00'"
+  },
+  {
+    "objectID": "reference/excel_generic_format.html#returns",
+    "href": "reference/excel_generic_format.html#returns",
+    "title": "excel_generic_format",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+  },
+  {
+    "objectID": "reference/excel_generic_format.html#examples",
+    "href": "reference/excel_generic_format.html#examples",
+    "title": "excel_generic_format",
+    "section": "Examples",
+    "text": "Examples\n\nwith pd.ExcelWriter(\"out.xlsx\", engine=\"xlsxwriter\") as workbook:\n    excel_generic_format(df_blood_pressure, workbook, sheet=\"data\", comment={\"sex\": \"M/F\"})"
+  },
+  {
+    "objectID": "reference/excel_matrix.html",
+    "href": "reference/excel_matrix.html",
+    "title": "excel_matrix",
+    "section": "",
+    "text": "excel_matrix(\n    df,\n    workbook,\n    sheet='output',\n    title=None,\n    comment=None,\n    numFmt='#0.00',\n    conditional_formatting=False,\n    diagonal=False,\n    diagonal_length=None,\n    **kwargs,\n)\nWrite a matrix to a new worksheet, as rwf::excel_matrix: the data with its row names, formatted by excel_generic_format, optionally with a red-yellow-green color scale over the values and a red diagonal."
+  },
+  {
+    "objectID": "reference/excel_matrix.html#parameters",
+    "href": "reference/excel_matrix.html#parameters",
+    "title": "excel_matrix",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndf\npandas.DataFrame\nThe matrix.\nrequired\n\n\nworkbook\npandas.ExcelWriter\nOpen writer with the xlsxwriter engine.\nrequired\n\n\nsheet\nstr\nWorksheet name. Defaults to “output”.\n'output'\n\n\ntitle\nstr\nComment on cell A1. Defaults to None.\nNone\n\n\ncomment\ndict\nColumn name -&gt; header comment. Defaults to None.\nNone\n\n\nnumFmt\nstr\nExcel number format. Defaults to “#0.00”.\n'#0.00'\n\n\nconditional_formatting\nbool\nColor scale red - yellow - green. Defaults to False.\nFalse\n\n\ndiagonal\nbool\nFill the diagonal of a square matrix red: as rwf (openxlsx’s addStyle(stack = FALSE)), the red fill replaces the cells’ style, so they lose their border and number format. Defaults to False.\nFalse\n\n\ndiagonal_length\nint\nNumber of diagonal cells filled. Defaults to the number of rows.\nNone"
+  },
+  {
+    "objectID": "reference/excel_matrix.html#returns",
+    "href": "reference/excel_matrix.html#returns",
+    "title": "excel_matrix",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nNone"
+  },
+  {
+    "objectID": "reference/excel_matrix.html#examples",
+    "href": "reference/excel_matrix.html#examples",
+    "title": "excel_matrix",
+    "section": "Examples",
+    "text": "Examples\n\nwith pd.ExcelWriter(\"out.xlsx\", engine=\"xlsxwriter\") as workbook:\n    excel_matrix(df_personality.select_dtypes(\"number\").corr(), workbook, sheet=\"r\",\n                 conditional_formatting=True, diagonal=True)"
+  },
+  {
+    "objectID": "reference/extract_components.html",
+    "href": "reference/extract_components.html",
+    "title": "extract_components",
+    "section": "",
+    "text": "extract_components(model, title='')\nVariance components of a random-effects model and their percentage of the total absolute variance, with a bar chart (port of rwf::extract_components)."
+  },
+  {
+    "objectID": "reference/extract_components.html#parameters",
+    "href": "reference/extract_components.html#parameters",
+    "title": "extract_components",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nRandomAnova\nA model from random_anova() (rwf: a mixlm::lm model).\nrequired\n\n\ntitle\nstr\nPlot title. Defaults to ““.\n''"
+  },
+  {
+    "objectID": "reference/extract_components.html#returns",
+    "href": "reference/extract_components.html#returns",
+    "title": "extract_components",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\ncomponents (DataFrame with component, VC, vc_percent) and plot (plotnine.ggplot), as in rwf."
+  },
+  {
+    "objectID": "reference/extract_components.html#examples",
+    "href": "reference/extract_components.html#examples",
+    "title": "extract_components",
+    "section": "Examples",
+    "text": "Examples\n\nmodel = random_anova(\"response ~ r(time) * r(person) + r(item) * r(person)\", design)\nextract_components(model)[\"components\"]\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 model = random_anova(\"response ~ r(time) * r(person) + r(item) * r(person)\", design)\n      2 extract_components(model)[\"components\"]\n\nNameError: name 'design' is not defined"
+  },
+  {
+    "objectID": "reference/extract_tirt_params.html",
+    "href": "reference/extract_tirt_params.html",
+    "title": "extract_tirt_params",
+    "section": "",
+    "text": "extract_tirt_params(fit_lavaan_obj)\nMeasurement parameters of a fitted Thurstonian IRT model, as rwf::extract_tirt_params: from lavInspect(fit, “est”), the loadings, the residual variances, the thresholds and the intercepts of every indicator (aligned to the loadings’ rows) and the trait covariances."
+  },
+  {
+    "objectID": "reference/extract_tirt_params.html#parameters",
+    "href": "reference/extract_tirt_params.html#parameters",
+    "title": "extract_tirt_params",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nfit_lavaan_obj\n\nA model fitted with fit_tirt (pwf’s native lavaan), or an object holding it as .fit / [“fit”] (rwf’s fit_lavaan_obj$fit).\nrequired"
+  },
+  {
+    "objectID": "reference/extract_tirt_params.html#returns",
+    "href": "reference/extract_tirt_params.html#returns",
+    "title": "extract_tirt_params",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\ndict\nlambda (DataFrame indicators x traits), theta_diag, tau and nu (Series by indicator) and Psi (DataFrame traits x traits)."
+  },
+  {
+    "objectID": "reference/extract_tirt_params.html#examples",
+    "href": "reference/extract_tirt_params.html#examples",
+    "title": "extract_tirt_params",
+    "section": "Examples",
+    "text": "Examples\n\npars = extract_tirt_params(fit_tirt(model, triplets))\n\n\n---------------------------------------------------------------------------\nNameError                                 Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 pars = extract_tirt_params(fit_tirt(model, triplets))\n\nNameError: name 'model' is not defined"
+  },
+  {
+    "objectID": "reference/fit_irt.html",
+    "href": "reference/fit_irt.html",
+    "title": "fit_irt",
+    "section": "",
+    "text": "fit_irt(data, n_factors=1, itemtype=None, **kwargs)\nFit an IRT model via R’s mirt::mirt(), returning the raw rpy2 model object for use by plot_irt_onefactor()/report_irt(). Not part of the R source — see module docstring for why this wrapper exists."
+  },
+  {
+    "objectID": "reference/fit_irt.html#parameters",
+    "href": "reference/fit_irt.html#parameters",
+    "title": "fit_irt",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\ndata\npandas.DataFrame\nItem response data (one column per item).\nrequired\n\n\nn_factors\nint\nNumber of latent factors. Defaults to 1.\n1\n\n\nitemtype\nstr or sequence of str\nmirt itemtype(s), e.g. “graded”, “Rasch”, “2PL”, “3PL”. If None (default), mirt infers it from the data.\nNone\n\n\n**kwargs\n\nForwarded to mirt::mirt() verbatim (e.g. empiricalhist=True, calcNull=True, verbose=False).\n{}"
+  },
+  {
+    "objectID": "reference/fit_irt.html#returns",
+    "href": "reference/fit_irt.html#returns",
+    "title": "fit_irt",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nAn rpy2 RS4 mirt model object."
+  },
+  {
+    "objectID": "reference/fit_irt.html#examples",
+    "href": "reference/fit_irt.html#examples",
+    "title": "fit_irt",
+    "section": "Examples",
+    "text": "Examples\n\nimport rpy2.robjects as ro\nfrom rpy2.robjects.packages import importr\npsych = importr(\"psych\")\nro.r(\"set.seed(12345)\")\nsim = psych.sim_rasch(nvar=5, n=2000, low=-4, high=4, d=ro.NULL, a=1, mu=0, sd=1)\nimport numpy as np, pandas as pd\nitems = pd.DataFrame(np.array(sim.rx2(\"items\")), columns=[f\"V{i+1}\" for i in range(5)])\nmodel = fit_irt(items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)\n\n\n---------------------------------------------------------------------------\nModuleNotFoundError                       Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 import rpy2.robjects as ro\n      2 from rpy2.robjects.packages import importr\n      3 psych = importr(\"psych\")\n      4 ro.r(\"set.seed(12345)\")\n\nModuleNotFoundError: No module named 'rpy2'"
+  },
+  {
+    "objectID": "reference/fixed.html",
+    "href": "reference/fixed.html",
+    "title": "fixed",
+    "section": "",
+    "text": "fixed(pattern)\nMark a pattern as a literal string rather than a regular expression, for use with str_replace/str_replace_all/str_count/str_split_fixed."
+  },
+  {
+    "objectID": "reference/fixed.html#parameters",
+    "href": "reference/fixed.html#parameters",
+    "title": "fixed",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\npattern\nstr\nString to match literally.\nrequired"
+  },
+  {
+    "objectID": "reference/fixed.html#returns",
+    "href": "reference/fixed.html#returns",
+    "title": "fixed",
+    "section": "Returns",
+    "text": "Returns\n\n\n\nName\nType\nDescription\n\n\n\n\n\n_FixedPattern\npattern, tagged for literal matching."
+  },
+  {
+    "objectID": "reference/fixed.html#examples",
+    "href": "reference/fixed.html#examples",
+    "title": "fixed",
+    "section": "Examples",
+    "text": "Examples\n\nstr_replace_all(\"a.b.c\", \".\", \"-\")        # \".\" as regex matches any char\nstr_replace_all(\"a.b.c\", fixed(\".\"), \"-\")  # \".\" matched literally\n\n'a-b-c'"
+  },
+  {
+    "objectID": "reference/fit_tirt.html",
+    "href": "reference/fit_tirt.html",
+    "title": "fit_tirt",
+    "section": "",
+    "text": "fit_tirt(model, data, estimator='ULSMV')\nFit a Thurstonian IRT model given in lavaan syntax to binary pairwise comparisons, as thurstonianIRT::fit_TIRT_lavaan does with lavaan: lavaan::lavaan(model, data, ordered = all, auto.fix.first = FALSE, auto.th = TRUE, parameterization = “theta”, estimator = estimator). Python-only helper (rwf takes the fit from thurstonianIRT); the estimation is pwf’s native port of lavaan’s WLSMV/ULSMV."
+  },
+  {
+    "objectID": "reference/fit_tirt.html#parameters",
+    "href": "reference/fit_tirt.html#parameters",
+    "title": "fit_tirt",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmodel\nstr\nlavaan syntax, e.g. from thurstonianIRT’s make_lavaan_code.\nrequired\n\n\ndata\npandas.DataFrame\nThe binary comparison columns (e.g. i1i2, i1i3, …).\nrequired\n\n\nestimator\nstr\n“ULSMV” (thurstonianIRT’s default) or “WLSMV”.\n'ULSMV'"
+  },
+  {
+    "objectID": "reference/fit_tirt.html#returns",
+    "href": "reference/fit_tirt.html#returns",
+    "title": "fit_tirt",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\nOrdinalSEM\nThe fitted model (parameter_estimates(), fit_measures(), inspect())."
+  },
+  {
+    "objectID": "reference/fit_tirt.html#examples",
+    "href": "reference/fit_tirt.html#examples",
+    "title": "fit_tirt",
+    "section": "Examples",
+    "text": "Examples\n\nfit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\nextract_tirt_params(fit)\n\n\n---------------------------------------------------------------------------\nFileNotFoundError                         Traceback (most recent call last)\nCell In[2], line 1\n----&gt; 1 fit = fit_tirt(open(\"tirt_lavaan_model.txt\").read(), triplets)\n      2 extract_tirt_params(fit)\n\nFileNotFoundError: [Errno 2] No such file or directory: 'tirt_lavaan_model.txt'"
+  },
+  {
+    "objectID": "reference/generate_comparisons_matrix.html",
+    "href": "reference/generate_comparisons_matrix.html",
+    "title": "generate_comparisons_matrix",
+    "section": "",
+    "text": "generate_comparisons_matrix(items)\nContrast matrix for all pairwise comparisons among items items: one row per comparison, +1 in the “winner” column, -1 in the “loser” column, 0 elsewhere."
+  },
+  {
+    "objectID": "reference/generate_comparisons_matrix.html#parameters",
+    "href": "reference/generate_comparisons_matrix.html#parameters",
+    "title": "generate_comparisons_matrix",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nitems\nint\nNumber of items.\nrequired"
+  },
+  {
+    "objectID": "reference/generate_comparisons_matrix.html#returns",
+    "href": "reference/generate_comparisons_matrix.html#returns",
+    "title": "generate_comparisons_matrix",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\nnumpy.ndarray: Shape (n_pairs, items). Fewer than 2 items fail with R’s “subscript out of bounds”, as rwf’s."
+  },
+  {
+    "objectID": "reference/generate_comparisons_matrix.html#examples",
+    "href": "reference/generate_comparisons_matrix.html#examples",
+    "title": "generate_comparisons_matrix",
+    "section": "Examples",
+    "text": "Examples\n\ngenerate_comparisons_matrix(3)\n\narray([[ 1., -1.,  0.],\n       [ 1.,  0., -1.],\n       [ 0.,  1., -1.]])"
+  },
+  {
+    "objectID": "reference/flatten_list.html",
+    "href": "reference/flatten_list.html",
+    "title": "flatten_list",
+    "section": "",
+    "text": "flatten_list(mydata)\nFlatten a two-dimensional list into a data frame (rwf’s plyr::ldply(lapply(mydata, data.frame))): each element is turned into a data frame and the pieces are stacked row-wise, filling columns an element lacks with missing values."
+  },
+  {
+    "objectID": "reference/flatten_list.html#parameters",
+    "href": "reference/flatten_list.html#parameters",
+    "title": "flatten_list",
+    "section": "Parameters",
+    "text": "Parameters\n\n\n\n\n\n\n\n\n\nName\nType\nDescription\nDefault\n\n\n\n\nmydata\ndict or list\nThe elements, each coercible to a data frame (a DataFrame, a dict of columns, or a vector, which becomes a column named “x” as in R’s data.frame(x)). A dict is R’s named list, a list or tuple an unnamed one.\nrequired"
+  },
+  {
+    "objectID": "reference/flatten_list.html#returns",
+    "href": "reference/flatten_list.html#returns",
+    "title": "flatten_list",
+    "section": "Returns",
+    "text": "Returns\n\n\n\n\n\n\n\n\nName\nType\nDescription\n\n\n\n\n\n\npandas.DataFrame: All elements combined row-wise. For a dict, a leading “.id” column holds the key each row came from; an unnamed list gets no “.id” column, as in plyr::ldply."
+  },
+  {
+    "objectID": "reference/flatten_list.html#examples",
+    "href": "reference/flatten_list.html#examples",
+    "title": "flatten_list",
+    "section": "Examples",
+    "text": "Examples\n\nflatten_list({'a': {'x': [1, 2], 'y': ['p', 'q']}, 'b': {'x': [3, 4]}})\nflatten_list([{'x': [1, 2]}, {'x': [3, 4], 'z': 5}])\nflatten_list({'a': [1, 2], 'b': [3, 4]})\n\n\n\n\n\n\n\n\n.id\nx\n\n\n\n\n0\na\n1\n\n\n1\na\n2\n\n\n2\nb\n3\n\n\n3\nb\n4"
+  }
+]

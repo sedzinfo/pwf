@@ -167,6 +167,8 @@ hunspell package from CRAN.
 The docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them
 as a website with [pdoc](https://pdoc.dev): `make docs` (writes docs/) or `make docs-serve`.
 
+The help pages, one per function with its examples run, are at <https://sedzinfo.github.io/pwf/> (built with `make site`; see [site/README.md](site/README.md)).
+
 ## License
 
 GPL-3.0-or-later, as rwf (pwf translates GPL R code from lavaan, psych, GPArotation, mixlm and nortest).

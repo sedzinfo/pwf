@@ -1,0 +1,6 @@
+"stat","row","col","value"
+"cov","y","y",1.25
+"cov","x","y",0.5
+"cov","x","x",1
+"mean","y","",0.25
+"mean","x","",0.1

@@ -19,7 +19,9 @@ the ends), "kernel" R's ksmooth with the normal kernel, "lowess"
 R's lowess (_rcompat.r_lowess, a port of clowess; f is not capped at 1, as
 R's). "friedman" is R's supsmu (_supsmu.supsmu, a port of Friedman's Fortran
 in ppr.f) and "splines" R's smooth.spline with spar = value
-(_smooth_spline.smooth_spline, a port of sbart.c and friends); supsmu matches R to about 1e-13; smooth.spline to 1e-10 in the fit (1e-11 measured over 64 cases, spar up to 2, and GCV searches).
+(_smooth_spline.smooth_spline, a port of sbart.c and friends); supsmu matches R to about 1e-13; smooth.spline to about 1e-11 where R's own result is stable (cases from spar -1.5 to 3, GCV searches); see
+_smooth_spline.smooth_spline for where it can differ by more (flat GCV surfaces, a few spar above 1.5 where R
+jumps between two states, up to about 1e-3).
 """
 ##########################################################################################
 # LOAD SYSTEM

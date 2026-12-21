@@ -361,7 +361,7 @@ def _sbart_run(penalt, dofoff, xs, ys, ws, w2, ssw, knot, nk, spar, ispar, maxit
         comp(u)
         fu = state["crit"]
         if not np.isfinite(fu):
-            warnings.warn(f"spar-finding: non-finite value {fu:g}; using BIG value".replace("nan", "nan"))
+            warnings.warn(f"spar-finding: non-finite value {fu:g}; using BIG value")
             fu = 2.0 * _BIG_F
         if fu <= fx:
             if u >= x:
@@ -389,7 +389,15 @@ def _sbart_run(penalt, dofoff, xs, ys, ws, w2, ssw, knot, nk, spar, ispar, maxit
 def smooth_spline(x, y, w=None, df=None, spar=None, lam=None, cv=False, all_knots=False, nknots=None,
                   df_offset=0.0, penalty=1.0, control_spar=None, tol=None, _cache=None, _fit_only=False):
     """R's stats::smooth.spline (x, y vectors). Returns a dict with x, y (fit at the unique x), w, yin, lev,
-    df, spar, lambda, crit, cv_crit, pen_crit, fit (knot, nk, min, range, coef)."""
+    df, spar, lambda, crit, cv_crit, pen_crit, fit (knot, nk, min, range, coef).
+
+    Matches R to about 1e-11 (fit, leverages, criteria; df 3e-10) where R's own result is stable. It can
+    differ by more where R itself moves by as much under a 1e-15 perturbation of its input: flat GCV surfaces
+    (n <= 21; penalty or df.offset fits that end at the spar = -1.5 bound: up to about 1e-4 in lev and df), a few
+    spar values above 1.5 where R jumps between two states (up to about 1e-3, e.g. spar 1.946), and lambda
+    1e-12 to 1e-9. Reference cases cover spar from -1.5 to 3. After the "too large" fallback (df = 1, the
+    mean) fit["coef"] is zeros, while R returns its failed fit's leftover coefficients (unused).
+    _cache (a dict) keeps the set-up between calls on the same data; it is rebuilt when the data differ."""
     contr = {"low": -1.5, "high": 1.5, "tol": 1e-4, "eps": 2e-8, "maxit": 500}
     contr.update(control_spar or {})
     x = np.asarray(x, dtype=float)

@@ -1,0 +1,19 @@
+/* pwf help site: a few rules on top of Quarto's flatly theme */
+
+/* never scroll the page sideways: wide tables, code and outputs scroll inside their own box */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video { max-width: 100%; height: auto; }
+.cell-output-display, .cell-output-stdout, .cell-output-stderr, .cell-output-error,
+.quarto-figure, table:not(.dataframe) { max-width: 100%; }
+.cell-output-display { overflow-x: auto; }
+pre, pre.sourceCode, div.sourceCode { max-width: 100%; overflow-x: auto; }
+pre code { white-space: pre; }
+main table, .cell-output table { display: block; max-width: 100%; overflow-x: auto; }
+.cell-output-display table.dataframe { font-size: 0.85em; }
+.cell-output-display table.dataframe th, .cell-output-display table.dataframe td { padding: 0.15rem 0.5rem; }
+#quarto-content, .page-columns, main.content { min-width: 0; }
+p, li, td, th, h1, h2, h3, code { overflow-wrap: break-word; }
+
+/* function pages: the title is a function name */
+h1.title, .quarto-title h1 { overflow-wrap: anywhere; }
+.doc-section-parameters + table td:first-child, .doc-section-returns + table td:first-child { font-family: var(--bs-font-monospace); }

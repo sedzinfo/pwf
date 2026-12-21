@@ -1019,14 +1019,18 @@ def gg_point_size(size=1.5, stroke=0.5, border=True):
     draws (size + 2 * stroke) * sqrt(pi) points across (the stroke counts twice: in the marker and as its border),
     so pass the same stroke to geom_point and this size. The default point is size 1.5, stroke 0.5.
     border=False is for the shapes without a border; plotnine always draws one when stroke > 0.
+    plotnine's marker is never narrower than 2 * stroke * sqrt(pi) points, so a small size with a large stroke
+    is clamped at 0 (the point is then wider than in ggplot2) instead of returning a negative size.
 
     Examples:
     >>> round(gg_point_size(1.5), 3)
     1.606
+    >>> gg_point_size(0.5, 2)  # a small size with a large stroke is narrower than plotnine can draw
+    0.0
     """
     half_stroke = stroke * 96 / 25.4 / 2  # ggplot2's lwd (1/96 inch) and the stroke's share of the font size
     width = 0.75 * (size * GG_PT + half_stroke) + (0.75 * half_stroke if border else 0)
-    return width / np.sqrt(np.pi) - 2 * stroke
+    return max(width / np.sqrt(np.pi) - 2 * stroke, 0.0)
 
 
 def gg_theme_linewidth(linewidth):
@@ -1040,7 +1044,8 @@ def gg_theme_linewidth(linewidth):
 def gg_theme_lines(base_size=11):
     """
     plotnine theme() with the line sizes of ggplot2's theme_gray()/theme_bw(): base_size / 22 (ggplot2's
-    base_line_size and base_rect_size), half of it for the minor grid. plotnine fixes them at 1 (0.5 minor)
+    base_line_size and base_rect_size), half of it for the minor grid. The grid colour is ggplot2's grey92
+    (#EBEBEB); plotnine's theme_bw draws it darker (229). plotnine fixes them at 1 (0.5 minor)
     whatever the base_size; add this after the theme_*(). The panel border gets half of it, because ggplot2
     clips the border at the panel and shows only its inner half (measured: 0.534 pt of 1.067 pt at base_size 11).
 
@@ -1051,7 +1056,8 @@ def gg_theme_lines(base_size=11):
     width = gg_theme_linewidth(base_size / 22)
     return theme(line=element_line(size=width), rect=element_rect(size=width),
                  axis_ticks=element_line(size=width), axis_ticks_minor=element_line(size=width / 2),
-                 panel_grid_major=element_line(size=width), panel_grid_minor=element_line(size=width / 2),
+                 panel_grid_major=element_line(size=width, color="#EBEBEB"),
+                 panel_grid_minor=element_line(size=width / 2, color="#EBEBEB"),
                  panel_border=element_rect(size=width / 2))
 
 

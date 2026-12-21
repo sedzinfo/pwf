@@ -1,0 +1,73 @@
+# Quarto project of the pwf help site (see README.md in this folder).
+# The reference sections are not written here: build.py puts them into the quartodoc: block below
+# from sections.yml and the public functions it finds in the package.
+project:
+  type: website
+  output-dir: ../docs
+  render:
+    - index.md
+    - reference/*.qmd
+
+website:
+  title: "pwf"
+  description: "Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf"
+  site-url: https://sedzinfo.github.io/pwf/
+  repo-url: https://github.com/sedzinfo/pwf
+  navbar:
+    left:
+      - text: "Home"
+        href: index.md
+      - text: "Reference"
+        href: reference/index.qmd
+    right:
+      - text: "rwf"
+        href: https://sedzinfo.github.io/rwf/
+      - icon: github
+        href: https://github.com/sedzinfo/pwf
+        aria-label: "GitHub"
+  sidebar:
+    - id: pkg-reference
+      contents: _sidebar.yml
+      collapse-level: 1
+  page-footer:
+    left: "pwf, the Python port of [rwf](https://sedzinfo.github.io/rwf/)"
+    right: "[GitHub repository](https://github.com/sedzinfo/pwf)"
+  search:
+    location: navbar
+    type: overlay
+
+format:
+  html:
+    theme: flatly
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    code-overflow: scroll
+    df-print: default
+    fig-format: png
+    fig-dpi: 110
+
+execute:
+  # pwf's examples run in a temporary folder (_prelude.py); a failing one shows its error and the build goes on
+  echo: true
+  error: true
+  warning: true
+  freeze: auto
+
+jupyter: python3
+
+quartodoc:
+  package: pwf
+  dir: reference
+  title: "Reference"
+  style: pkgdown
+  parser: google
+  renderer:
+    style: pwf
+    display_name: name
+  sidebar: _sidebar.yml
+  render_interlinks: false
+  options:
+    signature_name: short
+  sections: []

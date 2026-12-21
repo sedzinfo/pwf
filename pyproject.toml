@@ -38,6 +38,7 @@ xgboost = ["xgboost>=2.0"]
 graph = ["networkx>=3.2", "pydot>=2.0"]
 r = ["rpy2>=3.5"]  # only glm_irt (mirt) still calls R
 full = ["pwf[nlp,xgboost,graph]"]
+docs = ["quartodoc>=0.11", "jupyter", "ipykernel", "nbclient", "nbformat", "pyyaml"]  # the help site: make site
 dev = ["pwf[full]", "pytest>=8", "build", "twine", "pdoc>=14"]
 
 [project.urls]

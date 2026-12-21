@@ -59,8 +59,6 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 
 ## 2. Stand-ins that could become exact ports
 
-- [ ] `ts_smoothing(type = "friedman")`: R's `supsmu` is approximated by lowess.
-- [ ] `ts_smoothing(type = "splines")`: R's `smooth.spline` is approximated by scipy's smoothing spline.
 - [ ] **IRT (`report_irt`, `plot_irt_onefactor`)**
   - These still run R's mirt through rpy2, so they need R, mirt and rpy2. They match rwf exactly.
   - A native port would be a large job (mirt's EM estimation, M2, Q3, item fit). It was left out on purpose
@@ -151,3 +149,5 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 - [ ] The optional CI job `irt` (R, mirt and rpy2 for the 3 IRT tests, added 21/12) has never run: after the
   next push, check that mirt installs on ubuntu-latest and that the 3 tests pass.
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).
+- [ ] Speed: `ts_smoothing(type = "friedman")`'s default sweep takes 3 to 5 s at n = 500 (R: 0.2 s). supsmu's
+  running sums are a Python loop, kept one point at a time so the result stays bit-identical to R's.

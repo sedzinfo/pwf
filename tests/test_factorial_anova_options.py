@@ -2,12 +2,14 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
+import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
 
-# rows 1-3 of ids dropped as in tests/reference/make_reference.R ("FACTORIAL ANOVA OPTIONS")
 CASES = {
     "type2_between": dict(between=["B1", "B2"], type=2),
     "type2_between_unadjusted": dict(between=["B1", "B2"], type=2, white_adjust=False),
@@ -22,6 +24,7 @@ CASES = {
     "both_covariates": dict(within=["W1"], between=["B1"], within_covariates=["W2"], between_covariates=["B2"],
                             type=2),
 }
+# ids 1, 2 and 14 dropped as in tests/reference/make_reference.R ("FACTORIAL ANOVA OPTIONS")
 UNBALANCED_CASES = {
     "unbalanced_type2_mixed": dict(within=["W1"], between=["B1"], type=2),
     "unbalanced_type1_mixed": dict(within=["W1"], between=["B1"], type=1),
@@ -60,15 +63,15 @@ def test_factorial_anova_options_unbalanced(df_factorial, reference, case):
 
 
 def test_type_one_between_only_fails_as_in_r(df_factorial):
-    # car::Anova has no type 1: ez stops with match.arg(type)
-    with pytest.raises(ValueError, match="type"):
+    # car::Anova has no type 1: ez stops with match.arg(type) (R's message is checked in test_errors_as_in_r)
+    with pytest.raises(ValueError, match="should be one of"):
         anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", between=["B1", "B2"], type=1)
 
 
 def test_diff_fails_as_in_r(df_factorial):
     # rwf's emmeans loop asks for the diff factor, which ez's aov no longer has: R stops
     d2 = df_factorial[df_factorial["W2"] != "F"]
-    with pytest.raises(ValueError, match="reference grid"):
+    with pytest.raises(ValueError, match="No variable named W2 in the reference grid"):
         anova.report_factorial_anova(df=d2, wid="id", dv="DV1", within=["W1"], within_full=["W2"], between=["B1"],
                                      diff="W2")
 
@@ -76,3 +79,134 @@ def test_diff_fails_as_in_r(df_factorial):
 def test_unknown_type_rejected(df_factorial):
     with pytest.raises(ValueError):
         anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", between=["B1"], type=4)
+
+
+##########################################################################################
+# diff, errors, covariates with missing levels and bootstraps (tests/reference/make_reference.R,
+# "FACTORIAL ANOVA DIFF, ERRORS, BOOTSTRAPS AND PTUKEY")
+##########################################################################################
+DIFF_CASES = {
+    "wcov": dict(within=["W"], within_covariates=["WC"], diff="WC"),
+    "wcov_reverse": dict(within=["W"], within_covariates=["WC"], diff="WC", reverse_diff=True),
+    "wcov_between": dict(within=["W"], between=["B"], within_covariates=["WC"], diff="WC"),
+    "wcov_between_reverse": dict(within=["W"], between=["B"], within_covariates=["WC"], diff="WC", reverse_diff=True),
+}
+ZERO = 1e-20  # a sum of squares below this is rounding noise in R (the covariate removes the whole effect)
+
+
+def _compare_with_zero_rows(result, expected):
+    """
+    Rows whose SSn is numerically zero in R (the covariate removes everything, SSn about 1e-31) only have their
+    sums of squares compared with an absolute tolerance: F and p of 1e-31 / 1e-15 are noise in both programs.
+    """
+    assert list(result.columns) == list(expected.columns)
+    zero = (expected["SSn"].abs() < ZERO).to_numpy()
+    assert zero.any()
+    result = result.reset_index(drop=True)
+    assert result["Effect"].tolist() == expected["Effect"].tolist()
+    assert (result["SSn"].abs()[zero] < ZERO).all()
+    np.testing.assert_allclose(result[["DFn", "DFd", "SSn", "SSd"]][zero].to_numpy(dtype=float),
+                               expected[["DFn", "DFd", "SSn", "SSd"]][zero].to_numpy(dtype=float), rtol=0, atol=1e-12)
+    assert_matches_reference(result[~zero], expected[~zero].reset_index(drop=True), rtol=1e-8)
+
+
+@pytest.fixture(scope="module")
+def mixed():
+    return _load_reference("anova_mixed_data")
+
+
+@pytest.mark.parametrize("case", DIFF_CASES)
+def test_diff_of_a_within_covariate_as_in_r(mixed, reference, case):
+    result = anova.report_factorial_anova(df=mixed, wid="id", dv="DV", **DIFF_CASES[case])
+    _compare_with_zero_rows(result["omnibus"], reference(f"anova_diff_{case}_omnibus"))
+    # sjstats rounds to 3 decimals; the rows of the zero effects are 0 in both
+    # the rows of the zero effects have sumsq 0.000 in both; their F and p are noise, so only the rest is compared
+    effect = reference(f"anova_diff_{case}_effect_size")
+    got = result["omnibus_effect_size"]
+    zero = (effect["sumsq"].abs() < 1.001e-3).to_numpy()
+    assert (got["sumsq"].abs().to_numpy()[zero] < 1.001e-3).all()
+    assert_matches_reference(got[~zero].reset_index(drop=True), effect[~zero].reset_index(drop=True),
+                             rtol=0, atol=1.001e-3)
+    # contrasts of a zero effect (b1 - b2 of 1e-16) are noise in both programs: compare the others
+    post_hoc = reference(f"anova_diff_{case}_post_hoc")
+    keep = (post_hoc["estimate"].abs() > 1e-8).to_numpy()
+    assert (result["post_hoc"]["estimate"].abs().to_numpy()[~keep] < 1e-8).all()
+    assert_matches_reference(result["post_hoc"][keep].reset_index(drop=True), post_hoc[keep].reset_index(drop=True))
+
+
+def test_diff_reverse_changes_only_the_sign_of_the_scores(mixed):
+    # R's reverse_diff gives the same omnibus table: the sign of the difference does not matter to the F tests
+    forward = anova.report_factorial_anova(df=mixed, wid="id", dv="DV", **DIFF_CASES["wcov_between"])
+    backward = anova.report_factorial_anova(df=mixed, wid="id", dv="DV", **DIFF_CASES["wcov_between_reverse"])
+    keep = forward["omnibus"]["SSn"] > ZERO
+    pd.testing.assert_frame_equal(forward["omnibus"][keep], backward["omnibus"][keep])
+
+
+def test_covariate_missing_a_level_in_one_cell_as_in_r(reference):
+    data = _load_reference("anova_lacking_data")
+    result = anova.report_factorial_anova(df=data, wid="id", dv="DV", within=["W"], within_covariates=["WC"])
+    assert_matches_reference(result["omnibus"], reference("anova_lacking_omnibus"), rtol=1e-8, atol=1e-10)
+    assert_matches_reference(result["omnibus_effect_size"], reference("anova_lacking_effect_size"),
+                             rtol=0, atol=1.001e-3)
+    assert_matches_reference(result["post_hoc"], reference("anova_lacking_post_hoc"))
+
+
+ERROR_CASES = {
+    "diff_in_within_full": ("mixed", dict(within=["WC"], within_full=["W"], between=["B"], diff="W")),
+    "diff_in_within": ("mixed", dict(within=["W"], within_covariates=["WC"], diff="W")),
+    "diff_in_between": ("mixed", dict(within=["W"], between=["B"], diff="B")),
+    "diff_between_covariate": ("mixed", dict(within=["W"], between_covariates=["BC"], diff="BC")),
+    "diff_not_a_column": ("mixed", dict(within=["W"], within_covariates=["WC"], diff="Q")),
+    "diff_other_within_full": ("within", dict(within=["W1"], within_full=["W2"], diff="W2")),
+    "diff_other_within_full_reverse": ("within", dict(within=["W1"], within_full=["W2"], diff="W2",
+                                                      reverse_diff=True)),
+    "diff_list": ("within", dict(within=["W1"], within_full=["W2"], diff=["W2"])),
+    "diff_no_post_hoc": ("within", dict(within=["W1"], within_full=["W2"], diff="W2", post_hoc_test=False)),
+    "within_full_only": ("within", dict(within_full=["W1", "W2"])),
+    "within_full_beyond_within": ("within", dict(within=["W1"], within_full=["W2"])),
+    "within_full_beyond_within_mixed": ("mixed", dict(within=["W"], within_full=["WC"], between=["B"])),
+    "covariate_only": ("mixed", dict(within_covariates=["WC"])),
+    "type1_balanced_between": ("balanced", dict(between=["A", "B"], type=1)),
+    "type1_balanced_between_one": ("balanced", dict(between=["A"], type=1)),
+    "covariate_one_level": ("onelevel", dict(within=["W"], within_covariates=["WC"])),
+}
+ERROR_DATA = {"mixed": "anova_mixed_data", "within": "anova_within_data", "balanced": "anova_balanced_data",
+              "onelevel": "anova_onelevel_data"}
+
+
+@pytest.mark.parametrize("case", ERROR_CASES)
+def test_errors_as_in_r(reference, case):
+    data_name, kwargs = ERROR_CASES[case]
+    expected = reference("anova_error_messages").set_index("case")["message"][case]
+    with pytest.raises(ValueError) as error:
+        anova.report_factorial_anova(df=_load_reference(ERROR_DATA[data_name]), wid="id", dv="DV", **kwargs)
+    assert str(error.value) == expected
+
+
+def test_error_cases_cover_every_row_of_the_reference(reference):
+    assert set(reference("anova_error_messages")["case"]) == set(ERROR_CASES)
+
+
+def test_within_full_inside_within_finishes_as_in_r(df_factorial):
+    # rwf finishes whenever within_full is a subset of within: nothing is collapsed beyond within
+    a = anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", within=["W1", "W2"], within_full=["W1"])
+    b = anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", within=["W1", "W2"])
+    pd.testing.assert_frame_equal(a["omnibus"], b["omnibus"])
+
+
+def test_type1_unbalanced_between_finishes_as_in_r(reference):
+    data = _load_reference("anova_unbalanced_data")
+    result = anova.report_factorial_anova(df=data, wid="id", dv="DV", between=["A", "B"], type=1, white_adjust=False)
+    assert_matches_reference(result["omnibus"], reference("anova_type1_unbalanced_omnibus"), rtol=1e-8, atol=1e-10)
+
+
+@pytest.mark.parametrize("seed", [1, 123])
+def test_bootstrap_intervals_equal_r_with_the_same_seed(reference, seed, load_data):
+    # R: set.seed(seed); sample.int(n, replace = TRUE) per resample; pwf.set_seed(seed) draws the same rows
+    pwf.set_seed(seed)
+    kruskal = anova.compute_kruskal_wallis_test(formula="bp_before ~ agegrp", df=load_data("blood_pressure"),
+                                                ci=True, nboot=300)
+    assert_matches_reference(kruskal, reference(f"anova_boot_kruskal_seed{seed}"), rtol=1e-10)
+    pwf.set_seed(seed)
+    friedman = anova.compute_friedman_test("uptake ~ conc | Plant", load_data("co2"), ci=True, nboot=300)
+    assert_matches_reference(friedman, reference(f"anova_boot_friedman_seed{seed}"), rtol=1e-10)

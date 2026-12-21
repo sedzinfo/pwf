@@ -1,0 +1,239 @@
+# Reference sections of the pwf help site, copied from the reference: part of rwf's _pkgdown.yml.
+# pwf's function names equal rwf's, so a function sits under the section of its rwf namesake.
+# Public functions listed nowhere here are put under 'pwf only' by build.py; the Engines section
+# lists, by hand, the private-module functions that stand in for R packages.
+sections:
+  - title: "Compute"
+    functions:
+      - compute_ability
+      - compute_adjustment
+      - compute_aggregate
+      - compute_alpha_diagnostics
+      - compute_aov_es
+      - compute_cohens_d
+      - compute_confidence_interval
+      - compute_critical_loading
+      - compute_crosstable
+      - compute_descriptives
+      - compute_disattenuation
+      - compute_dummy_comparisons
+      - compute_efa_cfa
+      - compute_factor_reliability
+      - compute_frequencies
+      - compute_friedman_test
+      - compute_icc_thurstonian
+      - compute_info_1pl
+      - compute_info_2pl
+      - compute_info_3pl
+      - compute_item_checks
+      - compute_kruskal_wallis_test
+      - compute_kurtosis
+      - compute_map
+      - compute_mean_sd_alpha
+      - compute_moving_average
+      - compute_one_way_test
+      - compute_parallel_analysis
+      - compute_posthoc
+      - compute_power_r
+      - compute_power_r_matrix
+      - compute_raw_alpha
+      - compute_residual_stats
+      - compute_scaling
+      - compute_scores
+      - compute_se_theta
+      - compute_shrout
+      - compute_skewness
+      - compute_solve
+      - compute_standard
+      - compute_standard_error
+      - compute_text_similarity
+      - compute_tversky_index
+      - compute_unidimensional_ability
+      - compute_unidimensional_theta
+      - compute_wilcoxon_effect_size
+      - compute_y_logistic
+  - title: "Excel output"
+    functions:
+      - excel_confusion_matrix
+      - excel_critical_value
+      - excel_generic_format
+      - excel_matrix
+  - title: "Plot"
+    functions:
+      - plot_acf
+      - plot_boxplot
+      - plot_cfa
+      - plot_cfa_gg
+      - plot_confusion
+      - plot_confusion_extended
+      - plot_corrplot
+      - plot_crosstable
+      - plot_duplicate_y_axis
+      - plot_histogram
+      - plot_icc_thurstonian
+      - plot_interaction
+      - plot_irt_onefactor
+      - plot_loadings
+      - plot_logistic_model
+      - plot_mosaic
+      - plot_mtmm
+      - plot_multiplot
+      - plot_normality_diagnostics
+      - plot_oneway
+      - plot_oneway_diagnostics
+      - plot_outlier
+      - plot_parallel_analysis
+      - plot_qq
+      - plot_response_frequencies
+      - plot_roc
+      - plot_scatterplot
+      - plot_scree
+      - plot_separability
+      - plot_trees_xgboost
+      - plot_ts
+  - title: "Report"
+    functions:
+      - report_alpha
+      - report_cfa
+      - report_choric_serial
+      - report_correlation
+      - report_dataframe
+      - report_efa
+      - report_factorial_anova
+      - report_hlr
+      - report_irt
+      - report_lda
+      - report_logistic
+      - report_manova
+      - report_normality_tests
+      - report_oneway
+      - report_pdf
+      - report_regression
+      - report_ttests
+      - report_wtests
+      - report_xgboost
+  - title: "Strings"
+    functions:
+      - str_aes
+      - str_count
+      - str_mgsub
+      - str_pad
+      - str_proper
+      - str_replace
+      - str_replace_all
+      - str_split
+      - str_split_df
+      - str_split_fixed
+      - str_squish
+      - str_sub
+      - str_trim_df
+      - str_wrap
+  - title: "Generate"
+    functions:
+      - generate_comparisons_matrix
+      - generate_correlation_matrix
+      - generate_data
+      - generate_factor
+      - generate_matrix_A
+      - generate_matrix_lambda_hat
+      - generate_missing
+      - generate_multiple_response_vector
+      - generate_string
+      - generate_unique_comparisons_index
+      - generate_multiple_responce_vector
+  - title: "Other"
+    functions:
+      - c_bind
+      - call_to_string
+      - cdf
+      - cdff
+      - cfa_icc_index
+      - change_data_type
+      - check_heywood
+      - clear_stopwords
+      - clear_text
+      - combine_files
+      - comparison_combinations
+      - confusion
+      - confusion_matrix_percent
+      - convert_excel_unix_timestamp
+      - data_frame_index
+      - decompose_datetime
+      - deg2rad
+      - detach_package
+      - display_upper_lower_triangle
+      - drop_levels
+      - dummy_arrange
+      - environment_options
+      - extract_components
+      - extract_tirt_params
+      - fixed
+      - flatten_list
+      - get_script_directory
+      - get_fwd
+      - icc_cfa
+      - increase_index
+      - install_all_packages
+      - install_load
+      - k_fold
+      - k_sample
+      - key_to_cfa_model
+      - matrix_triangle
+      - min_max_index
+      - model_loadings
+      - name_triplet_pairs
+      - off_diagonal_index
+      - outlier_summary
+      - output_compare_model_logistic
+      - output_separator
+      - proportion_accurate
+      - questions_by_keys
+      - questions_dimensions_dataframe
+      - rad2deg
+      - rank3_to_triplets
+      - rank_df_to_binary
+      - rank_to_binary
+      - rbind_all
+      - recode_scale_dummy
+      - remove_nc
+      - remove_outliers
+      - remove_user_packages
+      - replace_na_with_previous
+      - response_dimension
+      - response_frequency
+      - result_confusion_performance
+      - round_dataframe
+      - score_tirt
+      - score_tirt_pattern
+      - simulate_cfa_fit
+      - simulate_correlation_from_sample
+      - stat_word_char
+      - swap
+      - symmetric_matrix
+      - tag_pos
+      - ts_smoothing
+      - write_txt
+  # rwf's datasets (df_admission, ...) are data, not functions; pwf reads them with load_dataset.
+  - title: "Datasets"
+    functions:
+      - load_dataset
+      - list_datasets
+      - data_path
+  # What stands in for an R package (lavaan, set.seed). Written as module.function because the
+  # modules are private (_sem.py, _r_random.py); pwf/__init__.py exposes set_seed and get_rng.
+  - title: "Engines"
+    objects:
+      - _sem.cfa
+      - _sem.sem
+      - _sem.simulate_data
+      - _r_random.set_seed
+      - _r_random.get_rng
+
+# A name defined in two modules gets one page; this says which module's function it documents.
+prefer:
+  generate_correlation_matrix: functions_generate_data
+  generate_missing: functions_generate_data
+  simulate_correlation_from_sample: functions_generate_data
+  generate_multiple_responce_vector: functions_generic
+  matrix_triangle: functions_matrix
+  plot_corrplot: glm_correlation

@@ -313,7 +313,14 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     random, in R as here: the draws are R's (one ``sample(residuals, n * reps,
     replace = TRUE)`` from the session generator, filled column by column), so
     after ``pwf.set_seed(s)`` the p value and the generator state afterwards
-    equal R's after ``set.seed(s)``.
+    equal R's after ``set.seed(s)``. Call ``pwf.set_seed`` first: an unseeded
+    session generator raises RuntimeError (R would seed from the time), as
+    every pwf function that draws R's numbers.
+
+    A saturated fit (residuals exactly 0 in R) or a single observation gives
+    NaN for r, dw and p, as car does (the draw is still made, so the generator
+    state afterwards equals R's). Bootstrap statistics that equal the observed
+    one up to rounding noise count as ties, as they are exact ties in R.
 
     Examples:
     >>> import numpy as np, pandas as pd, statsmodels.formula.api as smf
@@ -324,28 +331,42 @@ def _durbin_watson_test(model, reps=1000, alternative="two.sided"):
     >>> list(out.columns)
     ['dw.r', 'dw.dw', 'dw.p', 'dw.alternative']
     """
-    resid = np.asarray(model.resid)
+    resid = np.asarray(model.resid, dtype=float)
     n = len(resid)
-    den = np.sum(resid ** 2)
-    dw = np.sum(np.diff(resid) ** 2) / den
-    r = np.sum(resid[1:] * resid[:-1]) / den
-
-    X = np.asarray(model.model.exog)
-    mu = np.asarray(model.fittedvalues)
+    X = np.asarray(model.model.exog, dtype=float)
+    mu = np.asarray(model.fittedvalues, dtype=float)
     # car: matrix(sample(residuals, n * reps, replace = TRUE), n, reps): one draw, filled by column
     idx = get_rng().sample_int(n, n * reps, replace=True) - 1
+    den = np.sum(resid ** 2)
+    # R's residuals of a saturated fit (or n = 1) are exactly 0, so its DW is 0/0 = NaN; here they are
+    # rounding noise, so a residual sum of squares at rounding level of the response counts as zero
+    if n < 2 or den <= 1e-24 * max(np.sum(np.asarray(model.model.endog, dtype=float) ** 2), 1e-300):
+        return pd.DataFrame({"dw.r": [np.nan], "dw.dw": [np.nan], "dw.p": [np.nan], "dw.alternative": [alternative]})
+    dw = np.sum(np.diff(resid) ** 2) / den
+    r = np.sum(resid[1:] * resid[:-1]) / den
     Y = resid[idx].reshape((n, reps), order="F") + mu[:, None]
     beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
     E = Y - X @ beta
-    DW = np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.sum(E ** 2, axis=0)
+    ss = np.sum(E ** 2, axis=0)
+    # a bootstrap sample the model fits exactly (e.g. all draws equal) is 0/0 = NaN in R, which makes p NaN
+    # (sum() of an NA); here its residuals are rounding noise
+    exact = ss <= 1e-24 * np.maximum(np.sum(Y ** 2, axis=0), 1e-300)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        DW = np.where(exact, np.nan, np.sum(np.diff(E, axis=0) ** 2, axis=0) / np.where(exact, 1.0, ss))
 
+    # ties: with few residual degrees of freedom every bootstrap DW equals dw in R; lstsq leaves rounding noise
+    tie = np.isclose(DW, dw, rtol=1e-9, atol=0.0)
+    if np.isnan(DW).any():
+        return pd.DataFrame({"dw.r": [r], "dw.dw": [dw], "dw.p": [np.nan], "dw.alternative": [alternative]})
+    less = (dw < DW) & ~tie
+    greater = (dw > DW) & ~tie
     if alternative == "two.sided":
-        p0 = np.mean(dw < DW)
+        p0 = np.mean(less)
         p = 2 * min(p0, 1 - p0)
     elif alternative == "positive":
-        p = np.mean(dw > DW)
+        p = np.mean(greater)
     else:
-        p = np.mean(dw < DW)
+        p = np.mean(less)
     return pd.DataFrame({"dw.r": [r], "dw.dw": [dw], "dw.p": [p], "dw.alternative": [alternative]})
 ##########################################################################################
 # GVIF PER PREDICTOR (internal, mirrors car::vif(model, type="predictor"))
@@ -457,6 +478,8 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
 
     Examples:
     >>> import statsmodels.formula.api as smf
+    >>> import pwf
+    >>> pwf.set_seed(1)  # the Durbin-Watson bootstrap draws R's numbers; unseeded raises RuntimeError
     >>> model = smf.ols("charges ~ age * bmi + smoker + region", data=df_insurance).fit()
     >>> result = report_regression(model, plot_diagnostics=False)
     >>> result["coefficients"]
