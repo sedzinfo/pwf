@@ -201,6 +201,19 @@ def test_plot_corrplot_labels_match_rwf(load_data):
     assert p.layers[1].geom.aes_params["size"] == pytest.approx(10 / 4 * 72.27 / 25.4)
 
 
+def test_plot_corrplot_keeps_every_cell_of_a_table_that_is_not_symmetric():
+    """As rwf's isSymmetric() check: an x-by-y table keeps all its cells, a correlation matrix one triangle."""
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame(rng.normal(size=(50, 5)), columns=["a", "b", "c", "d", "e"])
+    table = data.corr().loc[["a", "b", "c"], ["d", "e"]]
+    assert len(glm_correlation.plot_corrplot(table).data) == 6
+    assert len(glm_correlation.plot_corrplot(table.T).data) == 6
+    # square, but its rows and columns are different variables
+    square = data.corr().loc[["a", "b", "c"], ["c", "d", "e"]]
+    assert len(glm_correlation.plot_corrplot(square).data) == 9
+    assert len(glm_correlation.plot_corrplot(data.corr()).data) == 15
+
+
 def test_plot_corrplot_fills_match_rwf(load_data, reference):
     """ggplot2's scale_fill_gradient2 colors, interpolated in Lab (plotnine's would be in RGB)."""
     data = load_data("insurance")[["age", "bmi", "children", "charges"]]

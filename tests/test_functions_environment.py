@@ -119,3 +119,14 @@ def test_write_txt_appends_and_echoes_the_log(tmp_path, capsys):
     assert (tmp_path / "log.log").read_text().splitlines() == ["first", "{'b': 2}"]
     fenv.write_txt("console only")
     assert capsys.readouterr().out == "console only\n"
+
+
+def test_write_txt_prints_nothing_for_none(tmp_path, capsys):
+    """rwf's write_txt() leaves out the NULL value of the block of code a report passes."""
+    fenv.write_txt(None)
+    assert capsys.readouterr().out == ""
+    file = str(tmp_path / "log")
+    fenv.write_txt("first", file=file)
+    fenv.write_txt(None, file=file)
+    assert capsys.readouterr().out == "first\nfirst\n"
+    assert (tmp_path / "log.log").read_text().splitlines() == ["first"]

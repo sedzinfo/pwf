@@ -85,22 +85,9 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
     unused `not_ported` parameter of `tests/_lavaan_checks.py`; the NLTK extra once `tag_pos` no longer needs it;
     the `graph` extra of `pyproject.toml` (networkx, pydot) and its mention in README.md: nothing in pwf imports
     them since `plot_cfa_gg(layout = "spring")` is igraph's `layout_with_fr` (21/12 evening).
-11. rwf's `TODO.md` item "pwf" is out of date: update it when the EFA work above is finished.
 
 ## 0b. rwf's GLM_EFA.R work of 2026-12-20 (21/12)
 
-Still to port (rwf `TODO.md`, item "pwf"):
-
-- [ ] `report_efa`: help comments on every sheet, the new sheets (eigenvalues, sample size, reliability,
-  score adequacy, the model settings in the call sheet), Kaiser's (1974) MSA labels, adequacy tests on
-  `model$r` with the harmonic N, the green-white-purple color scales, the plots returned instead of printed,
-  and the item checks with `cut` (`item_checks`, `reliability`, `parallel_analysis` in its result).
-- [ ] `model_loadings`: NA instead of "" for blank loadings, and the critical loading rule of
-  `compute_critical_loading` (`_efa.model_loadings` still takes the *nearest* tabled sample size; rwf takes the
-  largest one the data reach: 340 cases give .30 here and .35 in rwf).
-- [ ] `plot_scree`: the `correlation` argument. `plot_loadings`: the `print_plot` argument.
-- [ ] Support for `principal()` models and for correlation matrices without `n.obs` (pwf's `fa()` takes
-  raw data only).
 - [ ] `compute_parallel_analysis`: the random eigenvalues cannot equal rwf's to the digit. pwf has no port of R's
   random numbers (Mersenne-Twister, `rnorm` by inversion, and psych's `mclapply` with L'Ecuyer streams on
   Linux), and uses numpy's global generator (`np.random.seed()` repeats a run). The eigenvalues of the data

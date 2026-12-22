@@ -53,11 +53,13 @@ except ImportError:
 ##########################################################################################
 def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
     """
-    Correlation matrix heatmap: upper triangle only, values annotated,
-    diverging fill scale.
+    Correlation matrix heatmap: the upper triangle of a symmetric matrix and
+    every cell of any other, such as the x-by-y tables of
+    report_choric_serial; values annotated, diverging fill scale.
 
     Parameters:
-    mydata (array-like or pandas.DataFrame): Correlation matrix.
+    mydata (array-like or pandas.DataFrame): Correlation matrix, or a table
+        of the correlations between two sets of variables.
     title (str, optional): Plot title. Defaults to "".
     base_size (int, optional): Base font size for theme_bw(). Defaults to 10.
     fill_limits (tuple, optional): (low, mid, high) values for the fill
@@ -71,8 +73,14 @@ def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
     """
     # R's round(): -0.235 -> -0.23 (pandas' round gives -0.24)
     mydata = pd.DataFrame(mydata).apply(lambda column: column.map(lambda v: r_round(v, 2)))
-    upper_tri = matrix_triangle(mydata.to_numpy(), off_diagonal=np.nan, diagonal=None, type="upper")
-    upper_df = pd.DataFrame(upper_tri, index=mydata.index, columns=mydata.columns)
+    cells = mydata.to_numpy(dtype=float)
+    # a symmetric matrix holds each correlation twice; a table of x by y variables holds each once
+    # (R's isSymmetric(): square, the same row and column names, the same values)
+    symmetric = (cells.shape[0] == cells.shape[1] and list(mydata.index) == list(mydata.columns)
+                 and np.array_equal(cells, cells.T, equal_nan=True))
+    if symmetric:
+        cells = matrix_triangle(cells, off_diagonal=np.nan, diagonal=None, type="upper")
+    upper_df = pd.DataFrame(cells, index=mydata.index, columns=mydata.columns)
 
     melted = (upper_df.reset_index()
               .melt(id_vars='index', var_name='var2', value_name='value')

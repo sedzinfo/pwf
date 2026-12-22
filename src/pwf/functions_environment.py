@@ -285,7 +285,8 @@ def write_txt(input, file=None):
     the newest addition.
 
     Parameters:
-    input: Any printable object.
+    input: Any printable object. None prints nothing, as rwf's write_txt()
+        leaves out the NULL value of the block of code a report passes.
     file (str, optional): Log filename without extension. When None
         (default), output goes to the console only. Defaults to None.
 
@@ -298,13 +299,14 @@ def write_txt(input, file=None):
     """
     if file is not None:
         buf = io.StringIO()
-        print(input, file=buf)
+        if input is not None:
+            print(input, file=buf)
         logpath = f"{file}.log"
         with open(logpath, 'a') as f:
             f.write(buf.getvalue())
         with open(logpath) as f:
             print(f.read(), end="")
-    else:
+    elif input is not None:
         print(input)
 ##########################################################################################
 # EXAMPLES
