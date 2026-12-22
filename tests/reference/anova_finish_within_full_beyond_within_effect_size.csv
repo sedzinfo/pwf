@@ -1,0 +1,4 @@
+"dv","etasq","partial.etasq","omegasq","partial.omegasq","epsilonsq","cohens.f","group","term","sumsq","df","meansq","statistic","p.value","power"
+"DV",0.807,0.83,0.636,0.647,0.641,2.206,"id","Residuals",43.624,19,2.296,NA,NA,1
+"DV",0.027,0.14,0.018,0.05,0.018,0.404,"id:W1","W1",1.465,1,1.465,3.104,0.094,0.42
+"DV",NA,NA,NA,NA,NA,NA,"id:W1","Residuals",8.966,19,0.472,NA,NA,NA

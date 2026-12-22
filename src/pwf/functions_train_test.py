@@ -6,8 +6,9 @@ cut-point search for probabilistic predictions, k-fold and
 train/test/validation splits, and min-max scaling with dummy coding.
 
 Matches rwf (tests/test_functions_train_test.py):
-  - confusion() orders the classes as gtools::mixedsort of their R labels
-    and labels rows "predicted" and columns "observed".
+  - confusion() takes the R labels of both vectors (a categorical counts
+    by its labels), orders them as sort_labels() (functions.py) and labels
+    rows "predicted" and columns "observed".
   - confusion_matrix_percent() returns rwf's text table: counts, the
     "sum" row/column and the "p" row (recall) / column (precision), every
     value rounded to 2 decimals and formatted with 2 decimals, as R's
@@ -16,8 +17,10 @@ Matches rwf (tests/test_functions_train_test.py):
     seq(min, max, by = step); Mean_proportion averages the column and row
     proportions (not Overall); cut holds every best cut point.
   - plot_roc() returns the two pROC curves (control level first) with
-    pROC's automatic direction and AUC in the caption.
-  - proportion_accurate() kappas are irr::kappa2's (unweighted, equal,
+    the direction of predicted (the probability of the last class), not
+    pROC's automatic one, and the complete rows, the AUC and DeLong's 95%
+    confidence interval in the caption.
+  - compute_proportion_accurate() kappas are irr::kappa2's (unweighted, equal,
     squared weights).
   - recode_scale_dummy() dummy codes as psych::dummy.code (columns ordered
     by frequency) with rwf's column names.
@@ -27,17 +30,18 @@ confusion plots keep it below; k_fold/k_sample take the model formula as
 a string ("y ~ x1 + x2") (their draws are R's: pwf.set_seed(s) first gives
 the folds of set.seed(s) in R, and leaves the generator in R's state);
 recode_scale_dummy does not reproduce rwf's error when several categorical
-columns have the same number of levels.
+columns have the same number of levels; plot_roc does not repeat pROC's
+warning that the confidence interval of an AUC of 1 is always 1-1.
 functions_train_test_full is a deprecated alias of this module.
 """
 ##########################################################################################
 # LOAD SYSTEM
 ##########################################################################################
 import re
-import unicodedata
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from plotnine import (
     ggplot, aes, geom_line, geom_abline, geom_tile, geom_text, geom_density, geom_vline,
     labs, theme, element_text, element_blank,
@@ -54,27 +58,20 @@ try:  # plotnine's theme_bw with ggplot2's left-aligned title
 except ImportError:
     from _rcompat import theme_bw
 try:
-    from ._rcompat import (gg_text_size, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
+    from ._rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
                            r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
 except ImportError:
-    from _rcompat import (gg_text_size, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
+    from _rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
                           r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
+try:
+    from .functions import sort_labels
+except ImportError:
+    from functions import sort_labels
 ##########################################################################################
 # R HELPERS
 ##########################################################################################
 _mixedsort_key = r_mixedsort_key
-
-
-# glibc's order of the punctuation (before digits and letters), as 'sort(c("_", "-", ".", " "))' gives in R
-_PUNCTUATION_RANK = {ord(c): i + 1 for i, c in enumerate(" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$")}
-
-
-def _collate_key(text):
-    """Sort key of R's sort() on text in an English UTF-8 locale: letters ignoring case and accents first
-    (a < A < b, e < é < f), then the accents, then lower case before upper case."""
-    plain = "".join(c for c in unicodedata.normalize("NFD", str(text)) if not unicodedata.combining(c))
-    plain = plain.translate(_PUNCTUATION_RANK)
-    return (plain.casefold(), str(text).casefold(), str(text).swapcase())
+_collate_key = r_collate_key
 
 
 _MIXEDSORT_NUMBER = re.compile(r"([-+]?(?=[.]?[0-9])[0-9]*(?:[.][0-9]*)?(?:[eE][-+]?[0-9]+)?)")
@@ -147,50 +144,82 @@ def _format_nsmall2(values):
 ##########################################################################################
 # PLOT ROC
 ##########################################################################################
-def _roc(observed, predicted, control, case):
-    """pROC::roc(observed, predicted, levels = c(control, case)) with direction = "auto"."""
+def _roc(observed, predicted, control, case, direction):
+    """
+    pROC::roc(observed, predicted, levels = c(control, case), direction = direction, ci = TRUE):
+    the AUC, its 95% confidence interval as pROC::ci.auc() gives it by default (DeLong's, from the
+    variances of the placement values of the cases and of the controls; NaN with one case or one
+    control; the limits kept within 0 and 1) and the curve.
+    """
     controls = predicted[observed == control]
     cases = predicted[observed == case]
-    direction = ">" if np.median(controls) > np.median(cases) else "<"
     sign = 1 if direction == "<" else -1
     a, b = sign * cases, sign * controls
     auc = (np.sum(a[:, None] > b[None, :]) + 0.5 * np.sum(a[:, None] == b[None, :])) / (len(a) * len(b))
+    ci = [np.nan, np.nan, np.nan]
+    if len(a) > 1 and len(b) > 1:
+        psi = (a[:, None] > b[None, :]) + 0.5 * (a[:, None] == b[None, :])
+        placements_cases = psi.mean(axis=1)
+        placements_controls = psi.mean(axis=0)
+        sd = np.sqrt(np.sum((placements_cases - auc) ** 2) / (len(a) - 1) / len(a)
+                     + np.sum((placements_controls - auc) ** 2) / (len(b) - 1) / len(b))
+        # R's qnorm(c(0.025, 0.5, 0.975), mean = auc, sd = sd) adds sd times the standard quantile
+        ci = [min(1.0, max(0.0, auc + sd * z)) for z in norm.ppf([0.025, 0.5, 0.975])]
     thresholds = np.unique(np.concatenate([a, b]))
     cuts = np.concatenate([[-np.inf], (thresholds[:-1] + thresholds[1:]) / 2, [np.inf]])
     sensitivity = np.array([np.mean(a > t) for t in cuts])
     specificity = np.array([np.mean(b <= t) for t in cuts])
-    return {"auc": auc, "direction": direction, "levels": [control, case],
+    return {"auc": auc, "ci": ci, "direction": direction, "levels": [control, case],
             "curve": pd.DataFrame({"specificity": specificity, "sensitivity": sensitivity})}
 
 
 def plot_roc(observed, predicted, base_size=10, title=""):
     """
-    ROC curves of a binary outcome, as rwf::plot_roc: one pROC curve per
-    choice of control level (the larger level first, then the smaller),
-    each with pROC's automatic direction (cases higher, "<", unless the
-    controls' median is larger, ">"), sensitivity against reversed
-    specificity, the chance diagonal, and the AUC in the caption.
+    ROC curves of a binary outcome, as rwf::plot_roc: one pROC curve with
+    each class as the case (the last class as the control first, then the
+    first class), sensitivity against reversed specificity and the chance
+    diagonal. predicted is the probability of the last class, so the
+    direction is set, not left to pROC: ">" with the last class as the
+    control, "<" with it as the case, and predictions that point the wrong
+    way give an AUC below 50%. The caption gives the rows with both a class
+    and a prediction (the others are left out), the AUC with DeLong's 95%
+    confidence interval, the control level and the direction.
 
     Parameters:
     observed (array-like): Observed classes (two values).
-    predicted (array-like): Predicted scores or probabilities.
+    predicted (array-like): Predicted probabilities of the class that comes last when the classes are sorted.
     base_size (int, optional): Base font size. Defaults to 10.
     title (str, optional): Added after "ROC" in the title. Defaults to "".
 
     Returns:
     dict: Two plotnine plots keyed by their levels as R's toString ("control, case").
 
+    Raises:
+    ValueError: when observed does not have two classes, where rwf stops.
+
     Examples:
     >>> plots = plot_roc(observed=[0, 0, 1, 1], predicted=[0.1, 0.4, 0.35, 0.8])
     """
-    observed = np.array([_r_label(v) for v in observed])
+    missing = np.array([pd.isna(v) for v in observed], dtype=bool)
+    labels = np.array([None if m else _r_label(v) for v, m in zip(observed, missing)], dtype=object)
+    classes = sorted(set(labels[~missing]), key=_mixedsort_key)
+    if len(classes) != 2:
+        raise ValueError(f"observed needs two classes, not {len(classes)}")
     predicted = np.asarray(predicted, dtype=float)
-    levels = sorted(set(observed), key=_mixedsort_key)
+    keep = ~missing & ~np.isnan(predicted)
+    observed = np.array(labels[keep].tolist(), dtype=str)
+    predicted = predicted[keep]
+
+    def percent(value):
+        # R's paste0() of round(value * 100, 2): "NA" when there is no value
+        return "NA" if np.isnan(value) else r_number(r_round(value * 100, 2))
+
     plots = {}
-    for control, case in [(levels[1], levels[0]), (levels[0], levels[1])]:
-        roc = _roc(observed, predicted, control, case)
-        caption = (f"Observations:{len(observed)}\nAUC:{r_number(r_round(roc['auc'] * 100, 2))}%"
-                   f"\nControl Level:{control}\nDirection:{roc['direction']}")
+    for control, case, direction in [(classes[1], classes[0], ">"), (classes[0], classes[1], "<")]:
+        roc = _roc(observed, predicted, control, case, direction)
+        caption = (f"Observations:{int(keep.sum())}\nAUC:{percent(roc['auc'])}%"
+                   f"\n95% CI:{percent(roc['ci'][0])}% to {percent(roc['ci'][2])}%"
+                   f"\nControl Level:{control}\nDirection:{direction}")
         plots[f"{control}, {case}"] = (
             ggplot(roc["curve"], aes(x="specificity", y="sensitivity"))
             + geom_line(alpha=0.5)
@@ -227,7 +256,7 @@ def plot_confusion(observed, predicted, base_size=10, title=""):
     >>> plot_confusion(observed=[1, 2, 3, 1, 2, 3, 1, 2, 3], predicted=[1, 2, 3, 1, 1, 3, 1, 2, 2])
     """
     cmatrix = confusion(observed=observed, predicted=predicted)
-    pa = proportion_accurate(observed=observed, predicted=predicted)
+    pa = compute_proportion_accurate(observed=observed, predicted=predicted)
     observations = int(cmatrix.to_numpy().sum())
     melted = cmatrix.stack().rename("value").reset_index()
     melted["observed"] = pd.Categorical(melted["observed"], categories=list(cmatrix.columns)[::-1])
@@ -718,9 +747,9 @@ def _kappa2(observed, predicted, weight):
     return (agree - chance) / (1 - chance)
 
 
-def proportion_accurate(observed, predicted):
+def compute_proportion_accurate(observed, predicted):
     """
-    Accuracy measures of a classification, as rwf::proportion_accurate:
+    Accuracy measures of a classification, as rwf::compute_proportion_accurate:
     the proportion on the diagonal of the confusion matrix, the proportion
     on it or next to it (classes one apart), and irr::kappa2's unweighted,
     linear ("equal") and squared kappas.
@@ -733,7 +762,7 @@ def proportion_accurate(observed, predicted):
     pandas.DataFrame: cm_diagonal, cm_off_diagonal, kappa_unweighted, kappa_linear, kappa_squared.
 
     Examples:
-    >>> proportion_accurate(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])
+    >>> compute_proportion_accurate(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])
     """
     cmatrix = confusion(observed=observed, predicted=predicted).to_numpy()
     n = len(cmatrix)
@@ -749,8 +778,11 @@ def proportion_accurate(observed, predicted):
 def confusion(observed, predicted):
     """
     Confusion matrix, as rwf::confusion: counts of every predicted (rows)
-    by observed (columns) class, over the classes of both, labeled and
-    ordered as gtools::mixedsort of their R labels.
+    by observed (columns) class, over the classes of both. A class is the R
+    label of a value (as.character()), so a categorical counts by its
+    labels; the classes are ordered by sort_labels(): as numbers when they
+    all are numbers, otherwise as text in which a run of digits counts as a
+    number. A pair with a missing value is not counted.
 
     Parameters:
     observed (array-like): Observed classes.
@@ -761,6 +793,7 @@ def confusion(observed, predicted):
 
     Examples:
     >>> confusion(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])
+    >>> confusion(observed=[0, 0, 1, 1, 0], predicted=pd.Categorical([0, 1, 1, 1, 0]))
     """
     return _confusion_counts(observed, predicted)
 
@@ -776,15 +809,14 @@ def _complete_labels(observed, predicted):
     return observed, predicted, complete
 
 
-def _confusion_counts(observed, predicted, extra_levels=()):
+def _confusion_counts(observed, predicted):
     """
-    confusion() over the classes of both vectors plus extra_levels (labels R adds through c() coercion).
-    As in R, the levels come from every non-missing value of both vectors, in gtools::mixedsort order, and
-    table() leaves out the pairs with a missing value.
+    confusion() of both vectors. As in R, the levels come from every non-missing value of both vectors, in
+    sort_labels() order, and table() leaves out the pairs with a missing value.
     """
     observed, predicted, complete = _complete_labels(observed, predicted)
-    present = [v for v in observed + predicted + list(extra_levels) if v is not None]
-    levels = _gtools_mixedsort(list(dict.fromkeys(present)))
+    present = [v for v in observed + predicted if v is not None]
+    levels = sort_labels(dict.fromkeys(present))
     table = pd.crosstab(pd.Categorical(np.array(predicted, dtype=object)[complete], categories=levels),
                         pd.Categorical(np.array(observed, dtype=object)[complete], categories=levels),
                         dropna=False)
@@ -946,8 +978,8 @@ if __name__ == "__main__":
     print(confusion(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11]))
     print(confusion_matrix_percent(observed=[1, 2, 2, 2, 2], predicted=[1, 1, 2, 2, 2]))
 
-    print("\n" + "=" * 80, "\nproportion_accurate\n", "=" * 80, sep="")
-    print(proportion_accurate(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11]))
+    print("\n" + "=" * 80, "\ncompute_proportion_accurate\n", "=" * 80, sep="")
+    print(compute_proportion_accurate(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11]))
 
     print("\n" + "=" * 80, "\nresult_confusion_performance\n", "=" * 80, sep="")
     observed_bin = np.random.binomial(1, 0.4, 200)

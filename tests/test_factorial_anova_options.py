@@ -6,6 +6,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import re
 import pytest  # noqa: E402
+from scipy import stats  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
@@ -42,8 +43,8 @@ def df_factorial():
     return _load_reference("factorial_data")
 
 
-def _check(result, reference, case):
-    prefix = f"report_factorial_anova_options_{case}"
+def _check(result, reference, case, prefix="report_factorial_anova_options"):
+    prefix = f"{prefix}_{case}"
     assert_matches_reference(result["omnibus"], reference(f"{prefix}_omnibus"), rtol=1e-8, atol=1e-10)
     # sjstats rounds to 3 decimals, so allow one unit in the last place
     assert_matches_reference(result["omnibus_effect_size"], reference(f"{prefix}_effect_size"),
@@ -71,12 +72,12 @@ def test_type_one_between_only_fails_as_in_r(df_factorial):
         anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", between=["B1", "B2"], type=1)
 
 
-def test_diff_fails_as_in_r(df_factorial):
-    # rwf's emmeans loop asks for the diff factor, which ez's aov no longer has: R stops
+def test_diff_with_a_between_factor_as_in_r(df_factorial, reference):
+    # since rwf's report_factorial_anova() of 22/12 (make_reference.R, "FACTORIAL ANOVA WITH diff, ...")
     d2 = df_factorial[df_factorial["W2"] != "F"]
-    with pytest.raises(ValueError, match="No variable named W2 in the reference grid"):
-        anova.report_factorial_anova(df=d2, wid="id", dv="DV1", within=["W1"], within_full=["W2"], between=["B1"],
-                                     diff="W2")
+    result = anova.report_factorial_anova(df=d2, wid="id", dv="DV1", within=["W1"], within_full=["W2"],
+                                          between=["B1"], diff="W2")
+    _check(result, reference, "diff_mixed")
 
 
 def test_unknown_type_rejected(df_factorial):
@@ -160,14 +161,8 @@ ERROR_CASES = {
     "diff_in_between": ("mixed", dict(within=["W"], between=["B"], diff="B")),
     "diff_between_covariate": ("mixed", dict(within=["W"], between_covariates=["BC"], diff="BC")),
     "diff_not_a_column": ("mixed", dict(within=["W"], within_covariates=["WC"], diff="Q")),
-    "diff_other_within_full": ("within", dict(within=["W1"], within_full=["W2"], diff="W2")),
-    "diff_other_within_full_reverse": ("within", dict(within=["W1"], within_full=["W2"], diff="W2",
-                                                      reverse_diff=True)),
-    "diff_list": ("within", dict(within=["W1"], within_full=["W2"], diff=["W2"])),
-    "diff_no_post_hoc": ("within", dict(within=["W1"], within_full=["W2"], diff="W2", post_hoc_test=False)),
+    "covariate_not_a_column": ("mixed", dict(within=["W"], within_covariates=["Q"])),
     "within_full_only": ("within", dict(within_full=["W1", "W2"])),
-    "within_full_beyond_within": ("within", dict(within=["W1"], within_full=["W2"])),
-    "within_full_beyond_within_mixed": ("mixed", dict(within=["W"], within_full=["WC"], between=["B"])),
     "covariate_only": ("mixed", dict(within_covariates=["WC"])),
     "type1_balanced_between": ("balanced", dict(between=["A", "B"], type=1)),
     "type1_balanced_between_one": ("balanced", dict(between=["A"], type=1)),
@@ -190,6 +185,69 @@ def test_errors_as_in_r(reference, case):
 
 def test_error_cases_cover_every_row_of_the_reference(reference):
     assert set(reference("anova_error_messages")["case"]) == set(ERROR_CASES)
+
+
+# designs that stopped in R before rwf's report_factorial_anova() of 22/12 (tests/reference/make_reference.R,
+# "FACTORIAL ANOVA WITH diff, within_full AND NUMERIC COVARIATES")
+FINISH_CASES = {
+    "diff_other_within_full": ("within", dict(within=["W1"], within_full=["W2"], diff="W2")),
+    "diff_other_within_full_reverse": ("within", dict(within=["W1"], within_full=["W2"], diff="W2",
+                                                      reverse_diff=True)),
+    "diff_without_within_full": ("within", dict(within=["W1"], diff="W2")),
+    "within_full_beyond_within": ("within", dict(within=["W1"], within_full=["W2"])),
+    "within_full_beyond_within_mixed": ("mixed", dict(within=["W"], within_full=["WC"], between=["B"])),
+}
+
+
+@pytest.mark.parametrize("case", FINISH_CASES)
+def test_diff_and_within_full_finish_as_in_r(reference, case):
+    data_name, kwargs = FINISH_CASES[case]
+    result = anova.report_factorial_anova(df=_load_reference(ERROR_DATA[data_name]), wid="id", dv="DV", **kwargs)
+    _check(result, reference, case, prefix="anova_finish")
+
+
+def test_diff_as_a_list_of_one_name():
+    # a list of one name is the name, as c("W2") is "W2" in R
+    data = _load_reference("anova_within_data")
+    as_list = anova.report_factorial_anova(df=data, wid="id", dv="DV", within=["W1"], diff=["W2"])
+    as_name = anova.report_factorial_anova(df=data, wid="id", dv="DV", within=["W1"], diff="W2")
+    for table in ("omnibus", "omnibus_effect_size", "post_hoc"):
+        pd.testing.assert_frame_equal(as_list[table], as_name[table])
+
+
+# numeric covariates: X between, Z within (participant 3 has one value of Z, participant 5 the same Z in w1 and w2),
+# BC a factor covariate, D a two-level within factor
+COVARIATE_CASES = {
+    "between": dict(within=["W"], between=["B"], between_covariates=["X"]),
+    "within": dict(within=["W"], between=["B"], within_covariates=["Z"]),
+    "both": dict(within=["W"], between=["B"], within_covariates=["Z"], between_covariates=["X"], type=2),
+    "between_only": dict(between=["B"], between_covariates=["X"], white_adjust=False),
+    "numeric_and_factor": dict(within=["W"], between=["B"], between_covariates=["X", "BC"]),
+    "diff": dict(within=["W"], between=["B"], within_covariates=["Z"], diff="D"),
+}
+
+
+@pytest.mark.parametrize("case", COVARIATE_CASES)
+def test_numeric_covariates_as_in_r(reference, case):
+    data = _load_reference("anova_covariate_data")
+    result = anova.report_factorial_anova(df=data, wid="id", dv="DV", **COVARIATE_CASES[case])
+    _check(result, reference, case, prefix="anova_covariate")
+
+
+def test_numeric_between_covariate_by_hand():
+    # y - b (x - mean(x)), with b the slope of lm(y ~ x) over the participants, then the ANOVA of the groups
+    data = _load_reference("anova_covariate_data")
+    means = data.groupby("id").agg(B=("B", "first"), X=("X", "first"), DV=("DV", "mean")).reset_index()
+    slope = np.polyfit(means["X"], means["DV"], 1)[0]
+    means["adjusted"] = means["DV"] - slope * (means["X"] - means["X"].mean())
+    groups = [g["adjusted"].to_numpy() for _, g in means.groupby("B")]
+    expected = stats.f_oneway(*groups).statistic
+    result = anova.report_factorial_anova(df=data, wid="id", dv="DV", between=["B"], between_covariates=["X"],
+                                          white_adjust=False)
+    omnibus = result["omnibus"]
+    np.testing.assert_allclose(omnibus.loc[omnibus["Effect"] == "B", "F"].to_numpy(), [expected], rtol=1e-10)
+    # the covariate takes no degree of freedom: 24 participants in 2 groups leave 22
+    assert omnibus.loc[omnibus["Effect"] == "B", "DFd"].tolist() == [22]
 
 
 def test_within_full_inside_within_finishes_as_in_r(df_factorial):

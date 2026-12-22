@@ -667,20 +667,41 @@ class _Design:
         return matrix
 
 
-def _adjust_for_covariates(data, dependent, wid, within, within_full, between, within_covariates, between_covariates):
+def _covariate_slope(x, y):
+    """Slope of lm(y ~ x - mean(x)), as ez fits a numeric covariate; 0 where lm gives NA because x does not vary."""
+    centered = x - x.mean()
+    sum_of_squares = float((centered ** 2).sum())
+    if sum_of_squares == 0:
+        return 0.0
+    return float((centered * (y - y.mean())).sum() / sum_of_squares)
+
+
+def _adjust_for_covariates(data, dependent, wid, within, within_full, between, diffs, within_covariates,
+                           between_covariates, numeric_covariates):
     """
-    ez's ANCOVA path: the dependent variable is shifted so that the (factor) covariates' means are
-    removed, first the between-subjects covariates, then the within-subjects ones. A covariate fit
-    is saturated (one coefficient per level, Helmert coded), so the fitted value of a level is its
-    mean and the intercept is the mean of the level means.
+    ez's ANCOVA path: the dependent variable is adjusted for each covariate before the ANOVA. The
+    between-subjects covariates come first, each fit on the data as they are; then the
+    within-subjects ones, each fit on the data adjusted for the between-subjects covariates. The
+    adjustments add up.
+
+    A numeric covariate x is centered and fit as a straight line, so y becomes y - b (x - mean(x)),
+    with b the slope of lm(y ~ x): for a between-subjects covariate across the participants, on
+    their mean y; for a within-subjects covariate within each participant, on their mean y at each
+    of their values of x (a participant with one value keeps their y: lm gives no slope). A factor
+    covariate is fit with one coefficient per level (Helmert coded), so the fitted value of a level
+    is its mean and the intercept is the mean of the level means.
     """
     data = data.copy()
-    within_keys = list(dict.fromkeys(within + within_full))
+    within_keys = list(dict.fromkeys(within + within_full + diffs))
     if between_covariates:
         keys = list(dict.fromkeys([wid] + between_covariates + within_keys))
         temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
         temp = temp.groupby(list(dict.fromkeys([wid] + between_covariates)), sort=True)[dependent].mean().reset_index()
         for cov in between_covariates:
+            if cov in numeric_covariates:
+                slope = _covariate_slope(temp[cov], temp[dependent])
+                data[dependent] = data[dependent] - slope * (data[cov] - temp[cov].mean())
+                continue
             level_means = temp.groupby(cov)[dependent].mean()
             intercept = level_means.mean()
             data[dependent] = data[dependent] - data[cov].map(level_means) + intercept
@@ -689,6 +710,13 @@ def _adjust_for_covariates(data, dependent, wid, within, within_full, between, w
         temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
         for cov in within_covariates:
             per_subject = temp.groupby([wid, cov], sort=True)[dependent].mean().reset_index()
+            if cov in numeric_covariates:
+                # one point per participant and value of the covariate
+                slopes = {subject: _covariate_slope(points[cov], points[dependent])
+                          for subject, points in per_subject.groupby(wid, sort=True)}
+                centers = per_subject.groupby(wid)[cov].mean()
+                data[dependent] = data[dependent] - data[wid].map(slopes) * (data[cov] - data[wid].map(centers))
+                continue
             if (per_subject.groupby(wid)[cov].nunique() < 2).any():
                 # ez fits dv ~ covariate per subject; lm drops the unused levels, and a factor
                 # left with one level cannot be given contrasts
@@ -973,20 +1001,15 @@ _FACTORIAL_COMMENT = {
 }
 
 
-def _check_ez_design(testdata, wid, within, within_full, between, diffs):
+def _check_ez_design(testdata, wid, within, between, diffs):
     """
-    The checks of ez::ezANOVA on the design that rwf can reach, and the emmeans stop that follows
-    them, with R's own messages and in R's order: the diff variable is a column; there is at least
-    one within or between factor; diff names one factor with exactly two levels per participant
-    that is not in within; and every factor that rwf's emmeans loop asks for (within, within_full,
-    between) is in ez's aov (within without diff, and between).
+    The checks of ez::ezANOVA on the design that rwf can reach, with R's own messages and in R's
+    order: there is at least one within or between factor, and diff names one factor with exactly
+    two levels per participant that is not in within. (A diff that is not a column stops earlier,
+    when rwf selects the columns of the design.)
     """
-    for name in diffs:
-        if name not in testdata.columns:
-            raise ValueError(f'"{name}" is not a variable in the data frame provided.')
     if not within and not between:
         raise ValueError("is.null(within) & is.null(between)\nYou must specify at least one independent variable.")
-    diff = None
     if diffs:
         if len(diffs) > 1:
             raise ValueError('Provide only one value to "diff".')
@@ -999,10 +1022,6 @@ def _check_ez_design(testdata, wid, within, within_full, between, diffs):
             raise ValueError(f'Variable supplied to "diff" ("{diff}") does not appear to be a within variable.')
         if testdata[diff].nunique() != 2:
             raise ValueError('The column passed as argument "diff" must have precisely 2 levels.')
-    in_aov = [f for f in within if f != diff] + between
-    for factor in dict.fromkeys(within + within_full + between):
-        if factor not in in_aov:
-            raise ValueError(f"No variable named {factor} in the reference grid")
 
 
 def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff):
@@ -1038,31 +1057,38 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     sums of squares per error stratum, as sjstats does. Within-subjects
     designs must be complete: every participant in every within cell.
 
-    Within and between covariates are ez's ANCOVA path: factor covariates only
-    (rwf turns every design column into a factor), removed per participant
-    (within) or per covariate level (between). A participant who has only one
-    level of a within covariate stops as in R ("contrasts can be applied only
-    to factors with 2 or more levels"); one who lacks some levels but has two
-    or more is handled as in R. return_aov is accepted for compatibility; the
-    strata tables are returned instead of an aov object.
+    Covariates are ez's ANCOVA path, which ez calls experimental: the
+    dependent variable is adjusted for each covariate before the ANOVA, and
+    the ANOVA gives the covariates no degrees of freedom. A numeric covariate
+    x is fit as a straight line, y - b (x - mean(x)) with b the slope of
+    lm(y ~ x): a between-subjects covariate across the participants, on their
+    mean y; a within-subjects covariate within each participant, on their
+    mean y at each of their values of x (one value: no change). A covariate
+    that is not numeric is a factor, whose level means are made equal. Each
+    covariate is fit on its own and the adjustments add up: the
+    between-subjects covariates on the data as they are, the within-subjects
+    ones on the data adjusted for the between-subjects ones. A participant who
+    has only one level of a within factor covariate stops as in R ("contrasts
+    can be applied only to factors with 2 or more levels"); one who lacks some
+    levels but has two or more is handled as in R. return_aov is accepted for
+    compatibility; the strata tables are returned instead of an aov object.
 
-    diff: ez collapses a two-level within variable to the difference of its
-    second minus its first level (reverse_diff swaps them), then analyzes the
-    differences. rwf finishes only when diff names a within covariate, since
-    its emmeans loop asks for every factor of within, within_full and between
-    and the diff variable is not in ez's aov. Where rwf stops, pwf stops with
+    diff: ez collapses a two-level within factor that is not in within to the
+    difference of its second minus its first level (reverse_diff swaps them),
+    per participant and cell of the other factors, then analyzes the
+    differences: the intercept tests the mean difference, and each effect its
+    interaction with diff in the full design. Where rwf stops, pwf stops with
     R's message: diff in within or between, or with other than two levels per
-    participant ('does not appear to be a within variable'), diff in
-    within_full ('No variable named ... in the reference grid'), no within and
-    no between ('You must specify at least one independent variable'). With
-    no within factor the difference scores are rounding noise and car stops
-    with 'residual sum of squares is 0 (within rounding error)', as it does for
-    any between-only design whose residual sum of squares is below sqrt(eps)
-    (a DV scaled by 1e-5, say).
-    within_full finishes in rwf only when its factors are all in within: with
-    others emmeans stops ('No variable named ... in the reference grid'), and
-    pwf raises the same message. (The two-step collapse of within_full is kept
-    as ez does it, but it equals the plain collapse whenever rwf finishes.)
+    participant ('does not appear to be a within variable'), a column of the
+    design that is not in df ('undefined columns selected'), no within and no
+    between ('You must specify at least one independent variable'). With no
+    within factor and a diff on a within covariate, the difference scores are
+    rounding noise and car stops with 'residual sum of squares is 0 (within
+    rounding error)', as it does for any between-only design whose residual
+    sum of squares is below sqrt(eps) (a DV scaled by 1e-5, say).
+    within_full: factors that are only in within_full are averaged over, first
+    per cell of within_full and then per cell of within, as ez does. The post
+    hoc comparisons use the factors of within and between.
 
     type: 1, 2 or 3 (a string "1".."3" is accepted, as in R); 4, which ez lets through on within-only designs,
     is not ported. 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
@@ -1075,8 +1101,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     dv (str or list): Dependent variables, each analyzed separately.
     wid (str): Participant id column.
     within, within_full, between (list, optional): Factor columns.
-    within_covariates, between_covariates (list, optional): Covariate columns,
-        treated as factors (a numeric column is a set of levels, as in rwf).
+    within_covariates, between_covariates (list, optional): Covariate columns:
+        numeric ones are fit as straight lines, the others as factors (see above).
     observed (list, optional): Factors that are observed rather than
         manipulated; they change ges (only reported when white_adjust=False).
     diff (str, optional): Two-level within variable to collapse to a difference
@@ -1112,29 +1138,29 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     if observed is not None and white_adjust:
         observed = None
     dvs = [dv] if isinstance(dv, str) else list(dv)
-    design_columns = list(dict.fromkeys([wid] + within + within_full + between + within_covariates
-                                        + between_covariates))
+    # numeric covariates stay numbers, so that ez fits them as straight lines; the other columns of the
+    # design become factors, and the data are averaged per participant and cell
+    covariates = list(dict.fromkeys(within_covariates + between_covariates))
+    numeric_covariates = [c for c in covariates if c in df.columns and pd.api.types.is_numeric_dtype(df[c])
+                          and not pd.api.types.is_bool_dtype(df[c])]
+    design_columns = list(dict.fromkeys([wid] + within + within_full + between + diffs
+                                        + [c for c in covariates if c not in numeric_covariates]))
+    if any(column not in df.columns for column in design_columns):
+        raise ValueError("undefined columns selected")
     data = df.copy()
     for column in design_columns:
         data[column] = data[column].map(lambda v: r_label(v) if pd.notna(v) else v)
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
     testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
-    try:
-        _check_ez_design(testdata, wid, within, within_full, between, diffs)
-    except ValueError as error:
-        # on a balanced between-only design ez's match.arg(type) stops before emmeans does
-        if (type == 1 and not within and not diffs and between and str(error).startswith("No variable named")
-                and testdata.groupby(between)[wid].nunique().nunique() == 1):
-            raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
-        raise
+    _check_ez_design(testdata, wid, within, between, diffs)
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
     descriptives = compute_aggregate(df=testdata, iv=factor_columns, file=None)
 
     omnibus, effect_sizes, post_hoc, objects = [], [], [], {}
     for dependent in dvs:
-        adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between,
-                                           within_covariates, between_covariates)
+        adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between, diffs,
+                                           within_covariates, between_covariates, numeric_covariates)
                     if within_covariates or between_covariates else testdata)
         # ez collapses over within_full (and diff) first, then over within
         if within_full:
@@ -1205,7 +1231,9 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         tables["effect_size"] = effect_sizes[-1]
         tables["aov"] = aov
 
-        factors = list(dict.fromkeys(within + within_full + between))
+        # the factors of the aov model: ez averages over the factors that are only in within_full and
+        # collapses the diff factor
+        factors = list(dict.fromkeys(within + between))
         for size in range(1, len(factors) + 1):
             for subset in combinations(factors, size):
                 pairs = _pairwise_means(strata, residual_ms, list(subset), factors)

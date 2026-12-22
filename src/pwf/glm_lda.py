@@ -12,10 +12,9 @@ discriminant axes come from the singular value decomposition of the
 weighted group means, as MASS::lda.default. The signs of the
 discriminant axes follow LAPACK's SVD, as in R.
 
-Kept from rwf: the confusion matrix is built over the observed classes
-and the predicted classes' factor codes too (R's c(observed, factor)
-turns the predicted factor into its codes), so it has empty rows and
-columns for those codes, as rwf's.
+The confusion matrix holds the observed classes and the predicted ones,
+by their labels, as rwf's confusion() since 22/12 (it had empty rows and
+columns for the codes of the predicted factor before).
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -203,8 +202,7 @@ def report_lda(model, file=None):
     model_description = pd.DataFrame({"Observations": model.N, "SDV": model.svd})
     call = pd.DataFrame({"call": [", ".join(model.call).replace(" ", "")]})
     predicted = model.predict()["class"]
-    codes = {str(code + 1) for code in predicted.codes}
-    counts = _confusion_counts(model.grouping, np.asarray(predicted), extra_levels=codes)
+    counts = _confusion_counts(model.grouping, np.asarray(predicted))
     cmatrix = _percent_table(counts)
     result = {"prior_counts": prior_counts, "means": model.means, "coefficients": model.scaling,
               "terms": model.terms, "model_description": model_description, "cmatrix": cmatrix, "call": call}

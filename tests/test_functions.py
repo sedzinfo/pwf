@@ -102,3 +102,37 @@ def test_min_max_index_matches_rwf(reference):
     result = functions.min_max_index([3, 1, 3, 2, 1])
     for which in ["max", "min"]:
         assert list(result[f"{which}_index"]) == expected.loc[expected["which"] == which, "index"].tolist()
+
+
+def test_sort_labels_sorts_labels_that_are_all_numbers_by_their_value():
+    assert functions.sort_labels(["10", "2", "1", "9"]) == ["1", "2", "9", "10"]
+    assert functions.sort_labels(["1", "-1", "-2", "0"]) == ["-2", "-1", "0", "1"]
+    assert functions.sort_labels(["1.5", "1.25", "10", "2"]) == ["1.25", "1.5", "2", "10"]
+    assert functions.sort_labels([10, 2]) == ["2", "10"]
+
+
+def test_sort_labels_sorts_other_labels_as_text_with_runs_of_digits_as_numbers():
+    assert functions.sort_labels(["yes", "no", "maybe"]) == ["maybe", "no", "yes"]
+    assert functions.sort_labels(["10", "2", "none", "1"]) == ["1", "2", "10", "none"]
+    assert functions.sort_labels(["item10", "item2", "item1"]) == ["item1", "item2", "item10"]
+    assert functions.sort_labels(["10:30", "9:15", "23:00"]) == ["9:15", "10:30", "23:00"]
+    assert functions.sort_labels(["2026-12-22", "2026-01-05", "2025-06-30"]) == ["2025-06-30", "2026-01-05",
+                                                                                "2026-12-22"]
+
+
+def test_sort_labels_drops_missing_values():
+    assert functions.sort_labels(["10", None, "2"]) == ["2", "10"]
+    assert functions.sort_labels(pd.Categorical(["b", None, "a"])) == ["a", "b"]
+    assert functions.sort_labels([]) == []
+
+
+def test_sort_labels_reads_numbers_as_r_does():
+    # what rwf's sort_labels() gives in R 4.6.2: as.numeric() reads hexadecimal, Inf in any case and spaces around
+    # a number, not 1_000 or NaN; text ties in case put lower case first
+    assert functions.sort_labels(["0x10", "9", "Inf", "-inf"]) == ["-inf", "9", "0x10", "Inf"]
+    assert functions.sort_labels([" 3 ", "10", "2.5"]) == ["2.5", " 3 ", "10"]
+    assert functions.sort_labels(["1_000", "2"]) == ["1_000", "2"]
+    assert functions.sort_labels(["NaN", "2", "1"]) == ["1", "2", "NaN"]
+    assert functions.sort_labels(["b", "A", "a", "B"]) == ["a", "A", "b", "B"]
+    assert functions.sort_labels(["1e+05", "99999"]) == ["99999", "1e+05"]
+    assert functions.sort_labels([True, False, None]) == ["FALSE", "TRUE"]

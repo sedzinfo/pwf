@@ -81,9 +81,9 @@ for (method in c("mean", "median", "boxplot")) {
     caption = sapply(outlier_plots, function(p) p$labels$caption),
     hlines = sapply(outlier_plots, function(p) paste(sapply(p$layers[3:5], function(l) format(l$data$yintercept, digits = 15)), collapse = ";"))))
 }
-# report_normality_tests returns NULL; a copy that returns its result table gives the exact values
+# report_normality_tests returns NULL; a copy whose last line returns its result table gives the exact values
 report_normality_tests_table <- rwf::report_normality_tests
-body(report_normality_tests_table) <- as.call(c(as.list(body(report_normality_tests_table)), quote(result_df)))
+body(report_normality_tests_table)[[length(body(report_normality_tests_table))]] <- quote(result_df)
 environment(report_normality_tests_table) <- asNamespace("rwf")
 df_normality <- data.frame(df_insurance[, c("age", "bmi", "charges")],
                            bp = c(df_blood_pressure$bp_before, rep(NA, 1218)),
@@ -582,7 +582,7 @@ for (case in names(train_test_cases)) {
   ref(paste0("confusion_matrix_percent_", case), data.frame(row = rownames(confusion_matrix_percent(k$observed, k$predicted)),
                                                             confusion_matrix_percent(k$observed, k$predicted),
                                                             check.names = FALSE))
-  ref(paste0("proportion_accurate_", case), proportion_accurate(k$observed, k$predicted))
+  ref(paste0("compute_proportion_accurate_", case), compute_proportion_accurate(k$observed, k$predicted))
 }
 set.seed(11)
 cut_observed <- rbinom(150, 1, 0.4)
@@ -593,14 +593,7 @@ for (step in c(0.1, 0.05)) {
   ref(paste0("confusion_performance_", step * 100, "_cut_performance"), cp$cut_performance)
   ref(paste0("confusion_performance_", step * 100, "_cut"), data.frame(cut = cp$cut))
 }
-roc_rows <- list()
-for (levels in list(c(1, 0), c(0, 1))) {
-  roc <- pROC::roc(cut_observed, cut_predicted, levels = levels, quiet = TRUE)
-  roc_rows[[length(roc_rows) + 1]] <- data.frame(control = levels[1], auc = as.numeric(roc$auc), direction = roc$direction)
-}
-roc_rows[[length(roc_rows) + 1]] <- with(list(roc = pROC::roc(cut_observed, 1 - cut_predicted, levels = c(0, 1), quiet = TRUE)),
-                                         data.frame(control = -1, auc = as.numeric(roc$auc), direction = roc$direction))
-ref("plot_roc_auc", do.call(rbind, roc_rows))
+# plot_roc_auc: in "PLOT ROC WITH THE DIRECTION OF predicted" at the end, since rwf's plot_roc() of 21/12
 dummy_data <- data.frame(numeric_var = c(1, 2, 3, 4, 5), n2 = c(5, 3, 3, 9, 1),
                          factor_var = c("B", "A", "A", "B", "C"), other = c("x", "y", "x", "x", "x"))
 ref("recode_scale_dummy_data", dummy_data)
@@ -1078,8 +1071,7 @@ ref("compute_alpha_diagnostics", compute_alpha_diagnostics(alpha_items))
 ref("compute_mean_sd_alpha", compute_mean_sd_alpha(alpha_items))
 ref("compute_mean_sd_alpha_divisor", compute_mean_sd_alpha(alpha_items, divisor = 5))
 ref("key_to_cfa_model", data.frame(model = key_to_cfa_model(alpha_key[1:2])))
-ref("compute_shrout", compute_shrout(sperson = 0.5, spersonitem = 0.2, stime = 0.1, spersontime = 0.15, serror = 0.3,
-                                     m = 4, k = 3))
+# compute_shrout: in "SHROUT RELIABILITY" at the end, since rwf's compute_shrout() of 21/12
 ##########################################################################################
 # THURSTONIAN IRT HELPERS (scoring with the ULSMV parameters above, and the data helpers)
 ##########################################################################################
@@ -2883,41 +2875,13 @@ result <- anova_run(df = anova_lacking, wid = "id", dv = "DV", within = "W", wit
 ref("anova_lacking_omnibus", result$omnibus)
 ref("anova_lacking_effect_size", result$omnibus_effect_size)
 ref("anova_lacking_post_hoc", result$post_hoc)
-# where rwf stops: the message of each case
+# data of designs where rwf stops; anova_error_messages: in "FACTORIAL ANOVA WITH diff, within_full AND NUMERIC
+# COVARIATES" at the end, since rwf's report_factorial_anova() of 22/12
 anova_unb_balanced <- anova_unb[anova_unb$id %in% unlist(lapply(split(anova_unb$id, paste(anova_unb$A, anova_unb$B)),
                                                                 function(i) i[1:5])), ]
 ref("anova_balanced_data", anova_unb_balanced)
 anova_one_level <- anova_mixed[!(anova_mixed$id == 3 & anova_mixed$WC == "k2"), ]
 ref("anova_onelevel_data", anova_one_level)
-anova_error_cases <- list(
-  diff_in_within_full = list(df = "mixed", args = list(within = "WC", within_full = "W", between = "B", diff = "W")),
-  diff_in_within = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "W")),
-  diff_in_between = list(df = "mixed", args = list(within = "W", between = "B", diff = "B")),
-  diff_between_covariate = list(df = "mixed", args = list(within = "W", between_covariates = "BC", diff = "BC")),
-  diff_not_a_column = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "Q")),
-  diff_other_within_full = list(df = "within", args = list(within = "W1", within_full = "W2", diff = "W2")),
-  diff_other_within_full_reverse = list(df = "within",
-                                        args = list(within = "W1", within_full = "W2", diff = "W2", reverse_diff = TRUE)),
-  diff_list = list(df = "within", args = list(within = "W1", within_full = "W2", diff = list("W2"))),
-  diff_no_post_hoc = list(df = "within", args = list(within = "W1", within_full = "W2", diff = "W2", post_hoc_test = FALSE)),
-  within_full_only = list(df = "within", args = list(within_full = c("W1", "W2"))),
-  within_full_beyond_within = list(df = "within", args = list(within = "W1", within_full = "W2")),
-  within_full_beyond_within_mixed = list(df = "mixed", args = list(within = "W", within_full = "WC", between = "B")),
-  covariate_only = list(df = "mixed", args = list(within_covariates = "WC")),
-  type1_balanced_between = list(df = "balanced", args = list(between = c("A", "B"), type = 1)),
-  type1_balanced_between_one = list(df = "balanced", args = list(between = "A", type = 1)),
-  covariate_one_level = list(df = "onelevel", args = list(within = "W", within_covariates = "WC")),
-  # no within factor: the difference scores are rounding noise and car::Anova.lm stops on the vanishing RSS
-  diff_covariate_between_only = list(df = "mixed", args = list(between = "B", within_covariates = "WC", diff = "WC"))
-)
-anova_error_dfs <- list(mixed = anova_mixed, within = anova_within, balanced = anova_unb_balanced, onelevel = anova_one_level)
-anova_error_messages <- vapply(names(anova_error_cases), function(case) {
-  spec <- anova_error_cases[[case]]
-  result <- tryCatch(do.call(anova_run, c(list(df = anova_error_dfs[[spec$df]], wid = "id", dv = "DV"), spec$args)),
-                     error = function(e) e)
-  if (inherits(result, "error")) conditionMessage(result) else "NO ERROR"
-}, character(1))
-ref("anova_error_messages", data.frame(case = names(anova_error_messages), message = unname(anova_error_messages)))
 # type 1 on an unbalanced between design finishes (ez's aov strata)
 result <- anova_run(df = anova_unb, wid = "id", dv = "DV", between = c("A", "B"), type = 1, white.adjust = FALSE)
 ref("anova_type1_unbalanced_omnibus", result$omnibus)
@@ -4251,3 +4215,159 @@ openxlsx::writeData(excel_rowname_date_wb, sheet = "m", x = excel_rowname_date_d
 excel_generic_format(excel_rowname_date_df, excel_rowname_date_wb, sheet = "m")
 openxlsx::saveWorkbook(excel_rowname_date_wb, file.path(out_dir, "excel_rowname_date.xlsx"), overwrite = TRUE)
 cat("wrote excel_rowname_date.xlsx\n")
+##########################################################################################
+# PLOT ROC WITH THE DIRECTION OF predicted (rwf::plot_roc: pROC's AUC and DeLong's CI, rwf's captions)
+##########################################################################################
+# Since 21/12 rwf::plot_roc() sets the direction instead of pROC's "auto": predicted is the probability of the
+# last class, so the plot with that class as the case has "<" and the other ">", and predictions that point the
+# wrong way give an AUC below 50%. Its caption also has DeLong's 95% CI and counts only the rows with both a
+# class and a prediction. The data of confusion_performance_data as they are, turned around and with missing
+# values: pROC's AUC and CI in full, and rwf's captions. Needs an rwf with that plot_roc().
+roc_reference_data <- utils::read.csv(file.path(out_dir, "confusion_performance_data.csv"))
+roc_reference_missing <- roc_reference_data
+roc_reference_missing$observed[c(3, 40)] <- NA
+roc_reference_missing$predicted[c(5, 77, 120)] <- NA
+roc_reference_variants <- list(as_is = roc_reference_data,
+                               reversed = transform(roc_reference_data, predicted = 1 - predicted),
+                               missing = roc_reference_missing)
+roc_reference_rows <- list()
+for (variant in names(roc_reference_variants)) {
+  d <- roc_reference_variants[[variant]]
+  plots <- rwf::plot_roc(observed = d$observed, predicted = d$predicted)
+  for (name in names(plots)) {
+    caption <- plots[[name]]$labels$caption
+    stopifnot(length(caption) == 1, grepl("95% CI:", caption, fixed = TRUE))  # the plot_roc() of 21/12
+    levels <- as.numeric(strsplit(name, ", ")[[1]])
+    direction <- if (levels[1] > levels[2]) ">" else "<"
+    roc <- pROC::roc(d$observed, d$predicted, levels = levels, direction = direction, ci = TRUE, quiet = TRUE)
+    roc_reference_rows[[length(roc_reference_rows) + 1]] <- data.frame(
+      variant = variant, control = levels[1], direction = direction, auc = as.numeric(roc$auc),
+      ci_lower = as.numeric(roc$ci)[1], ci_upper = as.numeric(roc$ci)[3], caption = caption)
+  }
+}
+ref("plot_roc_auc", do.call(rbind, roc_reference_rows))
+##########################################################################################
+# SHROUT RELIABILITY (rwf::compute_shrout, also on the components of a model with all six effects)
+##########################################################################################
+# Since 21/12 rwf::compute_shrout() returns the rows r1f, r1r, rkf, rkr and rc in this order, stops when an
+# argument is not one number and warns about negative variance components. Its coefficients for given components,
+# and for the components that extract_components() takes from a mixlm model with all six effects of a person x
+# item x time design, whose rkf, r1r, rkr and rc equal those of psych::multilevel.reliability(). pwf fits the
+# same model with random_anova(). Needs an rwf with that compute_shrout().
+ref("compute_shrout", compute_shrout(
+  sperson = 0.5, spersonitem = 0.2, stime = 0.1, spersontime = 0.15, serror = 0.3,
+  m = 4, k = 3
+))
+set.seed(2112)
+shrout_design <- expand.grid(time = 1:4, item = 1:3, person = 1:15)
+shrout_person <- rnorm(15)
+shrout_person_time <- matrix(rnorm(60, sd = 0.7), nrow = 15)
+shrout_person_item <- matrix(rnorm(45, sd = 0.4), nrow = 15)
+shrout_design$response <- shrout_person[shrout_design$person] + 0.5 * shrout_design$time +
+  0.3 * shrout_design$item + shrout_person_time[cbind(shrout_design$person, shrout_design$time)] +
+  shrout_person_item[cbind(shrout_design$person, shrout_design$item)] + rnorm(nrow(shrout_design), sd = 0.5)
+ref("shrout_design", shrout_design)
+shrout_factors <- change_data_type(shrout_design, type = "factor")
+shrout_factors$response <- shrout_design$response
+shrout_model <- mixlm::lm(response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item),
+  data = shrout_factors
+)
+shrout_components <- extract_components(shrout_model)$components
+ref("compute_shrout_components", shrout_components)
+shrout_vc <- stats::setNames(shrout_components$VC, shrout_components$component)
+ref("compute_shrout_design", compute_shrout(
+  sperson = shrout_vc[["person"]], spersonitem = shrout_vc[["person:item"]],
+  stime = shrout_vc[["time"]], spersontime = shrout_vc[["time:person"]], serror = shrout_vc[["Residuals"]],
+  m = 3, k = 4
+))
+##########################################################################################
+# FACTORIAL ANOVA WITH diff, within_full AND NUMERIC COVARIATES (rwf::report_factorial_anova of 22/12)
+##########################################################################################
+# Since 22/12 rwf::report_factorial_anova() keeps the diff factor when it averages the data, compares only the
+# factors of within and between in its post hoc tests, and keeps numeric covariates numeric, which ez fits as
+# straight lines. diff and a within_full with factors that are not in within finish; the messages of the designs
+# that still stop; numeric covariates, between and within, with a participant whose within covariate does not
+# change and one who has the same value in two cells. Needs an rwf with that report_factorial_anova().
+anova_read <- function(name) utils::read.csv(file.path(out_dir, paste0(name, ".csv")), stringsAsFactors = FALSE)
+anova_run <- function(...) suppressMessages(suppressWarnings(report_factorial_anova(...)))
+anova_saved <- list(mixed = anova_read("anova_mixed_data"), within = anova_read("anova_within_data"),
+                    balanced = anova_read("anova_balanced_data"), onelevel = anova_read("anova_onelevel_data"))
+anova_ref_tables <- function(prefix, result) {
+  ref(paste0(prefix, "_omnibus"), result$omnibus)
+  ref(paste0(prefix, "_effect_size"), result$omnibus_effect_size)
+  ref(paste0(prefix, "_post_hoc"), result$post_hoc)
+}
+# the report_factorial_anova() of 22/12: a within_full with a factor that is not in within finishes
+stopifnot(!inherits(try(anova_run(df = anova_saved$within, wid = "id", dv = "DV", within = "W1", within_full = "W2"),
+                        silent = TRUE), "try-error"))
+# diff on the factorial data, without and with a between factor
+factorial_diff_data <- anova_read("factorial_data")
+factorial_diff_data <- factorial_diff_data[factorial_diff_data$W2 != "F", ]
+anova_ref_tables("report_factorial_anova_diff", anova_run(df = factorial_diff_data, wid = "id", dv = "DV1",
+                                                          within = "W1", within_full = "W2", diff = "W2"))
+anova_ref_tables("report_factorial_anova_options_diff_mixed",
+                 anova_run(df = factorial_diff_data, wid = "id", dv = "DV1", within = "W1", within_full = "W2",
+                           between = "B1", diff = "W2"))
+# designs that stopped before 22/12
+anova_finish_cases <- list(
+  diff_other_within_full = list(df = "within", args = list(within = "W1", within_full = "W2", diff = "W2")),
+  diff_other_within_full_reverse = list(df = "within",
+                                        args = list(within = "W1", within_full = "W2", diff = "W2", reverse_diff = TRUE)),
+  diff_without_within_full = list(df = "within", args = list(within = "W1", diff = "W2")),
+  within_full_beyond_within = list(df = "within", args = list(within = "W1", within_full = "W2")),
+  within_full_beyond_within_mixed = list(df = "mixed", args = list(within = "W", within_full = "WC", between = "B"))
+)
+for (case in names(anova_finish_cases)) {
+  spec <- anova_finish_cases[[case]]
+  anova_ref_tables(paste0("anova_finish_", case),
+                   do.call(anova_run, c(list(df = anova_saved[[spec$df]], wid = "id", dv = "DV"), spec$args)))
+}
+# where rwf stops: the message of each case
+anova_error_cases <- list(
+  diff_in_within_full = list(df = "mixed", args = list(within = "WC", within_full = "W", between = "B", diff = "W")),
+  diff_in_within = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "W")),
+  diff_in_between = list(df = "mixed", args = list(within = "W", between = "B", diff = "B")),
+  diff_between_covariate = list(df = "mixed", args = list(within = "W", between_covariates = "BC", diff = "BC")),
+  diff_not_a_column = list(df = "mixed", args = list(within = "W", within_covariates = "WC", diff = "Q")),
+  covariate_not_a_column = list(df = "mixed", args = list(within = "W", within_covariates = "Q")),
+  within_full_only = list(df = "within", args = list(within_full = c("W1", "W2"))),
+  covariate_only = list(df = "mixed", args = list(within_covariates = "WC")),
+  type1_balanced_between = list(df = "balanced", args = list(between = c("A", "B"), type = 1)),
+  type1_balanced_between_one = list(df = "balanced", args = list(between = "A", type = 1)),
+  covariate_one_level = list(df = "onelevel", args = list(within = "W", within_covariates = "WC")),
+  # no within factor: the difference scores are rounding noise and car::Anova.lm stops on the vanishing RSS
+  diff_covariate_between_only = list(df = "mixed", args = list(between = "B", within_covariates = "WC", diff = "WC"))
+)
+anova_error_messages <- vapply(names(anova_error_cases), function(case) {
+  spec <- anova_error_cases[[case]]
+  result <- tryCatch(do.call(anova_run, c(list(df = anova_saved[[spec$df]], wid = "id", dv = "DV"), spec$args)),
+                     error = function(e) e)
+  if (inherits(result, "error")) conditionMessage(result) else "NO ERROR"
+}, character(1))
+ref("anova_error_messages", data.frame(case = names(anova_error_messages), message = unname(anova_error_messages)))
+# numeric covariates: X is the same in every cell of a participant (between), Z changes from cell to cell
+# (within); participant 3 has the same Z in every cell (no slope) and participant 5 the same Z in w1 and w2 (ez
+# fits one point per value of a participant); BC is a factor covariate, D a two-level within factor for diff
+set.seed(2612)
+anova_cov <- expand.grid(id = 1:24, W = c("w1", "w2", "w3"), D = c("d1", "d2"), stringsAsFactors = FALSE)
+anova_cov$B <- ifelse(anova_cov$id <= 12, "b1", "b2")
+anova_cov$BC <- sample(c("c1", "c2", "c3"), 24, TRUE)[anova_cov$id]
+anova_cov$X <- round(rnorm(24), 3)[anova_cov$id]
+anova_cov$Z <- round(rnorm(nrow(anova_cov)), 3)
+anova_cov$Z[anova_cov$id == 3] <- 0.25
+anova_cov$Z[anova_cov$id == 5 & anova_cov$W == "w2"] <- anova_cov$Z[anova_cov$id == 5 & anova_cov$W == "w1"]
+anova_cov$DV <- round(5 + 0.8 * anova_cov$X + 0.5 * anova_cov$Z + 0.4 * (anova_cov$W == "w2") +
+  0.6 * (anova_cov$B == "b2") + 0.3 * (anova_cov$D == "d2") + rnorm(nrow(anova_cov)), 3)
+ref("anova_covariate_data", anova_cov)
+anova_covariate_cases <- list(
+  between = list(within = "W", between = "B", between_covariates = "X"),
+  within = list(within = "W", between = "B", within_covariates = "Z"),
+  both = list(within = "W", between = "B", within_covariates = "Z", between_covariates = "X", type = 2),
+  between_only = list(between = "B", between_covariates = "X", white.adjust = FALSE),
+  numeric_and_factor = list(within = "W", between = "B", between_covariates = c("X", "BC")),
+  diff = list(within = "W", between = "B", within_covariates = "Z", diff = "D")
+)
+for (case in names(anova_covariate_cases)) {
+  anova_ref_tables(paste0("anova_covariate_", case),
+                   do.call(anova_run, c(list(df = anova_cov, wid = "id", dv = "DV"), anova_covariate_cases[[case]])))
+}

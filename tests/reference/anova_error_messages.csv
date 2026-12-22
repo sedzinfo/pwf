@@ -3,15 +3,10 @@
 "diff_in_within","Variable supplied to ""diff"" (""W"") does not appear to be a within variable."
 "diff_in_between","Variable supplied to ""diff"" (""B"") does not appear to be a within variable."
 "diff_between_covariate","Variable supplied to ""diff"" (""BC"") does not appear to be a within variable."
-"diff_not_a_column","""Q"" is not a variable in the data frame provided."
-"diff_other_within_full","No variable named W2 in the reference grid"
-"diff_other_within_full_reverse","No variable named W2 in the reference grid"
-"diff_list","No variable named W2 in the reference grid"
-"diff_no_post_hoc","No variable named W2 in the reference grid"
+"diff_not_a_column","undefined columns selected"
+"covariate_not_a_column","undefined columns selected"
 "within_full_only","is.null(within) & is.null(between)
 You must specify at least one independent variable."
-"within_full_beyond_within","No variable named W2 in the reference grid"
-"within_full_beyond_within_mixed","No variable named WC in the reference grid"
 "covariate_only","is.null(within) & is.null(between)
 You must specify at least one independent variable."
 "type1_balanced_between","'arg' should be one of “II”, “III”, “2”, “3”"

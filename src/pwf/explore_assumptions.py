@@ -649,18 +649,21 @@ _NORMALITY_INSTRUCTIONS = {
     "crammer": "Cramer-von-Mises Composite null hypothesis: any normal distribution",
     "shapiro_francia": "Shapiro-Francia Composite null hypothesis: any normal distribution",
     "jarque": "Jarque-Bera Composite null hypothesis: any normal distribution",
-    "lilliefors": "Lilliefors Composite null hypothesis: any normal distribution",
-    "kolmogorov": "Kolmogorov-Smirnov Exact null hypothesis: fully specified normal distribution",
+    "lilliefors": "Lilliefors (Kolmogorov-Smirnov with estimated mean and SD) Composite null hypothesis: any normal distribution",
     "pearson": "Pearson X2 Tests weaker null hypothesis: any distribution with the same probabilities for the given class intervals",
 }
 
 
 def report_normality_tests(df, file=None):
     """
-    Eight normality tests on each numeric column, after z-standardizing it
+    Seven normality tests on each numeric column, after z-standardizing it
     (port of rwf::report_normality_tests): Shapiro-Wilk, Anderson-Darling,
-    Cramer-von Mises, Shapiro-Francia, robust Jarque-Bera, Lilliefors,
-    Kolmogorov-Smirnov and Pearson chi-square. Columns with fewer than 8 or
+    Cramer-von Mises, Shapiro-Francia, robust Jarque-Bera, Lilliefors and
+    Pearson chi-square. All test the composite null hypothesis of some normal
+    distribution, with the mean and SD estimated from the data. Lilliefors is
+    the Kolmogorov-Smirnov test for this case; the plain Kolmogorov-Smirnov
+    p value assumes a fully specified distribution and is far too large here,
+    so it is not reported. Columns with fewer than 8 or
     more than 4999 values, or no variance, are skipped with a message. The
     table is printed, and with file also written to <file>.log and
     <file>.xlsx (p <= 0.05 highlighted).
@@ -673,7 +676,7 @@ def report_normality_tests(df, file=None):
 
     Returns:
     pandas.DataFrame: Columns variable, n, statistic, df, p, method,
-    alternative, n.classes, instruction; eight rows per tested column.
+    alternative, n.classes, instruction; seven rows per tested column.
 
     Examples:
     >>> report_normality_tests(df=df_insurance[["age", "bmi", "charges"]])
@@ -700,11 +703,6 @@ def report_normality_tests(df, file=None):
             add(_shapiro_francia(z), variable, n, _NORMALITY_INSTRUCTIONS["shapiro_francia"])
             add(_jarque_bera_robust(z), variable, n, _NORMALITY_INSTRUCTIONS["jarque"])
             add(_lilliefors(z), variable, n, _NORMALITY_INSTRUCTIONS["lilliefors"])
-            ks = _kolmogorov_smirnov(z)
-            instruction = _NORMALITY_INSTRUCTIONS["kolmogorov"]
-            if ks["ties"]:
-                instruction += " (ties present, p value is approximate)"
-            add(ks, variable, n, instruction)
             add(_pearson_chi_square(z, int(np.ceil(2 * n ** (2 / 5)))), variable, n, _NORMALITY_INSTRUCTIONS["pearson"])
         else:
             print("NORMALITY INDICES NOT CALCULATED DUE TO OUT OF BOUNDS SAMPLE SIZE FOR", variable)

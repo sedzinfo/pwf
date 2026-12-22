@@ -123,7 +123,17 @@ def compute_raw_alpha(df):
 def compute_alpha_diagnostics(df):
     """
     Item-total correlations and alpha-if-item-removed for a
-    unidimensional scale.
+    unidimensional scale, as psych::alpha() computes them.
+
+    Missing answers are handled as in psych::alpha(): the uncorrected
+    item-total correlation uses the mean of the answered items of each
+    respondent, and the corrected one (r drop) comes from the pairwise
+    covariance matrix C:
+    r_drop_i = sum_{j != i} C_ij / sqrt(C_ii * sum_{j, l != i} C_jl).
+
+    Alpha needs at least two items, so on a two-item scale alpha if item
+    removed is NaN (NA in rwf); psych::alpha() reports the covariance of
+    the two items divided by the variance of the remaining item there.
 
     Parameters:
     df (pandas.DataFrame): Numeric item columns of a single scale.
@@ -135,13 +145,18 @@ def compute_alpha_diagnostics(df):
     Examples:
     >>> compute_alpha_diagnostics(df=df)
     """
-    row_sum_all = df.sum(axis=1, skipna=True)
+    covariance_matrix = df.cov().to_numpy()
+    total = df.mean(axis=1, skipna=True)
     alpha_if_removed, item_total, item_total_rdrop = [], [], []
     for i, col in enumerate(df.columns):
         rest = df.drop(columns=[col])
-        alpha_if_removed.append(compute_raw_alpha(rest))
-        item_total.append(df[col].corr(row_sum_all))
-        item_total_rdrop.append(df[col].corr(rest.sum(axis=1, skipna=True)))
+        # one item left has no alpha
+        alpha_if_removed.append(compute_raw_alpha(rest) if df.shape[1] > 2 else np.nan)
+        item_total.append(df[col].corr(total))
+        others = [j for j in range(df.shape[1]) if j != i]
+        covariance_rest = covariance_matrix[others, i].sum()
+        variance_rest = covariance_matrix[np.ix_(others, others)].sum()
+        item_total_rdrop.append(covariance_rest / np.sqrt(covariance_matrix[i, i] * variance_rest))
     return pd.DataFrame({
         "item": df.columns, "alpha.if.item.removed": alpha_if_removed,
         "item.total.correlation": item_total, "item.total.correlation.r.drop": item_total_rdrop,
@@ -247,21 +262,21 @@ def plot_mtmm(df, key, method, subject, title=""):
             trait[f"{i}.{z}"] = scores.reindex(trait.index).to_numpy()
             alpha_result[f"{i}.{z}"] = compute_raw_alpha(scale_data)
     cors = trait.corr()
-    corm = cors.reset_index(names="Var1").melt(id_vars="Var1", var_name="Var2", value_name="value")
-    corm = corm[corm["Var1"] != corm["Var2"]]
+    corm = cors.reset_index(names="var1").melt(id_vars="var1", var_name="var2", value_name="value")
+    corm = corm[corm["var1"] != corm["var2"]]
 
-    rel = pd.DataFrame({"Var1": list(alpha_result.keys()), "value": list(alpha_result.values())})
-    rel["Var2"] = rel["Var1"]
-    rel = rel[rel["Var1"].isin(cors.columns)][["Var1", "Var2", "value"]]
+    rel = pd.DataFrame({"var1": list(alpha_result.keys()), "value": list(alpha_result.values())})
+    rel["var2"] = rel["var1"]
+    rel = rel[rel["var1"].isin(cors.columns)][["var1", "var2", "value"]]
     corm = pd.concat([corm, rel], ignore_index=True)
 
-    split1 = corm["Var1"].str.split(".", n=1, expand=True)
+    split1 = corm["var1"].str.split(".", n=1, expand=True)
     corm["trait_x"], corm["method_x"] = split1[0], split1[1]
-    split2 = corm["Var2"].str.split(".", n=1, expand=True)
+    split2 = corm["var2"].str.split(".", n=1, expand=True)
     corm["trait_y"], corm["method_y"] = split2[0], split2[1]
 
     # R's sort() of each pair, and factor()'s levels below, follow the locale's collation (m1, m2, M3)
-    pairs = [sorted(pair, key=_sort_key) for pair in zip(corm["Var1"], corm["Var2"])]
+    pairs = [sorted(pair, key=_sort_key) for pair in zip(corm["var1"], corm["var2"])]
     corm["var1_s"] = [pair[0] for pair in pairs]
     corm["var2_s"] = [pair[1] for pair in pairs]
 
@@ -283,7 +298,7 @@ def plot_mtmm(df, key, method, subject, title=""):
 
     corm = corm.sort_values(["method_x", "trait_x"])
     corm = corm.drop_duplicates(subset=["var1_s", "var2_s"])
-    corm = corm.rename(columns={"Var1": "var1", "Var2": "var2", "var1_s": "var1.s", "var2_s": "var2.s"})  # tolower()
+    corm = corm.rename(columns={"var1_s": "var1.s", "var2_s": "var2.s"})  # rwf's names
     corm["label"] = corm["value"].apply(_format_corr_label)
 
     return (ggplot(corm)
@@ -675,14 +690,18 @@ def _r_to_string(parts):
     return ", ".join(parts)
 
 
+# the classes of George and Mallery (2003), the bounds of alpha_criterion in report_alpha
+_ALPHA_BANDS = [
+    "\n\n.90 or more: Excellent (however check for multicollinearity problems)", "\n\n.80 to .90: Good",
+    "\n\n.70 to .80: Acceptable", "\n\n.60 to .70: Questionable", "\n\n.50 to .60: Poor", "\n\nbelow .50: Unacceptable",
+    "\n\nan alpha on a boundary gets the higher class (George & Mallery, 2003)"]
+
 # rwf's comments on report_alpha's column headers
 _ALPHA_COMMENT = {
     "raw_alpha": _r_to_string([
         "Cronbach's alpha", "\n\nalpha based on covariances",
         "\n\nLambda 3=(n)/(n-1)(1-tr(Vx)/(Vx) = (n)/(n-1)(Vx-tr(Vx)/Vx=alpha",
-        "\n\n0.91-1.00 Excellent (however check for multicollinearity problems)", "\n\n0.81-0.90 Good",
-        "\n\n0.71-0.80 Good and Acceptable", "\n\n0.61-0.70 Acceptable", "\n\n0.56-0.60 Marginally Acceptable",
-        "\n\n0.01-0.55 Unacceptable"]),
+        "\n\nred when below .70, the lowest Acceptable alpha", *_ALPHA_BANDS]),
     "std_alpha": "standardized alpha based on correlations",
     "g6(smc)": _r_to_string([
         "Guttman's Lambda 6 reliability", "\nsquared multiple correlation",
@@ -715,14 +734,25 @@ _ALPHA_COMMENT = {
     "scores": _r_to_string([
         "scores are by default the average response for all items that a participant took",
         "\nIf cumulative=TRUE, then these are sum scores."]),
-    "boot_ci_2_5%": "bootstrap confidence interval lower bound 2.5%",
-    "boot_ci_50%": "bootstrap confidence interval 50%",
-    "boot_ci_97_5%": "bootstrap confidence interval lower bound 97.5%",
+    "boot_ci_2_5%": "lower bound of the 95% bootstrap interval of alpha: the 2.5th percentile of the bootstrap alphas",
+    "boot_ci_50%": "median of the bootstrap alphas (the 50th percentile, not an interval bound)",
+    "boot_ci_97_5%": "upper bound of the 95% bootstrap interval of alpha: the 97.5th percentile of the bootstrap "
+                     "alphas",
     "miss": "proportion of non answered items",
+    # psych names this column of alpha.drop "alpha se", and ase in the total statistics
     "alpha se": "alpha standard error",
     "med_r": "median interitem correlation",
     "unidim": "index of unidimensionality",
     "kaiser_criterion": "number of eigenvalues > 1",
+    "alpha_criterion": _r_to_string(["class of raw_alpha", *_ALPHA_BANDS]),
+}
+
+# on the if dropped sheet raw_alpha is the alpha without the item: red when it is higher than the scale's alpha
+_ALPHA_COMMENT_DROPPED = {
+    **_ALPHA_COMMENT,
+    "raw_alpha": "alpha of the scale without this item; red when it is higher than scale_alpha, so removing the item "
+                 "would raise alpha",
+    "scale_alpha": "alpha of the whole scale; red when below .70",
 }
 
 
@@ -903,6 +933,14 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     level diagnostics and optional Excel export. See module docstring for
     exactly which psych::alpha() statistics are reproduced.
 
+    Each scale is classified by its alpha after George and Mallery (2003):
+    Excellent .90 or more, Good .80 to .90, Acceptable .70 to .80,
+    Questionable .60 to .70, Poor .50 to .60 and Unacceptable below .50;
+    an alpha on a boundary gets the higher class. In the workbook, red
+    marks alphas below .70, the lowest Acceptable alpha, and, on the if
+    dropped sheet, an alpha without the item that is higher than the alpha
+    of the scale.
+
     Parameters:
     df (pandas.DataFrame): All item columns.
     key (dict, optional): Maps scale name -> list of item column names. If
@@ -911,10 +949,13 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         strings appended to item names in the output. Defaults to None.
     reverse (dict, optional): Same structure as `key`, sign vectors (1 =
         keep, -1 = reverse) per scale. Defaults to None (no reversal).
-    mini, maxi (float, optional): Min/max rating used for item reversal.
-        If None (default), the empirical min/max is used.
-    file (str, optional): Output filename (without extension) for an
-        Excel report. Defaults to None.
+    mini, maxi (float, optional): Lowest and highest possible rating, used
+        for item reversal. If None (default), each item's own lowest and
+        highest rating in the data is used.
+    file (str, optional): Output filename (without extension) of an Excel
+        workbook with the sheets total statistics, bootstrap (with
+        n_iter > 1), item statistics, if dropped and call. Defaults to None
+        (no file).
     cumulative (bool, optional): If True, scale scores are row sums
         instead of row means. Defaults to False.
     n_iter (int, optional): Bootstrap iterations for alpha's CI (rwf: psych's
@@ -924,7 +965,11 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         after set.seed() with options(mc.cores = 1).
 
     Returns:
-    dict: result_total, result_boot, result_item_statistics, result_dropped.
+    dict: result_total (the statistics of each scale, with the 2.5th, 50th
+    and 97.5th percentiles of the bootstrap alphas when n_iter > 1: a 95%
+    percentile interval and its median), result_boot (the statistics of
+    each bootstrap sample, one row per sample), result_item_statistics,
+    result_dropped.
 
     Examples:
     >>> import numpy as np, pandas as pd
@@ -1004,16 +1049,10 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     result_dropped.columns = [c.lower().replace(".", "_") for c in result_dropped.columns]
 
     if not result_total.empty:
-        # rwf's bands are open at both ends: an alpha of exactly .6, .7, .8 or .9 gets NA
-        alpha = result_total["raw_alpha"]
-        if alpha.isna().any():  # R: result_total[NA, "alpha_criterion"] <- ... is refused
-            raise ValueError("missing values are not allowed in subscripted assignments of data frames")
-        criterion = pd.Series(np.nan, index=result_total.index, dtype=object)
-        for label, inside in [("Unacceptable", alpha < .6), ("Acceptable", (alpha < .7) & (alpha > .6)),
-                              ("Good and Acceptable", (alpha < .8) & (alpha > .7)),
-                              ("Good", (alpha < .9) & (alpha > .8)), ("Excellent", alpha > .9)]:
-            criterion[inside] = label
-        result_total["alpha_criterion"] = criterion
+        # George and Mallery (2003), as R's cut(right = FALSE): an alpha on a boundary gets the higher class
+        result_total["alpha_criterion"] = pd.cut(
+            result_total["raw_alpha"], bins=[-np.inf, .5, .6, .7, .8, .9, np.inf], right=False,
+            labels=["Unacceptable", "Poor", "Questionable", "Acceptable", "Good", "Excellent"]).astype(object)
 
     if file is not None:
         try:
@@ -1022,16 +1061,28 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
             from functions_excel import excel_critical_value
         call = pd.DataFrame({"call": [_alpha_call(df, key, questions, reverse, mini, maxi, file, cumulative,
                                                    n_iter)]})
+        from xlsxwriter.utility import xl_rowcol_to_cell
+        raw_alpha_critical_value = "<0.70"  # red: below Acceptable
         writer = pd.ExcelWriter(f"{file}.xlsx", engine="xlsxwriter")
-        excel_critical_value(result_total, writer, sheet="total statistics", critical={"raw_alpha": ">0.60"},
-                             comment=_ALPHA_COMMENT)
+        excel_critical_value(result_total, writer, sheet="total statistics",
+                             critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
         if not result_boot.empty:
-            excel_critical_value(result_boot, writer, sheet="bootstrap", critical={"raw_alpha": ">0.60"},
-                                 comment=_ALPHA_COMMENT)
+            excel_critical_value(result_boot, writer, sheet="bootstrap",
+                                 critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
         excel_critical_value(result_item_statistics, writer, sheet="item statistics",
-                             critical={"raw_alpha": ">0.60"}, comment=_ALPHA_COMMENT)
+                             critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
         excel_critical_value(result_dropped, writer, sheet="if dropped",
-                             critical={"scale_alpha": ">0.60", "raw_alpha": ">0.60"}, comment=_ALPHA_COMMENT)
+                             critical={"scale_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT_DROPPED)
+        # raw_alpha there is the alpha without the item: red when it is higher than scale_alpha in its row
+        # (+ 1: the first column holds the row names and the first row the header)
+        raw_alpha_column = list(result_dropped.columns).index("raw_alpha") + 1
+        scale_alpha_column = list(result_dropped.columns).index("scale_alpha") + 1
+        alpha_rise = writer.book.add_format({"bg_color": "red", "num_format": "#0.00"})
+        both = (result_dropped["raw_alpha"].notna() & result_dropped["scale_alpha"].notna()).to_numpy()
+        for row in np.flatnonzero(both) + 1:
+            rule = f"={xl_rowcol_to_cell(row, raw_alpha_column)}>{xl_rowcol_to_cell(row, scale_alpha_column)}"
+            writer.sheets["if dropped"].conditional_format(row, raw_alpha_column, row, raw_alpha_column,
+                                                           {"type": "formula", "criteria": rule, "format": alpha_rise})
         excel_critical_value(call, writer, sheet="call")
         writer._save()
         writer.close()
@@ -1184,46 +1235,141 @@ def extract_components(model, title=""):
 ##########################################################################################
 # SHROUT RELIABILITY
 ##########################################################################################
+def _is_one_finite_number(value):
+    """rwf's is.numeric(x) && length(x) == 1 && is.finite(x): one finite number, also as a list, array or Series of
+    length 1. A bool and a DataFrame are refused, as R refuses TRUE and a data frame; a Python int of any size is
+    taken as R takes a double."""
+    if isinstance(value, pd.DataFrame):
+        return False
+    if isinstance(value, int) and not isinstance(value, bool):
+        try:
+            value = float(value)
+        except OverflowError:  # beyond the largest double: Inf in R
+            return False
+    array = np.asarray(value)
+    return array.size == 1 and array.dtype.kind in "iuf" and bool(np.isfinite(array).all())
+
+
 def compute_shrout(sperson, spersonitem, stime, spersontime, serror, m, k):
     """
-    Shrout-Fleiss (1979) reliability coefficients from person x item x
-    time variance components (see extract_components).
+    Compute the between-person and within-person reliability coefficients of
+    Cranford et al. (2006) and Shrout and Lane (2012) from the variance
+    components of a design in which each person answers the same items at
+    several time points (port of rwf::compute_shrout).
+
+    With the variance components of person sP, time sT, person by item sPI,
+    person by time sPT and error sE, m items and k time points:
+        r1f = (sP + sPI/m) / (sP + sPI/m + sE/m)
+        r1r = (sP + sPI/m) / (sP + sPI/m + sT + sPT + sE/m)
+        rkf = (sP + sPI/m) / (sP + sPI/m + sE/(km))
+        rkr = (sP + sPI/m) / (sP + sPI/m + sT/k + sPT/k + sE/(km))
+        rc = sPT / (sPT + sE/m)
+    r1f and r1r are the between-person reliability of the m-item average at
+    one fixed or random time point, rkf and rkr of the average over m items
+    and k fixed or random time points, and rc the within-person reliability
+    of change over time. Fixed time points are the same for everyone, so the
+    effects of time are not error. Random time points are a sample of
+    possible ones, as when people are measured on different days, so the
+    variance of time and of person by time is error. The items are fixed in
+    all five, so the person by item variance is never error: r1f, r1r, rkf
+    and rkr count it as true variance, and rc, which looks at change within
+    persons, leaves it out.
+
+    Take the components from extract_components() on a random_anova() model
+    (rwf: mixlm::lm()) with all six effects: person, item, time and their
+    three two-way interactions, as in the example. The three-way interaction
+    is the error. When each person answers every item at every time point,
+    rkf, r1r, rkr and rc then equal RkF, R1R, RkR and Rc of
+    psych::multilevel.reliability(), and r1f, which psych does not report, is
+    rkf with k = 1. A model without one of the effects, such as time by item,
+    merges that effect into the error, which changes the estimates of all the
+    components, and so the coefficients.
+
+    Each argument must be one finite number, so a component name that is not
+    in the table stops the function instead of giving wrong or missing
+    results. ANOVA estimates of variance components can be negative, mostly
+    in small samples. They are used as they are, as in psych, with rwf's
+    warning (a RuntimeWarning): a coefficient that uses a negative component
+    can be below 0 or above 1.
 
     Parameters:
-    sperson (float): Variance component of the person main effect.
-    spersonitem (float): Variance component of the person x item interaction.
-    stime (float): Variance component of the time main effect.
-    spersontime (float): Variance component of the person x time interaction.
-    serror (float): Residual error variance component.
-    m (int): Number of items averaged over.
-    k (int): Number of time points averaged over.
+    sperson (float): Variance component of person.
+    spersonitem (float): Variance component of person by item.
+    stime (float): Variance component of time.
+    spersontime (float): Variance component of person by time.
+    serror (float): Variance component of the error (the residual).
+    m (float): Number of items averaged, at least 1.
+    k (float): Number of time points averaged, at least 1.
 
     Returns:
-    pandas.DataFrame: One row per coefficient (r1f, rkf, rkr, r1r, rc),
-    with columns measure, result, description.
+    pandas.DataFrame: One row for each of r1f, r1r, rkf, rkr and rc, with the
+    columns measure, result and description.
+
+    Raises:
+    ValueError: An argument is not one finite number (as an empty selection
+    of a component name that is not in the table, rwf's numeric(0), or a
+    missing value), or m or k is below 1; rwf's messages.
+
+    References:
+    Cranford, J. A., Shrout, P. E., Iida, M., Rafaeli, E., Yip, T., & Bolger,
+    N. (2006). A procedure for evaluating sensitivity to within-person change:
+    Can mood measures in diary studies detect change reliably? Personality and
+    Social Psychology Bulletin, 32(7), 917-929.
+    Shrout, P. E., & Lane, S. P. (2012). Psychometrics. In M. R. Mehl & T. S.
+    Conner (Eds.), Handbook of research methods for studying daily life
+    (pp. 302-320). Guilford Press.
 
     Examples:
-    >>> compute_shrout(sperson=1.2, spersonitem=0.3, stime=0.1,
-    ...                spersontime=0.2, serror=0.4, m=3, k=3)
+    >>> pwf.set_seed(1)  # as set.seed(1) in R: the data of rwf's example
+    >>> rng = pwf.get_rng()
+    >>> design = pd.DataFrame([(t, i, p) for p in range(1, 11) for i in range(1, 3) for t in range(1, 4)],
+    ...                       columns=["time", "item", "person"])
+    >>> person = rng.rnorm(n=10)  # stable differences between people
+    >>> person_time = rng.rnorm(n=30, sd=0.7).reshape((10, 3), order="F")  # people change differently over time
+    >>> person_item = rng.rnorm(n=20, sd=0.4).reshape((10, 2), order="F")  # people answer the items differently
+    >>> p, t, i = (design[name].to_numpy() - 1 for name in ["person", "time", "item"])
+    >>> design["response"] = (person[p] + 0.5 * design["time"] + person_time[p, t] + person_item[p, i]
+    ...                       + rng.rnorm(n=len(design), sd=0.5))
+    >>> # all six effects: every pair of time, person and item crossed
+    >>> model = random_anova(formula="response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)",
+    ...                      data=design)
+    >>> v = extract_components(model=model)["components"].set_index("component")["VC"]
+    >>> compute_shrout(sperson=v["person"], spersonitem=v["person:item"], stime=v["time"],
+    ...                spersontime=v["time:person"], serror=v["Residuals"], m=2, k=3)
     """
-    instruction = pd.DataFrame({
+    components = {"sperson": sperson, "spersonitem": spersonitem, "stime": stime, "spersontime": spersontime,
+                  "serror": serror}
+    arguments = {**components, "m": m, "k": k}
+    not_number = [name for name, value in arguments.items() if not _is_one_finite_number(value)]
+    if not_number:
+        raise ValueError("these arguments are not one finite number: " + ", ".join(not_number))
+    values = [np.float64(np.asarray(value, dtype=float).item()) for value in arguments.values()]
+    sperson, spersonitem, stime, spersontime, serror, m, k = values
+    if m < 1 or k < 1:
+        raise ValueError("m and k must be at least 1")
+    negative = [name for name, value in zip(components, values) if value < 0]
+    if negative:
+        warnings.warn("negative variance components: " + ", ".join(negative)
+                      + "; the coefficients that use them can be below 0 or above 1", RuntimeWarning, stacklevel=2)
+    with np.errstate(all="ignore"):  # R's Inf and NaN, without a warning
+        between = sperson + spersonitem / m
+        km = k * m
+        r1f = between / (between + serror / m)
+        r1r = between / (between + stime + spersontime + serror / m)
+        rkf = between / (between + serror / km)
+        rkr = between / (between + stime / k + spersontime / k + serror / km)
+        rc = spersontime / (spersontime + serror / m)
+    return pd.DataFrame({
         "measure": ["r1f", "r1r", "rkf", "rkr", "rc"],
+        "result": [r1f, r1r, rkf, rkr, rc],
         "description": [
-            "Reliability (between persons) of measures taken on the same fixed k time",
-            "Reliability (between persons) of measures taken on the same random k time",
-            "Reliability (between persons) of average measures taken over fixed m items and fixed k times",
-            "Reliability (between persons) of different random time with same number of points k between periods",
+            "Reliability (between persons) of the m-item average at one fixed time point",
+            "Reliability (between persons) of the m-item average at one random time point",
+            "Reliability (between persons) of the average over m items and k fixed time points",
+            "Reliability (between persons) of the average over m items and k random time points",
             "Reliability (within persons) of change",
         ],
     })
-    km = m * k
-    r1f = (sperson + spersonitem / m) / (sperson + spersonitem / m + serror / m)
-    r1r = (sperson + spersonitem / m) / (sperson + spersonitem / m + stime + spersontime + serror / m)
-    rkf = (sperson + spersonitem / m) / (sperson + spersonitem / m + serror / km)
-    rkr = (sperson + spersonitem / m) / (sperson + spersonitem / m + stime / k + spersontime / k + serror / km)
-    rc = spersontime / (spersontime + (serror / m))
-    result = pd.DataFrame({"measure": ["r1f", "rkf", "rkr", "r1r", "rc"], "result": [r1f, rkf, rkr, r1r, rc]})
-    return result.merge(instruction, on="measure", how="outer")
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################
@@ -1287,12 +1433,18 @@ if __name__ == "__main__":
     rng = np.random.default_rng(42)
     design = pd.DataFrame([(t, i, p_) for p_ in range(1, 11) for i in range(1, 4) for t in range(1, 4)],
                           columns=["time", "item", "person"])
-    design["response"] = design["time"] + design["item"] + rng.normal(0, 1, 10)[design["person"] - 1] \
-        + rng.normal(0, 0.5, len(design))
-    model = random_anova("response ~ r(time) * r(person) + r(item) * r(person)", design)
+    person_index, time_index, item_index = design["person"] - 1, design["time"] - 1, design["item"] - 1
+    person = rng.normal(0, 1, 10)  # stable differences between people
+    person_time = rng.normal(0, 0.7, (10, 3))  # people change differently over time
+    person_item = rng.normal(0, 0.4, (10, 3))  # people answer the items differently
+    design["response"] = (person[person_index] + 0.5 * design["time"] + person_time[person_index, time_index]
+                          + person_item[person_index, item_index] + rng.normal(0, 0.5, len(design)))
+    # all six effects, every pair of time, person and item crossed, as compute_shrout needs
+    model = random_anova(formula="response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)",
+                         data=design)
     print(model.anova)
-    result = extract_components(model)
-    vc = result["components"]
+    vc = extract_components(model=model)["components"]
     print(vc)
-    print(compute_shrout(sperson=vc.loc[1, "VC"], spersonitem=vc.loc[4, "VC"], stime=vc.loc[0, "VC"],
-                         spersontime=vc.loc[3, "VC"], serror=vc.loc[5, "VC"], m=3, k=3))
+    v = vc.set_index("component")["VC"]
+    print(compute_shrout(sperson=v["person"], spersonitem=v["person:item"], stime=v["time"],
+                         spersontime=v["time:person"], serror=v["Residuals"], m=3, k=3))

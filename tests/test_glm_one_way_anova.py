@@ -156,12 +156,16 @@ def test_report_factorial_anova_writes_excel(df_factorial, tmp_path):
     assert sheets == ["ANOVA within", "effect size", "post hoc", "descriptives", "call"]
 
 
-def test_report_factorial_anova_diff_fails_as_in_r(df_factorial):
-    # within_covariates, between_covariates and types 1/2 are ported (tests/test_factorial_anova_options.py);
-    # diff stops in R too (rwf's emmeans loop asks for the diff factor)
-    with pytest.raises(ValueError, match="No variable named W2 in the reference grid"):
-        anova.report_factorial_anova(df=df_factorial[df_factorial["W2"] != "F"], wid="id", dv="DV1",
-                                     within=["W1"], within_full=["W2"], diff="W2")
+def test_report_factorial_anova_diff_as_in_r(df_factorial, reference):
+    # within_covariates, between_covariates and types 1/2 are in tests/test_factorial_anova_options.py; diff
+    # finishes since rwf's report_factorial_anova() of 22/12: the second level of W2 minus the first
+    result = anova.report_factorial_anova(df=df_factorial[df_factorial["W2"] != "F"], wid="id", dv="DV1",
+                                          within=["W1"], within_full=["W2"], diff="W2")
+    assert_matches_reference(result["omnibus"], reference("report_factorial_anova_diff_omnibus"))
+    assert_matches_reference(result["omnibus_effect_size"], reference("report_factorial_anova_diff_effect_size"),
+                             rtol=0, atol=1.001e-3)
+    assert_matches_reference(result["post_hoc"], reference("report_factorial_anova_diff_post_hoc"),
+                             column_tol={"p.value": FACTORIAL_P_TOL})
 
 
 MANOVA_CASES = {

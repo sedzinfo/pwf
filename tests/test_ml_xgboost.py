@@ -120,3 +120,53 @@ def test_report_xgboost_early_stopping_matches_rwf(load_data, reference, tmp_pat
     from openpyxl import load_workbook
     sheet = load_workbook(f"{file}.xlsx")["Validation Metrics"]
     assert sheet["C3"].number_format == "#0.000"
+
+
+def unnamed_booster(max_depth=2, rounds=5):
+    """A booster trained on a matrix without column names, whose trees split first on the third column."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(400, 3))
+    y = (x[:, 2] + 0.3 * x[:, 0] + rng.normal(scale=0.3, size=400) > 0).astype(float)
+    booster = xgb.train({"objective": "binary:logistic", "max_depth": max_depth, "nthread": 1},
+                        xgb.DMatrix(x, label=y), rounds)
+    return booster, x, y
+
+
+def features_value(report):
+    summary = report["result"]["model_summary"]
+    return summary.loc[summary["Statistic"] == "Features", "value"].item()
+
+
+def test_report_xgboost_unnamed_model_keeps_each_importance():
+    """As rwf: a model without feature names gets xgboost's names f0, f1, ..., each with its own importance, not
+    the tree table's names, which come in the order of each feature's first split."""
+    booster, _, _ = unnamed_booster()
+    report = ml_xgboost.report_xgboost(booster, file=None)
+    assert report["feature_names"] == ["f0", "f1", "f2"]
+    assert features_value(report) == "3"
+    importance = report["result"]["importance"]
+    gain = booster.get_score(importance_type="total_gain")
+    total = sum(gain.values())
+    assert dict(zip(importance["Feature"], importance["Gain"])) == pytest.approx({f: g / total for f, g in gain.items()})
+    assert importance["Feature"][0] == "f2"
+    # a model that splits on one column still has three features
+    one_split, _, _ = unnamed_booster(max_depth=1, rounds=1)
+    report = ml_xgboost.report_xgboost(one_split, file=None)
+    assert report["result"]["importance"]["Feature"].tolist() == ["f2"]
+    assert features_value(report) == "3"
+
+
+def test_report_xgboost_unnamed_model_scores_validation_data():
+    booster, x, y = unnamed_booster()
+    test = pd.DataFrame({"outcome": y[:100], "a": x[:100, 0], "b": x[:100, 1], "c": x[:100, 2]})
+    report = ml_xgboost.report_xgboost(booster, validation_data=test, label="outcome", file=None)
+    np.testing.assert_array_equal(report["predicted"], booster.predict(xgb.DMatrix(x[:100])))
+    assert report["feature_names"] == ["a", "b", "c"]
+    assert report["result"]["importance"]["Feature"][0] == "c"
+    with pytest.raises(ValueError, match="the model has no feature names and 3 features, but validation_data has 4 "
+                                         "columns besides label"):
+        ml_xgboost.report_xgboost(booster, validation_data=test.assign(extra=1.0), label="outcome", file=None)
+    with pytest.raises(ValueError, match="Could not infer predictor columns"):
+        ml_xgboost.report_xgboost(booster, validation_data=test[["outcome"]], label="outcome", file=None)
+    with pytest.raises(ValueError, match="label must be provided"):
+        ml_xgboost.report_xgboost(booster, validation_data=test, file=None)

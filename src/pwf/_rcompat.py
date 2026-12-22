@@ -6,6 +6,7 @@ labels, make.names(), factor levels, and grDevices color ramps.
 """
 import collections
 import re
+import unicodedata
 
 import numpy as np
 import pandas as pd
@@ -400,6 +401,18 @@ def r_abbreviate(names, minlength=4):
         redo = [value in repeated for value in x]
     mapping = dict(zip(unique, x))
     return [mapping[name] for name in names]
+
+
+# glibc's order of the punctuation (before digits and letters), as 'sort(c("_", "-", ".", " "))' gives in R
+_PUNCTUATION_RANK = {ord(c): i + 1 for i, c in enumerate(" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$")}
+
+
+def r_collate_key(text):
+    """Sort key of R's sort() on text in an English UTF-8 locale: letters ignoring case and accents first
+    (a < A < b, e < é < f), then the accents, then lower case before upper case."""
+    plain = "".join(c for c in unicodedata.normalize("NFD", str(text)) if not unicodedata.combining(c))
+    plain = plain.translate(_PUNCTUATION_RANK)
+    return (plain.casefold(), str(text).casefold(), str(text).swapcase())
 
 
 # gtools 3.9.5's mixedorder() (numeric.type = "decimal", scientific = TRUE) cuts text at this pattern: a number

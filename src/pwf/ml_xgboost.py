@@ -254,7 +254,11 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     Parameters:
     model (xgboost.Booster or XGBModel): The model.
     validation_data (pandas.DataFrame, optional): Data with the model's
-        features and the label column.
+        features and the label column. For a model trained on a matrix
+        without column names, its columns other than label are the
+        predictors, in the training order, and there must be as many as the
+        model has features; without validation_data, such a model's
+        features are named f0, f1, ..., as xgboost names them.
     label (str, optional): Outcome column of validation_data.
     file (str, optional): Output filename without extension; None writes
         nothing. Defaults to "xgboost", as in rwf.
@@ -282,21 +286,30 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     >>> report_xgboost(booster, validation_data=test, label="admit", evals_result=evals, file=None)
     """
     booster = _booster(model)
+    if validation_data is not None and (label is None or label not in validation_data.columns):
+        raise ValueError("label must be provided and exist in validation_data")
     plots, result = {}, {}
     observed = predicted = None
     objective = json.loads(booster.save_config())["learner"]["objective"]["name"]
     is_regression = objective.startswith(("reg:", "count:", "survival:"))
 
+    # the features in the model's order, as rwf: the model's own names; for a model trained on a matrix without
+    # column names, the predictors of validation_data in their order; without validation_data, the names xgboost
+    # gives such a model (f0, f1, ...). Not the tree table's names: they come in the order of each one's first split
     feature_names = list(booster.feature_names or [])
-    if not feature_names:
-        splits = _tree_table(booster)
-        feature_names = list(pd.unique(splits.loc[splits["Feature"] != "Leaf", "Feature"]))
     if not feature_names and validation_data is not None:
         feature_names = [c for c in validation_data.columns if c != label]
+        if feature_names and booster.num_features() != len(feature_names):
+            raise ValueError(f"the model has no feature names and {booster.num_features()} features, but "
+                             f"validation_data has {len(feature_names)} columns besides label: give only the label "
+                             "and the predictors, in the training order")
+    elif not feature_names:
+        feature_names = [f"f{i}" for i in range(booster.num_features())]
 
     if validation_data is not None:
-        if label is None or label not in validation_data.columns:
-            raise ValueError("label must be provided and exist in validation_data")
+        if not feature_names:
+            raise ValueError("Could not infer predictor columns. Provide validation_data with predictor columns "
+                             "and label.")
         missing = [f for f in feature_names if f not in validation_data.columns]
         if missing:
             raise ValueError("validation_data is missing required features: " + ", ".join(missing))

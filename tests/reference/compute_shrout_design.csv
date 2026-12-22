@@ -1,0 +1,6 @@
+"measure","result","description"
+"r1f",0.892511365509554,"Reliability (between persons) of the m-item average at one fixed time point"
+"r1r",0.347849817356984,"Reliability (between persons) of the m-item average at one random time point"
+"rkf",0.970771546457745,"Reliability (between persons) of the average over m items and k fixed time points"
+"rkr",0.680873794376681,"Reliability (between persons) of the average over m items and k random time points"
+"rc",0.887106319815411,"Reliability (within persons) of change"

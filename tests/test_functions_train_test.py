@@ -4,6 +4,7 @@ matplotlib.use("Agg")
 
 import re  # noqa: E402
 
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
@@ -46,6 +47,20 @@ TRAIN_TEST_CASES = {
 }
 
 
+def test_confusion_counts_a_categorical_by_its_labels():
+    # rwf's test-FUNCTIONS_TRAIN_TEST.R: a factor in one vector only no longer adds its codes as classes
+    for observed, predicted in [([0, 0, 1, 1, 0], pd.Categorical([0, 1, 1, 1, 0])),
+                                (pd.Categorical([0, 0, 1, 1, 0]), [0, 1, 1, 1, 0])]:
+        counts = functions_train_test.confusion(observed=observed, predicted=predicted)
+        assert counts.index.tolist() == ["0", "1"]
+        assert counts.columns.tolist() == ["0", "1"]
+        assert counts.to_numpy().tolist() == [[2, 0], [1, 2]]
+    counts = functions_train_test.confusion(observed=pd.Categorical(["no", "yes", "yes"]),
+                                            predicted=["no", "no", "yes"])
+    assert counts.index.tolist() == ["no", "yes"]
+    assert counts.to_numpy().tolist() == [[1, 1], [0, 1]]
+
+
 @pytest.mark.parametrize("case", TRAIN_TEST_CASES)
 def test_confusion_matrix_percent_matches_rwf(case, reference):
     table = functions_train_test.confusion_matrix_percent(**TRAIN_TEST_CASES[case])
@@ -56,9 +71,9 @@ def test_confusion_matrix_percent_matches_rwf(case, reference):
 
 
 @pytest.mark.parametrize("case", TRAIN_TEST_CASES)
-def test_proportion_accurate_matches_rwf(case, reference):
-    result = functions_train_test.proportion_accurate(**TRAIN_TEST_CASES[case])
-    assert_matches_reference(result, reference(f"proportion_accurate_{case}"), rtol=1e-12)
+def test_compute_proportion_accurate_matches_rwf(case, reference):
+    result = functions_train_test.compute_proportion_accurate(**TRAIN_TEST_CASES[case])
+    assert_matches_reference(result, reference(f"compute_proportion_accurate_{case}"), rtol=1e-12)
 
 
 @pytest.mark.parametrize("step", [0.1, 0.05])
@@ -72,18 +87,53 @@ def test_result_confusion_performance_matches_rwf(step, reference):
 
 
 def test_plot_roc_matches_proc(reference):
+    """
+    pROC's AUC and DeLong's CI with the direction of predicted (not pROC's automatic one) and rwf's
+    captions, for the data as they are, turned around (an AUC below 50%) and with missing values.
+    """
     data = reference("confusion_performance_data")
     expected = reference("plot_roc_auc")
-    observed = data["observed"].astype(str).to_numpy()
-    for _, row in expected.iterrows():
-        control = str(int(row["control"])) if row["control"] >= 0 else "0"
-        case = "0" if control == "1" else "1"
-        predicted = data["predicted"].to_numpy() if row["control"] >= 0 else 1 - data["predicted"].to_numpy()
-        roc = functions_train_test._roc(observed, predicted, control, case)
-        assert roc["auc"] == pytest.approx(row["auc"], rel=1e-12)
-        assert roc["direction"] == row["direction"]
-    plots = functions_train_test.plot_roc(data["observed"], data["predicted"])
-    assert list(plots) == ["1, 0", "0, 1"]
+    missing = data.astype({"observed": float})
+    missing.loc[[2, 39], "observed"] = np.nan  # R's rows 3 and 40
+    missing.loc[[4, 76, 119], "predicted"] = np.nan  # R's rows 5, 77 and 120
+    variants = {"as_is": data, "reversed": data.assign(predicted=1 - data["predicted"]), "missing": missing}
+    for variant, d in variants.items():
+        rows = expected[expected["variant"] == variant]
+        plots = functions_train_test.plot_roc(d["observed"], d["predicted"])
+        assert list(plots) == ["1, 0", "0, 1"]
+        keep = d["observed"].notna() & d["predicted"].notna()
+        observed = np.array([str(int(v)) for v in d["observed"][keep]])
+        predicted = d["predicted"][keep].to_numpy()
+        for (_, row), plot in zip(rows.iterrows(), plots.values(), strict=True):
+            control = str(int(row["control"]))
+            case = "0" if control == "1" else "1"
+            roc = functions_train_test._roc(observed, predicted, control, case, row["direction"])
+            assert roc["auc"] == pytest.approx(row["auc"], rel=1e-12)
+            assert roc["ci"][0] == pytest.approx(row["ci_lower"], rel=1e-9)
+            assert roc["ci"][2] == pytest.approx(row["ci_upper"], rel=1e-9)
+            assert plot.labels.caption == row["caption"]
+
+
+def test_plot_roc_captions_of_small_cases():
+    """rwf's captions (R 4.6.2, pROC 1.19.1, 21/12): no CI with one case; perfect predictions and text labels."""
+    plots = functions_train_test.plot_roc(observed=[0, 0, 0, 1], predicted=[0.1, 0.2, 0.3, 0.9])
+    assert {name: plot.labels.caption for name, plot in plots.items()} == {
+        "1, 0": "Observations:4\nAUC:100%\n95% CI:NA% to NA%\nControl Level:1\nDirection:>",
+        "0, 1": "Observations:4\nAUC:100%\n95% CI:NA% to NA%\nControl Level:0\nDirection:<",
+    }
+    plots = functions_train_test.plot_roc(observed=["no", "yes", None, "yes", "no", "yes"],
+                                          predicted=[0.2, 0.7, 0.5, np.nan, 0.4, 0.6])
+    assert {name: plot.labels.caption for name, plot in plots.items()} == {
+        "yes, no": "Observations:4\nAUC:100%\n95% CI:100% to 100%\nControl Level:yes\nDirection:>",
+        "no, yes": "Observations:4\nAUC:100%\n95% CI:100% to 100%\nControl Level:no\nDirection:<",
+    }
+
+
+def test_plot_roc_needs_two_classes():
+    """rwf stops unless observed has two classes."""
+    for observed in ([0, 1, 2, 0, 1, 2], [1, 1, 1, 1, 1, 1]):
+        with pytest.raises(ValueError, match="two classes"):
+            functions_train_test.plot_roc(observed=observed, predicted=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
 
 
 @pytest.mark.parametrize("case", ["two", "one"])

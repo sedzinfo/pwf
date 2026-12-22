@@ -1,4 +1,31 @@
-"control","auc","direction"
-1,0.89065180102916,">"
-0,0.89065180102916,"<"
--1,0.89065180102916,">"
+"variant","control","direction","auc","ci_lower","ci_upper","caption"
+"as_is",1,">",0.89065180102916,0.835087498948604,0.946216103109715,"Observations:150
+AUC:89.07%
+95% CI:83.51% to 94.62%
+Control Level:1
+Direction:>"
+"as_is",0,"<",0.89065180102916,0.835087498948604,0.946216103109715,"Observations:150
+AUC:89.07%
+95% CI:83.51% to 94.62%
+Control Level:0
+Direction:<"
+"reversed",1,">",0.10934819897084,0.0537838968902851,0.164912501051396,"Observations:150
+AUC:10.93%
+95% CI:5.38% to 16.49%
+Control Level:1
+Direction:>"
+"reversed",0,"<",0.10934819897084,0.0537838968902851,0.164912501051396,"Observations:150
+AUC:10.93%
+95% CI:5.38% to 16.49%
+Control Level:0
+Direction:<"
+"missing",1,">",0.88973897389739,0.833582374838545,0.945895572956235,"Observations:145
+AUC:88.97%
+95% CI:83.36% to 94.59%
+Control Level:1
+Direction:>"
+"missing",0,"<",0.88973897389739,0.833582374838545,0.945895572956235,"Observations:145
+AUC:88.97%
+95% CI:83.36% to 94.59%
+Control Level:0
+Direction:<"

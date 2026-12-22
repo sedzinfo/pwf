@@ -68,7 +68,7 @@ def test_report_normality_tests(df_normality, reference, capsys):
 def test_report_normality_tests_writes_files(df_normality, tmp_path):
     ea.report_normality_tests(df=df_normality[["bmi"]], file=str(tmp_path / "normality"))
     assert (tmp_path / "normality.log").exists()
-    assert pd.read_excel(tmp_path / "normality.xlsx").shape[0] == 8
+    assert pd.read_excel(tmp_path / "normality.xlsx").shape[0] == 7
 
 
 def test_kolmogorov_limit_matches_r_series():

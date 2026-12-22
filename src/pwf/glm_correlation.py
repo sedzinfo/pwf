@@ -75,18 +75,18 @@ def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
     upper_df = pd.DataFrame(upper_tri, index=mydata.index, columns=mydata.columns)
 
     melted = (upper_df.reset_index()
-              .melt(id_vars='index', var_name='Var2', value_name='value')
-              .rename(columns={'index': 'Var1'})
+              .melt(id_vars='index', var_name='var2', value_name='value')
+              .rename(columns={'index': 'var1'})
               .dropna(subset=['value']))
-    melted['Var1'] = pd.Categorical(melted['Var1'], categories=list(mydata.index), ordered=True)
-    melted['Var2'] = pd.Categorical(melted['Var2'], categories=list(mydata.columns), ordered=True)
+    melted['var1'] = pd.Categorical(melted['var1'], categories=list(mydata.index), ordered=True)
+    melted['var2'] = pd.Categorical(melted['var2'], categories=list(mydata.columns), ordered=True)
     melted['label'] = melted['value'].map(r_label)  # ggplot2 writes numeric labels with as.character(): 1, not 1.0
 
-    p = (ggplot(melted, aes(x='Var2', y='Var1', fill='value'))
+    p = (ggplot(melted, aes(x='var2', y='var1', fill='value'))
          + geom_tile(color='white')
          # ggplot2's colors (interpolated in Lab), not plotnine's
          + r_scale_fill_gradient2(midpoint=fill_limits[1], limits=(fill_limits[0], fill_limits[2]))
-         + geom_text(aes(x='Var2', y='Var1', label='label'), color='black', size=gg_text_size(base_size / 4))
+         + geom_text(aes(x='var2', y='var1', label='label'), color='black', size=gg_text_size(base_size / 4))
          + theme_bw(base_size=base_size)
          + theme(axis_text_x=element_text(rotation=45, hjust=1),
                  axis_title_x=element_blank(),

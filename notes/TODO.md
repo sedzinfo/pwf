@@ -18,6 +18,21 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 1. The whole suite passes on Linux (21/12 evening: 2402 passed, 5 skipped, 2 xfailed, about 95 s with
    `-n 8 --dist loadfile`). At home: pull, make a fresh venv (`pip install -e ".[full]" pytest`, plus rpy2 for
    the IRT tests) and run it on Windows.
+   Found on Windows 21/12 (not fixed): with `core.autocrlf=true`, git checks the reference CSVs out with CRLF, also
+   inside quoted values that hold a newline (the warnings and errors of `rng_alphaedge_*`), and 55 alpha edge cases
+   then fail. A `.gitattributes` line `tests/reference/*.csv -text` would stop it (your decision). Four pairs of
+   references differ only in case (`gparotation_fa_TargetQ_1.csv` and `gparotation_fa_targetQ_1.csv`, and the same
+   for TargetQ_20, TargetT_1 and TargetT_20); Windows keeps one file of each pair. Three alpha edge cases fail on
+   Windows even at HEAD: `n2` and `n2_two_items` (s/n 4.5e15 where R has Inf, with two respondents) and `s006`
+   (a Kaiser count of 1 where R has 2: an eigenvalue at 1).
+   Also failing on Windows 21/12 evening with `-W error` (the old venv, not a fresh one; not looked into further):
+   `test_sem_fiml_measures.py` (2 failed, 12 errors: `_sem.py` warns "N cases were deleted due to missing values
+   in exogenous variable(s), while fixed_x = TRUE", which `-W error` turns into failures); `test_opennlp.py`
+   (`test_find_model_uses_the_environment_folder_and_explains_a_failure` leaves
+   `~/.cache/pwf/opennlp/en-token.bin` open: PytestUnraisableExceptionWarning); `test_rng_dwboot.py` (29 in the
+   full run: exact comparisons with R that differ in the last bits, such as 2.9768200558549682 against
+   2.976820055854968, and a few bootstrap values off by 0.05 to 0.07). The full run of 22/12 gave the same: 35
+   failed and 12 errors, all of them these and the three alpha edge cases above.
 2. SEM (`_sem.py`, `glm_sem.py`):
    - still open from the optimizer verifier (handoff file, `semfix:verify-optimizer`): ordinary fits are 3-6x
      slower since the candidate search; start it only when the first BFGS optimum looks like a Heywood case or
@@ -55,7 +70,13 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 7. `tag_pos`: port of OpenNLP 1.5.3 (`_opennlp.py`, models from R's openNLPdata or downloaded once into
    ~/.cache/pwf/opennlp): implemented, first verification done, fix round stopped.
 8. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`; built once, its verification stopped.
-   GitHub Pages for `docs/` has to be switched on in the repository settings.
+   GitHub Pages for `docs/` has to be switched on in the repository settings. `docs/` is older than the
+   docstrings changed since, such as `compute_shrout`'s of 21/12 (its page still says "Shrout-Fleiss
+   (1979)"): rebuild it with `make site` (no freeze cache here, so every page runs). The examples of
+   `random_anova` and `extract_components` (`glm_reliability.py`) use a `design` they never build, so
+   their pages show a NameError: build the data as `compute_shrout`'s example does (rwf's data through
+   `pwf.set_seed(1)`), name the arguments, and fit all six effects, as rwf's `TODO.md` asks for
+   `extract_components()`'s example.
 9. Duplicates to merge: `_sem._vmmin` and `_rcompat.r_optim_bfgs` (both R's vmmin); `_rcompat.r_mixedsort_key`
    (fixed 21/12 for signs, decimals and exponents, 300 R cases in `tests/test_rcompat_mixedsort.py`) and
    `functions_train_test._gtools_mixedorder`; the RNG helpers `_r_sample`, `_r_cov_pairwise` and
@@ -199,15 +220,20 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   - in a fold of one row j, `sample(j)` takes rows 1..j. pwf does not copy this one.
 - `report_irt`'s Q3 sheet shows #NUM! (Inf) for the last item's column minimum and maximum.
 - Found in rwf on 20-21/12 (rwf `TODO.md`, "Bugs" and "Calculation errors"; pwf checked against each on 21/12):
-  - copied: `report_xgboost` with a model trained on a matrix without column names (pwf names the missing
-    features f0, f1, ..., where R says 0, 1, ...); `report_factorial_anova`'s `diff` and `reverse_diff` (the
-    same tables where rwf finishes, near-zero (Intercept) row included, and the same messages where it stops);
-    `plot_roc`'s automatic direction; the p values of `report_correlation(method = "kendall")`;
-    `compute_unidimensional_ability`'s overshoot and its perfect and zero scores; the Kolmogorov-Smirnov row of
-    `report_normality_tests`; `report_ttests`' r; `compute_wilcoxon_effect_size` above 1; the trimmed mean of
-    `compute_aggregate` (the median); the weighted kappas of `proportion_accurate` (codes sorted as text);
-    `compute_residual_stats`' share of large residuals; the level order of `plot_confusion_extended`; the
-    extra class of `report_lda`; `min_max_index` with NA;
+  - copied: the p values of `report_correlation(method = "kendall")`;
+    `compute_unidimensional_ability`'s overshoot and its perfect and zero scores; `report_ttests`' r; `compute_wilcoxon_effect_size` above 1; the trimmed mean of
+    `compute_aggregate` (the median); the weighted kappas of `compute_proportion_accurate` (codes sorted as text;
+    not copied, found 22/12: with one vector numeric and the other a factor or text, rwf pads the numbers to one
+    width, " 1" against "10", so its kappas are wrong, .127 against .442 for pwf: leave pwf as it is until rwf's
+    kappa fix, rwf `TODO.md`);
+    `compute_residual_stats`' share of large residuals; the level order of `plot_confusion_extended`;
+    `min_max_index` with NA;
+  - your decision: since 22/12 `confusion` sorts its classes with `sort_labels` (functions.py), as rwf, so
+    `_gtools_mixedorder`, `_gtools_mixedsort` and `_MIXEDSORT_NUMBER` in `functions_train_test.py` are unused
+    (`cdf` keeps `_rcompat.r_mixedsort_key` until rwf's `cdf()` changes too). Delete them?
+  - your decision: since 21/12 `report_normality_tests` has no plain Kolmogorov-Smirnov row (as in rwf), so
+    `_kolmogorov_smirnov` and `_kolmogorov_limit_upper` in `explore_assumptions.py` and their two tests are
+    unused. Delete them?
   - not applicable to Python: `plot_histogram`'s progress bar, the blank PDF pages of
     `plot_normality_diagnostics(file = ...)`, and `get_script_directory`'s `~+~`.
 - Not copied, because rwf's result is wrong:

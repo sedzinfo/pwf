@@ -20,15 +20,16 @@ import ast
 import inspect
 import linecache
 import os
+import re
 import sys
 from itertools import combinations as _combinations
 import numpy as np
 import pandas as pd
 
 try:
-    from ._rcompat import _sort_key, r_label, r_levels, r_round
+    from ._rcompat import _sort_key, r_collate_key, r_label, r_levels, r_round
 except ImportError:
-    from _rcompat import _sort_key, r_label, r_levels, r_round
+    from _rcompat import _sort_key, r_collate_key, r_label, r_levels, r_round
 ##########################################################################################
 # ROUND DATAFRAME
 ##########################################################################################
@@ -481,6 +482,57 @@ def dotnames(*args, **kwargs):
         return [ast.unparse(a) for a in call.args] + [ast.unparse(k.value) for k in call.keywords]
     values = list(args) + list(kwargs.values())
     return [str(v.name) if getattr(v, "name", None) is not None else repr(v) for v in values]
+##########################################################################################
+# SORT LABELS
+##########################################################################################
+# what R's as.numeric() reads in a text: a decimal number with sign and exponent, a hexadecimal number or Inf,
+# with spaces around it
+_R_NUMBER = re.compile(r"\s*([-+]?)(?:([0-9]+[.]?[0-9]*(?:e[-+]?[0-9]+)?|[.][0-9]+(?:e[-+]?[0-9]+)?)"
+                       r"|0x([0-9a-f]+)|(inf(?:inity)?))\s*", re.IGNORECASE)
+
+
+def _r_as_number(text):
+    """R's as.numeric() of one text: its value, or None where R gives NA (also for NaN, which is.na() counts)."""
+    match = _R_NUMBER.fullmatch(text)
+    if match is None:
+        return None
+    sign, decimal, hexadecimal, _ = match.groups()
+    value = float(decimal) if decimal else float(int(hexadecimal, 16)) if hexadecimal else float("inf")
+    return -value if sign == "-" else value
+
+
+def sort_labels(x):
+    """
+    Labels sorted, as rwf's internal sort_labels(): as numbers when they all
+    are numbers, otherwise as text in which a run of digits counts as a
+    number.
+
+    When every label reads as a number (as R's as.numeric() reads it), such
+    as "-1", "2.5" and "10", the labels are sorted by their value. Otherwise
+    each run of digits is padded with zeros to the length of the longest run
+    and the labels are sorted as R sorts text, so "item2" comes before
+    "item10", "9:15" before "10:30" and "2026-01-05" before "2026-12-22".
+    Ties keep their order, as in R's order().
+
+    Parameters:
+    x (array-like): Labels; missing values are dropped.
+
+    Returns:
+    list of str: The labels as text (R's as.character()), sorted.
+
+    Examples:
+    >>> sort_labels(["10", "2", "-1"])
+    ['-1', '2', '10']
+    >>> sort_labels(["item10", "item2", "none"])
+    ['item2', 'item10', 'none']
+    """
+    labels = [r_label(v) for v in x if not (v is None or (not isinstance(v, str) and pd.isna(v)))]
+    numbers = [_r_as_number(label) for label in labels]
+    if all(number is not None for number in numbers):
+        return [labels[i] for i in sorted(range(len(labels)), key=lambda i: numbers[i])]
+    width = max((len(run) for label in labels for run in re.findall(r"[0-9]+", label)), default=0)
+    padded = [re.sub(r"[0-9]+", lambda run: run.group().zfill(width), label) for label in labels]
+    return [labels[i] for i in sorted(range(len(labels)), key=lambda i: r_collate_key(padded[i]))]
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################
