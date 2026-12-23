@@ -1,22 +1,22 @@
-# pwf: what is left (20/11/2026, updated 21/12)
+# pwf: what is left (20/11/2026, updated 23/12)
 
 Goal: pwf is a full rwf in Python (same functions, arguments, outputs and numbers; rwf is the original).
 
-Where things stand: all 189 of rwf's exported functions are in pwf, and each one has a test against
-rwf's own output. The suite passed on Windows on 20/11 (501 tests, with 3 skipped because they need R;
+Where things stand: all 195 of rwf's exported functions are in pwf (checked 23/12), and each one has a test
+against rwf's own output. The suite passed on Windows on 20/11 (501 tests, with 3 skipped because they need R;
 see below), and on Linux on 23/11 (701 tests, with R).
 The history of the work is in `notes/handoff_*.md`.
 
 The list below is what still differs from rwf, in a suggested order.
 
-## Regenerate after rwf fixes (2026-12-22)
+## 23/12: start here
 
-- `report_alpha()` follows rwf's fixed output: the item statistics column `raw_alpha` is now
-  `scale_alpha`, and reversed items keep their "-" ("X1-", not "X1."). The R references were made
-  with the old rwf, so 91 tests in test_glm_reliability.py and test_rng_alphaboot.py fail. Regenerate
-  the report_alpha sections of tests/reference/make_reference.R with rwf/working_functions/
-  GLM_RELIABILITY.R sourced over library(rwf), or after reinstalling rwf, then rerun
-  `pytest -k "alpha or reliab"`.
+- Done (commit 54488d9): pwf follows the current rwf (458ed600); `make_reference.R` runs end to end again; the
+  report_alpha references are regenerated. Suite: 2465 passed, 5 skipped, 6 xfailed.
+- Next: `notes/review_2026-12-23.md`, 31 important and 66 minor differences from rwf, confirmed in R, not fixed.
+- Stopped mid-way on 23/12: 15 agents on items of section 0 below, plus the help-site examples, graphics sizes,
+  supsmu speed, exact parallel analysis and multi-group preparation. Their partial patches and what each was doing:
+  `notes/handoff_2026-12-23.md`.
 
 ## 0. Handoff 21/12 (start here, at home)
 
