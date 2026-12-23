@@ -87,7 +87,7 @@ def _to_datetime(x, format, origin, tz):
 
 
 def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=False,
-                       breaks=(-1, 5, 13, 16, 20, 23)):
+                       breaks=(-1, 5, 11, 13, 17, 23)):
     """
     Decompose date-time value(s) into data frame columns: YEAR,
     MONTH_NUMERIC, DAY_NUMERIC, HOUR, MINUTE, SECOND (MILLISECOND when there
@@ -103,14 +103,17 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
         lets pandas infer it (see the module notes for how R differs).
     origin (str, optional): Origin of numeric input. Defaults to
         "1970-01-01" (the UNIX epoch).
-    tz (str, optional): Time zone. Defaults to "GMT".
+    tz (str, optional): Time zone in which the parts are given; other
+        date-times are converted to it. Defaults to "GMT".
     extended (bool, optional): If True, the columns QUARTER ("Q1".."Q4"),
-        MONTH (month name), JULIAN (days since 1970-01-01 00:00 GMT,
-        fractional, R's julian()), WEEKDAY (weekday name) and DAY_PERIOD
+        MONTH (month name), JULIAN (the day of the year, "001" to "366",
+        R's format(x, "%j")), WEEKDAY (weekday name) and DAY_PERIOD
         are put in front. Defaults to False.
-    breaks (sequence, optional): Hour-of-day breaks (intervals closed on the
-        right, as R's cut()) labeling DAY_PERIOD "Night", "Morning",
-        "Noon", "Afternoon", "Evening". Defaults to (-1, 5, 13, 16, 20, 23).
+    breaks (sequence, optional): Six hour-of-day break points (intervals
+        closed on the right, as R's cut()) labeling DAY_PERIOD "Night",
+        "Morning", "Noon", "Afternoon", "Evening". The default
+        (-1, 5, 11, 13, 17, 23) gives Night 0-5, Morning 6-11, Noon 12-13,
+        Afternoon 14-17 and Evening 18-23.
         As in rwf, DAY_PERIOD is missing for date-only input.
 
     Returns:
@@ -157,8 +160,7 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
         result["FULL_TIME"] = (result["HOUR"] + ":" + result["MINUTE"]).where(valid)
 
     if extended:
-        epoch = pd.Timestamp("1970-01-01", tz="UTC")
-        julian = (dt - epoch).dt.total_seconds() / 86400
+        day_of_year = dt.dt.day_of_year.map(lambda v: f"{int(v):03d}" if pd.notna(v) else np.nan)
         if has_time:
             day_period = pd.cut(dt.dt.hour, bins=list(breaks),
                                 labels=["Night", "Morning", "Noon", "Afternoon", "Evening"])
@@ -168,7 +170,7 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
         front = pd.DataFrame({
             "QUARTER": dt.dt.quarter.map(lambda q: f"Q{int(q)}" if pd.notna(q) else "QNA"),
             "MONTH": dt.dt.month_name().where(valid, np.nan),
-            "JULIAN": julian,
+            "JULIAN": day_of_year,
             "WEEKDAY": dt.dt.day_name().where(valid, np.nan),
             "DAY_PERIOD": day_period,
         })

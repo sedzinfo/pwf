@@ -200,6 +200,11 @@ def report_lda(model, file=None):
     means.columns = r_make_names([f"mean.{c}" for c in means.columns])
     prior_counts = pd.concat([prior_counts, means], axis=1)
     model_description = pd.DataFrame({"Observations": model.N, "SDV": model.svd})
+    comment_description = {
+        "Observations": "Number of observations used to fit the model",
+        "SDV": "Singular value of each linear discriminant, not a standard deviation: the ratio of the between-group "
+               "to the within-group standard deviation on it. SDV^2 / sum(SDV^2) is its proportion of trace",
+    }
     call = pd.DataFrame({"call": [", ".join(model.call).replace(" ", "")]})
     predicted = model.predict()["class"]
     counts = _confusion_counts(model.grouping, np.asarray(predicted))
@@ -220,7 +225,7 @@ def report_lda(model, file=None):
             excel_confusion_matrix(cmatrix, writer)
             excel_critical_value(prior_counts, writer, sheet="Priors and Counts")
             excel_critical_value(model.means, writer, sheet="Means", numFmt="General")
-            excel_critical_value(model_description, writer, sheet="Descriptives")
+            excel_critical_value(model_description, writer, sheet="Descriptives", comment=comment_description)
             excel_critical_value(call, writer, sheet="Call")
     return result
 ##########################################################################################

@@ -98,21 +98,21 @@ def describe_by_mean(df, factorname=[]):
 ##########################################################################################
 _DESCRIPTIVES_COMMENT = {
     "factor": "independent variable",
-    "levels": "levels of independent variable\n\ndiscrete variables observed in independent variable",
+    "levels": "levels of independent variable\n\ngroup (category) of the independent variable",
     "variable": "dependent variable\n\ncontinuous variable",
     "n": "sample size",
     "mean": "measure of central tendency\n\nmean",
     "sd": "measure of dispersion\nstandard deviation\n\nlow values indicate low dispersion of observations from the mean",
     "median": "measure of central tendency\n\nmedian\n\nvalue separating lower half from higher half of ordered observations",
     "trimmed": "measure of central tendency\n\ntrimmed mean\n\nmean after dropping .1 of minimum and maximum values in data",
-    "mad": "measure of dispersion\n\nmedian absolute deviation\n\nlow values indicate low dispersion of observations from the median",
+    "mad": "measure of dispersion\n\nscaled median absolute deviation, 1.4826 * median(|x - median|)\n\nestimates the SD for normal data",
     "min": "minimum value observed",
     "max": "maximum value observed",
     "range": "measure of dispersion\n\nrange\n\ndifference between minimum and maximum value",
     "skew": "skewness\nnegative values indicate a left skewed distribution\n\npositive values indicate a right skewed distribution\n\ndeviations from 0 indicate deviation from normality",
-    "kurtosis": "kurtosis\n\nnegative values generally indicate flat peak\n\npositive values generally indicate sharp peak\n\ndeviations from 0 indicate deviation from normality",
-    "se": "measure of dispersion\n\nstandard error\n\nlow values indicate low dispersion of observations from the mean",
-    "IQR": "measure of dispersion\n\ninterquartile range\n\nthe range around the median where 50% of observations fall",
+    "kurtosis": "excess kurtosis (0 for a normal distribution)\n\npositive values indicate heavier tails than normal\n\nnegative values indicate lighter tails",
+    "se": "standard error of the mean, sd / sqrt(n)\n\nhow precisely the sample mean estimates the population mean\n\nit gets smaller as n grows",
+    "IQR": "measure of dispersion\n\ninterquartile range, Q0.75 - Q0.25\n\nwidth of the interval that holds the middle 50% of observations",
     "Q0.1": "percentile\n\n10% of observations fall bellow this value",
     "Q0.25": "percentile\n\n25% of observations fall bellow this value",
     "Q0.5": "percentile\n\n50% of observations fall bellow this value",
@@ -540,10 +540,11 @@ def plot_mosaic(df, factor_index=None, base_size=10, title="", pb=False):
                 + geom_rect(rects, aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="v2"),
                             color="white")
                 + geom_text(labels, aes(x="var1Center", y=0.5, label="v1"), angle=90)
-                + labs(x="Proportion", y="Proportion", title=f"{title}\n{str_aes(first)} By {str_aes(second)}",
-                       fill=first, caption=f"Observations: {n}")
+                + labs(x=str_aes(first), y=str_aes(second),
+                       title=(f"{title}\n" if title else "") + f"{str_aes(first)} By {str_aes(second)}",
+                       fill=str_aes(second), caption=f"Observations: {n}")
                 + theme_bw(base_size=base_size)
-                + theme(legend_title=element_blank(), panel_grid_major=element_blank(),
+                + theme(panel_grid_major=element_blank(),
                         panel_grid_minor=element_blank())
                 + coord_fixed())
     return plots

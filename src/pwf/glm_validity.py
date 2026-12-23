@@ -34,7 +34,8 @@ _NAMES_ALL = ["n", "dimension", "variable", "F1", "S2F1", "S2F2", "P2F1", "P2F2"
 _NAMES_NUMERIC = [c for c in _NAMES_ALL if c not in ("dimension", "variable", "index", "index_cfa")]
 _FIT_NAMES = ["RMSEA", "RMSEA.CI.LOWER", "RMSEA.CI.UPPER", "RMSEA_CONF", "RMS", "CFI", "TLI"]
 _COMMENT = {
-    "dimension": "", "variable": "",  # rwf has these two, empty: Excel still marks the headers
+    "n": "row number of the item within its dimension, then of the extra fit rows: not a sample size",
+    "dimension": "dimension of the item", "variable": "item",
     "F1": "Model 1: Factor Loadings for EFA One Factor Model",
     "S2F1": "Model 2: Factor Loadings\nStructure Matrix (item-factor correlations after rotation)\nfor EFA Two Factor Model 1st Factor",
     "S2F2": "Model 2: Factor Loadings\nStructure Matrix (item-factor correlations after rotation)\nfor EFA Two Factor Model 2nd Factor",
@@ -52,9 +53,14 @@ _COMMENT = {
     "unstandardized": "Model 4: Unstandardized Factor Loadings for CFA 1 Factor Model",
     "standardized_RI": "Model 5: Standardized Factor Loadings for CFA 1 Factor Random Intercept Model",
     "unstandardized_RI": "Model 5: Unstandardized Factor Loadings for CFA 1 Factor Random Intercept Model",
-    "RI_u": "Model 5: Random Intercept Parameter Unstandardized",
-    "RI_s": "Model 5: Random Intercept Parameter Standardized",
-    "index_cfa": "Fit Index for CFA Models", "fit_CFA": "Model 4: Fit Index Value",
+    "RI_u": "Model 5: loading of the item on the random intercept factor, unstandardized: fixed to 1",
+    "RI_s": ("Model 5: loading of the item on the random intercept factor, standardized. Check that the "
+             "solution is proper: a negative random intercept variance (lavaan::lavInspect(model, "
+             "\"post.check\") FALSE) or a standardized loading above 1 makes Model 5 invalid, however good "
+             "its fit"),
+    "index_cfa": ("Fit Index for CFA Models: RMSEA with the limits of its 90% confidence interval (lavaan's "
+                  "default), SRMR, CFI and TLI"),
+    "fit_CFA": "Model 4: Fit Index Value",
     "fit_CFA_RI": "Model 5: Fit Index Value",
 }
 ##########################################################################################
@@ -336,7 +342,11 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
         for frame, sheet in [(modification_df, "CFA_Modification_Indexes"), (residuals_df, "EFA1F_Residuals"),
                              (coefficients_df, "CFA_Coefficients"), (coefficients_ri_df, "CFA_RI_Coefficients")]:
             if len(frame):
-                excel_critical_value(frame, writer, sheet=sheet)
+                comment = None
+                if sheet == "CFA_RI_Coefficients":
+                    comment = {"ri.x": "loading of the item on the random intercept factor, unstandardized: fixed to 1",
+                               "ri.y": "loading of the item on the random intercept factor, standardized"}
+                excel_critical_value(frame, writer, sheet=sheet, comment=comment)
         excel_matrix(cor_used_items, writer, sheet="used_items")
         if len(long):
             excel_matrix(long, writer, sheet="used_items_item_correlation")

@@ -35,7 +35,8 @@ except ImportError:
 ##########################################################################################
 # HELPERS
 ##########################################################################################
-_COHENS_D_COMMENT = ("measure of effect size\n\nCohen's d\n\nVery small\t0.01\t\tSawilowsky (2009)\n"
+_COHENS_D_COMMENT = ("measure of effect size\n\nCohen's d_av: |mean2 - mean1| / sd_pooled, with the average standard deviation\n\n"
+                     "Very small\t0.01\t\tSawilowsky (2009)\n"
                      "Small\t\t0.20\t\tCohen (1988)\nMedium\t\t0.50\t\tCohen (1988)\n"
                      "Large\t\t0.80\t\tCohen (1988)\nVery large\t1.20\t\tSawilowsky (2009)\n"
                      "Huge\t\t12.0\t\tSawilowsky (2009)")
@@ -273,7 +274,7 @@ def _group_values(df, dv, iv, levels):
     return values, other
 
 
-def _pairwise_report(df, dv, iv, run_test, file, comment):
+def _pairwise_report(df, dv, iv, run_test, file, comment, sheet="t test"):
     """Shared loop of report_ttests/report_wtests: one row per DV x IV x level pair."""
     rows = []
     for dependent in _resolve_columns(df, dv):
@@ -299,7 +300,7 @@ def _pairwise_report(df, dv, iv, run_test, file, comment):
     adjustment = compute_adjustment(0.05, len(result))
     result["bonferroni_p"] = adjustment["bonferroni"]
     result["significant"] = np.where(adjustment["bonferroni"] > result["p"], "TRUE", "FALSE")
-    report_dataframe(result, file=file, sheet="t test", comment=comment,
+    report_dataframe(result, file=file, sheet=sheet, comment=comment,
                      critical={"p": "<0.05", "p[bartlett]": "<0.05"})
     return result
 ##########################################################################################
@@ -307,8 +308,10 @@ def _pairwise_report(df, dv, iv, run_test, file, comment):
 ##########################################################################################
 def compute_cohens_d(formula, data):
     """
-    Cohen's d for a two-level grouping factor, using the pooled standard
-    deviation sqrt((sd1^2 + sd2^2) / 2) (port of rwf::compute_cohens_d).
+    Cohen's d for a two-level grouping factor, using the average standard
+    deviation sqrt((sd1^2 + sd2^2) / 2), so d_av: it equals the d with the
+    n-weighted pooled standard deviation only when the groups have the same
+    size (port of rwf::compute_cohens_d).
 
     Parameters:
     formula (str): "dv ~ group"; group must have exactly 2 levels.
@@ -366,15 +369,16 @@ def report_ttests(df, dv, iv, file=None, alternative="two.sided", mu=0, var_equa
         "level1": "level 1", "level2": "level 2",
         "n1": "sample size for level 1", "n2": "sample size for level 2",
         "t": "t statistic", "df": "degrees of freedom for t statistic", "p": "p value",
-        "CI_l": "confidence interval lower bound", "CI_u": "confidence interval upper bound",
-        "alternative": "alternative hypothesis", "method": "",
+        "CI_l": "confidence interval lower bound\n\nof mean1 - mean2 (level 1 minus level 2), at conf.level (95% by default); -Inf when alternative is less",
+        "CI_u": "confidence interval upper bound\n\nof mean1 - mean2 (level 1 minus level 2), at conf.level (95% by default); Inf when alternative is greater",
+        "alternative": "alternative hypothesis", "method": "the test run: Welch Two Sample t-test (unequal variances, the default) or Two Sample t-test (var.equal = TRUE)",
         "mean1": "mean for level 1", "mean2": "mean for level 2",
         "sd1": "standard deviation for level 1", "sd2": "standard deviation for level 2",
-        "sd_pooled": "pooled standard deviation\n\ncombined standard deviation of both levels",
+        "sd_pooled": "average standard deviation\n\nsqrt((sd1^2 + sd2^2) / 2); the pooled standard deviation only when n1 = n2",
         "d": _COHENS_D_COMMENT, "r": "measure of effect size\n\ncorrelation effect size",
-        "k_squared[bartlett]": "bartlett test for homogeneity of variances\n\n",
-        "df[bartlett]": "bartlett test for homogeneity of variances\n\n",
-        "p[bartlett]": "bartlett test for homogeneity of variances\n\nsignificant values indicate heteroscedasticity",
+        "k_squared[bartlett]": "Bartlett's test for homogeneity of variances\n\nK-squared, compared with chi-square",
+        "df[bartlett]": "Bartlett's test for homogeneity of variances\n\ndegrees of freedom of the chi-square: 1 for two groups",
+        "p[bartlett]": "Bartlett's test for homogeneity of variances\n\nsignificant values suggest unequal variances, but the test assumes normal data: with skewed or heavy-tailed data it is often significant when the variances are equal",
         "bonferroni_p": "bonferroni adjusted critical value for a=0.05",
         "significant": "if TRUE result is significant after bonferroni adjustment",
     }
@@ -460,16 +464,17 @@ def report_wtests(df, dv, iv, file=None, alternative="two.sided", mu=0, exact=No
         "DV": "dependent variable", "IV": "independent variable",
         "level1": "level 1", "level2": "level 2",
         "n1": "sample size for level 1", "n2": "sample size for level 2",
-        "W": "wilcoxon statistic", "df": "degrees of freedom for t statistic", "p": "p value",
-        "CI_l": "confidence interval lower bound", "CI_u": "confidence interval upper bound",
-        "alternative": "alternative hypothesis", "method": "",
+        "W": "Wilcoxon rank sum statistic W: the Mann-Whitney U of level 1, the number of pairs in which the level 1 value is larger (ties count half)", "p": "p value",
+        "CI_l": "confidence interval lower bound\n\nof the Hodges-Lehmann location shift (the median of the differences between level 1 and level 2 values), not of a mean difference; with the exact test its level can differ from conf.level",
+        "CI_u": "confidence interval upper bound\n\nof the Hodges-Lehmann location shift (the median of the differences between level 1 and level 2 values), not of a mean difference; with the exact test its level can differ from conf.level",
+        "alternative": "alternative hypothesis", "method": "the test run: Wilcoxon rank sum exact test, or the test with the normal approximation (and continuity correction)",
         "mean1": "mean for level 1", "mean2": "mean for level 2",
         "sd1": "standard deviation for level 1", "sd2": "standard deviation for level 2",
-        "sd_pooled": "pooled standard deviation\n\ncombined standard deviation of both levels",
+        "sd_pooled": "average standard deviation\n\nsqrt((sd1^2 + sd2^2) / 2); the pooled standard deviation only when n1 = n2",
         "d": _COHENS_D_COMMENT, "r": "measure of effect size\n\ncorrelation effect size",
-        "k_squared[bartlett]": "bartlett test for homogeneity of variances\n\n",
-        "df[bartlett]": "bartlett test for homogeneity of variances\n\n",
-        "p[bartlett]": "bartlett test for homogeneity of variances\n\nsignificant values indicate heteroscedasticity",
+        "k_squared[bartlett]": "Bartlett's test for homogeneity of variances\n\nK-squared, compared with chi-square",
+        "df[bartlett]": "Bartlett's test for homogeneity of variances\n\ndegrees of freedom of the chi-square: 1 for two groups",
+        "p[bartlett]": "Bartlett's test for homogeneity of variances\n\nsignificant values suggest unequal variances, but the test assumes normal data: with skewed or heavy-tailed data it is often significant when the variances are equal",
         "bonferroni_p": "bonferroni adjusted critical value for a=0.05",
         "significant": "if TRUE result is significant after bonferroni adjustment",
     }
@@ -484,7 +489,7 @@ def report_wtests(df, dv, iv, file=None, alternative="two.sided", mu=0, exact=No
                 "CI_l": wtest["conf_int"][0], "CI_u": wtest["conf_int"][1],
                 "alternative": alternative, "method": wtest["method"]}, r
 
-    return _pairwise_report(df, dv, iv, run_test, file, comment)
+    return _pairwise_report(df, dv, iv, run_test, file, comment, sheet="wilcoxon test")
 ##########################################################################################
 # LEVENE
 ##########################################################################################

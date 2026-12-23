@@ -636,7 +636,7 @@ def _alpha_stats(C, R):
 ##########################################################################################
 def _reverse_code(df, keys, mini=None, maxi=None):
     """
-    psych::reverse.code, as rwf uses it: reversed items are renamed "item-", which rwf's data.frame() turns into
+    psych::reverse.code, as rwf uses it: reversed items are renamed "item-", which rwf keeps (data.frame(check.names = FALSE)), not
     "item." (R's make.names). Keys follow psych: a vector of 1 / -1 (any number multiplies the item), or, shorter
     than the number of items, the positions (or names) of the items to reverse. No keys for a scale (None) keep
     every item as it is. Like psych, a result beyond +-999 becomes NA. mini and maxi are one number each (rwf
@@ -657,8 +657,8 @@ def _reverse_code(df, keys, mini=None, maxi=None):
     adj[keys > 0] = 0
     new = values * keys + adj
     new[np.abs(new) > 999] = np.nan
-    out = pd.DataFrame(new, columns=r_make_names([f"{col}-" if k < 0 else str(col)
-                                                  for col, k in zip(df.columns, keys)]), index=df.index)
+    out = pd.DataFrame(new, columns=[f"{col}-" if k < 0 else str(col)
+                                     for col, k in zip(df.columns, keys)], index=df.index)
     return out
 ##########################################################################################
 # RESPONSE FREQUENCY (internal, mirrors psych::responseFrequency)
@@ -707,7 +707,7 @@ _ALPHA_COMMENT = {
         "Guttman's Lambda 6 reliability", "\nsquared multiple correlation",
         "\n\nconsiders the amount of variance in each item that can be accounted for the linear regression of all "
         "of the other items",
-        "\n\nlambda 6=1-sum(e^2)/Vx = 1-sum(1-r^2(smc))/Vx", "\n\nif equal item loadings alpha>G6",
+        "\n\nfrom the correlation matrix R: lambda 6 = 1 - sum(1 - smc) / sum(R)", "\n\nif equal item loadings alpha>G6",
         "\nif unequal item loadings alpha<G6", "\nif there is a general factor alpha<G6"]),
     "average_r": "average interitem correlation",
     "median_r": "median interitem correlation",
@@ -716,21 +716,25 @@ _ALPHA_COMMENT = {
         "\n\nindex of the quality of the test that is linear with the number of items and the average correlation",
         "\n\n s/n = n r/(1-r)"]),
     "ase": "alpha standard error",
+    "var_r": "variance of the interitem correlations",
+    "dimension": "name of the scale",
+    "items": "number of items in the scale",
+    "question": "item, followed by its question when questions is given",
+    "goodfit": "fit of a one-factor model to the off-diagonal correlations (psych's Goodfit; 1 is a perfect fit)",
     "mean": _r_to_string([
         "for total statistics:",
         "\nmean of the scale formed by averaging or summing the items (depending upon the cumulative option)",
         "\n\nfor item statistics:", "\nmean of each item"]),
     "sd": _r_to_string([
-        "for total statistics:", "\nstandard deviation of the total score", "\n\nfor item statistics:",
+        "for total statistics:", "\nstandard deviation of the scale scores (of the mean scores, or of the sum scores when cumulative = TRUE)", "\n\nfor item statistics:",
         "\nstandard deviation of each item"]),
     "alpha_drop": "A data frame with all of the above for the case of each item being removed one by one.",
-    "n": "number of complete cases for the item",
+    "n": "number of answers to the item",
     "raw_r": "correlation of each item with the total score, not corrected for item overlap",
     "std_r": "correlation of each item with the total score (not corrected for item overlap) if the items were all "
              "standardized",
     "r_cor": "item whole correlation corrected for item overlap and scale reliability",
     "r_drop": "item whole correlation for this item against the scale without this item",
-    "response_freq": "the frequency of each item response (if less than 20)",
     "scores": _r_to_string([
         "scores are by default the average response for all items that a participant took",
         "\nIf cumulative=TRUE, then these are sum scores."]),
@@ -738,7 +742,7 @@ _ALPHA_COMMENT = {
     "boot_ci_50%": "median of the bootstrap alphas (the 50th percentile, not an interval bound)",
     "boot_ci_97_5%": "upper bound of the 95% bootstrap interval of alpha: the 97.5th percentile of the bootstrap "
                      "alphas",
-    "miss": "proportion of non answered items",
+    "miss": "proportion of respondents who skipped the item",
     # psych names this column of alpha.drop "alpha se", and ase in the total statistics
     "alpha se": "alpha standard error",
     "med_r": "median interitem correlation",
@@ -753,6 +757,20 @@ _ALPHA_COMMENT_DROPPED = {
     "raw_alpha": "alpha of the scale without this item; red when it is higher than scale_alpha, so removing the item "
                  "would raise alpha",
     "scale_alpha": "alpha of the whole scale; red when below .70",
+    "std_alpha": "standardized alpha of the scale without this item",
+    "g6(smc)": "Guttman's lambda 6 of the scale without this item",
+    "average_r": "average interitem correlation of the scale without this item",
+    "s/n": "signal to noise ratio of the scale without this item",
+    "alpha se": "standard error of alpha of the scale without this item",
+    "var_r": "variance of the interitem correlations of the scale without this item",
+    "med_r": "median interitem correlation of the scale without this item",
+}
+
+# psych stores Q in the ase column of the bootstrap samples, not a standard error
+_ALPHA_COMMENT_BOOT = {
+    **_ALPHA_COMMENT,
+    "ase": "Q of psych::alpha() for this bootstrap sample, not a standard error: the standard error of alpha is "
+           "sqrt(Q / n)",
 }
 
 
@@ -1024,7 +1042,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
             _r_warn("row names were found from a short variable and have been discarded")
             _r_warn("row names were found from a short variable and have been discarded")
         item_row = pd.concat([result["item_stats"]] * repeat)
-        item_row.insert(0, "raw_alpha", result["total"]["raw_alpha"])
+        item_row.insert(0, "scale_alpha", result["total"]["raw_alpha"])
         item_row.insert(0, "question", question_labels)
         item_row.insert(0, "dimension", sc)
         item_rows.append(item_row.reset_index(drop=True))
@@ -1068,9 +1086,16 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
                              critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
         if not result_boot.empty:
             excel_critical_value(result_boot, writer, sheet="bootstrap",
-                                 critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
+                                 title="One row per bootstrap sample: the statistics of each scale in each of the "
+                                       "n.iter bootstrap samples",
+                                 critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT_BOOT)
+        # the answer columns (named by the answers) get their own comments
+        comment_items = {**_ALPHA_COMMENT, "scale_alpha": "alpha of the whole scale; red when below .70"}
+        comment_items.update({str(c): f"proportion of the answers to the item that were {c}"
+                              for c in result_item_statistics.columns
+                              if str(c) not in comment_items and str(c) != "miss"})
         excel_critical_value(result_item_statistics, writer, sheet="item statistics",
-                             critical={"raw_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT)
+                             critical={"scale_alpha": raw_alpha_critical_value}, comment=comment_items)
         excel_critical_value(result_dropped, writer, sheet="if dropped",
                              critical={"scale_alpha": raw_alpha_critical_value}, comment=_ALPHA_COMMENT_DROPPED)
         # raw_alpha there is the alpha without the item: red when it is higher than scale_alpha in its row

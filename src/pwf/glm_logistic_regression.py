@@ -335,7 +335,9 @@ def _model_frame(model):
 ##########################################################################################
 def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10, base_size=10, fast=False):
     """
-    Report of a generalized linear model, as rwf::report_logistic: the
+    Report of a generalized linear model, as rwf::report_logistic, meant for
+    binomial models with the logit link (the odds ratios, the pseudo R squared
+    and the classification assume them): the
     pseudo R squares, the model chi-square, coefficients with odds ratios,
     the fit summary, case scores (working weights, effects, residuals,
     standardized and studentized residuals, dfbeta, dffits, hat values)
@@ -377,9 +379,8 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     """
     score_notes = [
         "Problematic values for standardized residuals > +- 1.96",
-        "Problematic values for dfbeta >= 1",
-        "Problematic values for Hat values (leverage) 2 or 3 times the average (k+1/n) where k=number of "
-        "predictors n=number of participants",
+        "dfbeta: the change in each coefficient when the case is left out, in the units of the coefficient; the cut-off of 1 is for the standardized DFBETAS, which this table does not have",
+        "Problematic values for Hat values (leverage) 2 or 3 times the average p/n where p=number of coefficients (the intercept included) n=number of participants",
     ]
     fit = _r_glm(model)
     names = fit["names"]
@@ -390,13 +391,13 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     chisquare = pd.DataFrame({
         "Chi.Squared": [model_chisquare], "df": [model_df], "p": [1 - scipy.stats.chi2.cdf(model_chisquare, model_df)],
         "R2": [model_chisquare / fit["null_deviance"]],
-        "Note": ["Significance indicates that the model is better than chance at predicting the outcome"],
+        "Note": ["Likelihood-ratio chi-square test of the model against the intercept-only model: significance indicates that the model predicts the outcome better than the intercept alone. R2 is McFadden's R^2"],
     })
     r_l = 1 - fit["deviance"] / fit["null_deviance"]
     r_cs = 1 - np.exp((fit["deviance"] - fit["null_deviance"]) / n_obs)
     r_n = r_cs / (1 - np.exp(-(fit["null_deviance"] / n_obs)))
     pseudor2 = pd.DataFrame({
-        "Test": ["Hosmer and Lemeshow R^2", "Cox and Snell R^2", "Nagelkerke R^2"],
+        "Test": ["McFadden R^2 (likelihood ratio R^2: 1 - deviance / null deviance)", "Cox and Snell R^2", "Nagelkerke R^2"],
         "Statistic": [r_l, r_cs, r_n],
         "Notes": ["", "Cox and Snell R^2 never reaches maximum of 1", ""],
     })
@@ -507,16 +508,17 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
             excel_critical_value(result["logistic_output"], writer, sheet="summary")
             excel_critical_value(result["coefficients"], writer, sheet="coefficients",  # rwf: terms are row names
                                  critical={fit["labels_test"][1]: "<0.05"})
-            excel_confusion_matrix(cmatrix, writer)
+            excel_confusion_matrix(cmatrix, writer, title=f"Rows: predicted class. Columns: observed class. Cut-off of the predicted probability: {round(cut, 4)}. p column: precision; p row: recall; bottom right: accuracy")
             excel_critical_value(confusion_performance["cut_performance"], writer,
                                  sheet="confusion matrix performance")
             excel_critical_value(result["result_X2_logistic"], writer, sheet="X^2")
             excel_critical_value(result["result_R2_logistic"], writer, sheet="pseudo R^2")
             if not fast:
-                excel_critical_value(result["scores"], writer, sheet="scores residuals")
-            excel_critical_value(result["score_descriptives"], writer, sheet="score residual descriptives")
+                excel_critical_value(result["scores"], writer, sheet="scores residuals", title=", ".join(score_notes))
+            excel_critical_value(result["score_descriptives"], writer, sheet="score residual descriptives",
+                                 title=", ".join(score_notes))
             if len(vif) > 0:
-                excel_critical_value(vif, writer, sheet="VIF")
+                excel_critical_value(vif, writer, sheet="VIF", title="VIFs over 10 are problematic")
             excel_critical_value(result["model_call"], writer, sheet="Call")
     return {**result, "cmatrix": cmatrix, "confusion_performance": confusion_performance}
 ##########################################################################################

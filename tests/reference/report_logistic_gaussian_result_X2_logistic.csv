@@ -1,2 +1,2 @@
 "Chi.Squared","df","p","R2","Note"
-208.074909924114,2,0,0.0305453659851603,"Significance indicates that the model is better than chance at predicting the outcome"
+208.074909924114,2,0,0.0305453659851603,"Likelihood-ratio chi-square test of the model against the intercept-only model: significance indicates that the model predicts the outcome better than the intercept alone. R2 is McFadden's R^2"

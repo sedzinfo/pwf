@@ -858,26 +858,21 @@ ref("keys_questions_dimensions_dataframe",
 ##########################################################################################
 # FUNCTIONS_UNIX_TIME
 ##########################################################################################
-unix_df <- function(d) {
-  # julian() is a difftime: store its number of days
-  if ("JULIAN" %in% names(d)) d$JULIAN <- as.numeric(d$JULIAN)
-  d
-}
 d1 <- as.Date("2026-01-15")
 d2 <- as.POSIXct("2026-01-15 14:30:00", tz = "GMT")
-ref("unix_time_date", unix_df(decompose_datetime(x = d1)))
-ref("unix_time_date_extended", unix_df(decompose_datetime(x = d1, extended = TRUE)))
-ref("unix_time_datetime", unix_df(decompose_datetime(x = d2)))
-ref("unix_time_datetime_extended", unix_df(decompose_datetime(x = d2, extended = TRUE)))
-ref("unix_time_text_date", unix_df(decompose_datetime(x = "01/15/1900", format = "%m/%e/%Y", extended = TRUE)))
+ref("unix_time_date", decompose_datetime(x = d1))
+ref("unix_time_date_extended", decompose_datetime(x = d1, extended = TRUE))
+ref("unix_time_datetime", decompose_datetime(x = d2))
+ref("unix_time_datetime_extended", decompose_datetime(x = d2, extended = TRUE))
+ref("unix_time_text_date", decompose_datetime(x = "01/15/1900", format = "%m/%e/%Y", extended = TRUE))
 times <- c("2026-03-01 23:00:00", "2026-03-01 05:05:09", "2026-07-04 13:00:01", "2026-12-31 00:30:00")
 ref("unix_time_text_datetime",
-    unix_df(decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", extended = TRUE)))
+    decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", extended = TRUE))
 ref("unix_time_text_breaks",
-    unix_df(decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", extended = TRUE, breaks = c(-1, 6, 12, 18, 22, 24))))
+    decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", extended = TRUE, breaks = c(-1, 6, 12, 18, 22, 24)))
 ref("unix_time_text_tz",
-    unix_df(decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", tz = "America/New_York", extended = TRUE)))
-ref("unix_time_fraction", unix_df(decompose_datetime(x = c(d2 + 0.5, d2 + 3600.25), extended = TRUE)))
+    decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", tz = "America/New_York", extended = TRUE))
+ref("unix_time_fraction", decompose_datetime(x = c(d2 + 0.5, d2 + 3600.25), extended = TRUE))
 ref("unix_time_excel", data.frame(convert_excel_unix_timestamp(c(1, 25569, 45000.5))))
 
 ##########################################################################################

@@ -251,7 +251,8 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
     stacked_loadings = (ggplot(loadings_long, aes('variable', 'AbsLoading', fill='Factor'))
                          + geom_bar(stat="identity")
                          + coord_flip()
-                         + labs(y="Loading", title=f"{str_proper(matrix_type)} Matrix Loadings")
+                         + labs(y="Loading",
+                                title=f"{str_proper(matrix_type)} Matrix: absolute loadings, stacked across factors")
                          + theme_bw(base_size=base_size)
                          + theme(axis_title_y=element_blank(), axis_title_x=element_blank(),
                                  axis_ticks_y=element_blank(), axis_text_y=element_blank()))
@@ -505,6 +506,9 @@ def compute_factor_reliability(model, cut=None):
     Standardized alpha and omega of the items that load saliently on each factor of an EFA model
     (port of rwf::compute_factor_reliability). Each item goes to the factor of its largest absolute
     pattern loading when that loading reaches cut, and items with negative loadings are reversed.
+    Omega is (sum |loading|)^2 / 1'R1, the share of the variance of the items' sum due to this factor
+    alone, from the pattern loadings of the whole model. It is not McDonald's omega total: with
+    correlated factors or cross-loadings it can fall below alpha.
 
     Parameters:
     model (FAResult): A model from fa() / _fit_efa().
@@ -594,11 +598,15 @@ def _kmo(r):
     return msa, msa_items
 
 
-_INSTRUCTION_KAISER = ("Kaiser's criterion is accurate for fewer than 30 variables and communalities greater than .7 or "
-                       "when the sample size exceeds 250 and average communality is greater than .6\n The eigenvalues "
-                       "associated with each factor represent the variance explained by that particular linear "
-                       "component\n Histogram of residuals may show outliers or a bad model fit it may also indicate "
-                       "that we may have to remove items\n")
+_INSTRUCTION_KAISER = ('Eigenvalues: the variance that each principal component explains. '
+                       "Kaiser's criterion keeps the components above 1; it is accurate for fewer "
+                       'than 30 variables with communalities above .7, or when the sample size '
+                       'exceeds 250 and the average communality is above .6')
+_INSTRUCTION_RESIDUALS = ('The histogram of the residuals (plot_residual_histogram) may show '
+                          'outliers or a bad model fit, and items that may have to be removed')
+_INSTRUCTION_COMMUNALITIES = ('h2: communality, the proportion of common variance within a '
+                              'variable: the share of its variance that the common factors '
+                              'explain')
 _INSTRUCTION_LOADINGS = ("Pattern loadings: the unique effect of each factor on the item, with the other factors held "
                          "constant (regression weights). Use them to assign items to factors.\nStructure loadings: the "
                          "correlation between each item and each factor (pattern loadings multiplied by the factor "
@@ -721,8 +729,11 @@ _EFA_COMMENTS = {'r': {'type': 'observed correlations: the correlation matrix th
                                      'variance that the factors do not explain (Kline, 2016)',
                  'largest_residual_with': 'item with which the item has its largest absolute residual correlation'},
  'loading_critical_values': {'sample': 'sample size',
-                             'critical_loading': 'smallest loading that is significant at alpha = .05 with power .80 '
-                                                 'for this sample size (Hair et al., 2010)'},
+                             'critical_loading': ('smallest loading that is significant at alpha '
+                                                  '= .05 with power .80 for this sample size '
+                                                  '(Hair et al., 2010). The table starts at 50 '
+                                                  'cases: for fewer, the reports use .75 as a '
+                                                  'floor, and the loading needed is higher')},
  'determinant': {'determinant': 'determinant of the correlation matrix the model analyzed (observed in the r sheet). '
                                 'It should be above 0.00001: lower values indicate multicollinearity, and '
                                 'calculations on such a matrix are unstable',
@@ -786,8 +797,12 @@ _EFA_COMMENTS = {'r': {'type': 'observed correlations: the correlation matrix th
                           '(k - 1) * (1 - k / SUM R), with R the correlations of the items. Empty with fewer than 2 '
                           'items; .70 or more is usually acceptable for research (Nunnally & Bernstein, 1994). From '
                           'polychoric correlations it is ordinal alpha',
-                 'omega': 'omega of the items: (SUM |loading|)^2 / SUM R, the share of the variance of their sum due '
-                          'to the factor (McDonald, 1999). Alpha falls below omega when the loadings differ',
+                 'omega': ('omega of the items: (SUM |loading|)^2 / SUM R, the share of the '
+                           'variance of their sum due to this factor alone, from the pattern '
+                           "loadings of the model. It is not McDonald's omega total: with "
+                           'correlated factors or cross-loadings, part of the shared variance '
+                           'comes through the other factors, so it can fall below alpha. Values '
+                           'below .70 are flagged red, as for alpha'),
                  'item_names': 'the items assigned to the factor'},
  'score_adequacy': {'factor': 'factor',
                     'correlation': 'correlation of the factor scores with the factor: the square root of r2. Scores '
@@ -909,6 +924,9 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
         cut_source = "(the cut argument)"
     elif np.isnan(n):
         cut_source = "(the sample size is unknown, so a common rule of thumb)"
+    elif n < 50:
+        cut_source = (f"(N = {_r_number(n)} is below the 50 cases where the table of Hair et al., 2010, starts: "
+                      "their .75, as a floor; the loading needed is higher)")
     else:
         cut_source = f"(the critical loading of Hair et al., 2010, for N = {_r_number(n)})"
     title_item_checks = (f"checks of each item, from the pattern loadings; flagged cells are red. Salient loading "
@@ -1032,7 +1050,8 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                 excel_matrix(model.np_obs, writer, sheet="n", conditional_formatting=True, numFmt="#0.00",
                              title="number of pairwise complete observations for each pair of items")
             excel_matrix(sample_size, writer, sheet="sample size", comment=comment["sample_size"])
-            excel_matrix(residual_stats, writer, sheet="residual stats", comment=comment["residual_stats"],
+            excel_matrix(residual_stats, writer, sheet="residual stats", title=_INSTRUCTION_RESIDUALS,
+                         comment=comment["residual_stats"],
                          conditional_formatting=False)
             excel_critical_value(checks["residual_pairs"], writer, sheet="residual pairs",
                                  title="item pairs whose absolute residual correlation is above 0.05 (counted in the "
@@ -1069,9 +1088,10 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
             excel_critical_value(determinant_test, writer, sheet="determinant", comment=comment["determinant"])
             excel_critical_value(bartlett_test, writer, sheet="bartlett test", comment=comment["bartlett_test"])
             excel_critical_value(kmo_test, writer, sheet="msa", comment=comment["msa"])
-            excel_matrix(model_communality, writer, sheet="communalities", title=_INSTRUCTION_KAISER,
+            excel_matrix(model_communality, writer, sheet="communalities", title=_INSTRUCTION_COMMUNALITIES,
                          comment=comment["communalities"], conditional_formatting=False)
-            excel_matrix(eigenvalues, writer, sheet="eigenvalues", comment=comment["eigenvalues"],
+            excel_matrix(eigenvalues, writer, sheet="eigenvalues", title=_INSTRUCTION_KAISER,
+                         comment=comment["eigenvalues"],
                          conditional_formatting=False)
             if scores and model.scores is not None:
                 excel_matrix(model.scores, writer, sheet="scores", title="factor score estimates of each case",

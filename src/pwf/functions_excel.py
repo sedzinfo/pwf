@@ -147,9 +147,9 @@ def _write_sheet(df, workbook, sheet):
 
 def _column_style(column):
     """
-    rwf's column style: "whole" ("#0") when all(y == round(y)) is TRUE, which
-    includes text columns; "decimal" (numFmt) when it is FALSE; None (no style,
-    Excel's General) when it is NA, a whole-number column with missing values.
+    rwf's column style: "whole" ("#0") when all(y == round(y), na.rm = TRUE)
+    is TRUE, which includes text columns and whole-number columns with missing
+    values; "decimal" (numFmt) when it is FALSE.
     """
     if not pd.api.types.is_numeric_dtype(column) or pd.api.types.is_bool_dtype(column):
         return "whole"
@@ -157,7 +157,26 @@ def _column_style(column):
     present = values[~np.isnan(values)]
     if np.any(present != np.round(present)):
         return "decimal"
-    return "whole" if len(present) == len(values) else None
+    return "whole"
+
+
+def _comment_size(text):
+    """
+    Size of a comment box from its text, as rwf's excel_generic_format: 5
+    columns wide and max(3, ceiling(nchar(text) / 45) + line breaks) rows high.
+
+    Parameters:
+    text (str): The comment text.
+
+    Returns:
+    dict: xlsxwriter comment options "width" and "height" in pixels.
+
+    Examples:
+    >>> _comment_size("Rows: predicted class.")
+    {'width': 320, 'height': 60}
+    """
+    rows = max(3, int(np.ceil(len(text) / 45)) + text.count("\n"))
+    return {"width": 5 * 64, "height": rows * 20}
 
 
 def excel_generic_format(df, workbook, sheet="output", title=None, comment=None, numFmt="#0.00", **kwargs):
@@ -214,11 +233,11 @@ def excel_generic_format(df, workbook, sheet="output", title=None, comment=None,
             worksheet.write_string(0, k, name, header)  # also "" in A1: a text cell, as openxlsx
     worksheet.freeze_panes(1, 1)
     if title is not None:
-        worksheet.write_comment(0, 0, str(title), {"author": "pwf", "visible": False})
+        worksheet.write_comment(0, 0, str(title), {"author": "pwf", "visible": False, **_comment_size(str(title))})
     for column, text in (comment or {}).items():
         if column in frame.columns:
             worksheet.write_comment(0, list(frame.columns).index(column) + 1, str(text),
-                                    {"author": "pwf", "visible": False, "x_scale": 2})
+                                    {"author": "pwf", "visible": False, **_comment_size(str(text))})
 ##########################################################################################
 # MATRIX EXCEL
 ##########################################################################################
@@ -344,7 +363,7 @@ def excel_critical_value(df, workbook, sheet="output", title=None, comment=None,
 ##########################################################################################
 # DATAFRAME TO EXCEL CONFUSION MATRIX
 ##########################################################################################
-def excel_confusion_matrix(df, workbook, title="Rows: Expected Columns: Observed"):
+def excel_confusion_matrix(df, workbook, title="Rows: predicted class. Columns: observed class. p column: precision; p row: recall; bottom right: accuracy"):
     """
     Write a confusion matrix of confusion_matrix_percent (counts with "sum"
     and "p" margins) to the worksheet "Confusion Matrix", as
@@ -356,7 +375,7 @@ def excel_confusion_matrix(df, workbook, title="Rows: Expected Columns: Observed
     Parameters:
     df (pandas.DataFrame): The table of confusion_matrix_percent (text or numbers).
     workbook (pandas.ExcelWriter): Open writer with the xlsxwriter engine.
-    title (str, optional): Comment on cell A1. Defaults to "Rows: Expected Columns: Observed" (rwf's text).
+    title (str, optional): Comment on cell A1. Defaults to "Rows: predicted class. Columns: observed class. p column: precision; p row: recall; bottom right: accuracy" (rwf's text).
 
     Returns:
     None

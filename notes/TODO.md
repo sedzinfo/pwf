@@ -9,6 +9,15 @@ The history of the work is in `notes/handoff_*.md`.
 
 The list below is what still differs from rwf, in a suggested order.
 
+## Regenerate after rwf fixes (2026-12-22)
+
+- `report_alpha()` follows rwf's fixed output: the item statistics column `raw_alpha` is now
+  `scale_alpha`, and reversed items keep their "-" ("X1-", not "X1."). The R references were made
+  with the old rwf, so 91 tests in test_glm_reliability.py and test_rng_alphaboot.py fail. Regenerate
+  the report_alpha sections of tests/reference/make_reference.R with rwf/working_functions/
+  GLM_RELIABILITY.R sourced over library(rwf), or after reinstalling rwf, then rerun
+  `pytest -k "alpha or reliab"`.
+
 ## 0. Handoff 21/12 (start here, at home)
 
 On 21/12 the work machine ran many agents in parallel; at about 16:00 they were stopped because the token budget
@@ -121,6 +130,10 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
     (1.3e-5 off); lavaan's FIML weight differs in a detail not found yet. The ordinal engine's GFI family, CN and MFI are missing too.
 - [ ] **`report_factorial_anova(type = 4)`** (or `"4"`): R finishes on a within-only design, pwf raises
   "type must be 1, 2 or 3". rwf does not document type 4.
+- [ ] **`weight` in `report_choric_serial()` with `type = "polyserial"` or `"biserial"`**: since psych 2.6.9
+  `psych::polyserial()` and `psych::biserial()` take `weight`, and rwf passes it on; pwf's `polyserial()` and
+  `biserial()` take no `weight` and raise a TypeError. psych 2.6.9 does not use the weight yet (the results
+  are unweighted), so port it once psych does.
 
 ## 2. Stand-ins that could become exact ports
 

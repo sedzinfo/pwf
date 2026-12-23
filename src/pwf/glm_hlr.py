@@ -178,7 +178,10 @@ def report_hlr(df, corlist, factorlist, predictor, random_effect, file=None, she
 
     Returns:
     pandas.DataFrame: dv, model, fixed, random, call, Model, df, AIC, BIC,
-    logLik, Test, L.Ratio and p.value for every model of every outcome.
+    logLik, Test, L.Ratio and p.value for every model of every outcome. The random intercept
+    and random slope rows test a variance at its boundary of 0, so their p.value is too large:
+    under the null hypothesis L.Ratio follows 0.5 chi2(df - 1) + 0.5 chi2(df) (Self & Liang,
+    1987), so the right p value is half the printed one when one variance is added.
 
     Examples:
     >>> import statsmodels.api as sm
@@ -223,7 +226,12 @@ def report_hlr(df, corlist, factorlist, predictor, random_effect, file=None, she
         table.insert(0, "dv", dv)
         comparisons.append(table)
     result = pd.concat(comparisons, ignore_index=True)
-    report_dataframe(result, file=file, sheet=sheet, type="critical_value", critical={"p.value": "<0.05"})
+    p_note = ("Likelihood-ratio test against the model above. The random intercept and random slope rows test "
+              "a variance at its boundary of 0, so their p value is too large: the mixture "
+              "0.5 P(chi2(df - 1) > L.Ratio) + 0.5 P(chi2(df) > L.Ratio) is right, half the p value when one "
+              "variance is added")
+    report_dataframe(result, file=file, sheet=sheet, type="critical_value", critical={"p.value": "<0.05"},
+                     comment={"p.value": p_note})
     return result
 ##########################################################################################
 # EXAMPLES

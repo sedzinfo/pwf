@@ -182,7 +182,7 @@ def test_report_manova(load_data, reference, case, capsys):
     assert_matches_reference(result["multivariate"], reference(f"report_manova_{case}_multivariate"))
     type_three = result["type_three"].rename_axis("term").reset_index()
     assert_matches_reference(type_three, reference(f"report_manova_{case}_type_three"))
-    assert "Pillai,Wilks,Hotelling-Lawley,Roy Statistics" in capsys.readouterr().out
+    assert "Pillai, Wilks, Hotelling-Lawley and Roy statistics, sequential (Type I)" in capsys.readouterr().out
 
 
 def test_report_manova_writes_excel(load_data, tmp_path):

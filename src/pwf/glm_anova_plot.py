@@ -58,7 +58,7 @@ except ImportError:
                           r_row_names, resolve_columns)
     from functions_strings import str_aes
 
-_ERROR_BAR_LABELS = {'se': 'standard errors', 'ci': 'confidence intervals', 'sd': 'standard deviations'}
+_ERROR_BAR_LABELS = {'se': 'standard errors', 'ci': '95% confidence intervals of the mean', 'sd': 'standard deviations'}
 ##########################################################################################
 # SUMMARY SE (Rmisc::summarySE equivalent)
 ##########################################################################################
@@ -446,6 +446,9 @@ def plot_oneway_diagnostics(df, dv, iv, base_size=10):
     Residuals vs Leverage (Residuals vs Factor Levels when every group has
     the same size) and Cook's dist vs Leverage, in two columns. Smoothers
     are R's lowess; the three most extreme points carry their row numbers.
+    Rows with a missing value in the pair are left out, and so are groups
+    with one observation, whose variance cannot be estimated; the caption
+    names those groups.
 
     Parameters:
     df (pandas.DataFrame)
@@ -470,6 +473,8 @@ def plot_oneway_diagnostics(df, dv, iv, base_size=10):
             key = f"{iv_col}_{dv_col}"
             subset = frame[[dv_col, iv_col]].dropna()
             counts = subset[iv_col].astype(str).value_counts()
+            # groups with one observation are left out; the caption names them, in R's level order
+            single = [str(level) for level in r_levels(subset[iv_col]) if counts.get(str(level), 0) == 1]
             subset = subset[subset[iv_col].astype(str).isin(counts[counts > 1].index)].copy()
             if subset[iv_col].nunique() <= 1:
                 plots[key] = None
@@ -478,6 +483,8 @@ def plot_oneway_diagnostics(df, dv, iv, base_size=10):
             model = smf.ols(f"Q('{dv_col}') ~ C(Q('{iv_col}'))", data=subset).fit()
             labels = r_row_names(df.index[subset.index])  # R keeps the data frame's row names
             caption = f"{dv_col} ~ {iv_col}\nobservations={int(model.nobs)}"
+            if single:
+                caption += f"\nleft out, one observation: {', '.join(single)}"
             plots[key] = _autoplot_lm(lm_diagnostics(model), labels, factors=subset[[iv_col]],
                                       which=(1, 2, 3, 4, 5, 6), ncol=2, label_size=3, base_size=base_size,
                                       caption=caption, axis_angle=45)

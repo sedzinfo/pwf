@@ -150,7 +150,8 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
     base_size (int, optional): Base font size. Defaults to 10.
 
     Returns:
-    dict: {'plot': plotnine.ggplot, 'power_table': pandas.DataFrame}. As
+    dict: {'plot': plotnine.ggplot, 'power_table': pandas.DataFrame}; the column p
+    of power_table holds the alpha (sig_level), not a p value. As
     pwr::pwr.r.test, the table's r is |r| for a two-sided test and -r for
     "less".
 
@@ -169,7 +170,8 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
             + geom_point(alpha=1)
             + geom_line()
             + labs(x="Observations", y="Power", title=title,
-                   caption=f"r power curve: r = {r_label(r_round(r, 2))}, alpha = {r_label(sig_level)}")
+                   caption=f"r power curve: r = {r_label(r_round(r, 2))}, alpha = {r_label(sig_level)}, "
+                           f"alternative = {df_power['alternative'].iloc[0]}")
             + lims(y=(0, 1))
             + theme_bw(base_size=base_size))
     return {'plot': plot, 'power_table': df_power}

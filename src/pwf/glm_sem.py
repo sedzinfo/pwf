@@ -323,9 +323,12 @@ def report_cfa(model, file=None, w=10, h=10):
     Returns:
     dict: r_squared, fit_indices (lavaan's fitMeasures), parameters
     (parameterEstimates with standardized values and R squared),
-    modification_indices, sample_covariance, unstandardized_estimates and
+    modification_indices, sample_covariance (columns X1, X2, ... in the
+    order of the observed variables), unstandardized_estimates and
     standardized_estimates (dicts of model matrices), group (empty: one
-    group), predict (data and factor scores) and call, as in rwf.
+    group), predict (data and factor scores, only for the cases used, with
+    the items named X1, X2, ... and the rows numbered 1 to n) and call, as
+    in rwf.
 
     Examples:
     >>> fit = cfa("LATENT =~ ITEM1 + ITEM2 + ITEM3 + ITEM4 + ITEM5", df)
@@ -433,11 +436,14 @@ def _future_seeds(count):
 def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=1000, stepping=10,
                      file=None, w=10, h=10):
     """
-    Fit a CFA at a range of sample sizes and collect its fit indices, for
-    power and sample size planning (port of rwf::simulate_cfa_fit). Data
-    come either from model_sim (lavaan syntax with fixed values, simulated
-    with simulate_data) or from df (resampled from its correlations with
-    simulate_correlation_from_sample).
+    Fit a CFA to one simulated data set for each sample size and collect its
+    fit indices (port of rwf::simulate_cfa_fit). Each sample size gets one
+    data set and one fit, so the curves also show sampling noise; no power is
+    computed. Data come either from model_sim (lavaan syntax with fixed
+    values, simulated with simulate_data) or from df (multivariate normal
+    data with its means and pairwise covariance matrix, drawn with
+    simulate_correlation_from_sample: no rows are resampled, so its
+    non-normality is lost).
 
     The draws are R's, as rwf's: rwf runs the sample sizes with future.apply
     (future.seed = TRUE), which gives every sample size its own L'Ecuyer-CMRG
@@ -450,7 +456,8 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     Parameters:
     model_sim (str, optional): Model with fixed values, e.g. "F =~ 1*x1 + 0.8*x2".
     model (str): Model with free parameters, fitted at every sample size.
-    df (pandas.DataFrame, optional): Observed data to resample from.
+    df (pandas.DataFrame, optional): Observed data whose means and covariance
+        matrix the simulated data take.
     minnobs, maxnobs, stepping (int, optional): Sample sizes from minnobs to
         maxnobs in steps of stepping. Defaults to 50, 1000, 10.
     file (str, optional): Output filename (without extension) for a PDF and

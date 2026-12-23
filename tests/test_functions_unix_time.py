@@ -1,6 +1,5 @@
 import datetime
 
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -14,11 +13,8 @@ TEXT_COLUMNS = ["YEAR", "MONTH_NUMERIC", "DAY_NUMERIC", "HOUR", "MINUTE", "SECON
 
 
 def _reference(reference, name):
-    """Components are zero-padded text: read them as text, JULIAN as a number."""
-    expected = reference(name, dtype=str)
-    if "JULIAN" in expected:
-        expected["JULIAN"] = expected["JULIAN"].astype(float)
-    return expected
+    """Components, JULIAN among them, are zero-padded text: read them as text."""
+    return reference(name, dtype=str)
 
 
 @pytest.mark.parametrize("name, kwargs", [
@@ -41,7 +37,15 @@ def test_decompose_datetime_numeric_counts_seconds_from_origin():
     result = fu.decompose_datetime([0, 86400 * 31 + 3600], extended=True)
     assert result["FULL_DATE"].tolist() == ["1970-01-01", "1970-02-01"]
     assert result["FULL_TIME"].tolist() == ["00:00", "01:00"]
-    np.testing.assert_allclose(result["JULIAN"], [0, 31 + 1 / 24])
+    assert result["JULIAN"].tolist() == ["001", "032"]
+
+
+def test_decompose_datetime_day_period_hours():
+    # Night 0-5, Morning 6-11, Noon 12-13, Afternoon 14-17, Evening 18-23, as rwf documents
+    hours = [0, 5, 6, 11, 12, 13, 14, 17, 18, 23]
+    result = fu.decompose_datetime([f"2020-01-15 {hour:02d}:30:00" for hour in hours], extended=True)
+    assert result["DAY_PERIOD"].tolist() == [
+        "Night", "Night", "Morning", "Morning", "Noon", "Noon", "Afternoon", "Afternoon", "Evening", "Evening"]
 
 
 def test_decompose_datetime_missing_values():

@@ -161,7 +161,7 @@ def compute_one_way_test(formula, df, var_equal=True):
         ss_error = float(np.sum((n_i - 1) * v_i))
         ms_effect = ss_effect / df_effect
         ms_error = ss_error / df_error
-        method = "Assuming homoscedasticity"
+        method = "Assuming homoscedasticity (Fisher)"
     else:
         tmp = float(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1)) / (k ** 2 - 1))
         df_error = 1 / (3 * tmp)
@@ -170,7 +170,7 @@ def compute_one_way_test(formula, df, var_equal=True):
         ms_error = df_effect * (1 + 2 * (k - 2) * tmp)
         ss_effect = ms_effect * df_effect
         ss_error = ms_error * df_error
-        method = "Assuming heteroscedasticity"
+        method = "Not assuming homoscedasticity (Welch)"
     ss_total = ss_effect + ss_error
     statistic = ms_effect / ms_error
     p = stats.f.sf(statistic, df_effect, df_error)
@@ -426,7 +426,7 @@ _ONEWAY_INSTRUCTIONS = {
     "kruskal": "Kruskal Wallis procedure does not assume normality but it is not an alternative for violations of heteroscedasticity",
     "tukey": "Post hoc Tukey (Tukey-Kramer): handles unequal sample sizes but assumes equal variances",
     "games_howell": "Post hoc Games Howell: good for unequal sample sizes and heteroscedasticity",
-    "homogeneity_instruction": "significant tests show heteroscedasticity and suggest the use of Welch or alternative procedures. Levene test depends on normality: Non normal distributions may result in false significant results. Sample size may affect test results",
+    "homogeneity_instruction": "Significant tests suggest unequal variances (heteroscedasticity): then read Welch and Games-Howell. Levene's test here uses the deviations from the group means, which gives false alarms with skewed data; Bartlett's test assumes normality and gives even more. Large samples make small differences significant",
 }
 
 
@@ -527,6 +527,7 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
             "DV": "Dependent Variable", "IV": "Independent Variable",
             "bonferroni_p": "Bonferroni adjustment\nadjusted critical value of p for familywise error",
             "significant": "Significant test after familywise error (Bonferroni) adjustment",
+            "p": "p value of the test, not adjusted. Red when below 0.05; significant compares it with the Bonferroni-adjusted bonferroni_p",
         }
         comment_fisher_welch = {**comment_text,
             "formula": "Model specification",
@@ -538,10 +539,47 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
             "omegasq": "Effect size\nomega squared\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
             "partial.omegasq": "Effect size\npartial omega squared",
             "cohens.f": "Effect size\nCohen's f\n0.10 ~ small\n0.25 ~ medium\n0.40 ~ large",
-            "statistic": "F"}
+            "statistic": "F",
+            "method": "Fisher's F test, which assumes equal variances (homoscedasticity)",
+            "power": "Observed power: the power of the F test at alpha 0.05 for the effect size found (Cohen's f), not for an effect size chosen in advance",
+        }
+        # Welch's sums of squares are mean squares times df, so the Fisher notes don't fit them
+        comment_welch = {**comment_fisher_welch,
+            "method": "Welch's F test, which does not assume equal variances",
+            "ss_effect": "Not a sum of squares: ms_effect x df_effect",
+            "ss_error": "Not a sum of squares: ms_error x df_error",
+            "ms_effect": "Numerator of Welch's F: sum of w (mean - weighted mean)^2 over the groups, with weights w = n / variance",
+            "ms_error": "Denominator of Welch's F: df_effect (1 + 2 (k - 2) / (k^2 - 1) sum((1 - w / sum(w))^2 / (n - 1)))",
+            "df_error": "Welch's degrees of freedom for error",
+            "etasq": "Effect size from Welch's F: F df_effect / (F df_effect + df_error)\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
+            "partial.etasq": "Effect size from Welch's F, the same as etasq\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
+            "omegasq": "Effect size omega squared, computed from the Welch values on this sheet, which are not sums of squares",
+            "partial.omegasq": "Effect size partial omega squared, computed from the Welch values on this sheet, which are not sums of squares",
+            "cohens.f": "Effect size Cohen's f, from etasq\n0.10 ~ small\n0.25 ~ medium\n0.40 ~ large",
+            "statistic": "Welch's F",
+        }
+        comment_homogeneity = {**comment_text,
+            "Test": "Levene: the test on the deviations from the group means (center = mean). Bartlett: assumes normality, so it gives false alarms with non-normal data",
+            "Statistic": "Levene: F. Bartlett: K-squared, compared with chi-square",
+            "df_1": "Levene: degrees of freedom of the groups, k - 1. Bartlett: degrees of freedom of the chi-square, k - 1",
+            "df_2": "Levene: degrees of freedom of the error, N - k. Empty for Bartlett",
+        }
+        comment_posthoc = {**{key: comment_text[key] for key in ["DV", "IV", "bonferroni_p", "significant"]},
+            "Method": "Post hoc test",
+            "method": "Post hoc test",
+            "LEVEL": "The pair of groups compared, as group1:group2",
+            "t": "Absolute difference of the two means divided by its standard error. It has no sign, so it does not show which mean is larger",
+            "p": "p value from the studentized range distribution, already adjusted for the pairs within the combination. Red when below 0.05; significant compares it with bonferroni_p, which also adjusts for the combinations",
+        }
+        comment_tukey = {**comment_posthoc, "df": "Degrees of freedom of the error, N - k"}
+        comment_games_howell = {**comment_posthoc, "df": "Welch's degrees of freedom of the pair"}
         comment_kruskal = {**comment_text, "formula": "Model specification",
                            "etasq": "Effect size\neta squared\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
-                           "df": "Degrees of Freedom"}
+                           "df": "Degrees of Freedom",
+                           "method": "Kruskal-Wallis rank sum test",
+                           "H": "Kruskal-Wallis H, corrected for ties, compared with chi-square with df = k - 1",
+                           "epsilonsq": "Effect size\nepsilon squared: H / (n - 1)",
+                           }
         filename = f"{file}.xlsx"
         if os.path.exists(filename):
             os.remove(filename)
@@ -549,14 +587,14 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
             # rwf's titles (A1 comments); its instruction$homogeneity partially matches homogeneity_instruction
             for table, sheet, comment, title in [
                     ("fisher", "Fisher", comment_fisher_welch, "fisher"),
-                    ("welch", "Welch", comment_fisher_welch, "welch"),
+                    ("welch", "Welch", comment_welch, "welch"),
                     ("kruskal_wallis", "Kruskal", comment_kruskal, "kruskal"),
-                    ("homogeneity", "Homogeneity", comment_text, "homogeneity_instruction"),
-                    ("tukey", "Tukey", comment_text, "tukey"),
-                    ("games_howell", "Games-Howell", comment_text, "games_howell")]:
+                    ("homogeneity", "Homogeneity", comment_homogeneity, "homogeneity_instruction"),
+                    ("tukey", "Tukey", comment_tukey, "tukey"),
+                    ("games_howell", "Games-Howell", comment_games_howell, "games_howell")]:
                 excel_critical_value(result[table], writer, sheet=sheet, comment=comment, critical={"p": "<0.05"},
                                      title=_ONEWAY_INSTRUCTIONS[title])
-            excel_critical_value(descriptives, writer, sheet="Descriptives")
+            excel_critical_value(descriptives, writer, sheet="Descriptives", title="Every group is listed here, also those with one observation, which the tests leave out")
     return result
 ##########################################################################################
 # FACTORIAL ANOVA
@@ -986,18 +1024,27 @@ _FACTORIAL_COMMENT = {
     "DFn": "Degrees of Freedom\nfor numerator", "DFd": "Degrees of Freedom\nfor denominator",
     "SSn": "Sum of Squares\nfor numerator", "SSd": "Sum of Squares\nfor denominator",
     "dv": "Dependent Variable", "df": "Degrees of Freedom", "sumsq": "Sum of squares",
-    "meansq": "Mean sum of squares", "statistic": "F value", "p.value": "p for F value",
+    "meansq": "Mean sum of squares",
+    "statistic": "F value of the aov model, with sequential (Type I) sums of squares and no HC3 correction, so it can differ from F on the ANOVA sheet",
+    "p.value": "p for this F value (Type I, no HC3 correction)",
     "etasq": "Effect size\neta squared\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
     "partial.etasq": "Effect size\npartial eta squared",
     "omegasq": "Effect size\nomega squared\n0.01 ~ small\n0.06 ~ medium\n0.14 ~ large",
     "partial.omegasq": "Effect size\npartial omega squared", "epsilonsq": "Effect size\nepsilon squared",
-    "cohens.f": "Effect size\nCohen's f\n0.10 ~ small\n0.25 ~ medium\n0.40 ~ large", "power": "power",
-    "DFn[L]": "Levene test\nDegrees of Freedom\nfor numerator", "DFd[L]": "Levene test\nDegrees of Freedom\nfor denominator",
-    "SSn[L]": "Levene test\nSum of squares\nfor numerator", "SSd[L]": "Levene test\nSum of squares\nfor denominator",
-    "F[L]": "Levene test\nF", "p[L]": "Levene test\np\nif significant, the assumption of homoscedasticity is violated",
+    "cohens.f": "Effect size\nCohen's f\n0.10 ~ small\n0.25 ~ medium\n0.40 ~ large",
+    "power": "Observed power: the power of the F test at alpha 0.05 for the effect size found, not for an effect size chosen in advance",
+    "DFn[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\nDegrees of Freedom\nfor numerator", "DFd[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\nDegrees of Freedom\nfor denominator",
+    "SSn[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\nSum of squares\nfor numerator", "SSd[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\nSum of squares\nfor denominator",
+    "F[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\nF", "p[L]": "Levene test, centered on the medians (Brown-Forsythe): one test across all cells, repeated on every row\np\nif significant, the assumption of homoscedasticity is violated",
     "W[M]": "Mauchly's Test\nW", "p[M]": "Mauchly's Test\np\nIf significant, the assumption of sphericity is violated",
     "GGe": "Greenhouse-Geisser\nepsilon", "p[GG]": "Greenhouse-Geisser\np adjusted for violated sphericity",
     "HFe": "Huynh-Feldt\n epsilon", "p[HF]": "Huynh-Feldt\np adjusted for violated sphericity",
+    "Effect": "Term of the model: a factor or an interaction of factors",
+    "term": "Term of the aov model: a factor, an interaction of factors or the residuals",
+    "F": "F value of the effect, from the sums of squares of the type in the title; HC3-corrected when white.adjust is TRUE and all factors are between-subjects",
+    "p": "p for F. Red when below 0.05. For within-subjects effects it is not corrected for sphericity: see p[GG] and p[HF]",
+    "p<.05": "* when p is below 0.05",
+    "ges": "Effect size\ngeneralized eta squared (Bakeman, 2005)",
 }
 
 
@@ -1351,7 +1398,8 @@ def report_manova(model, file=None):
     """
     MANOVA report (port of rwf::report_manova): Pillai's trace, Wilks' lambda,
     the Hotelling-Lawley trace and Roy's largest root with approximate F tests
-    for every term, sequentially as summary(manova) gives them (intercept
+    for every term, sequentially (Type I: each term adjusted only for the
+    terms before it) as summary(manova) gives them (intercept
     included), and the Type III MANOVA table (Pillai) of car::Anova. Both are
     printed and can be written to an Excel workbook.
 
@@ -1424,7 +1472,7 @@ def report_manova(model, file=None):
     type_three = pd.DataFrame(three).set_index("term")
     type_three.index.name = None
 
-    output_separator("Pillai,Wilks,Hotelling-Lawley,Roy Statistics", output=pwhr)
+    output_separator("Pillai, Wilks, Hotelling-Lawley and Roy statistics, sequential (Type I)", output=pwhr)
     output_separator("type Three", output=type_three)
     # rwf's data.frame(toString(deparse(model$call))): its column is named after that expression
     call = pd.DataFrame({"toString.deparse.model.call..": [_r_manova_call(model)]})
@@ -1433,7 +1481,20 @@ def report_manova(model, file=None):
         if os.path.exists(filename):
             os.remove(filename)
         with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
-            excel_critical_value(pwhr, writer, sheet="critical", critical={"Pr(>F)": "<0.05"})
+            comment_manova = {
+                "Group": "Model term: (Intercept), each term in the order of the formula, and Residuals",
+                "Df": "Degrees of freedom of the term",
+                "Statistic": "Value of the test named in type: Pillai's trace, Wilks' lambda, the Hotelling-Lawley trace or Roy's largest root",
+                "approx F": "Approximate F statistic of the test",
+                "num Df": "Numerator degrees of freedom of the approximate F",
+                "den Df": "Denominator degrees of freedom of the approximate F",
+                "Pr(>F)": "p value of the approximate F test; for Roy's largest root it is a lower bound",
+                "type": "Multivariate test",
+            }
+            excel_critical_value(pwhr, writer, sheet="critical", critical={"Pr(>F)": "<0.05"}, comment=comment_manova,
+                                 title="Sequential (Type I) tests: each term is adjusted only for the terms before it "
+                                       "in the formula, so with unbalanced data they depend on the order of the terms. "
+                                       "The Type III table is in the result, not in this workbook")
             excel_critical_value(call, writer, sheet="call")
     return {"multivariate": pwhr, "type_three": type_three, "call": call}
 ##########################################################################################

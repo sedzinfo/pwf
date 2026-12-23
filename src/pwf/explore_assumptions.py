@@ -84,7 +84,8 @@ def plot_histogram(df, bins=30, title="", base_size=10, xlims=None, fill="gray25
     bins (int, optional): Number of bins. Defaults to 30.
     title (str, optional): Plot title. Defaults to "".
     base_size (int, optional): Base font size. Defaults to 10.
-    xlims (tuple, optional): x-axis limits. Defaults to None.
+    xlims (tuple, optional): x-axis limits. Values outside them are dropped from
+        the bars, but the caption still counts them. Defaults to None.
     fill (str, optional): Bar fill. Defaults to "gray25".
     color (str, optional): Bar outline. Defaults to "gray50".
     ylab (str, optional): y-axis label. Defaults to "Count".
@@ -185,7 +186,8 @@ def plot_normality_diagnostics(df, breaks=None, title="", file=None, w=10, h=10,
     Parameters:
     df (pandas.DataFrame, Series or array-like): Data; non-numeric columns are skipped.
     breaks (int or str, optional): Histogram bins. Defaults to None (Sturges).
-    title (str, optional): Title of every page. Defaults to "".
+    title (str, optional): Title of every page, also added to the PDF file name
+        (file_title.pdf); it is not the title in the PDF's metadata. Defaults to "".
     file (str, optional): PDF filename without extension (report_pdf). Defaults to None.
     w, h (float, optional): Page width and height in inches. Default to 10.
     pb (bool, optional): rwf's progress bar; accepted and ignored.
@@ -710,14 +712,26 @@ def report_normality_tests(df, file=None):
                                          "n.classes", "instruction"])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        output_separator("NORMALITY TESTS", output=result, instruction="")
+        output_separator("NORMALITY TESTS", output=result, instruction="Significant values indicate deviation from normality,p values depend on sample size")
     write_txt(buffer.getvalue().rstrip("\n"), file=file)
     if file is not None:
         filename = f"{file}.xlsx"
         if os.path.exists(filename):
             os.remove(filename)
         with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
-            excel_critical_value(result, writer, sheet="Normality Tests", critical={"p": "<=0.05"})
+            comment_normality = {
+                "variable": "Variable tested",
+                "n": "Number of non-missing values",
+                "statistic": "Statistic of the test named in method, not comparable across tests: W (Shapiro-Wilk), A (Anderson-Darling), W (Cramer-von Mises), W (Shapiro-Francia), X-squared (robust Jarque-Bera), D (Lilliefors), P (Pearson chi-square)",
+                "df": "Degrees of freedom of the chi-square tests (robust Jarque-Bera, Pearson); empty for the others",
+                "p": "p value: significant values indicate deviation from normality; p values depend on sample size",
+                "method": "Name of the test",
+                "alternative": "Alternative hypothesis",
+                "n.classes": "Number of classes of the Pearson chi-square test",
+                "instruction": "Notes on the test",
+            }
+            excel_critical_value(result, writer, sheet="Normality Tests", critical={"p": "<=0.05"}, title="Significant values indicate deviation from normality,p values depend on sample size",
+                                 comment=comment_normality)
     return result
 ##########################################################################################
 # EXAMPLES
