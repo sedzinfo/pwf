@@ -230,7 +230,7 @@ To do this, run the function again with the 'check.keys=TRUE' option"
 "s011",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
 I will try to estimate SMCs for those variables by their non-NA  correlations."
 "s015",1,"Item = X1 had no variance and was deleted but still is counted in the score"
-"s015",2,"Item = X4. had no variance and was deleted but still is counted in the score"
+"s015",2,"Item = X4- had no variance and was deleted but still is counted in the score"
 "s015",3,"Matrix was not positive definite, smoothing was done"
 "s015",4,"Some items were negatively correlated with the first principal component and probably 
 should be reversed.  
@@ -355,8 +355,8 @@ To do this, run the function again with the 'check.keys=TRUE' option"
 "s053",1,"Some items were negatively correlated with the first principal component and probably 
 should be reversed.  
 To do this, run the function again with the 'check.keys=TRUE' option"
-"s055",1,"Item = X1. had no variance and was deleted but still is counted in the score"
-"s055",2,"Item = X3. had no variance and was deleted but still is counted in the score"
+"s055",1,"Item = X1- had no variance and was deleted but still is counted in the score"
+"s055",2,"Item = X3- had no variance and was deleted but still is counted in the score"
 "s055",3,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
 "s055",4,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
 I will try to estimate SMCs for those variables by their non-NA  correlations."

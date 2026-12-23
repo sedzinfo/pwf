@@ -238,13 +238,14 @@ def xlsx_summary(path):
         return summary
 
 
-def assert_workbook_matches(path, reference_path):
+def assert_workbook_matches(path, reference_path, skip=()):
     """
     pwf's workbook against rwf's (an .xlsx make_reference.R saved), as Excel shows them: the same sheets,
     frozen panes, comments and conditional formats, and every cell with the same value, number format, fill,
     border and font (a cell a file leaves out has its column's style, else the workbook's default). Only what
     looks the same may differ: R writes "" where pwf leaves a cell empty; and R's #NUM! for Inf is pandas'
-    text "inf", a known difference.
+    text "inf", a known difference. Sheets named in skip (such as a "call" sheet, whose text names the R
+    script's own variables) only have to be there.
     """
     import re
 
@@ -266,6 +267,8 @@ def assert_workbook_matches(path, reference_path):
         return a == b or (b == "#NUM!" and a in ("inf", "-inf"))
 
     for name in expected:
+        if name in skip:
+            continue
         got, want = mine[name], expected[name]
         assert got["pane"] == want["pane"], name
         assert got["comments"] == want["comments"], name

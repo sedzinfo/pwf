@@ -25,6 +25,28 @@ ref <- function(name, x) {
   utils::write.csv(x, con, row.names = FALSE)
   cat("wrote", name, "\n")
 }
+# rwf functions that use a `result` they never set (str_split_df(type = "cell"), report_alpha() with no scale of two
+# items) look it up in the global environment and then on the search path, where a full run of this script has one:
+# the ANOVA sections' `result`, and future::result once a section has attached future. hide_result() evaluates such a
+# call with neither there, so it gives R's error, as in a fresh session or a section run alone.
+hide_result <- function(expr) {
+  had <- exists("result", envir = globalenv(), inherits = FALSE)
+  if (had) {
+    saved <- get("result", envir = globalenv())
+    rm("result", envir = globalenv())
+  }
+  hidden <- setdiff(find("result"), ".GlobalEnv")
+  hidden_pos <- match(hidden, search())
+  for (p in rev(hidden)) detach(p, character.only = TRUE)
+  on.exit({
+    for (i in seq_along(hidden)) {
+      suppressPackageStartupMessages(library(sub("^package:", "", hidden[i]), pos = hidden_pos[i],
+                                             character.only = TRUE))
+    }
+    if (had) assign("result", saved, envir = globalenv())
+  })
+  expr
+}
 
 df_blood_pressure <- load_data("blood_pressure")
 df_insurance <- load_data("insurance")
@@ -534,14 +556,20 @@ for (case in names(regression_cases)) {
   ref(paste0("report_regression_", case, "_diagnostics"), result$diagnostics)
 }
 ##########################################################################################
-# REPORT LOGISTIC (rwf::report_logistic returns NULL: its body is rerun returning its result)
+# REPORT LOGISTIC (rwf::report_logistic returns only its result: its body is rerun returning the confusion matrix
+# and the cut search too)
 ##########################################################################################
 infert_data <- datasets::infert[, c("education", "age", "parity", "induced", "case", "spontaneous")]
 infert_data$education <- as.character(infert_data$education)
 ref("infert", infert_data)
 infert_data <- utils::read.csv(file.path(out_dir, "infert.csv"), stringsAsFactors = FALSE)
 report_logistic_result <- rwf::report_logistic
-body(report_logistic_result) <- as.call(c(as.list(body(report_logistic_result)), quote(
+report_logistic_body <- as.list(body(report_logistic_result))
+# since 2026-12-22 the body ends with return(result), which would end the call before the return added here
+if (identical(report_logistic_body[[length(report_logistic_body)]], quote(return(result)))) {
+  report_logistic_body <- report_logistic_body[-length(report_logistic_body)]
+}
+body(report_logistic_result) <- as.call(c(report_logistic_body, quote(
   return(list(result = result, cmatrix = cmatrix, confusion_performance = confusion_performance)))))
 environment(report_logistic_result) <- asNamespace("rwf")
 logistic_cases <- list(
@@ -641,11 +669,8 @@ ref("lh", data.frame(value = lh_values))
 ref("plot_ts_lh", plot_ts(lh_values)$data)
 acf_plot <- plot_acf(lh_values)
 ref("plot_acf_lh", acf_plot$data)
-ref("plot_acf_lh_ci", do.call(rbind, lapply(c("correlation", "covariance", "partial"), function(type) {
-  values <- stats::acf(lh_values, lag.max = length(lh_values), plot = FALSE, type = type)$acf
-  ci <- Rmisc::CI(values, ci = 0.95)
-  data.frame(type = type, upper = ci[[1]], mean = ci[[2]], lower = ci[[3]])
-})))
+# the dashed white-noise bounds: the data of the one layer with a type column
+ref("plot_acf_lh_bounds", Filter(function(layer) "type" %in% names(layer$data), acf_plot$layers)[[1]]$data)
 ref("plot_acf_lh_10", plot_acf(lh_values, lag.max = 10)$data)
 moving <- data.frame(a = lh_values, b = lh_values^2)
 ref("compute_moving_average_lh", compute_moving_average(moving, 2))
@@ -1066,6 +1091,20 @@ ref("compute_alpha_diagnostics", compute_alpha_diagnostics(alpha_items))
 ref("compute_mean_sd_alpha", compute_mean_sd_alpha(alpha_items))
 ref("compute_mean_sd_alpha_divisor", compute_mean_sd_alpha(alpha_items, divisor = 5))
 ref("key_to_cfa_model", data.frame(model = key_to_cfa_model(alpha_key[1:2])))
+# rwf's workbooks themselves: the E and N scales, and E with a bootstrap of 6 draws after set.seed(1) (serial, as
+# psych::alpha draws through mclapply)
+alpha_workbook_dir <- tempfile("alpha")
+dir.create(alpha_workbook_dir)
+alpha_workbook_op <- options(mc.cores = 1)
+invisible(capture.output(suppressWarnings(report_alpha(alpha_data$complete, key = alpha_key[1:2],
+                                                       file = file.path(alpha_workbook_dir, "alpha")))))
+set.seed(1)
+invisible(capture.output(suppressWarnings(report_alpha(alpha_data$complete, key = alpha_key[1], n.iter = 6,
+                                                       file = file.path(alpha_workbook_dir, "boot")))))
+options(alpha_workbook_op)
+file.copy(file.path(alpha_workbook_dir, "alpha.xlsx"), file.path(out_dir, "report_alpha_workbook.xlsx"), overwrite = TRUE)
+file.copy(file.path(alpha_workbook_dir, "boot.xlsx"), file.path(out_dir, "report_alpha_workbook_boot.xlsx"),
+          overwrite = TRUE)
 # compute_shrout: in "SHROUT RELIABILITY" at the end, since rwf's compute_shrout() of 21/12
 ##########################################################################################
 # THURSTONIAN IRT HELPERS (scoring with the ULSMV parameters above, and the data helpers)
@@ -1531,8 +1570,9 @@ ref("call_to_string", data.frame(case = c("lm", "glm_long", "poisson", "Call", "
 ref("output_separator", data.frame(line = c(
   utils::capture.output(output_separator("TITLE", output = "OUT", instruction = "Read me", length = 25)),
   utils::capture.output(output_separator("TITLE2", length = 22.5)))))
-ref("string_conditions", data.frame(call = c("str_split(ragged)", "str_split_df(type = cell)"), message = c(
-  string_ragged$warning, tryCatch(str_split_df(string_ids, type = "cell", index = 1), error = conditionMessage))))
+string_cell <- hide_result(tryCatch(str_split_df(string_ids, type = "cell", index = 1), error = conditionMessage))
+ref("string_conditions", data.frame(call = c("str_split(ragged)", "str_split_df(type = cell)"),
+                                    message = c(string_ragged$warning, string_cell)))
 ##########################################################################################
 # EXCEL HELPERS (rwf's workbooks themselves: excel_helpers.xlsx and report_dataframe.xlsx)
 ##########################################################################################
@@ -4075,9 +4115,9 @@ for (nm in names(rng_alphaedge_cases)) {
   cs <- rng_alphaedge_cases[[nm]]
   warns <- character(); err <- NA_character_; val <- NULL
   set.seed(cs$seed)
-  invisible(capture.output(val <- tryCatch(withCallingHandlers(
+  invisible(capture.output(val <- tryCatch(withCallingHandlers(hide_result(
     do.call(report_alpha, list(df = cs$df, key = cs$key, questions = cs$questions, reverse = cs$reverse, mini = cs$mini,
-                               maxi = cs$maxi, n.iter = cs$n.iter, cumulative = cs$cumulative)),
+                               maxi = cs$maxi, n.iter = cs$n.iter, cumulative = cs$cumulative))),
     warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") },
     message = function(m) invokeRestart("muffleMessage")),
     error = function(e) { err <<- conditionMessage(e); NULL })))

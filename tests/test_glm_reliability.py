@@ -6,7 +6,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
-from conftest import assert_matches_reference  # noqa: E402
+import pwf  # noqa: E402
+from conftest import REFERENCE_DIR, assert_matches_reference, assert_workbook_matches  # noqa: E402
 from pwf import glm_reliability  # noqa: E402
 
 FORMULA = "response ~ r(time) * r(person) + r(item) * r(person)"
@@ -185,24 +186,22 @@ def test_compute_shrout_gives_nan_and_inf_without_a_warning():
 
 
 def test_report_alpha_workbook_matches_rwf(reference, tmp_path):
-    # rwf's sheets, and its comments on the headers they name (11, 9 and 8 on the three result sheets)
-    import re
-    import zipfile
+    """rwf's workbook (report_alpha_workbook.xlsx): the same sheets, comments, conditional formats and cells. The
+    call sheet names the R script's own variables, so only its presence is compared."""
     file = str(tmp_path / "alpha")
     _report_alpha(reference("lavaan_data"), key={k: ALPHA_KEY[k] for k in "EN"}, file=file)
-    assert list(pd.read_excel(f"{file}.xlsx", sheet_name=None)) == ["total statistics", "item statistics",
-                                                                      "if dropped", "call"]
-    with zipfile.ZipFile(f"{file}.xlsx") as archive:
-        counts = [len(re.findall(r"<comment ", archive.read(name).decode("utf-8")))
-                  for name in sorted(n for n in archive.namelist() if re.search(r"comments\d+\.xml$", n))]
-    assert counts == [11, 9, 8]
+    assert_workbook_matches(f"{file}.xlsx", REFERENCE_DIR / "report_alpha_workbook.xlsx", skip=("call",))
 
 
 def test_report_alpha_comments_the_bootstrap_percentiles(reference, tmp_path):
-    # the 2.5th, 50th and 97.5th percentiles of the bootstrap alphas: the bounds of a 95% interval and its median
+    """The bootstrap workbook after set.seed(1) equals rwf's (report_alpha_workbook_boot.xlsx), draws included. Its
+    comments call the 2.5th, 50th and 97.5th percentiles of the bootstrap alphas the bounds of a 95% interval and
+    its median."""
     import openpyxl
     file = str(tmp_path / "boot")
+    pwf.set_seed(1)
     _report_alpha(reference("lavaan_data"), key={"E": ALPHA_KEY["E"]}, n_iter=6, file=file)
+    assert_workbook_matches(f"{file}.xlsx", REFERENCE_DIR / "report_alpha_workbook_boot.xlsx", skip=("call",))
     workbook = openpyxl.load_workbook(f"{file}.xlsx")
     total = {cell.value: cell.comment.text for cell in workbook["total statistics"][1] if cell.comment is not None}
     assert "lower bound" in total["boot_ci_2_5%"]
@@ -210,12 +209,14 @@ def test_report_alpha_comments_the_bootstrap_percentiles(reference, tmp_path):
     assert "upper bound" in total["boot_ci_97_5%"]
     # psych calls the standard error "ase" in the total statistics and "alpha se" when an item is dropped
     dropped = {cell.value: cell.comment.text for cell in workbook["if dropped"][1] if cell.comment is not None}
-    assert total["ase"] == dropped["alpha se"] == "alpha standard error"
+    assert total["ase"] == "alpha standard error"
+    assert dropped["alpha se"] == "standard error of alpha of the scale without this item"
 
 
 def test_report_alpha_fills_low_and_rising_alphas_red(reference, tmp_path):
-    # as rwf: red below .70 (George & Mallery, 2003); on "if dropped" raw_alpha is the alpha without the item,
-    # red when it is higher than scale_alpha in its row
+    # as rwf: red below .70 (George & Mallery, 2003), on the scale's alpha (raw_alpha in the total statistics,
+    # scale_alpha on the item sheets); on "if dropped" raw_alpha is the alpha without the item, red when it is
+    # higher than scale_alpha in its row
     import re
     import openpyxl
     from openpyxl.utils import get_column_letter
@@ -232,7 +233,7 @@ def test_report_alpha_fills_low_and_rising_alphas_red(reference, tmp_path):
                 if re.fullmatch(f"{letter}[0-9]+", str(cf.sqref))}
 
     for sheet, column, rows in [("total statistics", "raw_alpha", len(result["result_total"])),
-                                ("item statistics", "raw_alpha", len(result["result_item_statistics"])),
+                                ("item statistics", "scale_alpha", len(result["result_item_statistics"])),
                                 ("if dropped", "scale_alpha", len(result["result_dropped"]))]:
         rules = rules_of(sheet, column)
         assert len(rules) == rows

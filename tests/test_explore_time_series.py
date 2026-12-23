@@ -20,10 +20,11 @@ def test_plot_acf_matches_rwf(reference):
     data = plot.data.copy()
     data["type"] = data["type"].astype(str)
     assert_matches_reference(data, reference("plot_acf_lh"), rtol=1e-10, atol=1e-14)
-    ci = reference("plot_acf_lh_ci")
-    lines = explore_time_series._acf_ci(lh, len(lh))
-    np.testing.assert_allclose(lines[["upper", "mean", "lower"]].to_numpy(), ci[["upper", "mean", "lower"]].to_numpy(),
-                               rtol=1e-10, atol=1e-14)
+    # the dashed white-noise bounds, +-qnorm(0.975) / sqrt(n), on the correlation and partial correlation facets
+    bounds = next(layer.geom.data for layer in plot.layers
+                  if isinstance(layer.geom.data, pd.DataFrame) and "type" in layer.geom.data)[["type", "yintercept"]].copy()
+    bounds["type"] = bounds["type"].astype(str)
+    assert_matches_reference(bounds, reference("plot_acf_lh_bounds"), rtol=1e-14)
     short = explore_time_series.plot_acf(lh, lag_max=10).data.copy()
     short["type"] = short["type"].astype(str)
     assert_matches_reference(short, reference("plot_acf_lh_10"), rtol=1e-10, atol=1e-14)

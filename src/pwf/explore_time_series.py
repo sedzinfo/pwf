@@ -6,10 +6,10 @@ plot_ts, plot_acf and compute_moving_average match rwf
 (tests/test_explore_time_series.py):
   - A series without its own time index is indexed 1..n, as R's time()
     of a plain vector; a pandas Series keeps a non-default index.
-  - plot_acf's data are R's acf (correlation and covariance with lag 0)
-    and pacf (Durbin-Levinson from the biased autocovariances), and its
-    dashed lines are Rmisc::CI of each function's own values (the
-    t-interval of their mean, as rwf computes, not significance bands).
+  - plot_acf's data are R's acf (correlation and covariance from lag 0)
+    and pacf (Durbin-Levinson from the biased autocovariances, from lag 1),
+    and its dashed lines are the white-noise bounds of R's plot.acf,
+    +-qnorm(0.975) / sqrt(n), on the correlation facets.
   - compute_moving_average averages the rows within w of each row,
     including the last row.
 
@@ -33,7 +33,7 @@ import matplotlib.pyplot as plt
 from statsmodels.tsa.stattools import acf, acovf
 from plotnine import (
     ggplot, aes, geom_line, geom_point, geom_smooth, geom_hline, facet_grid,
-    labs, theme,
+    labs, theme, scale_linetype_identity,
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
@@ -124,31 +124,34 @@ def _acf_values(series, lag_max):
             "Partial.Correlation": _durbin_levinson(correlation)}
 
 
-def _ci(values, ci=0.95):
-    """Rmisc::CI: upper, mean and lower of the t-interval of the mean."""
-    x = np.asarray(values, dtype=float)
-    mean = x.mean()
-    error = scipy.stats.t.ppf((1 + ci) / 2, df=len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x))
-    return mean + error, mean, mean - error
+# ggplot2's linetype "longdash": the dash pattern "73" (7 on, 3 off, in line widths; matplotlib scales by the width too)
+_LONGDASH = (0, (7, 3))
 
 
-def _acf_ci(series, lag_max):
-    """rwf's dashed lines of plot_acf: Rmisc::CI of each function's values."""
+def _acf_bounds(series):
+    """
+    rwf's dashed lines of plot_acf: +-qnorm(0.975) / sqrt(n), the approximate 95% bounds for white noise that
+    stats::plot.acf draws, on the autocorrelation and partial autocorrelation facets (none on the autocovariance).
+    n is acf's n.used: the observations left after dropping missing values.
+    """
     series = pd.Series(series).dropna().to_numpy(dtype=float)
-    rows = [dict(zip(["upper", "mean", "lower"], _ci(values)), type=name)
-            for name, values in _acf_values(series, lag_max).items()]
-    return pd.DataFrame(rows)[["type", "upper", "mean", "lower"]]
+    bound = scipy.stats.norm.ppf(0.975) / np.sqrt(len(series))
+    return pd.DataFrame({"type": pd.Categorical(np.repeat(["Correlation", "Partial.Correlation"], 2),
+                                                categories=_ACF_TYPES),
+                         "yintercept": [-bound, bound, -bound, bound]})
 
 
 def plot_acf(df, lag_max=None, base_size=10, title=""):
     """
     Autocorrelation, autocovariance and partial autocorrelation of a
-    series in three free-scale facets, as rwf::plot_acf, each with dashed
-    lines at the mean (black) and the 95% t-interval of the mean (blue)
-    of the function's own values (Rmisc::CI). The series index runs from
-    1 in every facet, so the correlation and covariance (which include
-    lag 0) start at index 1 for lag 0, while the partial correlation
-    starts at index 1 for lag 1, as in rwf.
+    series in three free-scale facets, as rwf::plot_acf. The x axis is the
+    lag in observations: from 0 for the autocorrelation and
+    autocovariance, from 1 for the partial autocorrelation. Each facet
+    has a black line at 0; the autocorrelation and partial
+    autocorrelation facets also have dashed blue lines at
+    +-qnorm(0.975) / sqrt(n), the approximate 95% bounds for white noise
+    that R's plot.acf draws (n: the observations used). The
+    autocovariance has no such bounds.
 
     Parameters:
     df (array-like): The series (missing values are dropped).
@@ -164,17 +167,19 @@ def plot_acf(df, lag_max=None, base_size=10, title=""):
     """
     series = pd.Series(df).dropna().to_numpy(dtype=float)
     lag_max = len(series) if lag_max is None else lag_max
-    frames = [pd.DataFrame({"index": np.arange(1, len(values) + 1), "type": name, "value": values})
+    # lags in observations: the ACF and the autocovariance start at lag 0, the PACF at lag 1
+    frames = [pd.DataFrame({"index": np.arange(len(values)) + (name == "Partial.Correlation"), "type": name,
+                            "value": values})
               for name, values in _acf_values(series, lag_max).items()]
     autocorrelation = pd.concat(frames, ignore_index=True)
     autocorrelation["type"] = pd.Categorical(autocorrelation["type"], categories=_ACF_TYPES)
-    lines = _acf_ci(series, lag_max)
-    lines["type"] = pd.Categorical(["Correlation", "Covariance", "Partial.Correlation"], categories=_ACF_TYPES)
+    bounds = _acf_bounds(series)
+    bounds["linetype"] = [_LONGDASH] * len(bounds)  # one dash tuple per row: plotnine spreads a single tuple over rows
     return (ggplot(autocorrelation, aes(x="index", y="value", color="type", fill="type"))
             + geom_line()
-            + geom_hline(lines, aes(yintercept="upper"), alpha=.5, colour="blue", linetype="dashed")
-            + geom_hline(lines, aes(yintercept="mean"), alpha=.5, colour="black", linetype="dashed")
-            + geom_hline(lines, aes(yintercept="lower"), alpha=.5, colour="blue", linetype="dashed")
+            + geom_hline(yintercept=0, alpha=.5, colour="black")
+            + geom_hline(bounds, aes(yintercept="yintercept", linetype="linetype"), alpha=.5, colour="blue")
+            + scale_linetype_identity()
             + geom_point(alpha=.1)
             + labs(title=title, x="Lag", y="")
             + facet_grid("type ~ .", scales="free")

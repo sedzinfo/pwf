@@ -2235,7 +2235,7 @@ def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed
     arguments += [("model.type", f'"{kind}"'), ("cmd", f'"{kind}"')]
     arguments += [(name, "TRUE") for name in ["int.ov.free"]] + [("int.lv.free", "FALSE")]
     arguments += [(name, "TRUE") for name in ["auto.fix.first", "auto.fix.single", "auto.var", "auto.cov.lv.x",
-                                              "auto.cov.y", "auto.th", "auto.delta", "auto.efa"]]
+                                              "auto.cov.y", "auto.cov.rv", "auto.th", "auto.delta", "auto.efa"]]
     return [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
 
 
