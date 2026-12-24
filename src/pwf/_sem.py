@@ -45,12 +45,24 @@ The fit measures follow lavaan's lav_fit_* functions, also at their edges
 with lavaan's ML weights, the RMSEA and GFI intervals with R's uniroot.
 
 Higher-order factors (a latent variable on the right of =~, to any depth) follow lavaan's rules: the
-first-order factors keep a residual variance and no covariances among them, the factor on top has a free
-variance (std_lv fixes both kinds to 1).
+first-order factors keep a residual variance and no covariances among them, the factor on top has a
+free variance (std_lv fixes both kinds to 1).
 
-Not supported (they raise NotImplementedError): multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
-solved by SLSQP, with lavaan's augmented-information inverse over the equality constraints and the active
-inequalities (<= and >= are < and >; a constraint may name a := parameter or lavaan's .pN. labels).
+Inequality (a > 0) and non-linear equality (a == b*c) constraints are solved by SLSQP, with lavaan's
+augmented-information inverse over the equality constraints and the active inequalities (<= and >=
+are < and >; a constraint may name a := parameter or lavaan's .pN. labels).
+
+Missing data and categorical indicators: missing="ml" is lavaan's full information maximum
+likelihood (standard errors from the observed information, as lavaan's); ordered= (or ordered pandas
+Categoricals) fits lavaan's categorical CFA with the ordinal engine (pwf._ordinal: WLSMV, ULSMV,
+DWLS, ULS, WLSM and ULSM, delta or theta parameterization). simulate_data is lavaan's simulateData
+on R's random numbers (pwf.set_seed).
+
+Not supported: multiple groups and conditional.x (cfa() and sem() have no group or conditional_x
+argument: a TypeError); these raise NotImplementedError: group modifiers such as c(a, b)*x,
+missing="pairwise" and "available.cases", every estimator but ML on continuous data, WLS with
+ordered indicators, and with ordered indicators regressions and a mix of ordered and continuous
+indicators.
 """
 import ast
 import inspect
@@ -2400,6 +2412,8 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     rsquare(), predict()), which plot_cfa and plot_cfa_gg accept.
 
     Examples:
+    >>> from pwf.datasets import load_dataset
+    >>> df_ocean = load_dataset("ocean")
     >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean)
     >>> fit.parameter_estimates()
     >>> # 0 is an unanswered item in df_ocean
@@ -2467,6 +2481,8 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     allows and what is not ported.
 
     Examples:
+    >>> from pwf.datasets import load_dataset
+    >>> df_ocean = load_dataset("ocean")
     >>> fit = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean)
     >>> fit = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True)
     >>> fit.parameter_estimates()

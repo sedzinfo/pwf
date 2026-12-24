@@ -291,6 +291,45 @@ def test_hook_targetq_without_target_falls_back_as_psych(ds, hook_inputs):
             _efa.fa(data[ds], 3, rotate=rotate, **kwargs)
 
 
+@pytest.mark.parametrize("n_rotations", [1, 20])
+@pytest.mark.parametrize("rotate", ["targetT", "TargetT", "TargetQ"])
+@pytest.mark.parametrize("shape", [(11, 3), (11, 1), (5, 2)])
+def test_target_of_another_shape_fails_as_psych(rotate, n_rotations, shape):
+    """psych::fa(mtcars, 2, rotate, Target = <shape>) stops with "non-conformable arrays"
+    (L - Target)."""
+    target = np.ones(shape)
+    with pytest.raises(ValueError, match=r"^non-conformable arrays \(GPArotation's L - Target"):
+        _efa.fa(_load_reference("efa_hook_data_mtcars"), 2, rotate=rotate, n_rotations=n_rotations,
+                target=[target] if rotate == "TargetQ" else target)
+
+
+@pytest.mark.parametrize("target", [None, np.tile([1.0, 0, 0], (11, 1))])
+def test_targetq_with_one_start_falls_back_on_promax_as_psych(target):
+    """psych::fa(mtcars, 2, rotate = "targetQ", n.rotations = 1), without a Target or with an 11 x 3
+    one: fac's try(targetQ) fails, psych warns and uses Promax; rot.mat is t(solve(Th)) of
+    Varimax."""
+    with pytest.warns(UserWarning, match="Promax was used instead"):
+        model = _efa.fa(_load_reference("efa_hook_data_mtcars"), 2, rotate="targetQ", n_rotations=1,
+                        target=target)
+    loadings = model.loadings.to_numpy(dtype=float)
+    np.testing.assert_allclose(loadings[[0, 5, 10]],
+                               [[-0.569499330733034, 0.537138609186971],
+                                [0.362758248405242, -0.699922773812411],
+                                [0.878949945663032, 0.279911335319363]], atol=1e-12)
+    np.testing.assert_allclose(np.asarray(model.Phi, dtype=float)[0, 1], -0.392245250276621,
+                               atol=1e-12)
+    np.testing.assert_allclose(model.rot_mat, [[0.732154742994767, -0.681138335663371],
+                                               [0.681138335663371, 0.732154742994767]], atol=1e-12)
+
+
+def test_unknown_score_method_fails_as_psych():
+    """psych::fa(mtcars, 2, scores = "foo"): factor.scores stops with "object 'w' not found"."""
+    data = _load_reference("efa_hook_data_mtcars")
+    for model_input in (data, data.corr()):
+        with pytest.raises(ValueError, match="^object 'w' not found"):
+            _efa.fa(model_input, 2, scores="foo")
+
+
 ENGINE_ROTATIONS = ("varimax", "Varimax", "quartimax", "bentlerT", "geominT", "equamax", "promax",
                     "Promax", "oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ")
 

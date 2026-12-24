@@ -201,8 +201,32 @@ def plot_irt_onefactor(model, theta=None, title="", base_size=10):
     item plus a "total" series.
 
     Examples:
-    >>> model = fit_irt(df_items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
+    >>> import numpy as np, pandas as pd
+    >>> import rpy2.robjects as ro
+    >>> from rpy2.robjects.packages import importr
+    >>> psych = importr("psych")
+    >>> names = [f"V{i + 1}" for i in range(5)]
+    >>> sim = psych.sim_rasch(nvar=5, n=50000, low=-4, high=4, d=ro.NULL, a=1, mu=0, sd=1)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> model = fit_irt(items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
     >>> plot_irt_onefactor(model=model, base_size=10, title="Normal Test")
+    >>> sim = psych.sim_rasch(nvar=5, n=50000, low=-6, high=-4, d=ro.NULL, a=1, mu=0, sd=1)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> model = fit_irt(items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
+    >>> plot_irt_onefactor(model=model, base_size=10, title="Easy Items")
+    >>> sim = psych.sim_rasch(nvar=5, n=50000, low=4, high=6, d=ro.NULL, a=1, mu=0, sd=1)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> model = fit_irt(items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
+    >>> plot_irt_onefactor(model=model, base_size=10, title="Difficult Items")
+    >>> sim = psych.sim_rasch(nvar=5, n=50000, low=-4, high=-4, d=ro.NULL, a=0.01, mu=0, sd=1)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> model = fit_irt(items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
+    >>> plot_irt_onefactor(model=model, base_size=10, title="Low Discrimination")
+    >>> sim = psych.sim_poly(nvar=5, n=50000, low=-4, high=4, a=1, c=0, z=1, d=ro.NULL, mu=0,
+    ...                      sd=1, cat=5, mod="logistic", theta=ro.NULL)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> model = fit_irt(items, n_factors=1, itemtype="graded", verbose=False)
+    >>> plot_irt_onefactor(model=model, base_size=10, title="graded response")
     """
     _require_r()
     if theta is None:  # R's seq(-6, 6, .1): from + (0:n) * by, capped at to
@@ -289,8 +313,28 @@ def report_irt(model, file=None, m2=True):
     model_call, q3_matrix, exp_residuals, item_fit, g2_fit, m2_fit.
 
     Examples:
-    >>> model = fit_irt(df_items, n_factors=1, empiricalhist=True, calcNull=True, verbose=False)
-    >>> report_irt(model=model, file=None)
+    rwf's example writes its reports into R's temporary folder; this one into a new temporary
+    folder.
+
+    >>> import numpy as np, pandas as pd
+    >>> import rpy2.robjects as ro
+    >>> from rpy2.robjects.packages import importr
+    >>> psych = importr("psych")
+    >>> names = [f"V{i + 1}" for i in range(5)]
+    >>> import os, tempfile
+    >>> folder = tempfile.mkdtemp()
+    >>> ro.r("set.seed(12345)")
+    >>> sim = psych.sim_rasch(nvar=5, n=50000, low=-4, high=4, d=ro.NULL, a=1, mu=0, sd=1)
+    >>> items = pd.DataFrame(np.array(sim.rx2("items")), columns=names)
+    >>> options = dict(empiricalhist=True, calcNull=True, verbose=False)
+    >>> irt_onefactor = fit_irt(items, n_factors=1, **options)
+    >>> irt_twofactor = fit_irt(items, n_factors=2, **options)
+    >>> irt_threefactor = fit_irt(items, n_factors=3, **options)
+    >>> report_irt(model=irt_onefactor, file=os.path.join(folder, "one_factor"))
+    >>> report_irt(model=irt_twofactor, file=os.path.join(folder, "two_factors"))
+    >>> report_irt(model=irt_threefactor, file=os.path.join(folder, "three_factors"))
+    >>> import shutil
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     _require_r()
     comment = {

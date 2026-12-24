@@ -105,6 +105,23 @@ def test_compute_adjustment_recycles_as_rwf():
                                                  0.05131670194948623], rtol=1e-14)
 
 
+def test_compute_adjustment_null_and_warnings_like_rwf():
+    """R: compute_adjustment(NULL, 3) and (0.05, NULL) give numeric(0) for both; lengths 2 and 3
+    warn twice (sidak's power and bonferroni's division)."""
+    import warnings
+    for a, ntests in [(None, 3), (0.05, None), ([], 3)]:
+        result = stats.compute_adjustment(a, ntests)
+        assert result["sidak"].size == 0 and result["bonferroni"].size == 0
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = stats.compute_adjustment([0.05, 0.01], [1, 2, 3])
+    assert [str(w.message) for w in caught] == [
+        "longer object length is not a multiple of shorter object length"] * 2
+    np.testing.assert_allclose(result["sidak"], [0.05, 0.005012562893380035, 0.016952427508441503],
+                               rtol=1e-14)
+    np.testing.assert_allclose(result["bonferroni"], [0.05, 0.005, 0.05 / 3], rtol=1e-14)
+
+
 @pytest.mark.parametrize("x", [[True, None], pd.array([True, None], dtype="boolean"),
                                pd.Categorical([1, 2])])
 def test_compute_scaling_rejects_logical_with_na_and_factors_as_rwf(x):

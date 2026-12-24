@@ -99,10 +99,10 @@ def remove_zero_variance_columns(mydata):
     --------
     >>> import pandas as pd
     >>> df = pd.DataFrame({
-    >>>     'A': [1, 1, 1],
-    >>>     'B': [1, 2, 3],
-    >>>     'C': [4, 4, 4]
-    >>> })
+    ...     'A': [1, 1, 1],
+    ...     'B': [1, 2, 3],
+    ...     'C': [4, 4, 4]
+    ... })
     >>> remove_zero_variance_columns(df)
        B
     0  1
@@ -110,9 +110,9 @@ def remove_zero_variance_columns(mydata):
     2  3
 
     >>> df2 = pd.DataFrame({
-    >>>     'X': [5, 5, 5],
-    >>>     'Y': [10, 20, 30]
-    >>> })
+    ...     'X': [5, 5, 5],
+    ...     'Y': [10, 20, 30]
+    ... })
     >>> remove_zero_variance_columns(df2)
        Y
     0  10
@@ -142,10 +142,10 @@ def remove_na_columns(mydata):
     --------
     >>> import pandas as pd
     >>> df = pd.DataFrame({
-    >>>     'A': [None, None, None],
-    >>>     'B': [1, 2, 3],
-    >>>     'C': [None, None, None]
-    >>> })
+    ...     'A': [None, None, None],
+    ...     'B': [1, 2, 3],
+    ...     'C': [None, None, None]
+    ... })
     >>> remove_na_columns(df)
        B
     0  1
@@ -153,9 +153,9 @@ def remove_na_columns(mydata):
     2  3
 
     >>> df2 = pd.DataFrame({
-    >>>     'X': [None, None, None],
-    >>>     'Y': [None, None, None]
-    >>> })
+    ...     'X': [None, None, None],
+    ...     'Y': [None, None, None]
+    ... })
     >>> remove_na_columns(df2)
     Empty DataFrame
     Columns: []
@@ -186,17 +186,16 @@ def generate_missing(vector,c=1):
     Examples
     --------
     >>> import numpy as np
-    >>> vector = np.array([1, 2, 3, 4, 5])
+    >>> vector = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
     >>> generate_missing(vector, c=2)
-    array([ 1.,  2., nan,  4., nan])
 
-    >>> vector2 = np.array([10, 20, 30, 40])
+    >>> vector2 = np.array([10.0, 20.0, 30.0, 40.0])
     >>> generate_missing(vector2, c=3)
-    array([nan, nan, 30., nan])
 
     Notes
     -----
     - This function modifies the input vector in place by replacing `c` randomly selected values with NaN.
+    - The vector must be of a float type: NaN cannot be put into an integer array (ValueError).
     - If `c` is greater than the size of the vector, it will replace as many values as possible (up to the vector's size).
 
     No rwf namesake (rwf::generate_missing is another function, with other arguments; its port is
@@ -232,10 +231,6 @@ def generate_missing_df(mydata,p1=.1,p2=.9):
     >>> import pandas as pd
     >>> df = pd.DataFrame([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
     >>> generate_missing_df(df, p1=0.2, p2=0.8)
-       0    1    2
-    0  NaN  2.0  3.0
-    1  4.0  5.0  6.0
-    2  NaN  8.0  9.0
 
     Notes
     -----
@@ -274,13 +269,7 @@ def generate_normal(ncols=5,nrows=5,mean=0,sd=1):
 
     Examples
     --------
-    >>> populate_dataframe_with_normal_values(3, 5, mean=0, sd=1)
-            1         2         3
-    1   -1.234   0.876   -0.345
-    2    0.762  -1.456    2.341
-    3    0.456   1.234   -0.567
-    4   -0.123   0.345    1.456
-    5    1.234  -0.789   -1.234
+    >>> generate_normal(3, 5, mean=0, sd=1)
 
     Notes
     -----
@@ -323,12 +312,6 @@ def generate_uniform(ncols=5,nrows=5,mini=0,maxi=1,decimals=2):
     Examples
     --------
     >>> generate_uniform(3, 5, mini=0, maxi=10)
-            1      2      3
-    1   3.14   7.22   2.56
-    2   8.12   1.45   9.34
-    3   0.67   6.43   5.12
-    4   4.90   9.21   7.31
-    5   2.34   0.88   6.17
 
     Notes
     -----
@@ -370,10 +353,9 @@ def generate_factor_exact(name=[rnd.choice(st.ascii_uppercase) for _ in range(2)
     Examples
     --------
     >>> generate_factor_exact(length=6)
-    array(['A', 'B', 'A', 'B', 'A', 'B'], dtype='<U1')
 
     >>> generate_factor_exact(name=['X', 'Y', 'Z'], length=9)
-    array(['X', 'Y', 'Z', 'X', 'Y', 'Z', 'X', 'Y', 'Z'], dtype='<U1')
+    array(['X', 'X', 'X', 'Y', 'Y', 'Y', 'Z', 'Z', 'Z'], dtype='<U1')
     """
     vector=np.repeat(name,repeats=length/len(name))
     return vector
@@ -400,10 +382,8 @@ def generate_factor_randomized(name=[rnd.choice(st.ascii_uppercase) for _ in ran
     Examples
     --------
     >>> generate_factor_randomized(length=6)
-    array(['B', 'A', 'A', 'B', 'A', 'B'], dtype='<U1')
 
     >>> generate_factor_randomized(name=['X', 'Y', 'Z'], length=9)
-    array(['Z', 'X', 'Y', 'Z', 'Z', 'Y', 'X', 'Y', 'X'], dtype='<U1')
 
     Legacy function with no rwf namesake; it draws from numpy's generator, not from pwf.get_rng(), so
     pwf.set_seed() does not fix its numbers and they do not equal R's.
@@ -435,10 +415,8 @@ def random_string(name=st.ascii_uppercase,vector_length=10,string_length=10):
     Examples
     --------
     >>> random_string(vector_length=5, string_length=4)
-    ['NBXO', 'SMQT', 'ZJPB', 'DKLG', 'FWEJ']
 
     >>> random_string(name='abc123', vector_length=3, string_length=6)
-    ['a1b1c1', 'b1a1c1', '1a1b1c']
 
     Legacy function with no rwf namesake; it draws from Python's random module, not from pwf.get_rng(), so
     pwf.set_seed() does not fix its numbers and they do not equal R's.
@@ -470,10 +448,8 @@ def generate_multiple_responce_vector(responces=range(4),responded=range(4),vect
     Examples
     --------
     >>> generate_multiple_responce_vector(responces=[1,2,3], responded=[1,2], vector_length=3)
-    ['3', '2 1', '1 3']
 
     >>> generate_multiple_responce_vector(responces=range(5), responded=[2, 3], vector_length=2)
-    ['1 4', '2 0']
 
     No rwf namesake (rwf::generate_multiple_response_vector, spelt differently, is ported in
     functions_generate_data.py). It draws from numpy's generator, not from pwf.get_rng(), so
@@ -525,15 +501,17 @@ def generate_correlation_matrix(correlation_matrix,nrows=1000):
 
     Examples
     --------
+    >>> from pwf import set_seed
+    >>> set_seed(12345)
     >>> correlation_matrix = np.array([[1, 0.8], [0.8, 1]])
     >>> df = generate_correlation_matrix(correlation_matrix, nrows=100)
     >>> df.head()
-        0       1
-    0  0.48  1.15
-    1  0.89  1.39
-    2 -0.12  0.63
-    3  0.03  0.68
-    4  0.79  1.13
+              0         1
+    0  0.585529  0.894103
+    1 -0.109303 -0.359541
+    2  0.605887 -0.606064
+    3  0.630099  0.338368
+    4 -0.284160 -0.778921
     """
     # delegates to the rwf port, which draws R's random numbers (pwf.set_seed); the column
     # labels stay 0..n-1 as before
@@ -571,15 +549,17 @@ def simulate_correlation_from_sample(cordata,nrows=1000):
     Examples
     --------
     >>> import pandas as pd
+    >>> from pwf import set_seed
+    >>> set_seed(12345)
     >>> cordata = pd.DataFrame({'A': [1, 2, 3, 4, 5], 'B': [5, 4, 3, 2, 1]})
     >>> simulated_data = simulate_correlation_from_sample(cordata, nrows=100)
     >>> simulated_data.head()
-             0        1
-    0  2.078467  2.653842
-    1  2.567963  2.832753
-    2  3.324701  2.099676
-    3  1.929354  2.096974
-    4  3.051563  1.982198
+              0         1
+    0  2.074198  3.925802
+    1  1.878236  4.121764
+    2  3.172824  2.827176
+    3  3.717042  2.282958
+    4  2.042008  3.957992
     """
     # delegates to the rwf port (MASS::mvrnorm on R's random numbers, pwf.set_seed); the column
     # labels stay 0..n-1 as before

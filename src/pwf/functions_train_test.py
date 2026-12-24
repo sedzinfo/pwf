@@ -59,10 +59,12 @@ except ImportError:
     from _rcompat import gg_linewidth, theme_bw
 try:
     from ._rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
-                           r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
+                           r_label as _r_label, r_levels, r_make_names, r_make_unique,
+                           r_mixedsort_key, r_number, r_rescale, r_round)
 except ImportError:
     from _rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
-                          r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
+                          r_label as _r_label, r_levels, r_make_names, r_make_unique,
+                          r_mixedsort_key, r_number, r_rescale, r_round)
 try:
     from .functions import sort_labels
 except ImportError:
@@ -861,7 +863,8 @@ def _percent_table(counts):
         recall = np.array([values[i, i] / values[-1, i] for i in range(n)])
     values = np.vstack([np.column_stack([values, precision]), np.append(recall, overall)])
     values[np.isnan(values)] = 0
-    names = list(counts.index) + ["sum", "p"]
+    # data.frame() makes the row names unique (a class "p" leaves "p.1"); the columns keep theirs
+    names = r_make_unique(list(counts.index) + ["sum", "p"])
     columns = list(counts.columns) + ["sum", "p"]
     table = pd.DataFrame(values, index=names, columns=columns)
     return table.apply(_format_nsmall2)

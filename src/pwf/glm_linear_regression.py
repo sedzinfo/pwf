@@ -192,7 +192,7 @@ def _r_column_name(name):
     return re.sub(r"\[(?:T\.)?([^\]]*)\]", r"\1", _r_spelling(name))
 
 
-def _dfbeta_names(names, prefix="dfbeta"):
+def _data_frame_names(names, prefix):
     """
     Column names R's data.frame(..., <prefix> = m) gives the columns of a matrix or data frame m,
     as dfbeta = dfbeta(model) or variable = model$model: "<prefix>.<name>", or the bare name when
@@ -746,7 +746,10 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
         "hatvalues": influence["hat"],
         "covariance_ratio": influence["covratio"],
     }, index=rows)
-    dfbeta = pd.DataFrame(influence["dfbeta"], index=rows, columns=_dfbeta_names(names))
+    # R's dfbeta has no column for an aliased (NA) coefficient
+    kept_names = [names[j] for j in influence["kept"]]
+    dfbeta = pd.DataFrame(influence["dfbeta"], index=rows,
+                          columns=_data_frame_names(kept_names, "dfbeta"))
     diagnostics = pd.concat([diagnostics, dfbeta], axis=1)
     diagnostics["effects"] = lm["effects"]
 

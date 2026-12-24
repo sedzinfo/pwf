@@ -9,7 +9,10 @@ rwf's decompose_datetime writes the POSIXct as text and splits it on
 .dt accessor and reproduces what that text gives: R prints a time only when
 it is not midnight, so date-only input (every value at midnight) has no
 HOUR/MINUTE/SECOND/FULL_TIME columns, and fractional seconds add a
-MILLISECOND column (the digits after the decimal point, "5" for .5 s).
+MILLISECOND column (the digits after the decimal point, "5" for .5 s). A
+missing value gives rwf's pieces as well: YEAR "", the other components
+"  ", FULL_DATE "-  -  " and FULL_TIME "  :  "; with no date at all rwf
+fails ("invalid 'times' argument"), and so does the port.
 
 Differences from R that cannot be avoided:
   - Numeric input is seconds since `origin`. In R 4.6 rwf's call
@@ -21,9 +24,7 @@ Differences from R that cannot be avoided:
   - When some values are at midnight and others are not, or only some have
     fractional seconds, R's text pieces do not line up and rwf returns
     shifted columns (or fails). The port gives each value its own
-    components. A missing value gives rwf's pieces: YEAR "", the other
-    components "  ", FULL_DATE "-  -  " and FULL_TIME "  :  "; with no
-    date at all rwf fails, and so does the port.
+    components.
   - "%e" (day without zero padding) in `format` is read as "%d".
   - rwf's `...` (passed on to as.POSIXct) has no Python equivalent.
   - Month and weekday names are English, as in R under an English locale.

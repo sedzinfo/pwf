@@ -1,3 +1,5 @@
+import contextlib
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -84,12 +86,15 @@ def test_predict_matches_lavaan(lavaan_data, reference, case):
 
 
 FIML_MODEL = "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5"
+# lavaan's warning (lav_data_full) on lavaan_fiml_data with missing = "ml": its row 7 is empty
+EMPTY_CASE = r"^some cases are empty and will be ignored: 7\.$"
 
 
 @pytest.fixture(scope="module")
 def fiml_fit():
     from conftest import _load_reference
-    return _sem.sem(FIML_MODEL, _load_reference("lavaan_fiml_data"), missing="ml")
+    with pytest.warns(UserWarning, match=EMPTY_CASE):
+        return _sem.sem(FIML_MODEL, _load_reference("lavaan_fiml_data"), missing="ml")
 
 
 def test_fiml_parameter_estimates(fiml_fit, reference):
@@ -142,8 +147,14 @@ LABEL_TOL = 1e-4
 def label_fits(lavaan_data):
     from conftest import _load_reference
     fiml_data = _load_reference("lavaan_fiml_data")
-    return {case: _sem.sem(model, fiml_data if kwargs.get("missing") == "ml" else lavaan_data, **kwargs)
-            for case, (model, kwargs) in LABEL_CASES.items()}
+    fits = {}
+    for case, (model, kwargs) in LABEL_CASES.items():
+        if kwargs.get("missing") == "ml":
+            with pytest.warns(UserWarning, match=EMPTY_CASE):
+                fits[case] = _sem.sem(model, fiml_data, **kwargs)
+        else:
+            fits[case] = _sem.sem(model, lavaan_data, **kwargs)
+    return fits
 
 
 @pytest.mark.parametrize("case", LABEL_CASES)
@@ -265,7 +276,10 @@ def test_starting_values_that_are_not_positive_definite_are_not_estimated(missin
     times the standardized parscale."""
     status = _load_reference("sem_pd_start_status").set_index(["missing", "attempts"])
     status = status.loc[(missing, 4)]
-    with pytest.warns(UserWarning, match=r"initial model-implied matrix \(Sigma\) is not positive definite") as record:
+    empty = (pytest.warns(UserWarning, match=EMPTY_CASE) if missing == "ml"
+             else contextlib.nullcontext())
+    not_pd = r"initial model-implied matrix \(Sigma\) is not positive definite"
+    with empty, pytest.warns(UserWarning, match=not_pd) as record:
         fit = _sem.cfa(PD_START_MODEL, _load_reference(PD_DATA[missing]), missing=missing)
     assert sum("not positive definite" in str(w.message) for w in record) == status["not_pd_warnings"]
     assert fit.converged == status["converged"]

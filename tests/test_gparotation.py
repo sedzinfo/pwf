@@ -226,7 +226,19 @@ def test_target_rotations_need_a_target():
     with pytest.raises(ValueError, match="Argument 'W' must be specified"):
         gp.pst_q(a)
     with pytest.raises(ValueError, match="needs a Target"):
-        gp.rotate_psych(a, "targetQ")
+        gp.rotate_psych(a, "targetT")
+    # psych::fa(rotate = "targetQ", n.rotations = 1) catches the failure and uses Promax
+    with pytest.warns(UserWarning, match="Promax was used instead"):
+        assert gp.rotate_psych(a, "targetQ").phi.shape == (2, 2)
+
+
+def test_target_of_another_shape_fails_as_in_gparotation():
+    # R: GPArotation::targetT(L, Target = <11 x 3>) and targetQ(...): "non-conformable arrays"
+    a = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+    for rotation in (gp.target_t, gp.target_q):
+        for target in (np.ones((4, 3)), np.ones((4, 1)), np.ones((2, 2))):
+            with pytest.raises(ValueError, match="^non-conformable arrays"):
+                rotation(a, target)
 
 
 def test_matrix_target_fails_for_psych_TargetQ_as_in_r():

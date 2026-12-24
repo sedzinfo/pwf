@@ -307,7 +307,7 @@ def lm_diagnostics(fit):
     """
     resid = np.asarray(fit.resid, dtype=float)
     influence = r_lm_influence(fit.model.exog, resid)
-    rank = int(np.linalg.matrix_rank(np.asarray(fit.model.exog, dtype=float)))
+    rank = influence["rank"]  # lm's rank (dqrdc2), as R's model$rank
     return {"is_glm": False, "fitted": np.asarray(fit.fittedvalues, dtype=float), "resid": resid,
             "stdresid": influence["rstandard"], "wstdresid": influence["rstandard"],
             "hat": influence["hat"], "cooksd": influence["cooks"], "rank": rank}

@@ -163,8 +163,153 @@ def test_damaged_model_zip_names_the_file(tmp_path):
     other = tmp_path / "other.bin"
     with zipfile.ZipFile(other, "w") as archive:
         archive.writestr("x.txt", "hello")
+        # the manifest of the POS model: without one, the manifest check fails first
+        with zipfile.ZipFile(_opennlp.find_model(_opennlp.POS_MODEL)) as model:
+            archive.writestr("manifest.properties", model.read("manifest.properties"))
     with pytest.raises(RuntimeError, match="other.bin has no readable pos.model"):
         _opennlp.POSTaggerME(str(other))
+
+
+def _crafted_model(tmp_path, model, manifest_extra=b"", tagdict=None, replace=None):
+    with zipfile.ZipFile(_opennlp.find_model(model)) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    entries["manifest.properties"] += manifest_extra
+    if replace is not None:  # (old, new) in the manifest; (None, None) drops the manifest
+        if replace[0] is None:
+            del entries["manifest.properties"]
+        else:
+            entries["manifest.properties"] = entries["manifest.properties"].replace(*replace)
+    if tagdict is not None:
+        entries["tags.tagdict"] = tagdict
+    path = tmp_path / f"crafted{len(list(tmp_path.iterdir()))}.bin"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in entries.items():
+            archive.writestr(name, data)
+    return str(path)
+
+
+_SPLIT = ["Hello", ",", "world", ".", "café", ",", "a\\b", "x.y"]
+_WHOLE = ["Hello,", "world.", "café,", "a\\b", "x.y"]
+
+
+@pytest.mark.parametrize("extra, expected", [
+    # openNLP 0.2-8 (OpenNLP 1.5.3) in R on the same crafted manifests, 24/12/2026:
+    # Java reads manifest.properties as java.util.Properties (ISO-8859-1)
+    (b"Comment=caf\xe9\n", _SPLIT),
+    (b"alphaNumericPattern=^.+$\n", _WHOLE),
+    (b"alphaNumericPattern=^.+$ \n", _SPLIT),  # the trailing space is kept
+    (b"alphaNumericPattern=^\\\\S+$\n", _WHOLE),
+    (b"alphaNumericPattern:^.+$\n", _WHOLE),
+    (b"  alphaNumericPattern  ^.+$\n", _WHOLE),
+    (b"alphaNumericPattern=^.\\\n   +$\n", _WHOLE),
+    (b"alphaNumericPattern=^\\u002E+$\n", _WHOLE),
+    (b"alphaNumeric\\Pattern = ^.+$\n", _WHOLE),
+    (b"!alphaNumericPattern=^.+$\n", _SPLIT),
+    (b"#comment \\\nalphaNumericPattern=^.+$\n", _WHOLE),
+    (b"\ralphaNumericPattern=^.+$\r", _WHOLE),
+    (b"useAlphaNumericOptimization=TRUE \nalphaNumericPattern=^.+$\n", _SPLIT),
+    (b"useAlphaNumericOptimization=TrUe\nalphaNumericPattern=^.+$\n", _WHOLE),
+])
+def test_tokenizer_reads_the_manifest_as_java_does(tmp_path, extra, expected):
+    path = _crafted_model(tmp_path, _opennlp.TOKEN_MODEL, extra)
+    assert _opennlp.TokenizerME(path).tokenize("Hello, world. café, a\\b x.y") == expected
+
+
+@pytest.mark.parametrize("extra, message", [
+    # R: PatternSyntaxException and "Malformed \uxxxx encoding."
+    (b"alphaNumericPattern=[a-z\n", "has an alphaNumericPattern that Python cannot compile"),
+    (b"alphaNumericPattern=^\\u00G+$\n", r"has no readable manifest.properties \(Malformed"),
+])
+def test_tokenizer_with_a_bad_manifest_names_the_file(tmp_path, extra, message):
+    path = _crafted_model(tmp_path, _opennlp.TOKEN_MODEL, extra)
+    with pytest.raises(RuntimeError, match=r"crafted0.bin " + message + ".*delete it"):
+        _opennlp.TokenizerME(path)
+
+
+_HEAD = b'<?xml version="1.0" encoding="UTF-8"?>\n<dictionary>\n'
+
+
+def test_pos_tagger_reads_crafted_files_as_java_does(tmp_path):
+    words = ["The", "brave", "café", "sleeps", "."]
+    # R: DT JJ NN NNS . with a Latin-1 manifest, VB for café from a Latin-1 tag dictionary
+    path = _crafted_model(tmp_path, _opennlp.POS_MODEL, b"Comment=caf\xe9\n")
+    assert _opennlp.POSTaggerME(path).tag(words) == ["DT", "JJ", "NN", "NNS", "."]
+    latin = (b'<?xml version="1.0" encoding="ISO-8859-1"?>\n<dictionary>\n'
+             b'<entry tags="VB">\n<token>caf\xe9</token>\n</entry>\n</dictionary>\n')
+    path = _crafted_model(tmp_path, _opennlp.POS_MODEL, tagdict=latin)
+    assert _opennlp.POSTaggerME(path).tag(words) == ["DT", "JJ", "VB", "NNS", "."]
+
+
+@pytest.mark.parametrize("tagdict", [
+    # R fails on each: InvalidFormatException (not XML, bad UTF-8, two tokens),
+    # NullPointerException (no tags) and IllegalArgumentException (no token)
+    b"this is not xml",
+    _HEAD + b'<entry tags="VB">\n<token>caf\xe9</token>\n</entry>\n</dictionary>\n',
+    _HEAD + b'<entry tags="JJ">\n<token>brave</token><token>cat</token>\n</entry>\n</dictionary>\n',
+    _HEAD + b"<entry>\n<token>brave</token>\n</entry>\n</dictionary>\n",
+    _HEAD + b'<entry tags="JJ">\n</entry>\n</dictionary>\n',
+])
+def test_pos_tagger_with_a_bad_tag_dictionary_names_the_file(tmp_path, tagdict):
+    path = _crafted_model(tmp_path, _opennlp.POS_MODEL, tagdict=tagdict)
+    with pytest.raises(RuntimeError, match="crafted0.bin has no readable tags.tagdict .*delete it"):
+        _opennlp.POSTaggerME(path)
+
+
+_VERSION = b"OpenNLP-Version=1.5.0"
+
+
+@pytest.mark.parametrize("replace, refused", [
+    # openNLP 0.2-8 (OpenNLP 1.5.3) in R, 24/12/2026: BaseModel and TokenizerFactory refuse
+    # these manifests (InvalidFormatException, or NullPointerException without a manifest)
+    ((None, None), "has no manifest.properties"),
+    ((_VERSION + b"\n", b""), "has no OpenNLP-Version"),
+    *[((_VERSION, b"OpenNLP-Version=" + version), "OpenNLP-Version that OpenNLP cannot read")
+      for version in (b"abc", b"1.5", b"1.5.x", b"1.5.0 ", b"1.5.3.1", b"1.5.-1", b"1..0", b"1.5.",
+                      b"1.5.0x-SNAPSHOT", b"-1.5.0", b"1.-5.0", b"1.5.2147483648", b"1.5.1_0")],
+    *[((_VERSION, b"OpenNLP-Version=" + version), "which OpenNLP 1.5.3 does not load")
+      for version in (b"1.6.0", b"1.4.0", b"2.5.0", b"1.5.0-SNAPSHOT", b"1.5.0--SNAPSHOT")],
+    ((b"Language=en\n", b""), "has no Language"),
+    ((b"Component-Name=TokenizerME\n", b""), "has no Component-Name"),
+    ((b"Component-Name=TokenizerME", b"Component-Name=POSTaggerME"), "is not a TokenizerME model"),
+    ((b"Component-Name=TokenizerME", b"Component-Name=TokenizerME "), "is not a TokenizerME model"),
+    ((b"Language=en", b"Language=en\nfactory=foo.Bar"), "needs the factory class foo.Bar"),
+    ((b"useAlphaNumericOptimization=true\n", b""), "has no useAlphaNumericOptimization"),
+    # and load these
+    *[((_VERSION, b"OpenNLP-Version=" + version), None)
+      for version in (b"01.05.0", b"+1.5.0", b"1.5.0-beta", b"1.5.99", b"1.5.0-SNAPSHOTx",
+                      b"\\u0031.5.0", b"1.5.\\u0663")],
+    ((b"Language=en", b"Language="), None),
+    ((b"Manifest-Version=1.0\n", b""), None),
+    ((b"useAlphaNumericOptimization=true", b"useAlphaNumericOptimization="), None),
+    ((b"Language=en", b"Language=en\nfactory=opennlp.tools.tokenize.TokenizerFactory"), None),
+])
+def test_tokenizer_checks_the_manifest_as_java_does(tmp_path, replace, refused):
+    path = _crafted_model(tmp_path, _opennlp.TOKEN_MODEL, replace=replace)
+    if refused is None:
+        assert _opennlp.TokenizerME(path).tokenize("Hello, world. café, a\\b x.y") == _SPLIT
+    else:
+        with pytest.raises(RuntimeError, match=r"crafted0.bin .*" + refused + ".*delete it"):
+            _opennlp.TokenizerME(path)
+
+
+@pytest.mark.parametrize("replace, refused", [
+    # R, as above, with the POS model
+    ((None, None), "has no manifest.properties"),
+    ((_VERSION, b"OpenNLP-Version=1.4.0"), "which OpenNLP 1.5.3 does not load"),
+    ((b"Language=en\n", b""), "has no Language"),
+    ((b"Component-Name=POSTaggerME\n", b""), "has no Component-Name"),
+    ((b"Component-Name=POSTaggerME", b"Component-Name=TokenizerME"), "is not a POSTaggerME model"),
+    ((b"Language=en", b"Language=en\nfactory=foo.Bar"), "needs the factory class foo.Bar"),
+    ((b"Language=en", b"Language=en\nfactory=opennlp.tools.postag.POSTaggerFactory"), None),
+])
+def test_pos_tagger_checks_the_manifest_as_java_does(tmp_path, replace, refused):
+    path = _crafted_model(tmp_path, _opennlp.POS_MODEL, replace=replace)
+    words = ["The", "brave", "café", "sleeps", "."]
+    if refused is None:
+        assert _opennlp.POSTaggerME(path).tag(words) == ["DT", "JJ", "NN", "NNS", "."]
+    else:
+        with pytest.raises(RuntimeError, match=r"crafted0.bin .*" + refused + ".*delete it"):
+            _opennlp.POSTaggerME(path)
 
 
 def test_r_models_dir_reads_its_marked_line_and_falls_back_to_r_home(monkeypatch):

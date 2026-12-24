@@ -23,11 +23,20 @@ varimax, promax and equamax have no random starts in psych.
 
 Not ported: fm = "minrank" (psych's glb.algebraic needs the Rcsdp
 semidefinite programming solver) and psych's placeholder rotations
-specialT and specialQ. The target, bifactor, biquartimin, cluster and
-varimin rotations come from _gparotation.py, the score methods other than
-"regression" from _factor_scores.py.
+specialT and specialQ (NotImplementedError). The target, bifactor,
+biquartimin, cluster and varimin rotations of fa() come from
+_gparotation.py, the score methods other than "regression" from
+_factor_scores.py.
 
-Also fa_sort (psych::fa.sort) and model_loadings (rwf::model_loadings).
+Also principal (psych::principal, with the rotations varimax, quartimax,
+bentlerT, geominT, equamax, promax, Promax, oblimin, quartimin, simplimax,
+geominQ and bentlerQ; targetT, TargetT, targetQ, TargetQ, bifactor,
+biquartimin, cluster, varimin, specialT and specialQ are not hooked into it
+and raise NotImplementedError; other names, "Varimax" among them, are not
+rotated, with psych's message "Specified rotation not found"),
+fa_values (the eigenvalues psych::fa keeps in values, which
+psych::fa.parallel uses), score_adequacy, fa_sort (psych::fa.sort),
+critical_loading and model_loadings (rwf::model_loadings).
 """
 import functools
 import inspect
@@ -708,8 +717,8 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     rotate (str, optional): "oblimin" (default), "none", "varimax", "Varimax",
         "quartimax", "bentlerT", "geominT", "equamax", "promax", "Promax",
         "quartimin", "simplimax", "geominQ", "bentlerQ", "targetT", "TargetT", "targetQ",
-        "TargetQ" (these four need target; only "targetQ" with n_rotations > 1 runs without one,
-        falling back on Promax as in psych), "bifactor", "biquartimin" (3 or more factors),
+        "TargetQ" (these four need target; "targetQ" runs without one, or with one of another
+        shape, falling back on Promax as in psych), "bifactor", "biquartimin" (3 or more factors),
         "varimin" or "cluster", as psych. psych's placeholders "specialT" and "specialQ" are not
         ported.
     fm (str, optional): "minres" (default, as psych), "ml", "uls", "ols",

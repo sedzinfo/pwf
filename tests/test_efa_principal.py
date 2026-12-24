@@ -150,7 +150,7 @@ FUNCTIONS = {
 
 
 def _parallel(model):
-    np.random.seed(1)
+    # no seed: only the observed eigenvalues are compared, which use no random numbers
     return glm_efa.compute_parallel_analysis(model, n_iter=5)["eigenvalues"][["number", "fa_observed", "pc_observed"]]
 
 
@@ -415,6 +415,22 @@ def test_principal_messages_and_limits(inputs):
         _efa.fa(inputs["complete"].assign(E1=np.nan), nfactors=1)
     # nfactors = 0 means every component
     assert _efa.principal(inputs["complete"], nfactors=0).factors == 10
+
+
+def test_principal_rotations_the_module_docstring_lists(inputs):
+    """_efa's module docstring: psych::principal (2.6.9) does not know rotate = "target" (R:
+    the message, rotation "target", PC1 and PC2 as with "none"); the GPArotation ones raise."""
+    data = inputs["complete"]
+    with contextlib.redirect_stderr(io.StringIO()) as stderr:
+        model = _efa.principal(data, nfactors=2, rotate="target")
+    assert "Specified rotation not found, rotate='none' used" in stderr.getvalue()
+    assert model.rotation == "target" and list(model.loadings.columns) == ["PC1", "PC2"]
+    unrotated = _efa.principal(data, nfactors=2, rotate="none")
+    np.testing.assert_array_equal(model.loadings.to_numpy(), unrotated.loadings.to_numpy())
+    for rotate in ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin",
+                   "cluster", "varimin", "specialT", "specialQ"):
+        with pytest.raises(NotImplementedError, match=rotate):
+            _efa.principal(data, nfactors=2, rotate=rotate)
 
 
 PRINCIPAL_HOOK = {"test_varimax": ("test", 2, "varimax"), "test_promax": ("test", 3, "promax"),

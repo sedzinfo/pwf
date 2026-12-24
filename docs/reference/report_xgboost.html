@@ -2,17 +2,23 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.42">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
 <title>report_xgboost – pwf</title>
 <style>
-code{white-space: pre-wrap;}
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
@@ -21,8 +27,9 @@ ul.task-list li input[type="checkbox"] {
   vertical-align: middle;
 }
 /* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -33,7 +40,7 @@ div.sourceCode { overflow: auto; }
 }
 @media print {
 pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
 }
 pre.numberSource code
   { counter-reset: source-line 0; }
@@ -64,15 +71,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -104,7 +112,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link rel="stylesheet" href="../styles.css">
 </head>
 
-<body class="nav-fixed">
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -184,7 +192,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_xgboost(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_xgboost(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    model,</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    validation_data<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    label<span class="op">=</span><span class="va">None</span>,</span>
@@ -197,7 +205,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    evals_result<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    params<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    call<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 Report of an xgboost model (port of rwf::report_xgboost): structure of the trees, training log, feature importance and, with validation data, predictions, validation metrics and (for classification) cut-point performance. With file, the plots go to <file>_
 <title>
 &lt;p&gt;.pdf (&lt;file&gt;_.pdf for the default title ““, as rwf’s report_pdf) and the tables to &lt;file&gt;.xlsx.&lt;/p&gt;
@@ -205,10 +213,10 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;h2 class="doc-section doc-section-parameters"&gt;Parameters&lt;/h2&gt;
 &lt;table class="caption-top"&gt;
 &lt;colgroup&gt;
+&lt;col style="width: 4%" /&gt;
 &lt;col style="width: 7%" /&gt;
-&lt;col style="width: 13%" /&gt;
-&lt;col style="width: 72%" /&gt;
-&lt;col style="width: 6%" /&gt;
+&lt;col style="width: 84%" /&gt;
+&lt;col style="width: 3%" /&gt;
 &lt;/colgroup&gt;
 &lt;thead&gt;
 &lt;tr class="header"&gt;
@@ -228,7 +236,7 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;tr class="even"&gt;
 &lt;td&gt;validation_data&lt;/td&gt;
 &lt;td&gt;pandas.DataFrame&lt;/td&gt;
-&lt;td&gt;Data with the model’s features and the label column.&lt;/td&gt;
+&lt;td&gt;Data with the model’s features and the label column. For a model trained on a matrix without column names, its columns other than label are the predictors, in the training order, and there must be as many as the model has features; without validation_data, such a model’s features are named f0, f1, …, as xgboost names them.&lt;/td&gt;
 &lt;td&gt;&lt;code&gt;None&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr class="odd"&gt;
@@ -311,28 +319,349 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;/section&gt;
 &lt;section id="examples" class="level2 doc-section doc-section-examples"&gt;
 &lt;h2 class="doc-section doc-section-examples"&gt;Examples&lt;/h2&gt;
-&lt;div id="b715f92c" class="cell" data-execution_count="2"&gt;
-&lt;div class="sourceCode" id="cb2"&gt;&lt;pre class="sourceCode python cell-code"&gt;&lt;code class="sourceCode python"&gt;&lt;span id="cb2-1"&gt;&lt;a href="#cb2-1" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;evals &lt;span class="op"&gt;=&lt;/span&gt; {}&lt;/span&gt;
-&lt;span id="cb2-2"&gt;&lt;a href="#cb2-2" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;booster &lt;span class="op"&gt;=&lt;/span&gt; xgboost.train({&lt;span class="st"&gt;"objective"&lt;/span&gt;: &lt;span class="st"&gt;"binary:logistic"&lt;/span&gt;}, dtrain, &lt;span class="dv"&gt;20&lt;/span&gt;,&lt;/span&gt;
-&lt;span id="cb2-3"&gt;&lt;a href="#cb2-3" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;                        evals&lt;span class="op"&gt;=&lt;/span&gt;[(dtrain, &lt;span class="st"&gt;"train"&lt;/span&gt;)], evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals)&lt;/span&gt;
-&lt;span id="cb2-4"&gt;&lt;a href="#cb2-4" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(booster, validation_data&lt;span class="op"&gt;=&lt;/span&gt;test, label&lt;span class="op"&gt;=&lt;/span&gt;&lt;span class="st"&gt;"admit"&lt;/span&gt;, evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals, &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;&lt;span class="va"&gt;None&lt;/span&gt;)&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
-&lt;div class="cell-output cell-output-error"&gt;
-&lt;div class="ansi-escaped-output"&gt;
-&lt;pre&gt;&lt;span class="ansi-red-fg"&gt;---------------------------------------------------------------------------&lt;/span&gt;
-&lt;span class="ansi-red-fg"&gt;NameError&lt;/span&gt;                                 Traceback (most recent call last)
-&lt;span class="ansi-cyan-fg"&gt;Cell&lt;/span&gt;&lt;span class="ansi-cyan-fg"&gt; &lt;/span&gt;&lt;span class="ansi-green-fg"&gt;In[2]&lt;/span&gt;&lt;span class="ansi-green-fg"&gt;, line 2&lt;/span&gt;
-&lt;span class="ansi-green-fg"&gt;      1&lt;/span&gt; evals = {}
-&lt;span class="ansi-green-fg"&gt;----&gt; &lt;/span&gt;&lt;span class="ansi-green-fg"&gt;2&lt;/span&gt; booster = xgboost.train({"objective": "binary:logistic"}, dtrain, 20,
-&lt;span class="ansi-green-fg"&gt;      3&lt;/span&gt;                         evals=[(dtrain, &lt;span class="ansi-yellow-fg"&gt;"train"&lt;/span&gt;)], evals_result=evals)
-&lt;span class="ansi-green-fg"&gt;      4&lt;/span&gt; report_xgboost(booster, validation_data=test, label=&lt;span class="ansi-yellow-fg"&gt;"admit"&lt;/span&gt;, evals_result=evals, file=&lt;span style="font-weight:bold;color:rgb(0,135,0)"&gt;None&lt;/span&gt;)
-
-&lt;span class="ansi-red-fg"&gt;NameError&lt;/span&gt;: name 'xgboost' is not defined&lt;/pre&gt;
+&lt;p&gt;rwf’s example. R’s MASS::Boston is not shipped by pwf, so the regression model uses df_insurance; the files go into a new temporary folder (rwf: R’s temporary folder). report_xgboost does not yet turn a factor of validation_data into its codes, as R’s data.matrix does, so the example does that for education (as k_fold does for training).&lt;/p&gt;
+&lt;div id="34078f2d" class="cell" data-execution_count="2"&gt;
+&lt;div class="sourceCode" id="cb2"&gt;&lt;pre class="sourceCode python cell-code"&gt;&lt;code class="sourceCode python"&gt;&lt;span id="cb2-1"&gt;&lt;a href="#cb2-1" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;&lt;span class="im"&gt;import&lt;/span&gt; os, shutil, tempfile&lt;/span&gt;
+&lt;span id="cb2-2"&gt;&lt;a href="#cb2-2" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;&lt;span class="im"&gt;import&lt;/span&gt; xgboost&lt;/span&gt;
+&lt;span id="cb2-3"&gt;&lt;a href="#cb2-3" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;folder &lt;span class="op"&gt;=&lt;/span&gt; tempfile.mkdtemp()&lt;/span&gt;
+&lt;span id="cb2-4"&gt;&lt;a href="#cb2-4" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;infert_formula &lt;span class="op"&gt;=&lt;/span&gt; &lt;span class="st"&gt;"case ~ education + spontaneous + induced"&lt;/span&gt;&lt;/span&gt;
+&lt;span id="cb2-5"&gt;&lt;a href="#cb2-5" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;insurance_formula &lt;span class="op"&gt;=&lt;/span&gt; &lt;span class="st"&gt;"charges ~ age + bmi + children"&lt;/span&gt;&lt;/span&gt;
+&lt;span id="cb2-6"&gt;&lt;a href="#cb2-6" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;train_test_classification &lt;span class="op"&gt;=&lt;/span&gt; k_fold(df&lt;span class="op"&gt;=&lt;/span&gt;df_infert, model_formula&lt;span class="op"&gt;=&lt;/span&gt;infert_formula)&lt;/span&gt;
+&lt;span id="cb2-7"&gt;&lt;a href="#cb2-7" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;train_test_regression &lt;span class="op"&gt;=&lt;/span&gt; k_fold(df&lt;span class="op"&gt;=&lt;/span&gt;df_insurance, model_formula&lt;span class="op"&gt;=&lt;/span&gt;insurance_formula)&lt;/span&gt;
+&lt;span id="cb2-8"&gt;&lt;a href="#cb2-8" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;fold &lt;span class="op"&gt;=&lt;/span&gt; train_test_classification[&lt;span class="st"&gt;"xgb"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;]&lt;/span&gt;
+&lt;span id="cb2-9"&gt;&lt;a href="#cb2-9" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;evals_classification &lt;span class="op"&gt;=&lt;/span&gt; {}&lt;/span&gt;
+&lt;span id="cb2-10"&gt;&lt;a href="#cb2-10" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;xgb_classification &lt;span class="op"&gt;=&lt;/span&gt; xgboost.train(&lt;/span&gt;
+&lt;span id="cb2-11"&gt;&lt;a href="#cb2-11" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    {&lt;span class="st"&gt;"objective"&lt;/span&gt;: &lt;span class="st"&gt;"binary:logistic"&lt;/span&gt;}, fold[&lt;span class="st"&gt;"train"&lt;/span&gt;], num_boost_round&lt;span class="op"&gt;=&lt;/span&gt;&lt;span class="dv"&gt;20&lt;/span&gt;,&lt;/span&gt;
+&lt;span id="cb2-12"&gt;&lt;a href="#cb2-12" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals&lt;span class="op"&gt;=&lt;/span&gt;[(d, name) &lt;span class="cf"&gt;for&lt;/span&gt; name, d &lt;span class="kw"&gt;in&lt;/span&gt; fold[&lt;span class="st"&gt;"watchlist"&lt;/span&gt;].items()],&lt;/span&gt;
+&lt;span id="cb2-13"&gt;&lt;a href="#cb2-13" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_classification)&lt;/span&gt;
+&lt;span id="cb2-14"&gt;&lt;a href="#cb2-14" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;fold &lt;span class="op"&gt;=&lt;/span&gt; train_test_regression[&lt;span class="st"&gt;"xgb"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;]&lt;/span&gt;
+&lt;span id="cb2-15"&gt;&lt;a href="#cb2-15" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;evals_regression &lt;span class="op"&gt;=&lt;/span&gt; {}&lt;/span&gt;
+&lt;span id="cb2-16"&gt;&lt;a href="#cb2-16" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;xgb_regression &lt;span class="op"&gt;=&lt;/span&gt; xgboost.train(&lt;/span&gt;
+&lt;span id="cb2-17"&gt;&lt;a href="#cb2-17" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    {}, fold[&lt;span class="st"&gt;"train"&lt;/span&gt;], num_boost_round&lt;span class="op"&gt;=&lt;/span&gt;&lt;span class="dv"&gt;20&lt;/span&gt;,&lt;/span&gt;
+&lt;span id="cb2-18"&gt;&lt;a href="#cb2-18" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals&lt;span class="op"&gt;=&lt;/span&gt;[(d, name) &lt;span class="cf"&gt;for&lt;/span&gt; name, d &lt;span class="kw"&gt;in&lt;/span&gt; fold[&lt;span class="st"&gt;"watchlist"&lt;/span&gt;].items()],&lt;/span&gt;
+&lt;span id="cb2-19"&gt;&lt;a href="#cb2-19" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_regression)&lt;/span&gt;
+&lt;span id="cb2-20"&gt;&lt;a href="#cb2-20" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;validation &lt;span class="op"&gt;=&lt;/span&gt; train_test_classification[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;]&lt;/span&gt;
+&lt;span id="cb2-21"&gt;&lt;a href="#cb2-21" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;validation &lt;span class="op"&gt;=&lt;/span&gt; validation.assign(education&lt;span class="op"&gt;=&lt;/span&gt;validation[&lt;span class="st"&gt;"education"&lt;/span&gt;].cat.codes &lt;span class="op"&gt;+&lt;/span&gt; &lt;span class="dv"&gt;1&lt;/span&gt;)&lt;/span&gt;
+&lt;span id="cb2-22"&gt;&lt;a href="#cb2-22" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_classification, validation_data&lt;span class="op"&gt;=&lt;/span&gt;validation,&lt;/span&gt;
+&lt;span id="cb2-23"&gt;&lt;a href="#cb2-23" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_classification[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-24"&gt;&lt;a href="#cb2-24" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Classification"&lt;/span&gt;),&lt;/span&gt;
+&lt;span id="cb2-25"&gt;&lt;a href="#cb2-25" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_classification)&lt;/span&gt;
+&lt;span id="cb2-26"&gt;&lt;a href="#cb2-26" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_regression,&lt;/span&gt;
+&lt;span id="cb2-27"&gt;&lt;a href="#cb2-27" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               validation_data&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-28"&gt;&lt;a href="#cb2-28" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-29"&gt;&lt;a href="#cb2-29" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Regression"&lt;/span&gt;), evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_regression)&lt;/span&gt;
+&lt;span id="cb2-30"&gt;&lt;a href="#cb2-30" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;shutil.rmtree(folder)  &lt;span class="co"&gt;# R removes its temporary folder when the session ends&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;div class="cell-output cell-output-stdout"&gt;
+&lt;pre&gt;&lt;code&gt;Fold Cases: 1 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 2 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 3 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 4 Train: 224 Test: 24 Total: 248 Unique Train: 224 Unique Test: 24 
+Fold Cases: 5 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 6 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 7 Train: 224 Test: 24 Total: 248 Unique Train: 224 Unique Test: 24 
+Fold Cases: 8 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 9 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 10 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
+Fold Cases: 1 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 2 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 3 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 4 Train: 1205 Test: 133 Total: 1338 Unique Train: 1205 Unique Test: 133 
+Fold Cases: 5 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 6 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 7 Train: 1205 Test: 133 Total: 1338 Unique Train: 1205 Unique Test: 133 
+Fold Cases: 8 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 9 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
+[0] train-logloss:0.59666   test-logloss:0.56516
+[1] train-logloss:0.56893   test-logloss:0.56182
+[2] train-logloss:0.55208   test-logloss:0.56493
+[3] train-logloss:0.54158   test-logloss:0.57122
+[4] train-logloss:0.53444   test-logloss:0.57691
+[5] train-logloss:0.52962   test-logloss:0.58277
+[6] train-logloss:0.52700   test-logloss:0.58532
+[7] train-logloss:0.52484   test-logloss:0.58613
+[8] train-logloss:0.52339   test-logloss:0.58791
+[9] train-logloss:0.52238   test-logloss:0.58782
+[10]    train-logloss:0.52161   test-logloss:0.58800
+[11]    train-logloss:0.52110   test-logloss:0.58963
+[12]    train-logloss:0.52048   test-logloss:0.59310
+[13]    train-logloss:0.52010   test-logloss:0.59298
+[14]    train-logloss:0.51968   test-logloss:0.59647
+[15]    train-logloss:0.51937   test-logloss:0.59750
+[16]    train-logloss:0.51915   test-logloss:0.59703
+[17]    train-logloss:0.51876   test-logloss:0.60015
+[18]    train-logloss:0.51855   test-logloss:0.60108
+[19]    train-logloss:0.51836   test-logloss:0.60149
+[0] train-rmse:11351.37981  test-rmse:11103.08305
+[1] train-rmse:10713.99356  test-rmse:11100.87199
+[2] train-rmse:10306.97815  test-rmse:11242.55139
+[3] train-rmse:10001.64736  test-rmse:11303.97199
+[4] train-rmse:9714.34756   test-rmse:11431.74962
+[5] train-rmse:9533.43850   test-rmse:11457.08675
+[6] train-rmse:9247.38956   test-rmse:11554.74768
+[7] train-rmse:8994.23686   test-rmse:11619.71852
+[8] train-rmse:8944.79250   test-rmse:11611.25868
+[9] train-rmse:8680.97165   test-rmse:11732.55491
+[10]    train-rmse:8589.19567   test-rmse:11753.87652
+[11]    train-rmse:8374.62831   test-rmse:11786.58055
+[12]    train-rmse:8224.36074   test-rmse:11821.26390
+[13]    train-rmse:8075.86021   test-rmse:11773.17367
+[14]    train-rmse:8022.14052   test-rmse:11833.35032
+[15]    train-rmse:7863.31197   test-rmse:11953.41091
+[16]    train-rmse:7752.75096   test-rmse:12047.86549
+[17]    train-rmse:7574.94426   test-rmse:12142.65104
+[18]    train-rmse:7544.32823   test-rmse:12148.18893
+[19]    train-rmse:7472.57558   test-rmse:12168.20878&lt;/code&gt;&lt;/pre&gt;
+&lt;/div&gt;
+&lt;div class="cell-output cell-output-display" data-execution_count="2"&gt;
+&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x78e162d94c80&gt;},
+  'performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x78e148fdc980&gt;,
+   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
+   0   0.073135     0.40               1.00               0.29             0.21             1.00           0.6250
+   1   0.173135     0.48               0.88               0.29             0.37             0.83           0.5925
+   2   0.273135     0.56               0.83               0.31             0.53             0.67           0.5850
+   3   0.373135     0.56               0.83               0.31             0.53             0.67           0.5850
+   4   0.473135     0.64               0.75               0.20             0.79             0.17           0.4775
+   5   0.573135     0.76               0.78               0.50             0.95             0.17           0.6000
+   6   0.673135     0.76               0.78               0.50             0.95             0.17           0.6000
+   7   0.773135     0.76               0.78               0.50             0.95             0.17           0.6000,
+   'cut': array([0.07313523]),
+   'confusion_matrix':          0     1    sum     p
+   0     4.00  0.00   4.00  1.00
+   1    15.00  6.00  21.00  0.29
+   sum  19.00  6.00  25.00  1.00
+   p     0.21  1.00   1.00  0.40},
+  'depth': &lt;plotnine.ggplot.ggplot object at 0x78e15a3866c0&gt;,
+  'cover': &lt;plotnine.ggplot.ggplot object at 0x78e12e99eab0&gt;,
+  'weight': &lt;plotnine.ggplot.ggplot object at 0x78e12e9d3860&gt;,
+  'error': &lt;plotnine.ggplot.ggplot object at 0x78e12e9d2720&gt;,
+  'importance': &lt;plotnine.ggplot.ggplot object at 0x78e12e963ef0&gt;},
+ 'result': {'validation_metrics':                    Metric      value
+  0                       N  25.000000
+  1                     AUC   0.644737
+  2                Log loss   0.601489
+  3  Accuracy (cut-off 0.5)   0.640000,
+  'parameters':              Hyperparameter                    value
+  0                 objective          binary:logistic
+  1              process_type                  default
+  2               tree_method                     auto
+  3                   updater  grow_quantile_histmaker
+  4               updater_seq  grow_quantile_histmaker
+  5                     alpha                        0
+  6         colsample_bylevel                        1
+  7          colsample_bynode                        1
+  8          colsample_bytree                        1
+  9                       eta              0.300000012
+  10                    gamma                        0
+  11              grow_policy                depthwise
+  12  interaction_constraints                         
+  13                   lambda                        1
+  14            learning_rate              0.300000012
+  15                  max_bin                      256
+  16        max_cat_threshold                       64
+  17        max_cat_to_onehot               4294967295
+  18           max_delta_step                        0
+  19                max_depth                        6
+  20               max_leaves                        0
+  21         min_child_weight                        1
+  22           min_split_loss                        0
+  23     monotone_constraints                       ()
+  24   multi_projection_ratio                        1
+  25             refresh_leaf                        1
+  26                reg_alpha                        0
+  27               reg_lambda                        1
+  28          sampling_method                  uniform
+  29         sparse_threshold      0.20000000000000001
+  30                subsample                        1,
+  'model_call':   Parameters  value
+  0       Call    NaN,
+  'evaluation_log':     iter  train_logloss  test_logloss
+  0      1       0.596662      0.565158
+  1      2       0.568929      0.561825
+  2      3       0.552082      0.564934
+  3      4       0.541576      0.571219
+  4      5       0.534444      0.576910
+  5      6       0.529615      0.582769
+  6      7       0.527004      0.585322
+  7      8       0.524843      0.586127
+  8      9       0.523394      0.587910
+  9     10       0.522385      0.587824
+  10    11       0.521612      0.588000
+  11    12       0.521102      0.589632
+  12    13       0.520482      0.593098
+  13    14       0.520103      0.592980
+  14    15       0.519677      0.596466
+  15    16       0.519366      0.597499
+  16    17       0.519148      0.597035
+  17    18       0.518758      0.600151
+  18    19       0.518551      0.601082
+  19    20       0.518362      0.601489,
+  'model_summary':          Statistic            value
+  0        Objective  binary:logistic
+  1  Boosting rounds               20
+  2         Features                3
+  3   Best iteration              NaN
+  4       Best score              NaN,
+  'importance':        Feature      Gain     Cover  Frequency
+  0  spontaneous  0.577114  0.386971   0.276995
+  1      induced  0.272446  0.270147   0.389671
+  2    education   0.15044  0.342882   0.333333},
+ 'observed': array([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0]),
+ 'predicted': array([0.46199614, 0.07390825, 0.78969634, 0.18329304, 0.47127455,
+        0.47127455, 0.5165828 , 0.5165828 , 0.13826181, 0.3848448 ,
+        0.13826181, 0.13826181, 0.5554372 , 0.3848448 , 0.2647051 ,
+        0.07313523, 0.07313523, 0.07313523, 0.46199614, 0.46199614,
+        0.46199614, 0.07313523, 0.2647051 , 0.18329304, 0.78969634],
+       dtype=float32),
+ 'feature_names': ['education', 'spontaneous', 'induced']}&lt;/code&gt;&lt;/pre&gt;
+&lt;/div&gt;
+&lt;div class="cell-output cell-output-display" data-execution_count="2"&gt;
+&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x78e10413da30&gt;},
+  'depth': &lt;plotnine.ggplot.ggplot object at 0x78e0fb75da00&gt;,
+  'cover': &lt;plotnine.ggplot.ggplot object at 0x78e0f2d49a30&gt;,
+  'weight': &lt;plotnine.ggplot.ggplot object at 0x78e104199130&gt;,
+  'error': &lt;plotnine.ggplot.ggplot object at 0x78e0ea33b3b0&gt;,
+  'importance': &lt;plotnine.ggplot.ggplot object at 0x78e0f2d612b0&gt;},
+ 'result': {'validation_metrics':        Metric         value
+  0           N    134.000000
+  1        RMSE  12168.208802
+  2         MAE   9316.980251
+  3  Mean error    -52.795385
+  4   R squared      0.030163,
+  'parameters':              Hyperparameter                    value
+  0                 objective         reg:squarederror
+  1              process_type                  default
+  2               tree_method                     auto
+  3                   updater  grow_quantile_histmaker
+  4               updater_seq  grow_quantile_histmaker
+  5                     alpha                        0
+  6         colsample_bylevel                        1
+  7          colsample_bynode                        1
+  8          colsample_bytree                        1
+  9                       eta              0.300000012
+  10                    gamma                        0
+  11              grow_policy                depthwise
+  12  interaction_constraints                         
+  13                   lambda                        1
+  14            learning_rate              0.300000012
+  15                  max_bin                      256
+  16        max_cat_threshold                       64
+  17        max_cat_to_onehot               4294967295
+  18           max_delta_step                        0
+  19                max_depth                        6
+  20               max_leaves                        0
+  21         min_child_weight                        1
+  22           min_split_loss                        0
+  23     monotone_constraints                       ()
+  24   multi_projection_ratio                        1
+  25             refresh_leaf                        1
+  26                reg_alpha                        0
+  27               reg_lambda                        1
+  28          sampling_method                  uniform
+  29         sparse_threshold      0.20000000000000001
+  30                subsample                        1,
+  'model_call':   Parameters  value
+  0       Call    NaN,
+  'evaluation_log':     iter    train_rmse     test_rmse
+  0      1  11351.379814  11103.083049
+  1      2  10713.993564  11100.871994
+  2      3  10306.978149  11242.551393
+  3      4  10001.647365  11303.971989
+  4      5   9714.347559  11431.749617
+  5      6   9533.438496  11457.086748
+  6      7   9247.389562  11554.747681
+  7      8   8994.236857  11619.718515
+  8      9   8944.792500  11611.258681
+  9     10   8680.971651  11732.554906
+  10    11   8589.195670  11753.876517
+  11    12   8374.628313  11786.580549
+  12    13   8224.360743  11821.263896
+  13    14   8075.860214  11773.173673
+  14    15   8022.140519  11833.350324
+  15    16   7863.311970  11953.410912
+  16    17   7752.750956  12047.865490
+  17    18   7574.944264  12142.651037
+  18    19   7544.328232  12148.188931
+  19    20   7472.575581  12168.208779,
+  'model_summary':          Statistic             value
+  0        Objective  reg:squarederror
+  1  Boosting rounds                20
+  2         Features                 3
+  3   Best iteration               NaN
+  4       Best score               NaN,
+  'importance':     Feature      Gain     Cover  Frequency
+  0       bmi  0.479394  0.583529   0.507549
+  1       age  0.420039  0.312637   0.367015
+  2  children  0.100567  0.103834   0.125436},
+ 'observed': array([ 3866.8552 , 11090.7178 , 39611.7577 ,  4149.736  , 37701.8768 ,
+        13770.0979 , 39774.2763 , 20630.28351, 14711.7438 ,  5920.1041 ,
+        17663.1442 ,  6799.458  ,  4441.21315, 11073.176  , 15820.699  ,
+         2867.1196 , 18972.495  , 20745.9891 ,  5138.2567 , 40720.55105,
+         5028.1466 ,  8538.28845,  5325.651  , 20984.0936 , 13880.949  ,
+        12333.828  , 19444.2658 ,  4260.744  , 11520.09985, 25992.82104,
+         6746.7425 ,  8444.474  , 10435.06525, 41919.097  ,  4889.9995 ,
+        12404.8791 , 24603.04837,  4751.07   , 13430.265  ,  7639.41745,
+        36085.219  , 18033.9679 , 10736.87075,  8964.06055, 11396.9002 ,
+         8539.671  ,  1621.3402 ,  2134.9015 ,  7345.7266 ,  8968.33   ,
+        12638.195  , 13919.8229 , 28287.89766,  2201.0971 , 36197.699  ,
+        11763.0009 , 11362.755  , 11187.6567 , 13224.05705,  5976.8311 ,
+         7441.501  ,  1633.0444 ,  9283.562  ,  6571.544  , 40182.246  ,
+        20149.3229 , 18806.14547,  1712.227  ,  9800.8882 , 14394.39815,
+        42560.4304 ,  4837.5823 ,  5385.3379 , 12146.971  ,  1263.249  ,
+        16657.71745,  2217.6012 ,  8604.48365, 43254.41795,  3062.50825,
+         6986.697  , 13457.9608 ,  7445.918  ,  1621.8827 ,  8219.2039 ,
+         4402.233  , 18218.16139, 19719.6947 , 19798.05455,  2639.0429 ,
+        14382.70905,  5488.262  ,  6238.298  , 10096.97   , 32108.66282,
+        11534.87265,  9500.57305, 26467.09737,  2322.6218 , 19199.944  ,
+         8410.04685, 14571.8908 ,  3378.91   ,  7986.47525,  6551.7501 ,
+        21677.28345, 37484.4493 , 34672.1472 ,  2396.0959 , 10214.636  ,
+         5836.5204 ,  5979.731  , 12235.8392 , 40941.2854 , 39722.7462 ,
+         6112.35295,  9447.3824 , 13725.47184, 33307.5508 ,  6198.7518 ,
+         2055.3249 ,  5116.5004 , 10806.839  ,  5415.6612 ,  6858.4796 ,
+         6640.54485,  1135.9407 , 15828.82173,  2741.948  , 47403.88   ,
+         5261.46945, 28101.33305, 13143.33665,  9377.9047 ]),
+ 'predicted': array([ 4852.7495, 13064.098 ,  6007.3066,  8367.16  , 10195.421 ,
+        23176.982 , 16424.746 , 16987.836 ,  8269.934 ,  9623.264 ,
+         9863.236 ,  8591.481 ,  7022.536 , 14531.333 ,  9526.419 ,
+        11200.92  , 10221.675 ,  8243.521 , 14302.953 , 14047.415 ,
+        13300.498 , 10548.302 ,  9658.959 ,  9708.972 , 22489.36  ,
+        14970.432 ,  8302.851 , 11404.3   , 17781.01  , 18026.764 ,
+         9500.806 , 13229.036 , 13182.239 , 12177.488 , 30783.023 ,
+        27219.27  , 12756.339 , 18597.426 , 14428.4   ,  9414.441 ,
+         7096.2085, 11010.101 , 17776.46  , 17441.639 , 18566.678 ,
+        15464.948 ,  2306.8975, 14230.084 , 22935.645 , 12959.86  ,
+        18255.75  , 28372.176 , 42437.996 ,  5240.8813,  7876.769 ,
+        15333.042 , 14271.564 , 19160.412 , 22133.498 , 18017.205 ,
+        10678.808 , 10237.404 , 10863.438 , 15960.91  , 21401.94  ,
+         8263.334 , 26876.363 , 13245.172 , 36200.996 , 15600.387 ,
+        16378.486 , 10387.795 ,  7731.3833, 17366.107 , 18088.443 ,
+         8175.417 ,  4184.8267, 13459.98  , 10736.818 , 13276.457 ,
+         8527.022 , 21577.574 , 12503.171 ,  7498.7   , 15658.346 ,
+         9990.002 ,  7894.391 ,  4852.7495, 14716.524 , 10097.776 ,
+        14875.395 ,  7597.8315,  8228.408 ,  9979.599 , 12858.5205,
+        13655.162 , 12408.876 , 33630.84  , 14712.994 ,  7971.4253,
+        12238.488 ,  5409.8413,  8022.541 ,  9580.688 , 17708.557 ,
+        12795.69  , 21758.6   ,  8152.67  ,  9131.515 , 14032.208 ,
+        14421.622 , 11542.18  , 16714.967 , 11058.441 , 14656.608 ,
+        25369.527 , 15895.524 ,  7733.791 ,  5524.717 , 10915.477 ,
+         7591.493 ,  9847.462 , 15854.076 ,  8984.203 , 10505.235 ,
+         9413.82  , 11200.098 ,  6924.314 , 18004.24  , 37218.543 ,
+         9500.806 , 20015.121 , 20227.596 , 12918.104 ], dtype=float32),
+ 'feature_names': ['age', 'bmi', 'children']}&lt;/code&gt;&lt;/pre&gt;
 &lt;/div&gt;
 &lt;/div&gt;
-&lt;/div&gt;
-&lt;!-- source e865a5b8aa78 --&gt;
+&lt;!-- source e44024411e86 --&gt;
 &lt;div id="quarto-navigation-envelope" class="hidden"&gt;
-&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1zaWRlYmFyLXRpdGxl"&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXItdGl0bGU="&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6SG9tZQ=="&gt;Home&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L2luZGV4Lmh0bWw="&gt;/index.html&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6UmVmZXJlbmNl"&gt;Reference&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L3JlZmVyZW5jZS9pbmRleC5odG1s"&gt;/reference/index.html&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6cndm"&gt;rwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9zZWR6aW5mby5naXRodWIuaW8vcndmLw=="&gt;https://sedzinfo.github.io/rwf/&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9naXRodWIuY29tL3NlZHppbmZvL3B3Zg=="&gt;https://github.com/sedzinfo/pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1zaWRlYmFyLXRpdGxl"&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXItdGl0bGU="&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6SG9tZQ=="&gt;Home&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L2luZGV4Lmh0bWw="&gt;/index.html&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6UmVmZXJlbmNl"&gt;Reference&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L3JlZmVyZW5jZS9pbmRleC5odG1s"&gt;/reference/index.html&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6cndm"&gt;rwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9zZWR6aW5mby5naXRodWIuaW8vcndmLw=="&gt;https://sedzinfo.github.io/rwf/&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9naXRodWIuY29tL3NlZHppbmZvL3B3Zg=="&gt;https://github.com/sedzinfo/pwf&lt;/span&gt;&lt;/p&gt;
 &lt;div class="hidden quarto-markdown-envelope-contents" data-render-id="Zm9vdGVyLWxlZnQ="&gt;
 &lt;p&gt;pwf, the Python port of &lt;a href="https://sedzinfo.github.io/rwf/"&gt;rwf&lt;/a&gt;&lt;/p&gt;
 &lt;/div&gt;
@@ -341,242 +670,255 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;/div&gt;
 &lt;/div&gt;
 &lt;div id="quarto-meta-markdown" class="hidden"&gt;
-&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW1ldGF0aXRsZQ=="&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLXR3aXR0ZXJjYXJkdGl0bGU="&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW9nY2FyZHRpdGxl"&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW1ldGFzaXRlbmFtZQ=="&gt;pwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLXR3aXR0ZXJjYXJkZGVzYw=="&gt;Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf&lt;/span&gt; &lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW9nY2FyZGRkZXNj"&gt;Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW1ldGF0aXRsZQ=="&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLXR3aXR0ZXJjYXJkdGl0bGU="&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW9nY2FyZHRpdGxl"&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW1ldGFzaXRlbmFtZQ=="&gt;pwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLXR3aXR0ZXJjYXJkZGVzYw=="&gt;Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW9nY2FyZGRkZXNj"&gt;Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLW1ldGFzaXRlZGVzYw=="&gt;Python working functions: statistics, psychometrics and machine-learning reports, a port of the R package rwf&lt;/span&gt;&lt;/p&gt;
 &lt;/div&gt;
 &lt;/section&gt;
 
 &lt;/main&gt; &lt;!-- /main --&gt;
 &lt;script id = "quarto-html-after-body" type="application/javascript"&gt;
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) =&gt; {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () =&gt; {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) =&gt; {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) =&gt; {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copied!");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copied!");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
       }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
       for (const childEl of codeEl.children) {
         if (isCodeAnnotation(childEl)) {
           childEl.remove();
         }
       }
       return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
     });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
-    var isInternal = (href) =&gt; {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
     }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i&lt;links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
+      var isInternal = (href) =&gt; {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i&lt;noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) =&gt; {
-    // Strip column container classes
-    const stripColumnClz = (el) =&gt; {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children &amp;&amp; note.children.length &gt; 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i &lt; note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" &amp;&amp; child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i&lt;links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
           }
         }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i&lt;noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
         }
-        return container.innerHTML
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) =&gt; {
+      // Strip column container classes
+      const stripColumnClz = (el) =&gt; {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children &amp;&amp; note.children.length &gt; 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i &lt; note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" &amp;&amp; child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
       } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
         if (window.Quarto?.typesetMath) {
           window.Quarto.typesetMath(note);
         }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
       }
     }
-  }
-  for (var i=0; i&lt;xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
+    for (var i=0; i&lt;xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res =&gt; res.text())
+            .then(html =&gt; {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() =&gt; {
+              instance.enable();
+              instance.show();
+            });
           }
         } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
           .then(res =&gt; res.text())
           .then(html =&gt; {
             const parser = new DOMParser();
             const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
+            const note = htmlDoc.querySelector('main.content');
             if (note !== null) {
-              const html = processXRef(id, note);
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length &gt; 0 &amp;&amp; note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
               instance.setContent(html);
             } 
           }).finally(() =&gt; {
@@ -584,185 +926,161 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
             instance.show();
           });
         }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res =&gt; res.text())
-        .then(html =&gt; {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length &gt; 0 &amp;&amp; note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() =&gt; {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) =&gt; {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) =&gt; {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) =&gt; {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length &gt; 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length &gt; 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null &amp;&amp; height !== null &amp;&amp; parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () =&gt; {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) =&gt; {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() =&gt; {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) =&gt; {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() =&gt; {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) =&gt; {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) =&gt; {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i&lt;bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
+      }, function(instance) {
       });
     }
-  }
-});
-&lt;/script&gt;
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) =&gt; {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) =&gt; {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) =&gt; {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length &gt; 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length &gt; 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null &amp;&amp; height !== null &amp;&amp; parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () =&gt; {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) =&gt; {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() =&gt; {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) =&gt; {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() =&gt; {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) =&gt; {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) =&gt; {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i&lt;bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  &lt;/script&gt;
 &lt;/div&gt; &lt;!-- /content --&gt;
 &lt;footer class="footer"&gt;
   &lt;div class="nav-footer"&gt;

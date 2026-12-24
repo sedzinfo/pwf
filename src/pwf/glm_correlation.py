@@ -17,6 +17,7 @@ report_correlation matches rwf on a native port of psych::corr.test
 ##########################################################################################
 # LOAD SYSTEM
 ##########################################################################################
+import inspect
 import os
 import warnings
 
@@ -131,7 +132,11 @@ def _pwr_r_test(n, r, sig_level=0.05, alternative="two.sided"):
     r = abs(r) if alternative == "two.sided" else -r if alternative == "less" else r
     tail = sig_level / 2 if alternative == "two.sided" else sig_level
     t = r_qt(tail, n - 2, lower_tail=False)
-    zr, zrc = np.arctanh(r) + r / (2 * (n - 1)), np.arctanh(np.sqrt(t ** 2 / (t ** 2 + n - 2)))
+    if abs(r) > 1:  # R's atanh() of |r| > 1 (Inf included) is NaN, with a warning
+        warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
+    with np.errstate(divide="ignore", invalid="ignore"):  # atanh(1) is Inf, without a warning
+        zr = np.arctanh(r) + r / (2 * (n - 1))
+    zrc = np.arctanh(np.sqrt(t ** 2 / (t ** 2 + n - 2)))
     power = scipy.stats.norm.cdf((zr - zrc) * np.sqrt(n - 3))
     if alternative == "two.sided":
         power += scipy.stats.norm.cdf((-zr - zrc) * np.sqrt(n - 3))
@@ -184,6 +189,22 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
     return {'plot': plot, 'power_table': df_power}
 
 
+def _abs_r_summary(name, values):
+    """
+    R's min, max, mean or median of the absolute r's with na.rm = TRUE. With no r's (a 1 x 1
+    matrix) min is Inf and max -Inf, each with R's warning, mean NaN and median NA (NaN here).
+    """
+    if values.size:
+        summary = {"Min": np.min, "Max": np.max, "Mean": np.mean, "Median": np.median}[name]
+        return float(summary(values))
+    if name in ("Min", "Max"):
+        bound = np.inf if name == "Min" else -np.inf
+        warnings.warn(f"no non-missing arguments to {name.lower()}; returning {r_label(bound)}",
+                      RuntimeWarning, stacklevel=3)
+        return bound
+    return np.nan
+
+
 def compute_power_r_matrix(m, *args, **kwargs):
     """
     Compute power curves for the min/max/mean/median absolute
@@ -192,7 +213,7 @@ def compute_power_r_matrix(m, *args, **kwargs):
     Parameters:
     m (array-like): Correlation matrix (diagonal is ignored).
     *args, **kwargs: Forwarded to compute_power_r (e.g. n, sig_level, alternative); as in R,
-    the first positional one is n.
+        the first positional one is n.
 
     Returns:
     dict: {'plot': list of 4 matplotlib Figures (via plot_multiplot),
@@ -204,11 +225,11 @@ def compute_power_r_matrix(m, *args, **kwargs):
     m = np.array(m, dtype=float)
     np.fill_diagonal(m, np.nan)
     abs_m = np.abs(m)
+    values = abs_m[~np.isnan(abs_m)]
 
     tables = {}
-    for name, summary in [("Min", np.nanmin), ("Max", np.nanmax), ("Mean", np.nanmean),
-                          ("Median", np.nanmedian)]:
-        tables[name] = compute_power_r(*args, r=summary(abs_m),
+    for name in ["Min", "Max", "Mean", "Median"]:
+        tables[name] = compute_power_r(*args, r=_abs_r_summary(name, values),
                                        title=f"{name} absolute r in Correlation Matrix", **kwargs)
     minimum, maximum, mean_, median_ = tables.values()
 
@@ -572,6 +593,23 @@ def _cell_probabilities(rho, row_cuts, column_cuts):
     return cdf[1:, 1:] - cdf[:-1, 1:] - cdf[1:, :-1] + cdf[:-1, :-1]
 
 
+def _poly_f(rho, row_cuts, column_cuts, table):
+    """
+    psych's polyF: minus the log likelihood of the table, cells of probability zero left out. The
+    cells come from differences of the bivariate normal distribution function, where psych's
+    polyBinBvn takes the last row and column as what is left of their margins: with an infinite
+    threshold (psych's x/y form, y not starting at 1) psych's cells between two infinite cuts hold
+    rounding residues of either sign, which decide whether they count, so rho there is not matched.
+    """
+    p = _cell_probabilities(rho, row_cuts, column_cuts)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        log_p = np.log(np.where(p > 0, p, np.nan))
+    log_p[~np.isfinite(log_p)] = np.nan
+    if np.shape(table) != np.shape(log_p):
+        raise ValueError("non-conformable arrays")  # R's tab * lP
+    return -np.nansum(table * log_p)
+
+
 def _ml_correlation(table, row_cuts, column_cuts):
     """
     Correlation maximizing the bivariate normal likelihood of a contingency
@@ -579,14 +617,63 @@ def _ml_correlation(table, row_cuts, column_cuts):
     zero are left out of the likelihood).
     """
     def objective(rho):
-        p = _cell_probabilities(rho, row_cuts, column_cuts)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            log_p = np.log(np.where(p > 0, p, np.nan))
-        log_p[~np.isfinite(log_p)] = np.nan
-        return -np.nansum(table * log_p)
+        return _poly_f(rho, row_cuts, column_cuts, table)
 
     # psych's optimize(polyF, interval = c(-1, 1)) itself: its default tolerance (~1.2e-4) decides where rho stops
     return float(r_optimize(objective, -1, 1))
+
+
+def _tetra_f(rho, cc, rc, table):
+    """
+    psych's tetraF and tetraBinBvn: minus the log likelihood of the 2 x 2 table, whose rows are cut
+    at cc and columns at rc; unlike polyF no cell is left out.
+    """
+    p11 = _bvn_upper(-rc, -cc, rho)  # mnormt::sadmvn(upper = c(rc, cc))
+    p12 = scipy.special.ndtr(cc) - p11
+    p21 = scipy.special.ndtr(rc) - p11
+    p = np.array([[p11, p12], [p21, 1 - scipy.special.ndtr(rc) - p12]])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return float(-np.sum(table * np.log(p)))
+
+
+def _r_tabulate(bins, nbins):
+    """R's tabulate(bin, nbins): counts of 1..nbins, bins truncated to integers, others ignored."""
+    bins = np.asarray(bins, dtype=float)
+    bins = np.trunc(bins[~np.isnan(bins)])
+    bins = bins[(bins >= 1) & (bins <= nbins)].astype(int)
+    return np.bincount(bins - 1, minlength=nbins).astype(float)
+
+
+def _table_very_fast(x, y):
+    """psych's tableVeryFast(x, y): tabulate(x + 2 * y + 1, 4) as a 2 x 2 table, x in rows."""
+    return _r_tabulate(x + 2 * y + 1, 4).reshape(2, 2, order="F")
+
+
+def _table_fast(x, y, maxx, maxy):
+    """psych's tableFast(x, y, 1, maxx, 1, maxy): the maxx x maxy table of x (rows) by y."""
+    return _r_tabulate(x - 1 + (y - 1) * maxx + 1, maxx * maxy).reshape(maxx, maxy, order="F")
+
+
+def _wtd_table(x, y, weight):
+    """
+    psych's wtd.table: tapply(weight, list(x, y), sum, na.rm = TRUE) with empty cells 0. Rows and
+    columns are the values each whole column takes, so a value unseen in the pair still has its row.
+    """
+    rows, columns = np.unique(x[~np.isnan(x)]), np.unique(y[~np.isnan(y)])
+    # R's sum() adds in long double
+    table = np.zeros((len(rows), len(columns)), dtype=np.longdouble)
+    keep = ~(np.isnan(x) | np.isnan(y) | np.isnan(weight))
+    cells = (np.searchsorted(rows, x[keep]), np.searchsorted(columns, y[keep]))
+    np.add.at(table, cells, weight[keep])
+    return table.astype(float)
+
+
+def _r_weighted_mean(x, weight):
+    """weighted.mean(x, weight, na.rm = TRUE): cases with a missing x are dropped."""
+    keep = ~np.isnan(x)
+    x, weight = x[keep], weight[keep]
+    total = np.sum((x * weight)[weight != 0], dtype=np.longdouble)
+    return float(total / np.sum(weight, dtype=np.longdouble))
 
 
 def _cor_smooth(r, eig_tol=1e-12):
@@ -602,13 +689,32 @@ def _cor_smooth(r, eig_tol=1e-12):
     return smoothed / np.outer(d, d)
 
 
-def _drop_constant_items(data):
-    """psych's delete = TRUE: items without variance are dropped with a warning."""
-    sd = data.std()
+def _drop_constant_items(data, na_rm=True, delete=True):
+    """
+    psych's item check: items whose sd (with na.rm) is 0 or missing are dropped with a warning when
+    delete is True, and kept otherwise.
+    """
+    sd = data.std(skipna=na_rm)
     bad = [column for column in data.columns if not sd[column] > 0]
+    if not (bad and delete):
+        return data
     for column in bad:
         warnings.warn(f"Item = {column} had no variance and was deleted")
     return data.drop(columns=bad)
+
+
+def _check_kept_items(data, kept, y, none_left):
+    """
+    R's errors when fewer than two items are left: psych's x[, -bad] makes one item a vector
+    ("dim(X) must have a positive length") and none an empty matrix (none_left); without y, one item
+    given stops in psych's pair loop (2:1).
+    """
+    if kept.shape[1] == 0:
+        raise ValueError(none_left)
+    if kept.shape[1] == 1 and data.shape[1] > 1:
+        raise ValueError("dim(X) must have a positive length")
+    if kept.shape[1] == 1 and y is None:
+        raise ValueError("subscript out of bounds")
 
 
 def _tetrachoric_table(x):
@@ -639,41 +745,98 @@ def _tetrachoric_table(x):
                      "or a data.frame/matrix of data")
 
 
-def _tetrachoric_from_table(table, correct=0.5):
-    """psych's tetrac() on a 2 x 2 table (global = FALSE): thresholds from the table's margins."""
-    table = table.astype(float)
-    if np.isnan(table.sum()):
-        warnings.warn("For i = 1 j = 1  No variance for either i or j   rho set to NA")
+def _tetrac(table, taux, tauy, i, j, correct=0.5, global_=True):
+    """
+    psych:::tetrac on the table of x (rows) by y: rho, tau and objective. With global_ the
+    thresholds are taux and tauy, otherwise those of the table's margins. i and j only name the
+    pair in psych's messages; None stands for psych's call without them (the x/y form).
+    """
+    table = np.array(table, dtype=float)
+    if table.size < 4 or np.isnan(table.sum()):
+        warnings.warn(f"For i = {i} j = {j}  No variance for either i or j   rho set to NA")
         return {"rho": np.nan, "tau": np.array([np.nan, np.nan]), "objective": np.nan}
     if table.sum() > 1 and table.min() == 0 and correct > 0:
+        if i is None:  # psych's message("For i = ", i, ...) without i
+            raise ValueError('argument "i" is missing, with no default')
+        # psych's message(), shown as the module shows psych's other messages
+        warnings.warn(f"For i = {i} j = {j}  A cell entry of 0 was replaced with correct =  "
+                      f"{r_label(correct)}.  Check your data!")
         table[table == 0] = correct
     if not table.sum() > 0:
-        return {"rho": np.nan, "tau": np.array([np.nan, np.nan]), "objective": np.nan}
-    table = table / table.sum()
-    row_cut = scipy.stats.norm.ppf(table.sum(axis=1)[0])
-    column_cut = scipy.stats.norm.ppf(table.sum(axis=0)[0])
-    rho = _ml_correlation(table, [row_cut], [column_cut])
-    p = _cell_probabilities(rho, [row_cut], [column_cut])
-    objective = float(-np.sum(table * np.log(p)))
-    return {"rho": rho, "tau": np.array([row_cut, column_cut]), "objective": objective}
+        # psych's spelling
+        return {"rho": np.nan, "tau": np.array([np.nan, np.nan]), "objectiv": np.nan}
+    if global_:
+        cc, rc = taux, tauy
+    else:
+        table = table / table.sum()
+        rc = scipy.stats.norm.ppf(table.sum(axis=0)[0])
+        cc = scipy.stats.norm.ppf(table.sum(axis=1)[0])
+    if np.isnan(cc) or np.isnan(rc):
+        # a missing threshold (a missing weight): mnormt::sadmvn's any(lower > upper) in R
+        raise ValueError("missing value where TRUE/FALSE needed")
+    rho = float(r_optimize(lambda r: _tetra_f(r, cc, rc, table), -1, 1))
+    return {"rho": rho, "tau": np.array([cc, rc]), "objective": _tetra_f(rho, cc, rc, table)}
 
 
-def tetrachoric(x, correct=0.5, smooth=True):
+def _tetrachoric_from_table(table, correct=0.5):
+    """psych's tetrac() on a 2 x 2 table (global = FALSE): thresholds from the table's margins."""
+    return _tetrac(table, None, None, 1, 1, correct, global_=False)
+
+
+def _tetrachoric_xy(x, y, correct=0.5):
+    """
+    psych:::tetra.mat with y: each item of x with each item of y, both shifted to start at 0, on
+    tetrac's defaults (global thresholds, no weights) and without smoothing.
+    """
+    if np.ndim(y) != 2:
+        raise ValueError("dim(X) must have a positive length")  # psych's apply(y, 2, ...)
+    y = pd.DataFrame(y).apply(pd.to_numeric, errors="coerce")
+    x_values = (x - x.min()).to_numpy(dtype=float)
+    y_values = (y - y.min()).to_numpy(dtype=float)
+    tau_y = -scipy.stats.norm.ppf(np.nanmean(y_values, axis=0))
+    if len(x_values) != len(y_values):
+        raise ValueError("x and y must have the same number of observations")
+    tau_x = -scipy.stats.norm.ppf(np.nanmean(x_values, axis=0))
+    rho = np.full((y_values.shape[1], x_values.shape[1]), np.nan)
+    for i in range(x_values.shape[1]):
+        for j in range(y_values.shape[1]):
+            table = _table_very_fast(x_values[:, i], y_values[:, j])
+            rho[j, i] = _tetrac(table, tau_x[i], tau_y[j], None, None, correct)["rho"]
+    return {"rho": pd.DataFrame(rho, index=y.columns, columns=x.columns),
+            "tau": pd.Series(tau_x, index=x.columns), "tauy": pd.Series(tau_y, index=y.columns),
+            "n_obs": len(x_values)}
+
+
+def tetrachoric(x, y=None, correct=0.5, smooth=True, global_=True, weight=None, na_rm=True,
+                delete=True):
     """
     Tetrachoric correlations of dichotomous items, as psych::tetrachoric(x).
 
-    Each item is shifted so its smallest value is 0 and its threshold is
-    tau = -qnorm(mean), the proportion of the higher value taken over the
-    item's non-missing cases (psych's global = TRUE). For each pair the
-    2 x 2 table of complete cases is built, empty cells are replaced by
-    correct (when the table holds more than one case) and rho maximizes
-    the bivariate normal likelihood of the table. A pair whose complete
-    cases do not show both values of both items gets NaN, as in psych.
-    The matrix is smoothed (psych::cor.smooth) when it is not positive
-    definite and has no missing correlations.
+    Items whose sd (with na_rm) is 0 or missing are dropped with psych's
+    warning (delete). Each item is shifted so its smallest value is 0 and
+    its threshold is tau = -qnorm(mean), the proportion of the higher value
+    taken over the item's non-missing cases (with weight, the weighted
+    proportion). For each pair with more than two complete cases the 2 x 2
+    table of complete cases is built (with weight, the sums of the weights,
+    over the values each whole item takes), empty cells are replaced by
+    correct (when the table holds more than one case, with psych's message
+    shown as a warning) and rho maximizes the bivariate normal likelihood of
+    the table with the items' thresholds (global_), or with the thresholds of
+    the table's margins (global_ False). As in psych, a pair whose complete
+    cases show one value of an item still gets a correlation; with weight
+    an item kept with one value in all its cases (delete False) gets NaN
+    ("No variance for either i or j"). The matrix is
+    smoothed (psych::cor.smooth) when it is not positive definite and has
+    no missing correlations.
+
+    With y, the correlations of each item of x (rows of psych's table) with
+    each item of y, as psych: no smoothing, global thresholds and no
+    weights whatever global_ and weight say, and no check that the items
+    are dichotomous. psych then stops on an empty cell ('argument "i" is
+    missing, with no default'), and so does this function.
 
     rho is found by a port of R's optimize(), as psych does, so values
-    agree with psych to about 1e-11. Not ported: the x/y form and weights.
+    agree with psych to about 1e-11.
 
     x can also be a 2 x 2 table of counts or proportions (a 2 x 2 numpy
     array, R's matrix), the four cells as a vector (filled by column, as
@@ -688,41 +851,60 @@ def tetrachoric(x, correct=0.5, smooth=True):
 
     Parameters:
     x (pandas.DataFrame): Dichotomous items (two values each), or a table as above.
+    y (pandas.DataFrame, optional): Second set of items (psych's x/y form). Defaults to None.
     correct (float, optional): Value put in empty cells; 0 for none. Defaults to 0.5.
     smooth (bool, optional): Smooth a non positive definite matrix. Defaults to True.
+    global_ (bool, optional): Use the items' own thresholds (psych's global). Defaults to True.
+    weight (array-like, optional): One weight per case (row). Defaults to None.
+    na_rm (bool, optional): Leave missing values out of each item's sd; with False an item
+        with a missing value has no sd and is dropped (psych's na.rm). Defaults to True.
+    delete (bool, optional): Drop the items without variance. Defaults to True.
 
     Returns:
     dict: rho (DataFrame of correlations), tau (Series of thresholds) and
-    n_obs (number of rows), psych's rho, tau and n.obs.
+    n_obs (number of rows), psych's rho, tau and n.obs; with y also tauy and
+    rho has one row per item of y.
 
     Examples:
     >>> result = tetrachoric(df_ocean[["E1", "E2", "E3"]].gt(3).astype(int))
     >>> result["rho"]
+    >>> tetrachoric(df_ocean[["E1", "E2"]].gt(3).astype(int), weight=df_ocean["age"])["rho"]
     """
-    table = _tetrachoric_table(x)
+    if np.ndim(x) < 2:
+        table = _tetrachoric_table(x)  # psych makes the vector a table before it checks the weights
+    if weight is not None:
+        weight = np.asarray(weight, dtype=float).ravel()
+        if len(weight) != (np.shape(x)[0] if np.ndim(x) == 2 else 2):
+            raise ValueError("The number of weights must match the number of observations")
+    if np.ndim(x) == 2:
+        table = _tetrachoric_table(x)
     if table is not None:
         return _tetrachoric_from_table(table, correct)
-    data = _drop_constant_items(pd.DataFrame(x).apply(pd.to_numeric, errors="coerce"))
+    data = pd.DataFrame(x).apply(pd.to_numeric, errors="coerce")
+    kept = _drop_constant_items(data, na_rm, delete)
+    _check_kept_items(data, kept, y, "subscript out of bounds")
+    data = kept
+    if y is not None:
+        return _tetrachoric_xy(data, y, correct)
     names = list(data.columns)
     values = (data - data.min()).to_numpy(dtype=float)
     if np.nanmax(values) > 1:
         raise ValueError("Tetrachoric correlations require dictomous data")
-    tau = -scipy.stats.norm.ppf(np.nanmean(values, axis=0))
     n = len(names)
+    if weight is None:
+        tau = -scipy.stats.norm.ppf(np.nanmean(values, axis=0))
+    else:
+        tau = -scipy.stats.norm.ppf([_r_weighted_mean(values[:, k], weight) for k in range(n)])
     rho = np.eye(n)
     for i in range(1, n):
         for j in range(i):
-            pair = values[:, [i, j]]
-            pair = pair[~np.isnan(pair).any(axis=1)]
-            value = np.nan
-            if len(pair) > 2 and all(len(np.unique(pair[:, k])) == 2 for k in (0, 1)):
-                table = np.array([[np.sum((pair[:, 0] == a) & (pair[:, 1] == b)) for b in (0, 1)] for a in (0, 1)],
-                                 dtype=float)
-                if table.sum() > 1 and table.min() == 0 and correct > 0:
-                    table[table == 0] = correct
-                value = _ml_correlation(table, [tau[i]], [tau[j]])
-            else:
-                warnings.warn(f"For i = {i + 1} j = {j + 1}  No variance for either i or j   rho set to NA")
+            value = np.nan  # psych's NA, without a warning, for two complete cases or fewer
+            if np.sum(~np.isnan(values[:, i]) & ~np.isnan(values[:, j])) > 2:
+                if weight is None:
+                    table = _table_very_fast(values[:, i], values[:, j])
+                else:
+                    table = _wtd_table(values[:, i], values[:, j], weight)
+                value = _tetrac(table, tau[i], tau[j], i + 1, j + 1, correct, global_)["rho"]
             rho[i, j] = rho[j, i] = value
     if np.isnan(rho).any():
         warnings.warn("some correlations are missing, smoothing turned off")
@@ -732,48 +914,147 @@ def tetrachoric(x, correct=0.5, smooth=True):
             "n_obs": len(data)}
 
 
-def polychoric(x, smooth=True, global_=True, correct=0.5, max_cat=8):
+def _polyc(x, y, taux, tauy, global_, weight, correct, gmaxx, gmaxy):
+    """
+    psych:::polyc for one pair: the table of x (rows) by y over the categories 1..gmaxx and
+    1..gmaxy (with weight, the sums of the weights over the values each whole item takes), as
+    proportions; returns rho and psych's fixed (1 when cells were corrected or the table is empty).
+    """
+    table = _table_fast(x, y, gmaxx, gmaxy) if weight is None else _wtd_table(x, y, weight)
+    total = table.sum()
+    if total == 0:
+        return np.nan, 1
+    table = table / total
+    if global_:
+        return _ml_correlation(table, taux, tauy), 0
+    if np.isnan(table.sum()):
+        return np.nan, 0
+    table = table[table.any(axis=1)][:, table.any(axis=0)]
+    fixed = 0
+    if correct > 0 and (table == 0).any():
+        fixed = 1
+        table[table == 0] = correct / total
+    if min(table.shape) < 2:
+        return np.nan, fixed
+    row_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=1))[:-1])
+    column_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=0))[:-1])
+    return _ml_correlation(table, row_cuts, column_cuts), fixed
+
+
+def _polytab(table, correct=0.5):
+    """psych:::polytab: the polychoric correlation of a table of counts, cut at its margins."""
+    table = np.array(table, dtype=float)
+    total = table.sum()
+    table = table / total
+    if correct > 0:
+        table[table == 0] = correct / total
+    column_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=0)[:-1]))
+    row_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=1)[:-1]))
+    rho = _ml_correlation(table, row_cuts, column_cuts)
+    objective = float(_poly_f(rho, row_cuts, column_cuts, table))
+    return {"rho": rho, "objective": objective, "tau_row": row_cuts, "tau_col": column_cuts}
+
+
+def _category_thresholds(values, n_values, rows):
+    """psych's tau: qnorm of the cumulative proportions of tabulate(item, nbins = n_values)."""
+    counts = np.column_stack([_r_tabulate(values[:, k], n_values) for k in range(values.shape[1])])
+    if rows > n_values:
+        raise ValueError("subscript out of bounds")
+    cumulative = np.cumsum(counts / counts.sum(axis=0), axis=0)[:rows]
+    return scipy.stats.norm.ppf(np.minimum(cumulative, 1))
+
+
+def _warn_fixed(fixed, correct):
+    """psych's warning after the pairs: how many tables got the continuity correction."""
+    if fixed > 0 and correct > 0:
+        warnings.warn(f"{fixed} cells were adjusted for 0 values using the correction for "
+                      "continuity. Examine your data carefully.")
+
+
+def polychoric(x, y=None, smooth=True, global_=True, polycor=False, ML=False, std_err=False,
+               weight=None, correct=0.5, progress=True, na_rm=True, delete=True, max_cat=8):
     """
     Polychoric correlations of ordinal items, as psych::polychoric(x).
 
-    The items are shifted so the smallest value over all items is 1. Each
-    item's thresholds are qnorm of its cumulative category proportions
-    (over its non-missing cases). For each pair the table of complete
-    cases is built over all categories and rho maximizes the bivariate
+    Items whose sd (with na_rm) is 0 or missing are dropped with psych's
+    message, shown as a warning (delete). The items are shifted so the
+    smallest value over all items is 1. Each item's thresholds are qnorm of
+    its cumulative category proportions (over its non-missing cases; weight
+    does not change them, as in psych). For each pair the table of complete
+    cases is built over all categories (with weight, the sums of the weights
+    over the values each whole item takes) and rho maximizes the bivariate
     normal likelihood of the table with the items' own thresholds
     (global = TRUE; cells of probability zero are left out, and correct
     is not used). When the items do not have the same number of response
     alternatives psych sets global = FALSE, with a warning, and so does
     this function: empty rows and columns of the pair's table are
     dropped, empty cells get correct / n and the thresholds come from the
-    table's margins. The matrix is smoothed (psych::cor.smooth) when it
-    is not positive definite and has no missing correlations.
+    table's margins; psych's warning then counts the corrected tables. The
+    matrix is smoothed (psych::cor.smooth) when it is not positive definite
+    and has no missing correlations.
+
+    With y, the correlations of each item of x with each item of y (one row
+    per item of y), without smoothing; as psych, y is shifted by its own
+    smallest value but its thresholds are sized by the categories of x.
+    A 2 x 2 x (psych: prod(dim(x)) == 4) is read as a table of counts: psych
+    prints "You seem to have a table, I will return just one correlation."
+    and returns rho, objective, tau_row and tau_col (psych's tau.row and
+    tau.col). polycor, ML and std_err were removed from psych: they only
+    give psych's message (as a warning); progress is not used.
 
     rho is found by a port of R's optimize(), as psych does, so values
-    agree with psych to about 1e-11. Not ported: the x/y form and weights.
+    agree with psych to about 1e-11.
 
     Parameters:
-    x (pandas.DataFrame): Ordinal items with integer categories.
+    x (pandas.DataFrame): Ordinal items with integer categories, or a 2 x 2 table.
+    y (pandas.DataFrame, optional): Second set of ordinal items. Defaults to None.
     smooth (bool, optional): Smooth a non positive definite matrix. Defaults to True.
     global_ (bool, optional): Use each item's own thresholds (psych's global). Defaults to True.
+    polycor, ML, std_err (bool, optional): Removed from psych; True gives its message.
+        Default to False.
+    weight (array-like, optional): One weight per case (row). Defaults to None.
     correct (float, optional): Continuity correction of empty cells when global_ is False. Defaults to 0.5.
+    progress (bool, optional): Not used, as in psych. Defaults to True.
+    na_rm (bool, optional): Leave missing values out of each item's sd (psych's na.rm).
+        Defaults to True.
+    delete (bool, optional): Drop the items without variance. Defaults to True.
     max_cat (int, optional): Largest number of categories allowed. Defaults to 8.
 
     Returns:
     dict: rho (DataFrame of correlations), tau (DataFrame of thresholds, one
-    row per item) and n_obs (number of rows), psych's rho, tau and n.obs.
+    row per item), tauy (the same for y, None without y) and n_obs (number
+    of rows), psych's rho, tau, tauy and n.obs.
 
     Examples:
     >>> result = polychoric(df_ocean[["E1", "E2", "E3", "E4", "E5"]])
     >>> result["rho"]
+    >>> polychoric(df_ocean[["E1", "E2"]], df_ocean[["N1", "N2"]])["rho"]
     """
+    if polycor:
+        warnings.warn("The polycor option has been removed from the polychoric function in the "
+                      "psych package.  Please fix the call.")
+    if ML:
+        warnings.warn("The ML option has been removed from the polychoric function in the psych "
+                      "package.  Please fix the call.")
+    if std_err:
+        warnings.warn("The std.error option has been removed from the polychoric function in the "
+                      "psych package.  Please fix the call.")
+    if weight is not None:
+        weight = np.asarray(weight, dtype=float).ravel()
+        if len(weight) != len(x):
+            raise ValueError("length of the weight vector must match the number of cases")
+    if np.ndim(x) == 2 and np.size(x) == 4:
+        print('[1] "You seem to have a table, I will return just one correlation."')
+        return _polytab(x, correct)
     data = pd.DataFrame(x).apply(pd.to_numeric, errors="coerce")
     n_values = int(np.nanmax(data.to_numpy(dtype=float)) - np.nanmin(data.to_numpy(dtype=float)) + 1)
     if n_values > max_cat:
         # psych's text, without a space after "than"
         raise ValueError(f"You have more than{max_cat} categories for your items, "
                          "polychoric is probably not needed")
-    data = _drop_constant_items(data)
+    kept = _drop_constant_items(data, na_rm, delete)
+    _check_kept_items(data, kept, y, "'x' must be an array of at least two dimensions")
+    data = kept
     names = list(data.columns)
     values = data.to_numpy(dtype=float)
     values = values - np.nanmin(values) + 1
@@ -782,39 +1063,43 @@ def polychoric(x, smooth=True, global_=True, correct=0.5, max_cat=8):
         global_ = False
         warnings.warn("The items do not have an equal number of response alternatives, global set to FALSE.")
     categories = int(maxima.max())
-    frequencies = np.array([[np.sum(values[:, k] == c) for k in range(len(names))] for c in range(1, n_values + 1)],
-                           dtype=float)
-    frequencies = frequencies / frequencies.sum(axis=0)
-    tau = scipy.stats.norm.ppf(np.minimum(np.cumsum(frequencies, axis=0)[:-1], 1))
+    tau = _category_thresholds(values, n_values, n_values - 1)
+    tau_columns = [str(k) for k in range(1, n_values)]
     n = len(names)
-    rho = np.eye(n)
-    for i in range(1, n):
-        for j in range(i):
-            pair = values[:, [i, j]]
-            pair = pair[~np.isnan(pair).any(axis=1)]
-            table = np.array([[np.sum((pair[:, 0] == a) & (pair[:, 1] == b)) for b in range(1, categories + 1)]
-                              for a in range(1, categories + 1)], dtype=float)
-            total = table.sum()
-            value = np.nan
-            if total > 0:
-                table = table / total
-                if global_:
-                    value = _ml_correlation(table, tau[:, i], tau[:, j])
-                else:
-                    table = table[table.any(axis=1)][:, table.any(axis=0)]
-                    if correct > 0 and (table == 0).any():
-                        table[table == 0] = correct / total
-                    if min(table.shape) >= 2:
-                        row_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=1))[:-1])
-                        column_cuts = scipy.stats.norm.ppf(np.cumsum(table.sum(axis=0))[:-1])
-                        value = _ml_correlation(table, row_cuts, column_cuts)
-            rho[i, j] = rho[j, i] = value
-    if np.isnan(rho).any():
-        warnings.warn("some correlations are missing, smoothing turned off")
-    elif smooth:
-        rho = _cor_smooth(rho)
-    return {"rho": pd.DataFrame(rho, index=names, columns=names),
-            "tau": pd.DataFrame(tau.T, index=names, columns=[str(k) for k in range(1, n_values)]),
+    fixed = 0
+    if y is None:
+        rho = np.eye(n)
+        for i in range(1, n):
+            for j in range(i):
+                value, cells = _polyc(values[:, i], values[:, j], tau[:, i], tau[:, j], global_,
+                                      weight, correct, categories, categories)
+                rho[i, j] = rho[j, i] = value
+                fixed += cells
+        _warn_fixed(fixed, correct)
+        if np.isnan(rho).any():
+            warnings.warn("some correlations are missing, smoothing turned off")
+        elif smooth:
+            rho = _cor_smooth(rho)
+        rho = pd.DataFrame(rho, index=names, columns=names)
+        tau_y = None
+    else:
+        y = pd.DataFrame(y).apply(pd.to_numeric, errors="coerce")
+        y_values = y.to_numpy(dtype=float)
+        y_min = np.nanmin(y_values)
+        y_values = y_values - y_min + 1
+        y_max = int(np.nanmax(y_values))
+        # psych tabulates y over y_max - y_min + 1 categories and keeps as many thresholds as x has
+        tau_y = _category_thresholds(y_values, int(y_max - y_min + 1), n_values - 1)
+        rho = np.full((y_values.shape[1], n), np.nan)
+        for i in range(n):
+            for j in range(y_values.shape[1]):
+                rho[j, i], cells = _polyc(values[:, i], y_values[:, j], tau[:, i], tau_y[:, j],
+                                          global_, weight, correct, categories, y_max)
+                fixed += cells
+        _warn_fixed(fixed, correct)
+        rho = pd.DataFrame(rho, index=y.columns, columns=names)
+        tau_y = pd.DataFrame(tau_y.T, index=y.columns, columns=tau_columns)
+    return {"rho": rho, "tau": pd.DataFrame(tau.T, index=names, columns=tau_columns), "tauy": tau_y,
             "n_obs": len(data)}
 
 
@@ -902,6 +1187,26 @@ def biserial(x, y):
                         index=y.columns, columns=x.columns)
 
 
+def _psych_call_text(function, kwargs):
+    """
+    rwf's toString(result$Call) of psych's call through report_choric_serial's ...: match.call puts
+    the arguments in the order of psych's formals; a constant shows its value, any other expression
+    (a vector here, or a negative number, which R parses as a call of -) shows as ..N, its place
+    among the ... given.
+    """
+    order = list(inspect.signature(function).parameters)
+    parts = []
+    for name in sorted(kwargs, key=order.index):
+        value = kwargs[name]
+        if value is None:
+            parts.append("NULL")
+        elif isinstance(value, str) or (np.ndim(value) == 0 and not value < 0):
+            parts.append(r_label(value))
+        else:
+            parts.append(f"..{list(kwargs).index(name) + 1}")
+    return ", ".join([f"psych::{function.__name__}", "x"] + parts)
+
+
 def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", **kwargs):
     """
     Tetrachoric, polychoric, polyserial or biserial correlations with a
@@ -917,12 +1222,15 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
 
     Parameters:
     x (pandas.DataFrame): Items (tetrachoric, polychoric) or continuous variables (polyserial,
-        biserial); for tetrachoric also a 2 x 2 table, its four cells or the comorbidity form.
+        biserial); for tetrachoric also a 2 x 2 table, its four cells or the comorbidity form, and
+        for polychoric a 2 x 2 table (one correlation, and empty Tau and Observations sheets).
     y (pandas.DataFrame, optional): Ordinal (polyserial) or dichotomous (biserial) variables. Defaults to None.
     file (str, optional): Output filename without extension. Defaults to None.
     w, h (float, optional): PDF page size in inches. Defaults to 10.
     type (str, optional): "tetrachoric" (default), "polychoric", "polyserial" or "biserial".
-    **kwargs: Passed to tetrachoric, polychoric, polyserial or biserial.
+    **kwargs: Passed to tetrachoric, polychoric, polyserial or biserial (psych's options, such as
+        weight, global_, na_rm and delete; psych's y form is not reached, as in rwf). The Call sheet
+        lists them as rwf's toString(result$Call) does: in psych's order, a vector as ..N.
 
     Returns:
     dict or pandas.DataFrame: tetrachoric/polychoric result (rho, tau, n_obs, call) or the correlation table.
@@ -953,8 +1261,13 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
         report_dataframe(result, sheet=type, file=file)
 
     if type in ("tetrachoric", "polychoric"):
-        # rwf's toString(result$Call): psych's call as R prints its parts, the arguments' values after x
-        result["call"] = ", ".join([f"psych::{type}", "x"] + [r_label(value) for value in kwargs.values()])
+        # rwf's toString(result$Call); psych's polytab() (a 2 x 2 polychoric table) returns no Call:
+        # toString(NULL) is ""
+        call = _psych_call_text(tetrachoric if type == "tetrachoric" else polychoric, kwargs)
+        if "tau_row" in result:
+            call = ""
+        else:
+            result["call"] = call
         rho = result["rho"]
         one = not isinstance(rho, pd.DataFrame)  # a 2 x 2 table gives one correlation
         report_pdf(plot_corrplot(np.array([[rho]]) if one else rho, title=type), w=w, h=h,
@@ -973,16 +1286,20 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
                     r_sheet = rho.set_axis(r_make_names(rho.columns), axis=1)
                     r_squared = r_sheet * r_sheet
                     observations = pd.DataFrame({"Observations": [result["n_obs"]]})
-                tau = result["tau"]
+                tau = result.get("tau")  # polytab's tau.row and tau.col: result$tau is NULL in R
                 if isinstance(tau, np.ndarray):
                     tau = pd.Series(tau)
-                tau = (tau.to_frame("result.tau") if isinstance(tau, pd.Series)
-                       else tau.set_axis(r_make_names(tau.columns), axis=1))
+                if tau is None:
+                    tau = pd.DataFrame()
+                elif isinstance(tau, pd.Series):
+                    tau = tau.to_frame("result.tau")
+                else:
+                    tau = tau.set_axis(r_make_names(tau.columns), axis=1)
                 excel_matrix(r_sheet, writer, "R", conditional_formatting=True)
                 excel_matrix(r_squared, writer, "R Squared", conditional_formatting=True)
                 excel_matrix(tau, writer, "Tau")
                 excel_matrix(observations, writer, "Observations")
-                excel_matrix(pd.DataFrame({"call": [result["call"]]}), writer, "Call")
+                excel_matrix(pd.DataFrame({"call": [call]}), writer, "Call")
     return result
 ##########################################################################################
 # EXAMPLES

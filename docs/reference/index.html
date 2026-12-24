@@ -2,17 +2,23 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.42">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
 <title>index – pwf</title>
 <style>
-code{white-space: pre-wrap;}
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
@@ -30,15 +36,16 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -70,7 +77,7 @@ ul.task-list li input[type="checkbox"] {
 <link rel="stylesheet" href="../styles.css">
 </head>
 
-<body class="nav-fixed">
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -164,7 +171,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/compute_alpha_diagnostics.html#pwf.glm_reliability.compute_alpha_diagnostics">compute_alpha_diagnostics</a></td>
-<td>Item-total correlations and alpha-if-item-removed for a unidimensional scale.</td>
+<td>Item-total correlations and alpha-if-item-removed for a unidimensional scale, as psych::alpha() computes them.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/compute_aov_es.html#pwf.glm_one_way_anova.compute_aov_es">compute_aov_es</a></td>
@@ -172,7 +179,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/compute_cohens_d.html#pwf.glm_means.compute_cohens_d">compute_cohens_d</a></td>
-<td>Cohen’s d for a two-level grouping factor, using the pooled standard deviation sqrt((sd1^2 + sd2^2) / 2) (port of rwf::compute_cohens_d).</td>
+<td>Cohen’s d for a two-level grouping factor, using the average standard deviation sqrt((sd1^2 + sd2^2) / 2), so d_av: it equals the d with the n-weighted pooled standard deviation only when the groups have the same size (port of rwf::compute_cohens_d).</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/compute_confidence_interval.html#pwf.functions_statistical.compute_confidence_interval">compute_confidence_interval</a></td>
@@ -275,66 +282,70 @@ ul.task-list li input[type="checkbox"] {
 <td>Compute power curves for the min/max/mean/median absolute correlation in a correlation matrix.</td>
 </tr>
 <tr class="even">
+<td><a href="../reference/compute_proportion_accurate.html#pwf.functions_train_test.compute_proportion_accurate">compute_proportion_accurate</a></td>
+<td>Accuracy measures of a classification, as rwf::compute_proportion_accurate: the proportion on the diagonal of the confusion matrix, the proportion on it or next to it (classes one apart), and irr::kappa2’s unweighted, linear (“equal”) and squared kappas.</td>
+</tr>
+<tr class="odd">
 <td><a href="../reference/compute_raw_alpha.html#pwf.glm_reliability.compute_raw_alpha">compute_raw_alpha</a></td>
 <td>Cronbach’s alpha computed directly from the (pairwise-complete) covariance matrix of a unidimensional set of items.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_residual_stats.html#pwf.glm_efa.compute_residual_stats">compute_residual_stats</a></td>
 <td>Root Mean Squared Residual, count and proportion of large (&gt;0.05) absolute residuals.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_scaling.html#pwf.functions_statistical.compute_scaling">compute_scaling</a></td>
 <td>Rescale a numeric vector linearly from its range to a new range: y = min_output + (x - min_input) * (max_output - min_output) / (max_input - min_input).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_scores.html#pwf.glm_irt_t.compute_scores">compute_scores</a></td>
 <td>compute_ability’s MAP estimate for every row (respondent) in <code>mydata</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_se_theta.html#pwf.glm_irt_u.compute_se_theta">compute_se_theta</a></td>
 <td>Standard error of theta from test/item information.</td>
 </tr>
-<tr class="odd">
-<td><a href="../reference/compute_shrout.html#pwf.glm_reliability.compute_shrout">compute_shrout</a></td>
-<td>Shrout-Fleiss (1979) reliability coefficients from person x item x time variance components (see extract_components).</td>
-</tr>
 <tr class="even">
+<td><a href="../reference/compute_shrout.html#pwf.glm_reliability.compute_shrout">compute_shrout</a></td>
+<td>Compute the between-person and within-person reliability coefficients of Cranford et al.</td>
+</tr>
+<tr class="odd">
 <td><a href="../reference/compute_skewness.html#pwf.functions_statistical.compute_skewness">compute_skewness</a></td>
 <td>Compute skewness using the b1 formula consistent with MINITAB and BMDP (matches e1071::skewness() with type=2).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_solve.html#pwf.glm_irt_t.compute_solve">compute_solve</a></td>
 <td>Solve A X = B via Gauss-Jordan elimination with partial pivoting, or invert A when B is omitted.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_standard.html#pwf.functions_statistical.compute_standard">compute_standard</a></td>
 <td>Transform a numeric vector into one of several standard score formats.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_standard_error.html#pwf.functions_statistical.compute_standard_error">compute_standard_error</a></td>
 <td>Compute the standard error of the mean.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_text_similarity.html#pwf.ml_nlp.compute_text_similarity">compute_text_similarity</a></td>
 <td>Word-overlap measures of two texts given as lists of words (port of rwf::compute_text_similarity).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_tversky_index.html#pwf.ml_nlp.compute_tversky_index">compute_tversky_index</a></td>
 <td>Tversky index of two sets, |x and y| / (|x and y| + alpha |x - y| + beta |y - x|) (port of rwf::compute_tversky_index).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_unidimensional_ability.html#pwf.glm_irt_u.compute_unidimensional_ability">compute_unidimensional_ability</a></td>
 <td>Maximum-likelihood ability (theta) estimate via Newton-Raphson, given a set of item parameters and a response pattern.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_unidimensional_theta.html#pwf.glm_irt_u.compute_unidimensional_theta">compute_unidimensional_theta</a></td>
 <td>Item response function for unidimensional 2PL/3PL/4PL models: g + (i - g) / (1 + exp(-a * d * (theta - b))).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/compute_wilcoxon_effect_size.html#pwf.glm_means.compute_wilcoxon_effect_size">compute_wilcoxon_effect_size</a></td>
 <td>Wilcoxon rank-sum effect size r = |Z| / sqrt(N), with Z recovered from the two-sided wilcox.test p value (port of rwf::compute_wilcoxon_effect_size).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/compute_y_logistic.html#pwf.glm_logistic_regression.compute_y_logistic">compute_y_logistic</a></td>
 <td>Logistic function value(s) for a given intercept/coefficient/x.</td>
 </tr>
@@ -370,7 +381,7 @@ ul.task-list li input[type="checkbox"] {
 <tbody>
 <tr class="odd">
 <td><a href="../reference/plot_acf.html#pwf.explore_time_series.plot_acf">plot_acf</a></td>
-<td>Autocorrelation, autocovariance and partial autocorrelation of a series in three free-scale facets, as rwf::plot_acf, each with dashed lines at the mean (black) and the 95% t-interval of the mean (blue) of the function’s own values (Rmisc::CI).</td>
+<td>Autocorrelation, autocovariance and partial autocorrelation of a series in three free-scale facets, as rwf::plot_acf.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/plot_boxplot.html#pwf.explore_assumptions.plot_boxplot">plot_boxplot</a></td>
@@ -394,7 +405,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/plot_corrplot.html#pwf.glm_correlation.plot_corrplot">plot_corrplot</a></td>
-<td>Correlation matrix heatmap: upper triangle only, values annotated, diverging fill scale.</td>
+<td>Correlation matrix heatmap: the upper triangle of a symmetric matrix and every cell of any other, such as the x-by-y tables of report_choric_serial; values annotated, diverging fill scale.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/plot_crosstable.html#pwf.explore_descriptives.plot_crosstable">plot_crosstable</a></td>
@@ -470,7 +481,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/plot_roc.html#pwf.functions_train_test.plot_roc">plot_roc</a></td>
-<td>ROC curves of a binary outcome, as rwf::plot_roc: one pROC curve per choice of control level (the larger level first, then the smaller), each with pROC’s automatic direction (cases higher, “&lt;”, unless the controls’ median is larger, “&gt;”), sensitivity against reversed specificity, the chance diagonal, and the AUC in the caption.</td>
+<td>ROC curves of a binary outcome, as rwf::plot_roc: one pROC curve with each class as the case (the last class as the control first, then the first class), sensitivity against reversed specificity and the chance diagonal.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/plot_scatterplot.html#pwf.glm_linear_regression.plot_scatterplot">plot_scatterplot</a></td>
@@ -541,15 +552,15 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/report_logistic.html#pwf.glm_logistic_regression.report_logistic">report_logistic</a></td>
-<td>Report of a generalized linear model, as rwf::report_logistic: the pseudo R squares, the model chi-square, coefficients with odds ratios, the fit summary, case scores (working weights, effects, residuals, standardized and studentized residuals, dfbeta, dffits, hat values) with their descriptives, VIFs, the call, the diagnostic, confusion performance and separability plots, and the confusion matrix at the best cut point; with file, a text log and an Excel workbook.</td>
+<td>Report of a generalized linear model, as rwf::report_logistic, meant for binomial models with the logit link (the odds ratios, the pseudo R squared and the classification assume them): the pseudo R squares, the model chi-square, coefficients with odds ratios, the fit summary, case scores (working weights, effects, residuals, standardized and studentized residuals, dfbeta, dffits, hat values) with their descriptives, VIFs, the call, the diagnostic, confusion performance and separability plots, and the confusion matrix at the best cut point; with file, a text log and an Excel workbook.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/report_manova.html#pwf.glm_one_way_anova.report_manova">report_manova</a></td>
-<td>MANOVA report (port of rwf::report_manova): Pillai’s trace, Wilks’ lambda, the Hotelling-Lawley trace and Roy’s largest root with approximate F tests for every term, sequentially as summary(manova) gives them (intercept included), and the Type III MANOVA table (Pillai) of car::Anova.</td>
+<td>MANOVA report (port of rwf::report_manova): Pillai’s trace, Wilks’ lambda, the Hotelling-Lawley trace and Roy’s largest root with approximate F tests for every term, sequentially (Type I: each term adjusted only for the terms before it) as summary(manova) gives them (intercept included), and the Type III MANOVA table (Pillai) of car::Anova.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/report_normality_tests.html#pwf.explore_assumptions.report_normality_tests">report_normality_tests</a></td>
-<td>Eight normality tests on each numeric column, after z-standardizing it (port of rwf::report_normality_tests): Shapiro-Wilk, Anderson-Darling, Cramer-von Mises, Shapiro-Francia, robust Jarque-Bera, Lilliefors, Kolmogorov-Smirnov and Pearson chi-square.</td>
+<td>Seven normality tests on each numeric column, after z-standardizing it (port of rwf::report_normality_tests): Shapiro-Wilk, Anderson-Darling, Cramer-von Mises, Shapiro-Francia, robust Jarque-Bera, Lilliefors and Pearson chi-square.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/report_oneway.html#pwf.glm_one_way_anova.report_oneway">report_oneway</a></td>
@@ -588,7 +599,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/str_count.html#pwf.functions_strings.str_count">str_count</a></td>
-<td>Count occurrences of <code>pattern</code> in each element of <code>string</code>.</td>
+<td>Count occurrences of <code>pattern</code> in each element of <code>string</code>, as R’s gregexpr(): “” in “abc” counts 3, and in “αβ” 4, as gregexpr() moves on one byte after an empty match.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/str_mgsub.html#pwf.functions_strings.str_mgsub">str_mgsub</a></td>
@@ -608,7 +619,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/str_replace_all.html#pwf.functions_strings.str_replace_all">str_replace_all</a></td>
-<td>Replace every occurrence of <code>pattern</code> in <code>string</code>.</td>
+<td>Replace every occurrence of <code>pattern</code> in <code>string</code>. Numbers are read as their text; missing values stay missing, as in R.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/str_split.html#pwf.functions_strings.str_split">str_split</a></td>
@@ -620,7 +631,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/str_split_fixed.html#pwf.functions_strings.str_split_fixed">str_split_fixed</a></td>
-<td>Split each element of <code>string</code> by <code>pattern</code> into exactly <code>n</code> pieces (short results padded with ““).</td>
+<td>Split each element of <code>string</code> at the matches of <code>pattern</code> into <code>n</code> columns, as stringr::str_split_fixed() does: a string with fewer pieces is followed by ““, and the last column keeps the rest of a string with more.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/str_squish.html#pwf.functions_strings.str_squish">str_squish</a></td>
@@ -722,7 +733,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/check_heywood.html#pwf.glm_irt_t.check_heywood">check_heywood</a></td>
-<td>Screen a fitted model for Heywood cases and related estimation problems, as rwf::check_heywood: negative variances (~~), negative scaling factors (~*~), standardized loadings or correlations beyond +-1, standard errors above 10, and non-convergence.</td>
+<td>Screen a fitted model for Heywood cases and related estimation problems, as rwf::check_heywood: negative variances (<sub></sub>), negative scaling factors (<sub>*</sub>), standardized loadings or correlations beyond +-1, standard errors above 10, and non-convergence.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/clear_stopwords.html#pwf.ml_nlp.clear_stopwords">clear_stopwords</a></td>
@@ -742,7 +753,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/confusion.html#pwf.functions_train_test.confusion">confusion</a></td>
-<td>Confusion matrix, as rwf::confusion: counts of every predicted (rows) by observed (columns) class, over the classes of both, labeled and ordered as gtools::mixedsort of their R labels.</td>
+<td>Confusion matrix, as rwf::confusion: counts of every predicted (rows) by observed (columns) class, over the classes of both.</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/confusion_matrix_percent.html#pwf.functions_train_test.confusion_matrix_percent">confusion_matrix_percent</a></td>
@@ -869,112 +880,108 @@ ul.task-list li input[type="checkbox"] {
 <td>Print a heading, optional instructions, and optional output, surrounded by “#” separator lines.</td>
 </tr>
 <tr class="even">
-<td><a href="../reference/proportion_accurate.html#pwf.functions_train_test.proportion_accurate">proportion_accurate</a></td>
-<td>Accuracy measures of a classification, as rwf::proportion_accurate: the proportion on the diagonal of the confusion matrix, the proportion on it or next to it (classes one apart), and irr::kappa2’s unweighted, linear (“equal”) and squared kappas.</td>
-</tr>
-<tr class="odd">
 <td><a href="../reference/questions_by_keys.html#pwf.functions_keys.questions_by_keys">questions_by_keys</a></td>
 <td>Convert a key vector to a mapping of dimension -&gt; question indices.</td>
 </tr>
-<tr class="even">
-<td><a href="../reference/questions_dimensions_dataframe.html#pwf.functions_keys.questions_dimensions_dataframe">questions_dimensions_dataframe</a></td>
-<td>Build a question-to-dimension mapping table: one row per question, with its order within its dimension, the dimension’s short name and full description, and the question’s own label.</td>
-</tr>
 <tr class="odd">
+<td><a href="../reference/questions_dimensions_dataframe.html#pwf.functions_keys.questions_dimensions_dataframe">questions_dimensions_dataframe</a></td>
+<td>Build a question-to-dimension mapping table: one row per question, with its position in the key vector (1-based index of the question), the dimension’s short name and full description, and the question’s own label.</td>
+</tr>
+<tr class="even">
 <td><a href="../reference/rad2deg.html#pwf.functions_mathematical.rad2deg">rad2deg</a></td>
 <td>Convert radians to degrees: (radians * 180) / pi.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/rank3_to_triplets.html#pwf.glm_irt_t.rank3_to_triplets">rank3_to_triplets</a></td>
 <td>Decode 3 binary Thurstonian pairwise comparisons (i1 vs i2, i1 vs i3, i2 vs i3) back into per-item rank positions (1=lowest, 3=highest).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/rank_df_to_binary.html#pwf.glm_irt_t.rank_df_to_binary">rank_df_to_binary</a></td>
 <td>Convert a full data frame of <code>blocks</code> ranking blocks (each with <code>items</code> columns) into Thurstonian binary pairwise-comparison outcomes for every block, column-concatenated.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/rank_to_binary.html#pwf.glm_irt_t.rank_to_binary">rank_to_binary</a></td>
 <td>Convert a single ranking block (one row per respondent, one column per item, values are e.g.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/rbind_all.html#pwf.functions.rbind_all">rbind_all</a></td>
 <td>Row-bind two data frames that don’t share the same columns.</td>
 </tr>
-<tr class="even">
-<td><a href="../reference/recode_scale_dummy.html#pwf.functions_train_test.recode_scale_dummy">recode_scale_dummy</a></td>
-<td>Min-max scaled numeric columns with dummy-coded categorical columns, as rwf::recode_scale_dummy: text/categorical columns with fewer than categories values are dummy coded as psych::dummy.code (one 0/1 column per value, most frequent first), named column.value when there are several categorical columns and value alone when there is one; numeric columns are scaled to [0, 1].</td>
-</tr>
 <tr class="odd">
+<td><a href="../reference/recode_scale_dummy.html#pwf.functions_train_test.recode_scale_dummy">recode_scale_dummy</a></td>
+<td>Min-max scaled numeric columns with dummy-coded categorical columns, as rwf::recode_scale_dummy: text/categorical columns with fewer than categories values are dummy coded as psych::dummy.code (one 0/1 column per value, most frequent first), named column.value when there are several categorical columns and value alone when there is one; numeric columns are scaled to [0, 1]. Names are made syntactic as data.frame() does (R’s make.names: “New York” is “New.York”, “1st” is “X1st”).</td>
+</tr>
+<tr class="even">
 <td><a href="../reference/remove_nc.html#pwf.functions.remove_nc">remove_nc</a></td>
 <td>Clean a data frame by replacing non-computable values (NaN, +-Inf, and empty strings) with a chosen replacement, then optionally drop rows or columns that still contain missing values or have zero variance.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/remove_outliers.html#pwf.explore_assumptions.remove_outliers">remove_outliers</a></td>
 <td>Replace Tukey (IQR-rule) outliers of a numeric vector with NaN, as rwf: values more than 1.5 times the distance between the two quantiles below the first or above the second.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/remove_user_packages.html#pwf.functions_environment.remove_user_packages">remove_user_packages</a></td>
 <td>Guarded stub for R’s remove_user_packages(), which uninstalls every non-base/recommended package.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/replace_na_with_previous.html#pwf.functions.replace_na_with_previous">replace_na_with_previous</a></td>
 <td>Last observation carried forward (LOCF) imputation: replaces each NaN with the most recent preceding non-NaN value.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/response_dimension.html#pwf.glm_irt_t.response_dimension">response_dimension</a></td>
 <td>From successive non-overlapping blocks of <code>dimensions</code> consecutive elements of <code>response</code>, pick out the elements at the (1-based) within-block positions given by <code>items</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/response_frequency.html#pwf.explore_descriptives.response_frequency">response_frequency</a></td>
 <td>How often each response option was chosen, per variable, for ordinal or Likert items (port of rwf::response_frequency).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/result_confusion_performance.html#pwf.functions_train_test.result_confusion_performance">result_confusion_performance</a></td>
 <td>Cut-point search for probabilistic predictions, as rwf::result_confusion_performance: for every cut point from the smallest to the largest prediction in steps of step (R’s seq), the predictions above it are classed 1 and confusion_matrix_percent gives the overall accuracy, the precision of each predicted class (Column_Observed.k) and the recall of each observed class (Row_Predicted.k), all rounded to 2 decimals as rwf’s table.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/round_dataframe.html#pwf.functions.round_dataframe">round_dataframe</a></td>
 <td>Round or transform every numeric column in a data frame, leaving non-numeric columns unchanged.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/score_tirt.html#pwf.glm_irt_t.score_tirt">score_tirt</a></td>
 <td>score_tirt_pattern applied to every row of <code>patterns</code>, with columns aligned to lambda_’s row order by name when both are available.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/score_tirt_pattern.html#pwf.glm_irt_t.score_tirt_pattern">score_tirt_pattern</a></td>
 <td>MAP (empirical Bayes modal) latent trait estimate for one Thurstonian IRT response pattern, given lavaan-fitted measurement parameters.</td>
 </tr>
-<tr class="odd">
-<td><a href="../reference/simulate_cfa_fit.html#pwf.glm_sem.simulate_cfa_fit">simulate_cfa_fit</a></td>
-<td>Fit a CFA at a range of sample sizes and collect its fit indices, for power and sample size planning (port of rwf::simulate_cfa_fit).</td>
-</tr>
 <tr class="even">
+<td><a href="../reference/simulate_cfa_fit.html#pwf.glm_sem.simulate_cfa_fit">simulate_cfa_fit</a></td>
+<td>Fit a CFA to one simulated data set for each sample size and collect its fit indices (port of rwf::simulate_cfa_fit).</td>
+</tr>
+<tr class="odd">
 <td><a href="../reference/simulate_correlation_from_sample.html#pwf.functions_generate_data.simulate_correlation_from_sample">simulate_correlation_from_sample</a></td>
 <td>Simulate data that preserves the correlation structure of an input data frame, by drawing from a multivariate normal distribution parameterized by its sample covariance and column means.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/stat_word_char.html#pwf.ml_nlp.stat_word_char">stat_word_char</a></td>
 <td>Number of words, mean, sd, largest and smallest word length, and number of distinct misspelled words of each text, after clear_text (port of rwf::stat_word_char).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/swap.html#pwf.functions_recode.swap">swap</a></td>
 <td>Reverse-score a vector: each value is mapped to its mirror among the observed levels (rwf: rev(levels(f))[f] with f = factor(vector)).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/symmetric_matrix.html#pwf.functions_matrix.symmetric_matrix">symmetric_matrix</a></td>
 <td>Make a square matrix symmetric by copying one triangle onto the other; optionally replace the diagonal.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/tag_pos.html#pwf.ml_nlp.tag_pos">tag_pos</a></td>
 <td>Part-of-speech tags (Penn Treebank) of every word of the text, taken as one passage (port of rwf::tag_pos).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/ts_smoothing.html#pwf.explore_time_series.ts_smoothing">ts_smoothing</a></td>
 <td>A series with a family of smoothed curves, one per smoothing value from start to stop, as rwf::ts_smoothing (matplotlib, drawn as a side effect; returns None).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/write_txt.html#pwf.functions_environment.write_txt">write_txt</a></td>
-<td>Print <code>input</code>. When <code>file</code> is given, the printed output is also appended to “<file>.log”, and the <em>entire accumulated log file</em> is then echoed back to the console — matching R’s sink(append=TRUE) behavior, where repeated calls with the same file keep growing the log and each call re-displays everything written so far, not just the newest addition.</file></td>
+<td>Print <code>input</code>. When <code>file</code> is given, the printed output also goes to “<file>.log”, and the log is then echoed back to the console.</file></td>
 </tr>
 </tbody>
 </table>
@@ -988,12 +995,80 @@ ul.task-list li input[type="checkbox"] {
 <td>One of rwf’s datasets (or pwf’s extra example data) as a DataFrame.</td>
 </tr>
 <tr class="even">
+<td><a href="../reference/describe_dataset.html#pwf.datasets.describe_dataset">describe_dataset</a></td>
+<td>The help page of a dataset (rwf’s ?df_insurance) as Markdown text: title, description, usage, format with a line per column, details, source and references.</td>
+</tr>
+<tr class="odd">
 <td><a href="../reference/list_datasets.html#pwf.datasets.list_datasets">list_datasets</a></td>
 <td>Names of the available datasets (rwf’s first).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/data_path.html#pwf.datasets.data_path">data_path</a></td>
 <td>Path of a file in pwf’s data folder, e.g.</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_admission.html">df_admission</a></td>
+<td>Admission Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_automotive_data.html">df_automotive_data</a></td>
+<td>Automotive Data</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_blood_pressure.html">df_blood_pressure</a></td>
+<td>Blood Pressure Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_co2.html">df_co2</a></td>
+<td>Carbon Dioxide Uptake in Grass Plants</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_crop_yield.html">df_crop_yield</a></td>
+<td>Crop Yield Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_difficile.html">df_difficile</a></td>
+<td>Difficile Data</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_insurance.html">df_insurance</a></td>
+<td>Insurance Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_ocean.html">df_ocean</a></td>
+<td>Big Five Personality Test Dataset</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_personality.html">df_personality</a></td>
+<td>Big Five Inventory (BFI-44) Personality Dataset</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_responses.html">df_responses</a></td>
+<td>Young People Survey Responses</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_responses_state.html">df_responses_state</a></td>
+<td>Responses State Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/df_sexual_comp.html">df_sexual_comp</a></td>
+<td>Sexual Compulsivity Scale Data</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/df_titanic.html">df_titanic</a></td>
+<td>Titanic Dataset</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/infert.html">infert</a></td>
+<td>Infertility after Spontaneous and Induced Abortion</td>
+</tr>
+<tr class="odd">
+<td><a href="../reference/iris.html">iris</a></td>
+<td>Edgar Anderson’s Iris Data</td>
+</tr>
+<tr class="even">
+<td><a href="../reference/tirt_triplets.html">tirt_triplets</a></td>
+<td>Triplets of Pairwise Comparisons</td>
 </tr>
 </tbody>
 </table>
@@ -1167,18 +1242,22 @@ ul.task-list li input[type="checkbox"] {
 <td>Performs a quick summary check of the given DataFrame (<code>df</code>) to provide basic statistics including the number of rows, columns, empty strings, null values, and non-null values.</td>
 </tr>
 <tr class="odd">
+<td><a href="../reference/sort_labels.html#pwf.functions.sort_labels">sort_labels</a></td>
+<td>Labels sorted, as rwf’s internal sort_labels(): as numbers when they all are numbers, otherwise as text in which a run of digits counts as a number.</td>
+</tr>
+<tr class="even">
 <td><a href="../reference/tetrachoric.html#pwf.glm_correlation.tetrachoric">tetrachoric</a></td>
 <td>Tetrachoric correlations of dichotomous items, as psych::tetrachoric(x).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/timestamp_info.html#pwf.functions_timestamp.timestamp_info">timestamp_info</a></td>
 <td>Decompose a single UNIX timestamp into calendar fields.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../reference/timestamp_info_df.html#pwf.functions_timestamp.timestamp_info_df">timestamp_info_df</a></td>
 <td>Decompose a list of UNIX timestamps into calendar fields, one row per timestamp.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../reference/timestamp_info_row.html#pwf.functions_timestamp.timestamp_info_row">timestamp_info_row</a></td>
 <td>Decompose a single UNIX timestamp into calendar fields, as a one-row DataFrame.</td>
 </tr>
@@ -1191,236 +1270,243 @@ ul.task-list li input[type="checkbox"] {
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) => {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () => {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) => {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copied!");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copied!");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
       }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
       for (const childEl of codeEl.children) {
         if (isCodeAnnotation(childEl)) {
           childEl.remove();
         }
       }
       return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
     });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
-    var isInternal = (href) => {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
     }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i<links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i<noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) => {
-    // Strip column container classes
-    const stripColumnClz = (el) => {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children && note.children.length > 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i < note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" && child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
           }
         }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
         }
-        return container.innerHTML
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
       } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
         if (window.Quarto?.typesetMath) {
           window.Quarto.typesetMath(note);
         }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
       }
     }
-  }
-  for (var i=0; i<xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
           }
         } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
           .then(res => res.text())
           .then(html => {
             const parser = new DOMParser();
             const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
+            const note = htmlDoc.querySelector('main.content');
             if (note !== null) {
-              const html = processXRef(id, note);
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
               instance.setContent(html);
             } 
           }).finally(() => {
@@ -1428,185 +1514,161 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
             instance.show();
           });
         }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res => res.text())
-        .then(html => {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() => {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) => {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) => {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) => {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length > 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length > 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null && height !== null && parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () => {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) => {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() => {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) => {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() => {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) => {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) => {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i<bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
+      }, function(instance) {
       });
     }
-  }
-});
-</script>
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

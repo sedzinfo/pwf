@@ -49,6 +49,51 @@ def test_excel_confusion_matrix_styles_margins_by_position(tmp_path):
     got = [" ".join(code(cells[c + r]) for c in "BCDE") for r in "2345"]
     assert got == [".0 .0 Y0 Y2", ".0 .0 Y0 Y2", "Y0 Y0 Y0 Y2", "Y2 Y2 Y2 Y2"]
 
+
+def test_excel_confusion_matrix_styles_the_header_of_one_row(tmp_path):
+    """
+    R: rwf::excel_confusion_matrix of a one-row frame styles the header row (rows = nrow(df) is
+    row 1), and of a one-column frame the row names (cols = ncol(df) is column A): yellow, gray
+    border, "#0" (Y0); the corner A1 keeps the header style (.0).
+    """
+    from conftest import xlsx_summary
+    frames = [pd.DataFrame([["2.00", "1.00", "3.00", "0.67"]], index=["p"],
+                           columns=["a", "b", "sum", "p"]),
+              pd.DataFrame({"p": ["2.00", "1.00", "3.00", "0.67"]}, index=["a", "b", "sum", "p"])]
+    expected = [["A1 .0 B1 Y0 C1 Y0 D1 Y0 E1 Y0", "A2 .0 B2 Y2 C2 Y2 D2 Y2 E2 Y2"],
+                ["A1 .0 B1 .0", "A2 Y0 B2 Y2", "A3 Y0 B3 Y2", "A4 Y0 B4 Y2", "A5 Y0 B5 Y2"]]
+    for frame, want in zip(frames, expected):
+        path = tmp_path / "cm.xlsx"
+        with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+            fe.excel_confusion_matrix(frame, workbook)
+        cells = xlsx_summary(path)["Confusion Matrix"]["cells"]
+        def code(ref):
+            cell = cells[ref]
+            gray = cell["border"] == ("thin", "FFBEBEBE")
+            assert gray == bool(cell["fill"])
+            return ("Y" if cell["fill"] else ".") + ("2" if cell["format"] == "#0.00" else "0")
+        got = [" ".join(f"{c}{r} {code(c + str(r))}" for c in "ABCDE"[:frame.shape[1] + 1])
+               for r in range(1, len(frame) + 2)]
+        assert got == want
+
+
+def test_excel_confusion_matrix_keeps_number_labels_as_text(tmp_path):
+    """
+    R: rwf::excel_confusion_matrix(data.frame(`0` = 2, `1` = 1, sum = 3, row.names = "1")): the
+    styled header keeps the class labels as text ("0", "1"), as openxlsx's writeData wrote them.
+    """
+    from conftest import xlsx_summary
+    frame = pd.DataFrame([[2, 1, 3]], index=[1], columns=[0, 1, "sum"])
+    path = tmp_path / "cm.xlsx"
+    with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+        fe.excel_confusion_matrix(frame, workbook)
+    cells = xlsx_summary(path)["Confusion Matrix"]["cells"]
+    assert [cells[ref]["value"] for ref in ("A1", "B1", "C1", "D1", "A2", "B2", "C2", "D2")] == \
+        ["", "0", "1", "sum", "1", 2.0, 1.0, 3.0]
+    assert [cells[ref]["fill"] for ref in ("A1", "B1", "C1", "D1")] == [None] + ["FFFFFF00"] * 3
+    assert [cells[ref]["format"] for ref in ("B1", "B2")] == ["#0", "#0.00"]
+
+
 def test_report_dataframe_matches_rwf(tmp_path, reference):
     file = tmp_path / "report_dataframe"
     assert fe.report_dataframe(EXCEL_DF.iloc[:3, :4], file=str(file), type="matrix", sheet="data",

@@ -26,9 +26,20 @@ matches R's actual runtime output exactly in all three cases.
 import numpy as np
 
 try:
-    from ._rcompat import r_recycle_arrays, r_sqrt
+    from ._rcompat import r_arith, r_recycle_arrays, r_sqrt
 except ImportError:
-    from _rcompat import r_recycle_arrays, r_sqrt
+    from _rcompat import r_arith, r_recycle_arrays, r_sqrt
+
+
+def _r_operands(*args):
+    """
+    The flat (column-major) operands of R's arithmetic, the result's shape (a matrix argument's)
+    and whether all were single numbers. The formulas then chain r_arith() in R's order, so the
+    recycling warnings and values are R's (R warns once per operation).
+    """
+    recycled, scalars = r_recycle_arrays(*args, warn=False)
+    flat = [np.ravel(np.asarray(v, dtype=float), order="F") for v in args]
+    return flat, recycled[0].shape, scalars
 ##########################################################################################
 # COMPUTE THETA
 ##########################################################################################
@@ -58,13 +69,14 @@ def compute_unidimensional_theta(a, b=0, g=0, i=1, d=1.702, theta=0):
     >>> compute_unidimensional_theta(a=10, b=0, g=.5, theta=x)
     >>> compute_unidimensional_theta(a=10, b=0, g=0, i=.9, theta=x)
     """
-    (a, b, g, i, d, theta), scalars = r_recycle_arrays(a, b, g, i, d, theta)
+    (a, b, g, i, d, theta), shape, scalars = _r_operands(a, b, g, i, d, theta)
     with np.errstate(all="ignore"):  # R's arithmetic does not warn (exp() overflow, Inf * 0)
-        e = np.exp(-a * d * (theta - b))
+        e = np.exp(r_arith(np.multiply, r_arith(np.multiply, -a, d),
+                           r_arith(np.subtract, theta, b)))
         denom = 1 + e
-        renum = i - g
+        renum = r_arith(np.subtract, i, g)
         denom = np.where(denom == 0, 1e-22, denom)
-        result = g + renum / denom
+        result = r_arith(np.add, g, r_arith(np.divide, renum, denom)).reshape(shape, order="F")
     return result.item() if scalars else result
 ##########################################################################################
 # ESTIMATE ABILITY
@@ -179,11 +191,11 @@ def compute_info_2pl(a, b, theta):
     >>> import numpy as np
     >>> ti = compute_info_2pl(a=2, b=0, theta=np.arange(-6, 6.01, .01))
     """
-    (a, b, theta), scalars = r_recycle_arrays(a, b, theta)
+    (a, b, theta), shape, scalars = _r_operands(a, b, theta)
     with np.errstate(all="ignore"):  # R's arithmetic does not warn
-        p_theta = 1 / (1 + np.exp(-a * (theta - b)))
+        p_theta = 1 / (1 + np.exp(r_arith(np.multiply, -a, r_arith(np.subtract, theta, b))))
         q = 1 - p_theta
-        info = (a ** 2) * p_theta * q
+        info = (r_arith(np.multiply, a ** 2, p_theta) * q).reshape(shape, order="F")
     return info.item() if scalars else info
 ##########################################################################################
 # COMPUTE ITEM INFORMATION 3PL
@@ -206,11 +218,13 @@ def compute_info_3pl(a, b, g, theta):
     >>> import numpy as np
     >>> ti = compute_info_3pl(a=1.5, b=1, g=.2, theta=np.arange(-6, 6.01, .01))
     """
-    (a, b, g, theta), scalars = r_recycle_arrays(a, b, g, theta)
+    (a, b, g, theta), shape, scalars = _r_operands(a, b, g, theta)
     with np.errstate(all="ignore"):  # R's arithmetic does not warn (0 / 0 when g = 1)
-        p_theta = g + (1 - g) * (1 / (1 + np.exp(-a * (theta - b))))
+        logistic = 1 / (1 + np.exp(r_arith(np.multiply, -a, r_arith(np.subtract, theta, b))))
+        p_theta = r_arith(np.add, g, r_arith(np.multiply, 1 - g, logistic))
         q = 1 - p_theta
-        info = a ** 2 * q / p_theta * (p_theta - g) ** 2 / (1 - g) ** 2
+        info = r_arith(np.multiply, a ** 2, q) / p_theta * r_arith(np.subtract, p_theta, g) ** 2
+        info = r_arith(np.divide, info, (1 - g) ** 2).reshape(shape, order="F")
     return info.item() if scalars else info
 ##########################################################################################
 # COMPUTE SE THETA

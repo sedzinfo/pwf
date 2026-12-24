@@ -223,10 +223,22 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
     (Model 4 loadings, residual variances and intercepts), as in rwf.
 
     Examples:
-    >>> items = [f"E{i}" for i in range(1, 11)]
-    >>> dimensions = pd.DataFrame({"dimension": "E", "subquestion_text": items,
-    ...                            "key": [1 if i in ("E2", "E4") else -1 for i in items]})
-    >>> result = compute_efa_cfa(dimensions, df_ocean[items], filename="efa_cfa.xlsx")
+    rwf's example; the workbook goes into a new temporary folder (rwf: R's temporary folder).
+
+    >>> import os, shutil, tempfile
+    >>> folder = tempfile.mkdtemp()
+    >>> items = [f"{s}{i}" for s in "ENACO" for i in range(1, 11)]
+    >>> reverse_items = ["E2", "E4", "E6", "E8", "E10", "N2", "N4", "A1", "A3", "A5",
+    ...                  "A7", "C2", "C4", "C6", "C8", "O2", "O4", "O6"]
+    >>> df = df_ocean[items].replace(0, np.nan)  # 0 is the missing-data code of df_ocean
+    >>> dimensions = pd.DataFrame({"dimension": [item[0] for item in items],
+    ...                            "subquestion_text": items,
+    ...                            "key": [1 if item in reverse_items else -1 for item in items]})
+    >>> result = compute_efa_cfa(dimensions=dimensions, df_response=df.iloc[:2000],
+    ...                          filename=os.path.join(folder, "efa_cfa_ocean.xlsx"))
+    >>> result["efa_cfa_models"].head()
+    >>> result["cfa_scores"].corr().round(2)
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     dimensions = pd.DataFrame(dimensions).copy()
     df_response = pd.DataFrame(df_response).copy()

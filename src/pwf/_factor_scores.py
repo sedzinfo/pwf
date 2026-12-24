@@ -13,7 +13,8 @@ scores with the factors (R2). This module is that function, written to give psyc
 - "components": the loadings themselves are the weights, applied to the data as given (not standardized).
 - "none": no weights and no scores.
 
-Private module: fa() and principal() of _efa.py call it for their `scores` argument.
+Private module: fa() of _efa.py calls it for its `scores` argument; principal() only uses its matrix
+helpers (psych::principal computes its component scores itself, not with factor.scores).
 """
 import warnings
 
@@ -207,7 +208,9 @@ def factor_scores(x, f, phi=None, method="tenBerge", rho=None, missing=False, im
     if method in ("tenberge", "Tenberge", "tenBerge", "TenBerge"):
         method = "tenBerge"
     if method not in _METHODS:
-        raise ValueError(f"method must be one of {_METHODS} (or \"regression\"), not {method!r}")
+        # psych's switch() leaves w undefined
+        raise ValueError(f"object 'w' not found (psych::factor.scores has no method {method!r}; "
+                         f"use one of {_METHODS} or \"regression\")")
     if hasattr(f, "loadings"):
         phi = None if getattr(f, "Phi", None) is None else np.asarray(f.Phi, dtype=float)
         f = f.loadings

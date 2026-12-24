@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 
@@ -178,7 +180,42 @@ def test_r_qf_matches_r():
             (p, df1, df2)
     # R: qf(c(0, 1), 2, 3); qf(0.5, 0, 3)
     np.testing.assert_array_equal(r_qf([0, 1], 2, 3), [0, np.inf])
-    assert np.isnan(r_qf(0.5, 0, 3))
+    with pytest.warns(RuntimeWarning, match="NaNs produced"):  # R warns too
+        assert np.isnan(r_qf(0.5, 0, 3))
+    with warnings.catch_warnings():  # R: qf(NA, 2, 3) is NA without a warning
+        warnings.simplefilter("error")
+        assert np.isnan(r_qf(np.nan, 2, 3))
+
+
+@pytest.mark.parametrize("case", ["collinear", "empty_cell"])
+@pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
+def test_r_lm_influence_of_an_aliased_model_matches_r(reference, load_data, case):
+    """R's lm.influence on an aliased lm (age_bmi = age + bmi makes bmi NA; no smoker in the
+    southwest makes smokeryes:regionsouthwest NA): hat values and sigma from the rank, and dfbeta
+    columns only for the coefficients that are not NA (tests/reference/make_reference.R)."""
+    import statsmodels.formula.api as smf
+    from pwf._rcompat import r_lm_influence
+    insurance = load_data("insurance")
+    if case == "collinear":
+        data = insurance.iloc[:40].copy()
+        data["age_bmi"] = data["age"] + data["bmi"]
+        fit = smf.ols("charges ~ age + age_bmi + bmi + children", data=data).fit()
+    else:
+        data = insurance.iloc[:60]
+        data = data[~((data["smoker"] == "yes") & (data["region"] == "southwest"))]
+        fit = smf.ols("charges ~ smoker * region", data=data).fit()
+    influence = r_lm_influence(fit.model.exog, fit.resid.to_numpy())
+    expected = reference(f"lm_influence_aliased_{case}")
+    assert influence["rank"] == fit.model.exog.shape[1] - 1
+    assert len(influence["kept"]) == expected.filter(like="dfbeta.").shape[1]
+    for key, column in [("hat", "hatvalues"), ("sigma", "sigma"), ("rstandard", "rstandard"),
+                        ("rstudent", "rstudent"), ("cooks", "cooks_distance"),
+                        ("dffits", "dffits"), ("covratio", "covratio")]:
+        np.testing.assert_allclose(influence[key], expected[column], rtol=1e-11, atol=1e-13,
+                                   err_msg=column)
+    dfbeta = expected.filter(like="dfbeta.").to_numpy()
+    np.testing.assert_allclose(influence["dfbeta"], dfbeta, rtol=1e-11,
+                               atol=1e-9 * np.abs(dfbeta).max())
 
 
 def r_cov_expected(reference, case):
@@ -232,3 +269,16 @@ def test_match_arg_as_r(arg, expected):
         with pytest.raises(ValueError) as error:
             r_match_arg(arg, choices)
         assert str(error.value) == expected
+
+
+@pytest.mark.parametrize("value, expected", [
+    # R 4.6.2: as.character(c(123456789012345678, 2^53 + 2, 3e9, 2147483648, 2147483647L, 1e+05))
+    (123456789012345678, "123456789012345680"), (2 ** 53 + 2, "9007199254740994"),
+    (3000000000, "3e+09"), (np.int64(-3000000000), "-3e+09"), (2147483648, "2147483648"),
+    (1234567890123456789012, "1.23456789012346e+21"),
+    (2147483647, "2147483647"), (100000, "100000"), (1e5, "1e+05"), (True, "TRUE"),
+])
+def test_r_label_writes_integers_beyond_r_integers_as_doubles(value, expected):
+    """A Python int outside R's integer range is a double in R."""
+    from pwf._rcompat import r_label
+    assert r_label(value) == expected

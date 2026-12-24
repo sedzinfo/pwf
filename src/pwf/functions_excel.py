@@ -460,11 +460,20 @@ def excel_confusion_matrix(df, workbook, title="Rows: predicted class. Columns: 
     base = {**_FONT, "border": 1, "border_color": _R_GRAY, "valign": "bottom", "bg_color": "yellow"}
     whole = book.add_format({**base, "num_format": "#0"})
     decimal = book.add_format({**base, "num_format": "#0.00"})
-    for i in range(n_rows):
-        for j in range(n_cols):
+    for i in range(-1, n_rows):
+        for j in range(-1, n_cols):
+            # row -1 is the header and column -1 the row names: rwf's rows = nrow(df) and
+            # cols = ncol(df) reach them when the frame has one row or one column
+            if i == -1 or j == -1:
+                if (i, j) == (-1, -1) or (i == -1 and n_rows != 1) or (j == -1 and n_cols != 1):
+                    continue
+                # the labels stay text, as _write_sheet wrote them (a class 0 is "0")
+                label = frame.columns[j] if i == -1 else frame.index[i]
+                worksheet.write_string(i + 1, j + 1, str(label), whole)
+                continue
             # rwf styles by position (the last two rows and columns, the "sum" and "p" margins),
             # not by label: a class named "p" or "sum" is not a margin
-            if i == n_rows - 1 or j == n_cols - 1:
+            elif i == n_rows - 1 or j == n_cols - 1:
                 fmt = decimal
             elif i == n_rows - 2 or j == n_cols - 2:
                 fmt = whole

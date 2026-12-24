@@ -11,20 +11,17 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 24/12: start here
 
-- The work of 24/12 (morning and afternoon) is uncommitted: review it and commit it
-  (`notes/handoff_2026-12-24.md` says what it changed and where the verifiers' evidence is). `git add` the new
-  files too: about 120, mostly reference CSVs, plus `src/pwf/_ldouble.py`, `src/pwf/_fa_parallel.py` and
-  `tests/test_ldouble.py`. Four references were renamed because their names differed only in case
-  (`gparotation_fa_TargetQ_1.csv` is now `gparotation_fa_TargetQ_upper_1.csv`, and the same for TargetQ_20,
-  TargetT_1 and TargetT_20): git shows the old names as deleted, so stage those deletions as well.
-- Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3337 passed, 5 skipped, 2 xfailed, 0 failed (`-n 8 --dist
-  loadfile`, 70 s).
-- If this line is still here, a second round started on 24/12 evening was not merged: five worktrees (site,
-  small0c, small0d, testinfra, ports1) under `/tmp/claude-1000/s/944651286310/scratchpad/r2/wt/`, made from the
-  commit object 44e78fb7 (no branch); `git diff 44e78fb7` inside each shows its work (`git worktree list`).
-- Not run yet: `make site` (the new dataset pages were tested only on synthetic files) and the suite on Windows.
-  Quarto is not on PATH on this machine:
-  `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`.
+- The morning and afternoon of 24/12 are in your commit 5af3330. The evening round (help site and examples,
+  the 0c/0d differences, test infrastructure, the tetrachoric options and type 4; see
+  `notes/handoff_2026-12-24.md`) is uncommitted: review it and commit it, with its 64 new files (`git add`):
+  15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`.
+- Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
+  loadfile`, 75 s). Under `-W error` 3 fail (warnings pwf gives and R does not; 0d).
+- `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
+  `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
+  A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
+  GB each); `site/build.py` now renders with `--no-execute-daemon`, and the build stays under 20 GB.
+- Not run yet: the suite on Windows.
 - Environment: `~/.virtualenvs/pwf` was rebuilt on 24/12 (Python 3.12, `pip install -e ".[dev,docs,r]"
   pytest-xdist`; it has everything the suite needs). `venv/` lacks pytest-xdist, xgboost and spylls, so 17
   train/test and `stat_word_char` tests fail there for that reason only. The rwf in your R library is older than
@@ -34,8 +31,8 @@ The list below is what still differs from rwf, in a suggested order.
   graphics, ports, supsmu, parallel, mgprep): what each was doing is in `notes/handoff_2026-12-23.md`; their
   partial patches are on user-Vostro-3710 (`~/pwf_wip_2026-12-23/patches/`), not on this machine. The afternoon
   of 24/12 redid catcfa, sem, efa, alpha, excel, graphics, nlp and parallel from the current code, so take only
-  ideas from those patches. traintest, core, ports, supsmu, mgprep and most of examples were not redone: compare
-  a patch with the current code before applying it.
+  ideas from those patches. traintest, core, ports, supsmu and mgprep were not redone, and examples only where
+  an example failed (24/12 evening): compare a patch with the current code before applying it.
 - Your decisions (24/12):
   - `report_cfa`/`simulate_cfa_fit`: draw the plots on screen as rwf does (up to 41 figures a run), or keep
     the documented difference (PDF only)?
@@ -118,6 +115,38 @@ The list below is what still differs from rwf, in a suggested order.
   - Graphics: pwf follows ggplot2 4.0.5, where point and line sizes grow with base_size (ggplot2 3.x: fixed 1.5
     and 0.5). Is ggplot2 >= 4 the target on every machine, Windows included? Correct plotnine's title, subtitle,
     caption and x-axis-title margins on every plot (section 3), not only in `plot_cfa_gg`?
+- Your decisions (24/12 evening):
+  - R's `message()` comes out two ways in pwf: `glm_correlation.py` shows psych's messages as Python warnings
+    (since before 24/12 for "had no variance" and "some correlations are missing"; now also "A cell entry of 0
+    was replaced" and the polycor/ML/std.err notes), while `_efa.py`, `_factor_scores.py` and
+    `glm_reliability.py` write them as a line on stderr (three copies of `_r_message`). One convention, with
+    one helper in `_rcompat`?
+  - The Python names of psych's dotted options: `global_`, `na_rm`, `std_err`, `max_cat`, and `ML` kept;
+    polytab's `tau.row`/`tau.col` as `tau_row`/`tau_col`. OK?
+  - `_rcompat.r_optimize`: give R's "Inf replaced by maximum positive value" (68 times in some tetrachoric
+    runs)? It would change the warnings of the other modules that use it.
+  - `c_bind`: when padding makes an integer column float (R keeps integers with NA), return pandas' nullable
+    Int64? No pwf function does that now (integer columns with NA become float everywhere).
+  - `report_logistic` finds the weights' variable name through statsmodels' private attributes
+    (`_has_var_weights`, `_var_weights_name`, with defaults) and writes "weights" when no variable holds the
+    array: acceptable?
+  - An lm with a column collinear only up to noise: refit the lm way (dqrdc2's kept columns) in
+    `report_regression` and `lm_diagnostics`, so the influence measures match R (0c)?
+  - `fa(rotate = "targetQ", n_rotations = 1)` without a usable Target now falls back on Promax with psych's
+    warning (before: "needs a Target"); one line of `test_gparotation.py`'s
+    `test_target_rotations_need_a_target` now expects that, and "needs a Target" is checked with targetT. OK?
+  - `tag_pos`: translate Java regex syntax in a model's `alphaNumericPattern` (and refuse Python-only syntax),
+    or keep Python's re with the clear error (0d)?
+  - Silence the warnings pwf gives and R does not (`outlier_summary`'s numpy warnings; statsmodels'
+    omni_normtest warning in `report_regression` with fewer than 8 cases), so the suite passes under `-W
+    error` (0d)?
+  - The candidate-search test: keep its 13-17 s std_lv case in the default suite (the latmeans case alone
+    reaches both functions in about 1 s)? Compare absolute values on its E rows, so a sign flip of the
+    solution does not fail it (section 0, item 2)?
+  - Help site: ship the R data sets that rwf's examples use (mtcars, ChickWeight, MASS::Boston, psych::bfi,
+    HolzingerSwineford1939)? Seed the examples where rwf sets none, so pages do not change at every rebuild?
+    Add R's expected output to the 196 examples without it, so a doctest run of `src/` passes? Stop
+    `show_undrawn_plots` drawing ggplots an example only assigns? Empty `docs/` before each build (section 6)?
 
 ## 0. Handoff 21/12 (start here, at home)
 
@@ -309,9 +338,12 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 
 - [ ] **EFA methods and rotations still refused**: `fm = "minrank"` (psych needs the Rcsdp solver for it),
   psych's placeholders `specialT` and `specialQ`, and in `principal()` the targetT, TargetT, targetQ, bifactor,
-  biquartimin, cluster and varimin rotations, which psych::principal runs (`fa()` has them since 24/12; see the
-  decisions). psych::principal has no "target" (it says "Specified rotation not found" and does not rotate;
-  pwf the same).
+  biquartimin, cluster and varimin rotations (`fa()` has them since 24/12; see the decisions). Checked on
+  24/12 evening with cor(mtcars): psych::principal rotates targetT, TargetT and targetQ (with `Target =`, an
+  argument pwf's `principal()` lacks: TypeError), cluster and varimin, and bifactor and biquartimin from 3
+  factors (with 2 R fails: "non-numeric matrix extent"). For "target" and "TargetQ" psych says "Specified
+  rotation not found, rotate='none' used" and does not rotate: pwf does that for "target" but raises
+  NotImplementedError for "TargetQ".
 - [ ] **`simulate_data` options**: lavaan's skewness, kurtosis, empirical, ov.var, standardized, ordered
   thresholds and group-specific `c(...)` values.
 - [ ] **Multi-group SEM** (`group =`, and the equality constraints across groups that measurement
@@ -419,6 +451,10 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
 - `compute_wilcoxon_effect_size` does not take wilcox.test's conf.level, tol.root and digits.rank: they do not
   change the p value the effect size uses.
 - `report_irt`'s `m2` argument is pwf's own (default True); see the 24/12 decisions.
+- `polychoric`'s x/y form with a y that does not start at 1 (psych's bug, section 5): R's rho there depends on
+  rounding residues of about 5e-17 in psych's polyBinBvn, so pwf matches tau and tauy but not rho.
+- `report_choric_serial`'s call text: R shows a variable holding a scalar, `F`/`T` or an expression such as
+  `0.1 + 0.2` as `..N`; pwf sees only the value and shows it.
 
 ## 5. rwf bugs (fix in rwf; pwf copies them for now, so update pwf and its references afterwards)
 
@@ -472,6 +508,20 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
     first, or leave out response.freq for items that are not integers.
   - `simulate_cfa_fit` runs `future::plan(multisession, workers = parallel::detectCores())`: one R worker per
     core, also on a shared machine, and R's generator afterwards depends on the number of cores.
+- Found 24/12 evening (pwf copies them):
+  - `call_to_string` joins deparse()'s lines (cut at 60 characters) with toString()'s ", ", so a longer call
+    gets a double comma: `report_logistic` of `glm(case ~ education + stratum, family = binomial, data =
+    infert)` gives "glm(formula=case~education+stratum,family=binomial,,data=infert)".
+  - `excel_confusion_matrix` on a one-row or one-column frame: `conditionalFormatting(rows = 1:(nrow(df) -
+    1))` is c(1, 0), so openxlsx writes an invalid range (sqref "A0:C1"; one column "1:A3"). pwf writes no
+    conditional format there (xlsxwriter cannot write row 0).
+  - `report_factorial_anova` pastes `type` unquoted into the ez call it parses, so `type = "III"` fails
+    ("object 'III' not found") though car accepts "III"; and ez silently uses type 3 for any type but 1 on a
+    within-only design, while the sheet title shows the type given (4, 2.5).
+  - psych 2.6.9, which `report_choric_serial` passes on to: `polychoric`'s x/y form sizes y's thresholds by
+    x's categories and tabulates y over ymax - ymin + 1 bins, so a y that starts above 1 loses its top
+    categories (last threshold Inf); `tetrachoric`'s x/y form calls tetrac without i, so any empty cell
+    stops with 'argument "i" is missing, with no default'.
 - Found in rwf on 20-21/12 (rwf `TODO.md`, "Bugs" and "Calculation errors"; pwf checked against each on 21/12):
   - copied: the p values of `report_correlation(method = "kendall")`;
     `compute_unidimensional_ability`'s overshoot and its perfect and zero scores; `report_ttests`' r; `compute_wilcoxon_effect_size` above 1; the trimmed mean of
@@ -503,16 +553,22 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
 
 ## 6. Housekeeping
 
-- [ ] Module docstrings: check those of the modules changed on 21/12 by the agents working in parallel
-  (`glm_efa.py`, `_efa.py`, `_sem.py`, `glm_sem.py`, `_ordinal.py`, `glm_one_way_anova.py`,
-  `explore_time_series.py`, `functions_statistical.py`, and any new `_supsmu.py` or `_smooth_spline.py`), and
-  those changed on 24/12.
+- [ ] Stale files in `docs/` that no build rewrites (Quarto never deletes from its output folder), kept
+  (delete?): `docs/reference/proportion_accurate.html` (the old name of `compute_proportion_accurate`, linked
+  from nowhere), `docs/site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css` and
+  `docs/site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css` (used only by
+  that page), and 27 old figures in `docs/reference/*_files/figure-html/`: 25 `cell-4-output-*.png` (the pages
+  now use `cell-3-output-*`) and 2 of `simulate_cfa_fit` whose numbers changed. Should `site/build.py` empty
+  `docs/` before the final render?
+- [ ] `tests/reference/ts_smoothing_data.csv` is an empty file (0 bytes, from commit 7aa5aa5 "todo") that no
+  test and no `make_reference.R` section names: delete?
+- [ ] Some tests read references with `pd.read_csv` directly instead of `_load_reference`
+  (`test_igraph_layout.py`'s EDGES, `test_r_random.py`'s `_ref_values`, `test_ml_xgboost.py`'s
+  `xgb_iris_*_test.csv`), so under pandas 2.x they do not get round_trip parsing (no difference under 3.1).
 - [ ] Unused since 24/12, kept (delete?): the `except NotImplementedError` fallback around `predict()` in
   `glm_sem.report_cfa` (nothing raises it since the GHK port); `glm_reliability._r_pair` (nothing calls it);
   the `score_adequacy` import in `glm_efa.py`; `tests/reference/sem_pd_start_listwise_parameters.csv` and
   `sem_pd_start_ml_parameters.csv` (no test reads them; `make_reference.R` still writes them).
-- [ ] `SEMFit._candidate_search` and `_consistent_mean_start` now run only as a last resort, and no test reaches
-  them.
 - [ ] Old names kept for compatibility:
   - `getfwp` (now `get_fwd`);
   - the module `functions_train_test_full`;
@@ -521,7 +577,6 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
 - [ ] The optional CI job `irt` (R, mirt and rpy2 for the 3 IRT tests, added 21/12) has never run: after the
   next push, check that mirt installs on ubuntu-latest and that the 3 tests pass.
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).
-- [ ] `make site`: the dataset pages of 24/12 (`site/build.py`'s `write_dataset_pages`) have not been built.
 - [ ] Data: pwf ships rwf's data sets and their help texts under GPL-3, but most data sets have no license
   that allows it. `admission` (nonprofit use only), `blood_pressure` (informational use only) and the BFI
   item text of `personality` (non-commercial use only) don't fit it, and the Big Five paragraphs in the
@@ -531,6 +586,5 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
   as R does) follow.
 - [ ] Tests of optional packages: the `stat_word_char` tests skip only on FileNotFoundError, so they fail
   without spylls, and the train/test tests need xgboost. Install `.[full]` in every venv, or skip when missing.
-- [ ] `_dfbeta_names` (`glm_linear_regression.py`) now also names model-frame columns: give it a neutral name.
 - [ ] Speed: `ts_smoothing(type = "friedman")`'s default sweep takes 3 to 5 s at n = 500 (R: 0.2 s). supsmu's
   running sums are a Python loop, kept one point at a time so the result stays bit-identical to R's.

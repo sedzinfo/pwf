@@ -168,6 +168,16 @@ def test_generic_namesakes_delegate():
     np.testing.assert_allclose(b.to_numpy(), fg.simulate_correlation_from_sample(data, nrows=10).to_numpy())
 
 
+@pytest.mark.parametrize("name", ["generate_correlation_matrix",
+                                  "simulate_correlation_from_sample"])
+def test_generic_examples_show_rwf(name):
+    """The docstring examples print R's values: rwf after set.seed(12345), same calls (R 4.6.2)."""
+    import doctest
+    function = getattr(fgen, name)
+    test = doctest.DocTestParser().get_doctest(function.__doc__, dict(vars(fgen)), name, None, 0)
+    assert doctest.DocTestRunner(optionflags=doctest.NORMALIZE_WHITESPACE).run(test).failed == 0
+
+
 # Values from rwf under the reference BLAS/LAPACK (seeds 11 and 99; the frame below), nrows = 1.
 @pytest.mark.skipif(fg._reference_lapack() is None, reason="needs the reference LAPACK R used")
 @pytest.mark.parametrize("seed, values, nxt", [

@@ -216,7 +216,10 @@ def run_pages(jobs):
     print(f"{len(pages)} pages have to run their examples")
 
     def render(page):
-        done = subprocess.run(["quarto", "render", str(page), "--quiet"], capture_output=True, text=True)
+        # --no-execute-daemon: otherwise Quarto keeps each page's Jupyter kernel (0.5 to 1 GB with pwf
+        # loaded) alive for 300 s after the page is done, and a full build runs out of memory
+        done = subprocess.run(["quarto", "render", str(page), "--quiet", "--no-execute-daemon"],
+                              capture_output=True, text=True)
         return page, done.returncode, done.stderr
 
     retry = []
@@ -265,7 +268,7 @@ def main():
     if args.no_render:
         return 0
     run_pages(args.jobs)
-    subprocess.run(["quarto", "render", str(SITE)], check=True)
+    subprocess.run(["quarto", "render", str(SITE), "--no-execute-daemon"], check=True)
     (DOCS / ".nojekyll").write_text("")
     failing = failed_examples()
     data_pages = {f"{name}.qmd" for name, _, _ in dataset_pages()}

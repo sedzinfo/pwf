@@ -151,6 +151,58 @@ def test_runaway_optimum_is_retried_as_lavaan(case):
                                    err_msg=column)
 
 
+# models whose optimum itself runs away (N1 ~~ N1 far below 0), so no attempt is usable: lavaan
+# reports its last attempt, pwf its candidate search. Tolerances: 2-3 times the largest difference
+# measured on 24/12 (fit measures, then parameters)
+RUNAWAY_LAST = {
+    # a ridge: the N loadings and N1 ~~ N1 end anywhere along it (N1 ~~ N1 -439 in lavaan, -1500
+    # in pwf), so only the E rows are compared; chisq 902.9110 against 902.9100
+    "stdlv": (RUNAWAY_MODEL, {"std_lv": True}, 1e-4, 3e-3),
+    # fixed loadings and free latent means: the consistent mean start is a candidate
+    "latmeans": ("E =~ -0.98*E1 + a*E2 + a*E3 + E4; N =~ 38*N1 + b*N2 + b*N3 + N4; "
+                 "E ~~ 1*E; N ~~ 1*N; E ~ 1; N ~ 1; E1 ~ 0*1; N1 ~ 0*1", {}, 1e-6, 2e-5),
+}
+
+
+@pytest.mark.parametrize("case", RUNAWAY_LAST)
+def test_unusable_attempts_end_in_the_candidate_search_as_lavaan(case, monkeypatch):
+    """stdlv takes about 13 s (the candidate search's pure-Python BFGS), latmeans about 1 s."""
+    model, kwargs, fit_rtol, rtol = RUNAWAY_LAST[case]
+    calls = []
+    for name in ["_candidate_search", "_consistent_mean_start"]:
+        method = getattr(_sem.SEMFit, name)
+
+        def spy(self, *args, _method=method, _name=name):
+            result = _method(self, *args)
+            calls.append((_name, result is not None))
+            return result
+
+        monkeypatch.setattr(_sem.SEMFit, name, spy)
+    fit = _sem.cfa(model, _load_reference("lavaan_data"), **kwargs)
+    assert ("_candidate_search", True) in calls
+    assert ("_consistent_mean_start", case == "latmeans") in calls
+    expected = _load_reference(f"sem_runaway_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    assert list(got) == list(expected.index)
+    np.testing.assert_allclose(np.array(list(got.values()), dtype=float), expected.to_numpy(float),
+                               rtol=fit_rtol, atol=0, equal_nan=True)
+    assert got["chisq"] == pytest.approx(expected["chisq"], rel=2e-6)
+    parameters = fit.parameter_estimates()
+    parameters = parameters[parameters["op"] != "r2"].reset_index(drop=True)
+    reference = _load_reference(f"sem_runaway_{case}_parameters")
+    assert parameters[["lhs", "op", "rhs"]].to_numpy().tolist() == \
+        reference[["lhs", "op", "rhs"]].fillna("").to_numpy().tolist()
+    keep = np.ones(len(reference), dtype=bool)
+    if case == "stdlv":
+        keep = ((reference["lhs"] == "E") & (reference["op"] == "=~")) | \
+            reference["lhs"].isin(["E1", "E2", "E3", "E4"])
+        keep = keep.to_numpy()
+    for column in ["est", "se", "std.all"]:
+        np.testing.assert_allclose(parameters[column].to_numpy(float)[keep],
+                                   reference[column].to_numpy(float)[keep], rtol=rtol, atol=0,
+                                   err_msg=column)
+
+
 # ---------------------------------------------------------------- how simple bounds, inequalities and equalities mix
 COMBOS = {
     "simple_active": "a < 0.5",
@@ -195,6 +247,8 @@ def test_constraint_combinations_match_lavaan(case):
 CON2_MODELS = {"hb": BASE, "sh": "visual =~ x1 + a*x2 + a*x3; textual =~ x4 + c*x5 + e*x6; ",
                "un": "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; ",
                "fiml": "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + c*N2 + e*N3 + N4 + N5; "}
+# lavaan's warning (lav_data_full) on lavaan_fiml_data with missing = "ml": its row 7 is empty
+EMPTY_CASE = r"^some cases are empty and will be ignored: 7\.$"
 CON2 = {
     "le": ("hb", "a <= 0.5"),
     "ge_ab": ("hb", "a >= b"),
@@ -228,7 +282,8 @@ def con2_fits():
     fits = {}
     for case, (group, constraint) in CON2.items():
         if group == "fiml":
-            fits[case] = _sem.cfa(CON2_MODELS[group] + constraint, data["fiml"], missing="ml")
+            with pytest.warns(UserWarning, match=EMPTY_CASE):
+                fits[case] = _sem.cfa(CON2_MODELS[group] + constraint, data["fiml"], missing="ml")
         else:
             fits[case] = _sem.cfa(CON2_MODELS[group] + constraint, data["hs"])
     return fits
@@ -296,8 +351,9 @@ def test_constraints2_modification_indices_match_lavaan(con2_fits, case):
 
 
 def test_equality_with_active_inequality_on_incomplete_data():
-    fit = _sem.sem("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; a == b; a < 0.1",
-                   _load_reference("lavaan_fiml_data"), missing="ml")
+    with pytest.warns(UserWarning, match=EMPTY_CASE):
+        fit = _sem.sem("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5; "
+                       "a == b; a < 0.1", _load_reference("lavaan_fiml_data"), missing="ml")
     reference = _load_reference("sem_combo_fiml_eq_ineq_parameters")
     parameters = fit.parameter_estimates()
     parameters = parameters[parameters["op"] != "r2"]

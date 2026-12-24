@@ -179,7 +179,14 @@ def model_loadings(model, cut=None, matrix_type="pattern", sort=True):
     (rounded to 2 decimals) and those below the cut are NaN (R's NA), so the factor columns stay float.
 
     Examples:
+    rwf's example uses R's mtcars, which pwf does not ship; this one uses ten items of df_ocean
+    (E1-E5 and N1-N5).
+
+    >>> items = df_ocean[[f"{s}{i}" for s in "EN" for i in range(1, 6)]]
+    >>> model = fa(items, nfactors=2, rotate="oblimin", fm="pa", oblique_scores=True)
     >>> model_loadings(model=model, cut=None, matrix_type="pattern")
+    >>> model_loadings(model=model, cut=0.4, matrix_type="structure")
+    >>> model_loadings(model=model, cut=0.4, matrix_type="all", sort=False)
     """
     return _model_loadings(model, cut=cut, matrix_type=matrix_type, sort=sort)
 ##########################################################################################
@@ -355,8 +362,13 @@ def compute_parallel_analysis(model, n_obs=None, n_iter=20):
     the model's, minres when psych cannot use it).
 
     Examples:
-    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
-    >>> pwf.set_seed(1)
+    rwf's example uses R's mtcars, which pwf does not ship; this one uses ten items of df_ocean
+    (E1-E5 and N1-N5).
+
+    >>> items = df_ocean[[f"{s}{i}" for s in "EN" for i in range(1, 6)]]
+    >>> model = fa(items, nfactors=2, rotate="oblimin", fm="minres")
+    >>> from pwf import set_seed
+    >>> set_seed(1)
     >>> compute_parallel_analysis(model=model)
     """
     if n_obs is None:
@@ -407,7 +419,12 @@ def plot_parallel_analysis(parallel_analysis, base_size=10, title="", color=("#5
     plotnine.ggplot
 
     Examples:
-    >>> parallel_analysis = compute_parallel_analysis(model=fa(df_sim, nfactors=2))
+    rwf's example uses R's mtcars, which pwf does not ship; this one uses ten items of df_ocean
+    (E1-E5 and N1-N5).
+
+    >>> items = df_ocean[[f"{s}{i}" for s in "EN" for i in range(1, 6)]]
+    >>> model = fa(items, nfactors=2, rotate="oblimin", fm="minres")
+    >>> parallel_analysis = compute_parallel_analysis(model=model)
     >>> plot_parallel_analysis(parallel_analysis=parallel_analysis)
     """
     eigenvalues = parallel_analysis['eigenvalues']
@@ -456,7 +473,11 @@ def compute_item_checks(model, cut=None, residual_cut=0.05):
     loading cut used).
 
     Examples:
-    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    rwf's example uses the 25 items of psych::bfi, which pwf does not ship; this one uses the
+    same kind of items from df_ocean (A1-A5, C1-C5, E1-E5, N1-N5 and O1-O5, in bfi's order).
+
+    >>> items = df_ocean[[f"{s}{i}" for s in "ACENO" for i in range(1, 6)]]
+    >>> model = fa(items, nfactors=5, rotate="oblimin", fm="minres")
     >>> compute_item_checks(model=model)
     >>> compute_item_checks(model=model, cut=0.4, residual_cut=0.1)
     """
@@ -528,7 +549,11 @@ def compute_factor_reliability(model, cut=None):
     omega (both NaN for fewer than 2 items) and item_names (the items, joined with ", ").
 
     Examples:
-    >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    rwf's example uses the 25 items of psych::bfi, which pwf does not ship; this one uses the
+    same kind of items from df_ocean (A1-A5, C1-C5, E1-E5, N1-N5 and O1-O5, in bfi's order).
+
+    >>> items = df_ocean[[f"{s}{i}" for s in "ACENO" for i in range(1, 6)]]
+    >>> model = fa(items, nfactors=5, rotate="oblimin", fm="minres")
     >>> compute_factor_reliability(model=model)
     >>> compute_factor_reliability(model=model, cut=0.4)
     """

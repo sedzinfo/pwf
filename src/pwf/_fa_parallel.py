@@ -92,8 +92,12 @@ def parallel_values(n_obs, n_variables, fm="minres", n_iter=20, mc_cores=None, r
     n_iter_whole = int(n_iter)  # R: 1:n.iter and matrix(ncol = n.iter) drop the decimals
     if n_iter_whole < 0:  # R: vector("list", n.iter), which also drops them (-0.5 is 0)
         raise ValueError("invalid 'length' argument")
-    n_iter = n_iter_whole
-    if n_iter == 0:  # R: 1:0 is two data sets, which matrix(ncol = 0) cannot hold
+    # R: 1:n.iter is c(1, 0) for -1 < n.iter <= 0 and 1 for 0 < n.iter < 1; psych draws those
+    # data sets, and then matrix(ncol = 0) cannot hold them
+    too_long = n_iter_whole == 0
+    n_iter = n_iter_whole if not too_long else 2 if n_iter <= 0 else 1
+    if too_long:
+        parallel_values(n_obs, n_variables, fm, n_iter, cores, rng)
         raise ValueError("data is too long")
     values = np.empty((n_iter, 2 * n_variables))
     # mc.reset.stream(): the streams of the workers start from the caller's state

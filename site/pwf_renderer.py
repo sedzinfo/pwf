@@ -94,7 +94,9 @@ class PwfRenderer(MdRenderer):
             return out
         # one hidden set-up cell per page, before the first example
         setup = f"```{{python}}\n#| include: false\nPWF_MODULE = '{el.parent.path}'\nexec(open('../{PRELUDE}').read())\n```\n\n"
-        return setup + out + self._source_stamp(el)
+        # and a hidden last cell that removes the temporary folder of the examples
+        cleanup = "\n\n```{python}\n#| include: false\nremove_work_folder()\n```\n"
+        return setup + out + cleanup + self._source_stamp(el)
 
     @staticmethod
     def _source_stamp(el):

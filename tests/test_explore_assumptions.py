@@ -56,7 +56,11 @@ def df_normality(load_data):
 
 
 def test_report_normality_tests(df_normality, reference, capsys):
-    result = ea.report_normality_tests(df=df_normality)
+    # rwf warns twice too (nortest::cvm.test in two columns)
+    message = "p-value is smaller than 7.37e-10, cannot be computed more accurately"
+    with pytest.warns(UserWarning, match=message) as record:
+        result = ea.report_normality_tests(df=df_normality)
+    assert [str(w.message) for w in record] == [message] * 2
     expected = reference("report_normality_tests", keep_default_na=False, na_values=["NA"],
                          dtype={"alternative": str})
     assert_matches_reference(result, expected)

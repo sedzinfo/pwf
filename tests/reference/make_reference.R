@@ -518,6 +518,88 @@ serial_x <- data.frame(E = rowSums(df_ocean_500[, paste0("E", 1:5)]), A = rowSum
 ref("polyserial_data", cbind(serial_x, df_ocean_500[, paste0("N", 1:3)]))
 ref("polyserial", report_choric_serial(serial_x, df_ocean_500[, paste0("N", 1:3)], type = "polyserial"))
 ref("biserial", report_choric_serial(serial_x, (df_ocean_500[, paste0("N", 1:3)] > 3) * 1, type = "biserial"))
+# psych's options through report_choric_serial: weights (with zeros), global = FALSE, na.rm, delete,
+# the x/y form of psych::tetrachoric and psych::polychoric (rwf's own y does not reach them: psych
+# is called directly), and polychoric's 2 x 2 table. Self-contained (lavaan_data.csv,
+# lavaan_fiml_data.csv); one long file: case, part, row, column, value (conditions as text).
+choric_op <- options(mc.cores = 1)
+choric_long <- function(case, part, m) {
+  m <- as.matrix(m)
+  if (is.null(rownames(m))) rownames(m) <- seq_len(nrow(m))
+  if (is.null(colnames(m))) colnames(m) <- seq_len(ncol(m))
+  data.frame(case = case, part = part, row = rep(rownames(m), ncol(m)),
+             column = rep(colnames(m), each = nrow(m)), value = as.vector(m))
+}
+choric_complete <- utils::read.csv(file.path(out_dir, "lavaan_data.csv"))
+choric_complete <- choric_complete[, c(paste0("E", 1:5), paste0("N", 1:5))]
+choric_missing <- utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
+choric_weight <- rep(c(0, 1, 2, 0.5), length.out = nrow(choric_missing))
+choric_e2_na <- choric_complete[1:120, ]
+choric_e2_na$E2[c(3, 50)] <- NA
+choric_tet <- function(items) (items > 3) * 1
+choric_cases <- list(
+  tet_weight = list("tetrachoric", choric_tet(choric_missing), list(weight = choric_weight)),
+  tet_weight_local = list("tetrachoric", choric_tet(choric_missing),
+                          list(weight = choric_weight, global = FALSE)),
+  tet_local = list("tetrachoric", choric_tet(choric_complete[1:100, ]), list(global = FALSE)),
+  tet_xy = list("tetrachoric", choric_tet(choric_complete[, 1:5]),
+                list(y = choric_tet(choric_complete[, 6:8]))),
+  tet_na_rm = list("tetrachoric", choric_tet(choric_e2_na), list(na.rm = FALSE)),
+  tet_keep = list("tetrachoric", choric_tet(choric_e2_na), list(na.rm = FALSE, delete = FALSE)),
+  tet_constant = list("tetrachoric", cbind(choric_tet(choric_complete[1:60, 1:3]), K = 1),
+                      list(delete = FALSE)),
+  pol_weight = list("polychoric", choric_missing, list(weight = choric_weight)),
+  pol_weight_local = list("polychoric", choric_missing[1:150, ],
+                          list(weight = choric_weight[1:150], global = FALSE)),
+  pol_unequal_weight = list("polychoric", within(choric_complete[1:200, ], N5 <- pmin(N5, 3)),
+                            list(weight = choric_weight[1:200])),
+  pol_xy = list("polychoric", choric_missing[1:80, 1:3], list(y = choric_missing[1:80, 6:7])),
+  pol_xy_shifted = list("polychoric", choric_complete[1:80, 1:3],
+                        list(y = choric_complete[1:80, 6:7] + 1)),
+  pol_na_rm = list("polychoric", choric_e2_na, list(na.rm = FALSE)),
+  pol_keep = list("polychoric", choric_e2_na, list(na.rm = FALSE, delete = FALSE, polycor = TRUE)),
+  pol_table = list("polychoric", matrix(c(40, 0, 12, 38), 2), list()),
+  tet_table_weight = list("tetrachoric", c(10, 0, 5, 7), list(weight = 1:2))
+)
+choric_rows <- list()
+for (case in names(choric_cases)) {
+  k <- choric_cases[[case]]
+  conditions <- character()
+  res <- withCallingHandlers(
+    if (is.null(k[[3]]$y)) {
+      do.call(report_choric_serial, c(list(x = k[[2]], type = k[[1]]), k[[3]]))
+    } else {
+      do.call(getExportedValue("psych", k[[1]]), c(list(x = k[[2]]), k[[3]]))
+    },
+    warning = function(w) {
+      conditions <<- c(conditions, paste("warning:", conditionMessage(w)))
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      conditions <<- c(conditions, paste("message:", sub("\n$", "", conditionMessage(m))))
+      invokeRestart("muffleMessage")
+    }
+  )
+  res <- Filter(Negate(is.null), res)
+  for (part in intersect(names(res), c("rho", "tau", "tauy", "objective", "tau.row", "tau.col"))) {
+    choric_rows[[length(choric_rows) + 1]] <- choric_long(case, part, res[[part]])
+  }
+  if (!is.null(res$n.obs)) {
+    choric_rows[[length(choric_rows) + 1]] <- choric_long(case, "n.obs", res$n.obs)
+  }
+  if (length(conditions) > 0) {
+    choric_rows[[length(choric_rows) + 1]] <- data.frame(case = case, part = "condition",
+                                                         row = seq_along(conditions),
+                                                         column = conditions, value = NA)
+  }
+}
+ref("choric_options", do.call(rbind, choric_rows))
+# psych's empty cells: the complete cases of a and b show a = 0 only, and psych still finds rho
+choric_toy <- data.frame(a = c(0, 0, 0, 0, 1, 1, NA, NA, 1, 0),
+                         b = c(1, 0, 1, 0, NA, NA, 1, 0, NA, 1),
+                         c = c(1, 1, 0, 0, 1, 0, 1, 0, 1, 0))
+ref("choric_options_toy", data.frame(psych::tetrachoric(choric_toy)$rho, check.names = FALSE))
+options(choric_op)
 ##########################################################################################
 # REPORT CORRELATION (psych::corr.test through rwf)
 ##########################################################################################
@@ -554,6 +636,28 @@ for (case in names(regression_cases)) {
   ref(paste0("report_regression_", case, "_outlier_test"), data.frame(observation = rownames(result$outlier_test),
                                                                         result$outlier_test))
   ref(paste0("report_regression_", case, "_diagnostics"), result$diagnostics)
+}
+##########################################################################################
+# LM INFLUENCE MEASURES OF AN ALIASED MODEL (stats::lm.influence on R's pivoted QR: the hat values
+# and sigma use the rank, dfbeta has a column for each coefficient that is not NA; rwf's
+# report_regression stops on such a model, pwf's runs)
+##########################################################################################
+aliased_collinear <- df_insurance[1:40, ]
+aliased_collinear$age_bmi <- aliased_collinear$age + aliased_collinear$bmi
+aliased_cell <- df_insurance[1:60, ]
+aliased_cell <- aliased_cell[!(aliased_cell$smoker == "yes" & aliased_cell$region == "southwest"), ]
+aliased_cases <- list(
+  collinear = lm(charges ~ age + age_bmi + bmi + children, data = aliased_collinear),
+  empty_cell = lm(charges ~ smoker * region, data = aliased_cell)
+)
+for (case in names(aliased_cases)) {
+  model <- aliased_cases[[case]]
+  ref(paste0("lm_influence_aliased_", case), data.frame(
+    hatvalues = stats::hatvalues(model), sigma = stats::lm.influence(model)$sigma,
+    rstandard = stats::rstandard(model), rstudent = stats::rstudent(model),
+    cooks_distance = stats::cooks.distance(model), dffits = stats::dffits(model),
+    covratio = stats::covratio(model), dfbeta = stats::dfbeta(model), check.names = FALSE
+  ))
 }
 ##########################################################################################
 # REPORT LOGISTIC (rwf::report_logistic returns only its result: its body is rerun returning the confusion matrix
@@ -2502,6 +2606,37 @@ for (case in names(factorial_options_unbalanced_cases)) {
   ref(paste0("report_factorial_anova_options_", case, "_effect_size"), result$omnibus_effect_size)
   ref(paste0("report_factorial_anova_options_", case, "_post_hoc"), result$post_hoc)
 }
+# type 4 (or any type but 1, 2 and 3): rwf passes it to ez, which tests a within-only design with
+# car's type 3 whatever type says; with between factors car's match.arg(type) stops (inside ez's
+# try() when there are within factors too). rwf pastes a string type into the ez call it parses.
+factorial_options_type4_cases <- list(
+  type4_within = list(within = c("W1", "W2"), type = 4),
+  type4_within_string = list(within = "W1", type = "4", white.adjust = FALSE)
+)
+for (case in names(factorial_options_type4_cases)) {
+  result <- suppressMessages(suppressWarnings(do.call(report_factorial_anova,
+    c(list(df = df_factorial_options, wid = "id", dv = c("DV1", "DV2")),
+      factorial_options_type4_cases[[case]]))))
+  ref(paste0("report_factorial_anova_options_", case, "_omnibus"), result$omnibus)
+  ref(paste0("report_factorial_anova_options_", case, "_effect_size"), result$omnibus_effect_size)
+  ref(paste0("report_factorial_anova_options_", case, "_post_hoc"), result$post_hoc)
+}
+factorial_options_type4_errors <- list(
+  type4_between = list(df_factorial_options, list(between = "B1", type = 4)),
+  type4_mixed = list(df_factorial_options, list(within = "W1", between = "B1", type = 4)),
+  type4_between_unbalanced = list(factorial_options_unbalanced, list(between = "B1", type = 4)),
+  type4_mixed_unbalanced = list(factorial_options_unbalanced,
+                                list(within = "W1", between = "B1", type = 4)),
+  type_text_within = list(df_factorial_options, list(within = "W1", type = "III"))
+)
+ref("report_factorial_anova_options_type4_errors", data.frame(
+  case = names(factorial_options_type4_errors),
+  message = vapply(factorial_options_type4_errors, function(k) {
+    tryCatch(suppressMessages(suppressWarnings(utils::capture.output(do.call(report_factorial_anova,
+      c(list(df = k[[1]], wid = "id", dv = "DV1"), k[[2]])), type = "message"))),
+      error = function(e) conditionMessage(e))
+  }, character(1))
+))
 ##########################################################################################
 # CFA ORDINAL LISTWISE (cfa(ordered) drops rows with a missing indicator)
 ##########################################################################################
@@ -3284,6 +3419,22 @@ fit <- suppressWarnings(lavaan::cfa("E =~ E1 + a*E2 + a*E3 + a*E4", data = sem_r
 ref("sem_runaway_three_parameters", lavaan::parameterEstimates(fit, standardized = TRUE))
 fm <- lavaan::fitMeasures(fit)
 ref("sem_runaway_three_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
+# no attempt is usable when the optimum itself runs away (N1 ~~ N1 far below 0): lavaan reports its
+# last attempt, pwf its candidate search. std.lv = TRUE (a ridge: the N loadings and N1 ~~ N1 end
+# anywhere along it), and fixed loadings with free latent means (pwf's consistent mean start)
+sem_runaway_last <- list(
+  stdlv = list(model = sem_runaway_model, std.lv = TRUE),
+  latmeans = list(model = paste("E =~ -0.98*E1 + a*E2 + a*E3 + E4; N =~ 38*N1 + b*N2 + b*N3 + N4;",
+                                "E ~~ 1*E; N ~~ 1*N; E ~ 1; N ~ 1; E1 ~ 0*1; N1 ~ 0*1"),
+                  std.lv = FALSE))
+for (case in names(sem_runaway_last)) {
+  fit <- suppressWarnings(lavaan::cfa(sem_runaway_last[[case]]$model, data = sem_runaway_data,
+                                      std.lv = sem_runaway_last[[case]]$std.lv))
+  ref(paste0("sem_runaway_", case, "_parameters"),
+      lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_runaway_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
 ##########################################################################################
 # SEM FIML DF ZERO (the robust FIML measures of saturated models; the data file is fixed, not generated)
 ##########################################################################################

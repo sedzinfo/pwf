@@ -1,5 +1,6 @@
 """
-The rotations of psych::fa and psych::principal that _efa.py's own engine does not offer.
+The rotations of psych::fa and psych::principal that _efa.py's own engine does not offer. fa() uses
+them; pwf's principal() does not yet (it raises NotImplementedError for them).
 
 psych rotates with GPArotation (Bernaards & Jennrich's gradient projection algorithm) and with a few functions
 of its own. _efa.py ports the criteria of oblimin, quartimin, geomin, bentler, simplimax, varimax, quartimax and cf.
@@ -308,7 +309,10 @@ def target_t(a, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, f
         >>> target_t(a, target).convergence
         True
     """
-    return gp_forth(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=_need(target, "Target"))
+    target = _need(target, "Target")
+    if not _conformable(np.asarray(a), target):
+        raise _non_conformable(np.asarray(a), target)
+    return gp_forth(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=target)
 
 
 def target_q(a, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
@@ -329,7 +333,10 @@ def target_q(a, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, f
         >>> target_q(a, target).phi.shape
         (2, 2)
     """
-    return gp_foblq(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=_need(target, "Target"))
+    target = _need(target, "Target")
+    if not _conformable(np.asarray(a), target):
+        raise _non_conformable(np.asarray(a), target)
+    return gp_foblq(a, vgq_target, tmat, normalize, eps, maxit, fwindow, target=target)
 
 
 def pst_t(a, w=None, target=None, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwindow=10):
@@ -556,6 +563,19 @@ def _unusable_target(rotate):
     return ValueError(f'rotate = "{rotate}" needs a Target matrix (psych passes it on to GPArotation)')
 
 
+def _conformable(loadings, target):
+    """Whether GPArotation's L - Target works: a matrix Target must have the loadings' shape."""
+    target = target[0] if isinstance(target, (list, tuple)) and len(target) == 1 else target
+    return target is None or np.ndim(target) != 2 or np.shape(target) == loadings.shape
+
+
+def _non_conformable(loadings, target):
+    target = target[0] if isinstance(target, (list, tuple)) and len(target) == 1 else target
+    rows, columns = np.shape(target)
+    return ValueError(f"non-conformable arrays (GPArotation's L - Target: the Target is {rows} x "
+                      f"{columns}, the loadings {loadings.shape[0]} x {loadings.shape[1]})")
+
+
 def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
     """
     psych's rotation of unrotated loadings for the rotate values that _efa.py's engine does not have, as
@@ -589,8 +609,8 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         loadings (np.ndarray): unrotated loadings (p x k, k >= 2).
         rotate (str): one of ROTATE_VALUES.
         target (np.ndarray or list, optional): the Target for the target rotations (NaN cells are free).
-            Needed, except for "targetQ" with n_rotations > 1, which falls back on Promax
-            without one.
+            Needed, except for "targetQ", which falls back on Promax without one (or with one of
+            another shape); with n_rotations = 1 that is psych::Promax's result, as in psych's fac.
         n_rotations (int, optional): psych's n.rotations; 1 means one start from the identity.
         maxit (int, optional): override of the maximum number of iterations (psych's: 1000 for bifactor,
             biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ).
@@ -613,8 +633,21 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         raise ValueError(f"rotate = {rotate!r} is not one of {ROTATE_VALUES}")
     # psych's faRotations catches the failed targetQ (no Target) and falls back on Promax, as below
     falls_back = rotate == "targetQ" and n_rotations > 1
+    usable = target is not None and _conformable(loadings, target)
+    if rotate == "targetQ" and n_rotations <= 1 and not usable:
+        # psych's fac: try(targetQ), then Promax when it fails (no Target, or one of another shape)
+        _warnings.warn("The requested transformaton failed, Promax was used instead as an oblique "
+                       "transformation")
+        promax_loadings, phi = _efa()._promax(loadings)
+        th = _efa().gpf_orthogonal(loadings, "varimax")[1]  # rot.mat: t(solve(ob$Th)), Varimax's
+        return PsychRotation(promax_loadings, phi, np.linalg.inv(th).T)
     if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None and not falls_back:
         raise _unusable_target(rotate)
+    # psych calls these without try (n_rotations > 1 too); a bare matrix for TargetQ fails below
+    listed = isinstance(target, (list, tuple))
+    if (rotate in ("targetT", "TargetT") or rotate == "TargetQ" and listed) \
+            and not _conformable(loadings, target):
+        raise _non_conformable(loadings, target)
     if target is not None and rotate not in ("targetT", "TargetT", "targetQ", "TargetQ"):
         # psych passes Target through ... and these four functions have no such argument.
         raise TypeError(f'unused argument (Target = ...): psych::fa(rotate = "{rotate}") does not take a Target')

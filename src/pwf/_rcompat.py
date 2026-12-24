@@ -54,6 +54,8 @@ def r_label(value):
     """R's as.character() of a label or factor level: 2.0 -> "2", True -> "TRUE"."""
     if isinstance(value, (bool, np.bool_)):
         return "TRUE" if value else "FALSE"
+    if isinstance(value, (int, np.integer)) and abs(int(value)) > 2147483647:
+        return r_number(float(value))  # beyond R's integers: a double, "3e+09"
     if isinstance(value, (int, float, np.integer, np.floating)):
         return r_number(value)
     return str(value)
@@ -308,20 +310,35 @@ def r_recycle(values, length):
     return [values[i % len(values)] for i in range(length)]
 
 
-def r_recycle_arrays(*args):
+def r_recycle_arrays(*args, warn=True):
     """
     R's recycling of the arguments of vectorized arithmetic to the longest length, with R's warning
     when a length is not a multiple of the shorter ones. As in R, a matrix argument of the longest
     length keeps its shape and shorter vectors run down its columns. Returns the float arrays and
-    whether all arguments were single numbers.
+    whether all arguments were single numbers. warn=False leaves the warning to r_arith().
     """
     scalars = all(np.ndim(v) == 0 for v in args)
     arrays = [np.ravel(np.asarray(v, dtype=float), order="F") for v in args]
     n = max(len(v) for v in arrays) if all(len(v) for v in arrays) else 0
-    if any(n % len(v) for v in arrays if len(v)):
+    if warn and any(n % len(v) for v in arrays if len(v)):
         warnings.warn("longer object length is not a multiple of shorter object length")
     shape = next((np.shape(v) for v in args if np.ndim(v) > 1 and np.size(v) == n), (n,))
     return [np.resize(v, n).reshape(shape, order="F") for v in arrays], scalars
+
+
+def r_arith(op, x, y):
+    """
+    One R arithmetic operation op(x, y) on flat arrays (arithmetic.c): the shorter operand runs to
+    the longer length, with R's warning when the longer is not a multiple of the shorter; a zero
+    length gives an empty result. Chained calls follow R's order of operations, so the warnings
+    and the recycled values are R's.
+    """
+    x, y = np.ravel(np.asarray(x, dtype=float)), np.ravel(np.asarray(y, dtype=float))
+    n = max(len(x), len(y)) if len(x) and len(y) else 0
+    if n and n % min(len(x), len(y)):
+        warnings.warn("longer object length is not a multiple of shorter object length")
+    with np.errstate(all="ignore"):  # R's arithmetic does not warn
+        return op(np.resize(x, n), np.resize(y, n))
 
 
 def r_sqrt(x):
@@ -1098,9 +1115,14 @@ def r_qf(p, df1, df2, lower_tail=True):
     """
     R's qf(p, df1, df2, lower.tail): (1 / qbeta(p, df2 / 2, df1 / 2, !lower.tail) - 1) * df2 / df1,
     as nmath/qf.c, with scipy's inverse incomplete beta for qbeta. A float for scalar arguments,
-    else an array.
+    else an array. As R (math3 in arithmetic.c), a NaN from arguments that are not NaN (df1 or
+    df2 <= 0, p outside [0, 1]) gives the warning "NaNs produced" once per call.
     """
     result = np.vectorize(_r_qf_one, otypes=[float])(p, df1, df2, bool(lower_tail))
+    given = np.isnan(np.asarray(p, dtype=float) + np.asarray(df1, dtype=float)
+                     + np.asarray(df2, dtype=float))
+    if np.any(np.isnan(result) & ~given):
+        warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
     return float(result) if result.ndim == 0 else result
 
 
@@ -1109,21 +1131,41 @@ def _r_inf_to_nan(values):
     return np.where(np.isinf(values), np.nan, values)
 
 
+def _r_lm_kept_columns(x, tol=1e-7):
+    """
+    The columns of the model matrix x that R's lm keeps, as LINPACK's dqrdc2 (tol 1e-7) decides
+    from left to right: a column whose part orthogonal to the kept columns before it is below tol
+    times its own norm (a zero column too) is aliased, its coefficient NA, and moves to the end.
+    """
+    kept = []
+    q = np.zeros((x.shape[0], 0))
+    for j in range(x.shape[1]):
+        column = x[:, j]
+        rest = column - q @ (q.T @ column)
+        if np.linalg.norm(rest) >= tol * (np.linalg.norm(column) or 1.0):
+            kept.append(j)
+            q = np.linalg.qr(x[:, kept])[0]
+    return kept
+
+
 def r_lm_influence(x, residuals):
     """
-    R's lm.influence() of an unweighted, full-rank least squares fit with model matrix x, and the
-    measures stats computes from it: hat values (1 from 1 - 10 eps up), the leave-one-out sigma
-    (lminfl.f: sqrt(RSS / (n - p - 1)) for a hat value of 1), dfbeta, rstandard, rstudent,
-    cooks.distance, dffits and covratio, with R's NaN for a hat value of 1. As lm.influence,
-    residuals below 100 eps times their median absolute value count as 0 in sigma, dfbeta,
-    rstandard and rstudent.
+    R's lm.influence() of an unweighted least squares fit with model matrix x, and the measures
+    stats computes from it: hat values (1 from 1 - 10 eps up), the leave-one-out sigma (lminfl.f:
+    sqrt(RSS / (n - p - 1)) for a hat value of 1), dfbeta, rstandard, rstudent, cooks.distance,
+    dffits and covratio, with R's NaN for a hat value of 1. As lm.influence, residuals below 100
+    eps times their median absolute value count as 0 in sigma, dfbeta, rstandard and rstudent.
+    An aliased model (rank below the columns of x) is R's: the QR of the kept columns
+    (_r_lm_kept_columns) gives the hat values, p is the rank, and dfbeta has a column for each
+    kept column only (R's coefficients that are not NA); "kept" lists them and "rank" is lm's.
     """
     eps = np.finfo(float).eps
     x = np.asarray(x, dtype=float)
     res = np.asarray(residuals, dtype=float)
     n = x.shape[0]
-    q, r = np.linalg.qr(x)
-    rank = int(np.linalg.matrix_rank(x))
+    kept = _r_lm_kept_columns(x)
+    rank = len(kept)
+    q, r = np.linalg.qr(x[:, kept])
     e = np.where(np.abs(res) < 100 * eps * np.median(np.abs(res)), 0.0, res)
     hat = np.sum(q ** 2, axis=1)
     hat = np.where(hat >= 1 - 10 * eps, 1.0, hat)
@@ -1133,6 +1175,8 @@ def r_lm_influence(x, residuals):
     with np.errstate(divide="ignore", invalid="ignore"):
         sigma = np.where(hat < 1, np.sqrt((total - e ** 2 / omh) / (n - rank - 1)),
                          np.sqrt(total / (n - rank - 1)))
+        if rank == 0:  # lm.influence: sigma from all residuals and the residual df n
+            sigma = np.full(n, np.sqrt(np.sum(res ** 2) / n))
         dfbeta = (q @ np.linalg.inv(r).T) * np.where(hat == 1, 0.0, e / omh)[:, None]
         e_star = _r_inf_to_nan(res / (sigma * np.sqrt(omh)))
         result = {
@@ -1142,6 +1186,7 @@ def r_lm_influence(x, residuals):
             "cooks": _r_inf_to_nan((res / (omh * sd)) ** 2 * hat / rank),
             "dffits": _r_inf_to_nan(res * np.sqrt(hat) / (sigma * omh)),
             "covratio": 1 / (omh * (((n - rank - 1) + e_star ** 2) / (n - rank)) ** rank),
+            "kept": kept, "rank": rank,
         }
     return result
 
@@ -1472,7 +1517,7 @@ def gg_point_size(size=1.5, stroke=0.5, border=True):
     is clamped at 0 (the point is then wider than in ggplot2) instead of returning a negative size.
 
     Examples:
-    >>> round(gg_point_size(1.5), 3)
+    >>> round(float(gg_point_size(1.5)), 3)
     1.606
     >>> gg_point_size(0.5, 2)  # a small size with a large stroke is narrower than plotnine can draw
     0.0

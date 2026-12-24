@@ -2,17 +2,23 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.42">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
 <title>report_irt – pwf</title>
 <style>
-code{white-space: pre-wrap;}
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
@@ -21,8 +27,9 @@ ul.task-list li input[type="checkbox"] {
   vertical-align: middle;
 }
 /* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -33,7 +40,7 @@ div.sourceCode { overflow: auto; }
 }
 @media print {
 pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
 }
 pre.numberSource code
   { counter-reset: source-line 0; }
@@ -64,15 +71,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -104,7 +112,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link rel="stylesheet" href="../styles.css">
 </head>
 
-<body class="nav-fixed">
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -184,16 +192,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_irt(model, m2<span class="op">=</span><span class="va">True</span>, <span class="bu">file</span><span class="op">=</span><span class="va">None</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_irt(model, <span class="bu">file</span><span class="op">=</span><span class="va">None</span>, m2<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>IRT model report: item coefficients (unrotated and oblimin-rotated), Q3 local-independence residual matrix, expected residuals, item fit (S-X2), overall G2 fit statistics, and (optionally) the M2 statistic.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 4%">
-<col style="width: 4%">
-<col style="width: 84%">
-<col style="width: 6%">
+<col style="width: 3%">
+<col style="width: 3%">
+<col style="width: 88%">
+<col style="width: 5%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -211,16 +219,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><em>required</em></td>
 </tr>
 <tr class="even">
-<td>m2</td>
-<td>bool</td>
-<td>If True (default), also compute M2 (Maydeu- Olivares &amp; Joe, 2006) — can be slow/fail to converge for larger models, in which case m2_fit is None.</td>
-<td><code>True</code></td>
-</tr>
-<tr class="odd">
 <td>file</td>
 <td>str</td>
 <td>Output filename (without extension) for an Excel report. If None (default), no file is written.</td>
 <td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>m2</td>
+<td>bool</td>
+<td>If True (default), also compute M2 (Maydeu- Olivares &amp; Joe, 2006), as rwf always does. When M2 cannot be computed, m2_fit is the error message, as rwf’s try() gives; with m2=False it is None (a pwf addition).</td>
+<td><code>True</code></td>
 </tr>
 </tbody>
 </table>
@@ -248,258 +256,696 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="bafc3a27" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fit_irt(df_items, n_factors<span class="op">=</span><span class="dv">1</span>, empiricalhist<span class="op">=</span><span class="va">True</span>, calcNull<span class="op">=</span><span class="va">True</span>, verbose<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>report_irt(model<span class="op">=</span>model, <span class="bu">file</span><span class="op">=</span><span class="va">None</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">NameError</span>                                 Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> model = fit_irt(df_items, n_factors=<span class="ansi-green-fg">1</span>, empiricalhist=<span style="font-weight:bold;color:rgb(0,135,0)">True</span>, calcNull=<span style="font-weight:bold;color:rgb(0,135,0)">True</span>, verbose=<span style="font-weight:bold;color:rgb(0,135,0)">False</span>)
-<span class="ansi-green-fg">      2</span> report_irt(model=model, file=<span style="font-weight:bold;color:rgb(0,135,0)">None</span>)
+<p>rwf’s example writes its reports into R’s temporary folder; this one into a new temporary folder.</p>
+<div id="1fd67fac" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rpy2.robjects <span class="im">as</span> ro</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rpy2.robjects.packages <span class="im">import</span> importr</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>psych <span class="op">=</span> importr(<span class="st">"psych"</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [<span class="ss">f"V</span><span class="sc">{</span>i <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, tempfile</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>folder <span class="op">=</span> tempfile.mkdtemp()</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>ro.r(<span class="st">"set.seed(12345)"</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>sim <span class="op">=</span> psych.sim_rasch(nvar<span class="op">=</span><span class="dv">5</span>, n<span class="op">=</span><span class="dv">50000</span>, low<span class="op">=-</span><span class="dv">4</span>, high<span class="op">=</span><span class="dv">4</span>, d<span class="op">=</span>ro.NULL, a<span class="op">=</span><span class="dv">1</span>, mu<span class="op">=</span><span class="dv">0</span>, sd<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> pd.DataFrame(np.array(sim.rx2(<span class="st">"items"</span>)), columns<span class="op">=</span>names)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="bu">dict</span>(empiricalhist<span class="op">=</span><span class="va">True</span>, calcNull<span class="op">=</span><span class="va">True</span>, verbose<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>irt_onefactor <span class="op">=</span> fit_irt(items, n_factors<span class="op">=</span><span class="dv">1</span>, <span class="op">**</span>options)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>irt_twofactor <span class="op">=</span> fit_irt(items, n_factors<span class="op">=</span><span class="dv">2</span>, <span class="op">**</span>options)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>irt_threefactor <span class="op">=</span> fit_irt(items, n_factors<span class="op">=</span><span class="dv">3</span>, <span class="op">**</span>options)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>report_irt(model<span class="op">=</span>irt_onefactor, <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"one_factor"</span>))</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>report_irt(model<span class="op">=</span>irt_twofactor, <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"two_factors"</span>))</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>report_irt(model<span class="op">=</span>irt_threefactor, <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"three_factors"</span>))</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(folder)  <span class="co"># R removes its temporary folder when the session ends</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Q3 summary statistics:
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+ -0.133  -0.055  -0.042  -0.052  -0.026  -0.003 
 
-<span class="ansi-red-fg">NameError</span>: name 'df_items' is not defined</pre>
+       V1     V2     V3     V4     V5
+V1  1.000 -0.042 -0.053 -0.009 -0.003
+V2 -0.042  1.000 -0.120 -0.056 -0.022
+V3 -0.053 -0.120  1.000 -0.133 -0.041
+V4 -0.009 -0.056 -0.133  1.000 -0.042
+V5 -0.003 -0.022 -0.041 -0.042  1.000</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>R callback write-console: In addition:   
+R callback write-console: Warning messages:
+  
+R callback write-console: 1: Observed log-likelihood/log-posterior may still be increasing.
+  Final values were: 
+  -89240.117, -89240.116, -89240.114 
+  
+R callback write-console: 2: Observed log-likelihood/log-posterior may still be increasing.
+  Final values were: 
+  -89235.596, -89235.595, -89235.592 
+  
+R callback write-console: Data does not contain missing values. Continuing normally
+  
+R callback write-console: Sample size after row-wise response data removal: 50000
+  </code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'model_coefficients':           a1         d    g    u
+ V1  1.102288  4.170279  0.0  1.0
+ V2  0.943677  1.945285  0.0  1.0
+ V3  1.008956  0.006786  0.0  1.0
+ V4  1.020952 -2.003479  0.0  1.0
+ V5  0.927834 -3.942474  0.0  1.0,
+ 'model_coefficients_oblimin':       .id        a1         d    g    u    x   F1
+ V1  items  1.102288  4.170279  0.0  1.0  NaN  NaN
+ V2  items  0.943677  1.945285  0.0  1.0  NaN  NaN
+ V3  items  1.008956  0.006786  0.0  1.0  NaN  NaN
+ V4  items  1.020952 -2.003479  0.0  1.0  NaN  NaN
+ V5  items  0.927834 -3.942474  0.0  1.0  NaN  NaN
+ 6   means       NaN       NaN  NaN  NaN  0.0  NaN
+ 7     cov       NaN       NaN  NaN  NaN  NaN  1.0,
+ 'model_options':                        Options
+ method                      EM
+ draws                     5000
+ calcLL                    TRUE
+ SE                       FALSE
+ SE.type                  Oakes
+ verbose                  FALSE
+ SEtol                    0.001
+ storeEMhistory           FALSE
+ calcNull                  TRUE
+ odentype              Gaussian
+ dentype               Gaussian
+ zeroExtreme              FALSE
+ accelerate              Ramsay
+ Norder                       2
+ delta                    1e-05
+ Etable                    TRUE
+ plausible.draws              0
+ storeEtable               TRUE
+ QMC.type                Halton
+ TOL                      1e-04
+ omp_threads                  1
+ PLCI                     FALSE
+ warn                      TRUE
+ message                   TRUE
+ technical.symmetric       TRUE
+ technical.parallel        TRUE
+ technical.omp             TRUE
+ MAXQUAD                  20000
+ NCYCLES                    500
+ BURNIN                     150
+ SEMCYCLES                  100
+ SEM_from                     0
+ SEM_to                   0.999
+ KDRAWS                       1
+ MHDRAWS                      5
+ MHRM_SE_draws             2000
+ internal_constraints      TRUE
+ keep_vcov_PD              TRUE
+ theta_lim1                  -6
+ theta_lim2                   6
+ internal_seed            FALSE
+ gain1                      0.1
+ gain2                     0.75
+ NULL.MODEL               FALSE
+ USEEM                     TRUE
+ returnPrepList           FALSE
+ Moptim                    BFGS
+ logLik_if_converged       TRUE
+ info_if_converged         TRUE
+ full                     FALSE
+ quadpts                     61
+ exploratory              FALSE,
+ 'model_call': 'NULL',
+ 'q3_matrix':            V1        V2        V3        V4   V5       min       max
+ V1        NaN       NaN       NaN       NaN  NaN       NaN       NaN
+ V2  -0.042436       NaN       NaN       NaN  NaN -0.042436 -0.042436
+ V3  -0.052514 -0.120270       NaN       NaN  NaN -0.120270 -0.052514
+ V4  -0.008633 -0.055941 -0.132941       NaN  NaN -0.132941 -0.008633
+ V5  -0.003498 -0.021565 -0.041159 -0.041998  NaN -0.041998 -0.003498
+ min -0.052514 -0.120270 -0.132941 -0.041998  inf -0.132941 -0.052514
+ max -0.003498 -0.021565 -0.041159 -0.041998 -inf -0.041998 -0.003498,
+ 'exp_residuals':     V1  V2  V3  V4  V5   freq           exp   std.res
+ 1    0   0   0   0   0    305    303.359090  0.094212
+ 2    0   0   0   0   1      1      1.590704 -0.468355
+ 3    0   0   0   1   0     10     10.013570 -0.004288
+ 4    0   0   0   1   1      1      0.099435  2.855908
+ 5    0   0   1   0   0     69     75.691183 -0.769095
+ 6    0   0   1   0   1      1      0.746008  0.294068
+ 7    0   0   1   1   0      6      5.002773  0.445850
+ 8    0   1   0   0   0    555    563.766181 -0.369199
+ 9    0   1   0   0   1      5      5.334422 -0.144794
+ 10   0   1   0   1   0     26     35.627073 -1.612888
+ 11   0   1   1   0   0    301    267.255728  2.064128
+ 12   0   1   1   0   1      5      4.745015  0.117056
+ 13   0   1   1   1   0     24     33.753731 -1.678842
+ 14   1   0   0   0   0   4448   4428.456027  0.293688
+ 15   1   0   0   0   1     50     46.266322  0.548914
+ 16   1   0   0   1   0    313    312.081851  0.051973
+ 17   1   0   0   1   1      3      6.161991 -1.273797
+ 18   1   0   1   0   0   2296   2338.084207 -0.870340
+ 19   1   0   1   0   1     61     45.821455  2.242310
+ 20   1   0   1   1   0    343    329.196483  0.760785
+ 21   1   0   1   1   1      8     12.181582 -1.198088
+ 22   1   1   0   0   0  16581  16591.285117 -0.079849
+ 23   1   1   0   0   1    295    312.201509 -0.973529
+ 24   1   1   0   1   0   2253   2233.832979  0.405536
+ 25   1   1   0   1   1     84     79.366761  0.520074
+ 26   1   1   1   0   0  16618  16608.987476  0.069932
+ 27   1   1   1   0   1    588    585.714813  0.094423
+ 28   1   1   1   1   0   4452   4463.694427 -0.175038
+ 29   1   1   1   1   1    298    297.820067  0.010426,
+ 'item_fit':   item      S_X2  df.S_X2  RMSEA.S_X2    p.S_X2
+ 1   V1  6.544182      2.0    0.006741  0.037927
+ 2   V2  3.737562      2.0    0.004168  0.154312
+ 3   V3  0.923843      2.0    0.000000  0.630072
+ 4   V4  0.252181      2.0    0.000000  0.881535
+ 5   V5  0.746440      2.0    0.000000  0.688514,
+ 'g2_fit':           G2         p       TLI       CFI     RMSEA    df            AIC            BIC          SABIC             HQ        logLik  logPrior  SElogLik
+ 1  29.302621  0.106924  0.996305  0.997016  0.002812  21.0  178500.226936  178588.424719  178556.644581  178527.854452 -89240.113468       0.0       0.0,
+ 'm2_fit':              M2  df         p     RMSEA  RMSEA_5  RMSEA_95     SRMSR       TLI       CFI
+ stats  9.610476   5  0.087055  0.004294      0.0  0.008367  0.003206  0.996944  0.998472}</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Q3 summary statistics:
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+  0.049   0.099   0.125   0.163   0.211   0.335 
+
+      V1    V2    V3    V4    V5
+V1 1.000 0.096 0.130 0.072 0.049
+V2 0.096 1.000 0.335 0.226 0.121
+V3 0.130 0.335 1.000 0.325 0.163
+V4 0.072 0.226 0.325 1.000 0.111
+V5 0.049 0.121 0.163 0.111 1.000</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>R callback write-console: Data does not contain missing values. Continuing normally
+  
+R callback write-console: Sample size after row-wise response data removal: 50000
+  </code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'model_coefficients':           a1        a2         d    g    u
+ V1 -1.101845  0.883410  4.499278  0.0  1.0
+ V2 -0.902242  0.072621  1.925188  0.0  1.0
+ V3 -1.108202 -0.128403  0.006985  0.0  1.0
+ V4 -1.019301  0.410516 -2.048156  0.0  1.0
+ V5 -0.916436  0.000000 -3.933192  0.0  1.0,
+ 'model_coefficients_oblimin':       .id        a1        a2         d    g    u    x        F1        F2
+ V1  items -0.030597  1.434915  4.499278  0.0  1.0  NaN       NaN       NaN
+ V2  items  0.745178  0.201241  1.925188  0.0  1.0  NaN       NaN       NaN
+ V3  items  1.172836 -0.078420  0.006985  0.0  1.0  NaN       NaN       NaN
+ V4  items  0.453080  0.718848 -2.048156  0.0  1.0  NaN       NaN       NaN
+ V5  items  0.844206  0.094034 -3.933192  0.0  1.0  NaN       NaN       NaN
+ 6   means       NaN       NaN       NaN  NaN  NaN  0.0       NaN       NaN
+ 7   means       NaN       NaN       NaN  NaN  NaN  0.0       NaN       NaN
+ 8     cov       NaN       NaN       NaN  NaN  NaN  NaN  1.000000  0.745287
+ 9     cov       NaN       NaN       NaN  NaN  NaN  NaN  0.745287  1.000000,
+ 'model_options':                        Options
+ method                      EM
+ draws                     5000
+ calcLL                    TRUE
+ SE                       FALSE
+ SE.type                  Oakes
+ verbose                  FALSE
+ SEtol                    0.001
+ storeEMhistory           FALSE
+ calcNull                  TRUE
+ odentype              Gaussian
+ dentype               Gaussian
+ zeroExtreme              FALSE
+ accelerate              Ramsay
+ Norder                       2
+ delta                    1e-05
+ Etable                    TRUE
+ plausible.draws              0
+ storeEtable               TRUE
+ QMC.type                Halton
+ TOL                      1e-04
+ omp_threads                  1
+ PLCI                     FALSE
+ warn                      TRUE
+ message                   TRUE
+ technical.symmetric       TRUE
+ technical.parallel        TRUE
+ technical.omp             TRUE
+ MAXQUAD                  20000
+ NCYCLES                    500
+ BURNIN                     150
+ SEMCYCLES                  100
+ SEM_from                     0
+ SEM_to                   0.999
+ KDRAWS                       1
+ MHDRAWS                      5
+ MHRM_SE_draws             2000
+ internal_constraints      TRUE
+ keep_vcov_PD              TRUE
+ theta_lim1                  -6
+ theta_lim2                   6
+ internal_seed            FALSE
+ gain1                      0.1
+ gain2                     0.75
+ NULL.MODEL               FALSE
+ USEEM                     TRUE
+ returnPrepList           FALSE
+ Moptim                    BFGS
+ logLik_if_converged       TRUE
+ info_if_converged         TRUE
+ full                     FALSE
+ quadpts                     31
+ exploratory               TRUE,
+ 'model_call': 'NULL',
+ 'q3_matrix':            V1        V2        V3        V4   V5       min       max
+ V1        NaN       NaN       NaN       NaN  NaN       NaN       NaN
+ V2   0.095558       NaN       NaN       NaN  NaN  0.095558  0.095558
+ V3   0.129571  0.334688       NaN       NaN  NaN  0.129571  0.334688
+ V4   0.072088  0.226440  0.324773       NaN  NaN  0.072088  0.324773
+ V5   0.048908  0.121164  0.163405  0.110743  NaN  0.048908  0.163405
+ min  0.048908  0.121164  0.163405  0.110743  inf  0.048908  0.095558
+ max  0.129571  0.334688  0.324773  0.110743 -inf  0.129571  0.334688,
+ 'exp_residuals':     V1  V2  V3  V4  V5   freq           exp   std.res
+ 1    0   0   0   0   0    305    298.990637  0.347536
+ 2    0   0   0   0   1      1      1.674486 -0.521233
+ 3    0   0   0   1   0     10      7.656410  0.846972
+ 4    0   0   0   1   1      1      0.078274  3.294518
+ 5    0   0   1   0   0     69     79.694857 -1.198008
+ 6    0   0   1   0   1      1      0.876757  0.131620
+ 7    0   0   1   1   0      6      4.040010  0.975130
+ 8    0   1   0   0   0    555    562.318070 -0.308607
+ 9    0   1   0   0   1      5      5.421437 -0.180999
+ 10   0   1   0   1   0     26     26.707866 -0.136972
+ 11   0   1   1   0   0    301    287.831125  0.776211
+ 12   0   1   1   0   1      5      5.439784 -0.188559
+ 13   0   1   1   1   0     24     27.089676 -0.593623
+ 14   1   0   0   0   0   4448   4442.285051  0.085745
+ 15   1   0   0   0   1     50     47.061758  0.428305
+ 16   1   0   0   1   0    313    321.786344 -0.489806
+ 17   1   0   0   1   1      3      6.269006 -1.305619
+ 18   1   0   1   0   0   2296   2310.208589 -0.295614
+ 19   1   0   1   0   1     61     48.158654  1.850433
+ 20   1   0   1   1   0    343    333.249763  0.534109
+ 21   1   0   1   1   1      8     12.726864 -1.324989
+ 22   1   1   0   0   0  16581  16583.162471 -0.016793
+ 23   1   1   0   0   1    295    303.568291 -0.491775
+ 24   1   1   0   1   0   2253   2247.592557  0.114060
+ 25   1   1   0   1   1     84     75.302640  1.002264
+ 26   1   1   1   0   0  16618  16605.048694  0.100506
+ 27   1   1   1   0   1    588    597.061864 -0.370858
+ 28   1   1   1   1   0   4452   4462.528883 -0.157613
+ 29   1   1   1   1   1    298    294.677102  0.193573,
+ 'item_fit':   item      S_X2  df.S_X2  RMSEA.S_X2    p.S_X2
+ 1   V1       NaN      0.0         NaN       NaN
+ 2   V2  2.845689      1.0    0.006076  0.091619
+ 3   V3  2.544724      1.0    0.005558  0.110663
+ 4   V4  0.958765      1.0    0.000000  0.327498
+ 5   V5  0.535544      2.0    0.000000  0.765082,
+ 'g2_fit':           G2         p       TLI       CFI     RMSEA    df           AIC            BIC          SABIC             HQ        logLik  logPrior  SElogLik
+ 1  20.350496  0.256696  0.998158  0.998796  0.001985  17.0  178499.27481  178622.751706  178578.259513  178537.953332 -89235.637405       0.0       0.0,
+ 'm2_fit':              M2  df         p  RMSEA  RMSEA_5  RMSEA_95     SRMSR       TLI  CFI
+ stats  0.031302   1  0.859568    0.0      0.0  0.006461  0.001066  1.003211  1.0}</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Q3 summary statistics:
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+  0.050   0.106   0.126   0.164   0.214   0.339 
+
+      V1    V2    V3    V4    V5
+V1 1.000 0.099 0.132 0.104 0.050
+V2 0.099 1.000 0.295 0.232 0.112
+V3 0.132 0.295 1.000 0.339 0.162
+V4 0.104 0.232 0.339 1.000 0.119
+V5 0.050 0.112 0.162 0.119 1.000</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>R callback write-console: Data does not contain missing values. Continuing normally
+  
+R callback write-console: Sample size after row-wise response data removal: 50000
+  </code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'model_coefficients':           a1        a2        a3          d    g    u
+ V1 -4.123971  4.514462  5.395922  16.235542  0.0  1.0
+ V2 -0.905762  0.541285 -0.451814   2.060654  0.0  1.0
+ V3 -1.027109  0.039053 -0.173022   0.006835  0.0  1.0
+ V4 -0.999512  0.114280  0.000000  -1.995141  0.0  1.0
+ V5 -0.939636  0.000000  0.000000  -3.952170  0.0  1.0,
+ 'model_coefficients_oblimin':       .id        a1        a2        a3          d    g    u    x        F1        F2        F3
+ V1  items  0.005699  0.010111  8.148329  16.235542  0.0  1.0  NaN       NaN       NaN       NaN
+ V2  items  0.017266  1.126952  0.017105   2.060654  0.0  1.0  NaN       NaN       NaN       NaN
+ V3  items  0.979659  0.125959 -0.096446   0.006835  0.0  1.0  NaN       NaN       NaN       NaN
+ V4  items  0.908478  0.048099  0.110143  -1.995141  0.0  1.0  NaN       NaN       NaN       NaN
+ V5  items  1.008980 -0.102540  0.025829  -3.952170  0.0  1.0  NaN       NaN       NaN       NaN
+ 6   means       NaN       NaN       NaN        NaN  NaN  NaN  0.0       NaN       NaN       NaN
+ 7   means       NaN       NaN       NaN        NaN  NaN  NaN  0.0       NaN       NaN       NaN
+ 8   means       NaN       NaN       NaN        NaN  NaN  NaN  0.0       NaN       NaN       NaN
+ 9     cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  1.000000  0.818948  0.483097
+ 10    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.818948  1.000000  0.382960
+ 11    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.483097  0.382960  1.000000,
+ 'model_options':                        Options
+ method                      EM
+ draws                     5000
+ calcLL                    TRUE
+ SE                       FALSE
+ SE.type                  Oakes
+ verbose                  FALSE
+ SEtol                    0.001
+ storeEMhistory           FALSE
+ calcNull                  TRUE
+ odentype              Gaussian
+ dentype               Gaussian
+ zeroExtreme              FALSE
+ accelerate              Ramsay
+ Norder                       2
+ delta                    1e-05
+ Etable                    TRUE
+ plausible.draws              0
+ storeEtable               TRUE
+ QMC.type                Halton
+ TOL                      1e-04
+ omp_threads                  1
+ PLCI                     FALSE
+ warn                      TRUE
+ message                   TRUE
+ technical.symmetric       TRUE
+ technical.parallel        TRUE
+ technical.omp             TRUE
+ MAXQUAD                  20000
+ NCYCLES                    500
+ BURNIN                     150
+ SEMCYCLES                  100
+ SEM_from                     0
+ SEM_to                   0.999
+ KDRAWS                       1
+ MHDRAWS                      5
+ MHRM_SE_draws             2000
+ internal_constraints      TRUE
+ keep_vcov_PD              TRUE
+ theta_lim1                  -6
+ theta_lim2                   6
+ internal_seed            FALSE
+ gain1                      0.1
+ gain2                     0.75
+ NULL.MODEL               FALSE
+ USEEM                     TRUE
+ returnPrepList           FALSE
+ Moptim                    BFGS
+ logLik_if_converged       TRUE
+ info_if_converged         TRUE
+ full                     FALSE
+ quadpts                     15
+ exploratory               TRUE,
+ 'model_call': 'NULL',
+ 'q3_matrix':            V1        V2        V3        V4   V5       min       max
+ V1        NaN       NaN       NaN       NaN  NaN       NaN       NaN
+ V2   0.099219       NaN       NaN       NaN  NaN  0.099219  0.099219
+ V3   0.132316  0.294864       NaN       NaN  NaN  0.132316  0.294864
+ V4   0.104379  0.231567  0.339067       NaN  NaN  0.104379  0.339067
+ V5   0.049965  0.112242  0.161859  0.118691  NaN  0.049965  0.161859
+ min  0.049965  0.112242  0.161859  0.118691  inf  0.049965  0.099219
+ max  0.132316  0.294864  0.339067  0.118691 -inf  0.132316  0.339067,
+ 'exp_residuals':     V1  V2  V3  V4  V5   freq           exp   std.res
+ 1    0   0   0   0   0    305    295.247836  0.567555
+ 2    0   0   0   0   1      1      1.492825 -0.403356
+ 3    0   0   0   1   0     10      8.236265  0.614565
+ 4    0   0   0   1   1      1      0.071225  3.480127
+ 5    0   0   1   0   0     69     82.741234 -1.510653
+ 6    0   0   1   0   1      1      0.757914  0.278074
+ 7    0   0   1   1   0      6      4.255055  0.845920
+ 8    0   1   0   0   0    555    565.971691 -0.461186
+ 9    0   1   0   0   1      5      4.508168  0.231642
+ 10   0   1   0   1   0     26     26.466876 -0.090751
+ 11   0   1   1   0   0    301    289.211397  0.693194
+ 12   0   1   1   0   1      5      4.106732  0.440792
+ 13   0   1   1   1   0     24     24.547600 -0.110525
+ 14   1   0   0   0   0   4448   4445.216557  0.041748
+ 15   1   0   0   0   1     50     48.725379  0.182601
+ 16   1   0   0   1   0    313    326.081820 -0.724444
+ 17   1   0   0   1   1      3      6.694043 -1.427768
+ 18   1   0   1   0   0   2296   2300.887598 -0.101894
+ 19   1   0   1   0   1     61     48.060978  1.866402
+ 20   1   0   1   1   0    343    333.597630  0.514785
+ 21   1   0   1   1   1      8     12.982422 -1.382810
+ 22   1   1   0   0   0  16581  16577.053234  0.030654
+ 23   1   1   0   0   1    295    307.305887 -0.701984
+ 24   1   1   0   1   0   2253   2238.858329  0.298874
+ 25   1   1   0   1   1     84     78.005332  0.678739
+ 26   1   1   1   0   0  16618  16619.218496 -0.009452
+ 27   1   1   1   0   1    588    588.791866 -0.032634
+ 28   1   1   1   1   0   4452   4462.363529 -0.155141
+ 29   1   1   1   1   1    298    297.538917  0.026731,
+ 'item_fit':   item      S_X2  df.S_X2  RMSEA.S_X2    p.S_X2
+ 1   V1       NaN      0.0         NaN       NaN
+ 2   V2       NaN      0.0         NaN       NaN
+ 3   V3       NaN      0.0         NaN       NaN
+ 4   V4  0.852461      1.0         0.0  0.355857
+ 5   V5  0.344844      2.0         0.0  0.841624,
+ 'g2_fit':           G2         p       TLI       CFI    RMSEA    df            AIC            BIC          SABIC             HQ        logLik  logPrior  SElogLik
+ 1  20.257752  0.122222  0.995823  0.997751  0.00299  14.0  178505.182067  178655.118298  178601.092063  178552.148844 -89235.591034       0.0       0.0,
+ 'm2_fit': 'Error : Statistic cannot be calculated (too few degrees of freedom)\n'}</code></pre>
 </div>
 </div>
-</div>
-<!-- source 75afc5c3143c -->
+<!-- source 77c7142bd503 -->
 
 
 </section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) => {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () => {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) => {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copied!");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copied!");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
       }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
       for (const childEl of codeEl.children) {
         if (isCodeAnnotation(childEl)) {
           childEl.remove();
         }
       }
       return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
     });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
-    var isInternal = (href) => {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
     }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i<links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i<noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) => {
-    // Strip column container classes
-    const stripColumnClz = (el) => {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children && note.children.length > 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i < note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" && child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
           }
         }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
         }
-        return container.innerHTML
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
       } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
         if (window.Quarto?.typesetMath) {
           window.Quarto.typesetMath(note);
         }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
       }
     }
-  }
-  for (var i=0; i<xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
           }
         } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
           .then(res => res.text())
           .then(html => {
             const parser = new DOMParser();
             const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
+            const note = htmlDoc.querySelector('main.content');
             if (note !== null) {
-              const html = processXRef(id, note);
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
               instance.setContent(html);
             } 
           }).finally(() => {
@@ -507,185 +953,161 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
             instance.show();
           });
         }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res => res.text())
-        .then(html => {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() => {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) => {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) => {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) => {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length > 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length > 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null && height !== null && parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () => {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) => {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() => {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) => {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() => {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) => {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) => {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i<bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
+      }, function(instance) {
       });
     }
-  }
-});
-</script>
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

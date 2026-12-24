@@ -3,7 +3,15 @@
 Port of rwf GLM_ANOVA.R (compute_kruskal_wallis_test, compute_friedman_test,
 compute_one_way_test, compute_posthoc, report_oneway, report_factorial_anova,
 report_manova, compute_aov_es) plus
-the Python-only compute_games_howell. Original notes:
+the Python-only compute_games_howell.
+
+report_factorial_anova reproduces ez::ezANOVA as rwf calls it (between,
+within and mixed designs, covariates, diff; sums of squares of type 3, 2
+or 1; Mauchly's test with the Greenhouse-Geisser and Huynh-Feldt
+corrections, Levene's test, HC3 tests for between-only designs) without R;
+type 4 is not ported (see its docstring). compute_aov_es takes a
+statsmodels ols fit and report_manova a statsmodels MANOVA (R: aov and
+manova fits). Original notes:
 
 One-way/factorial ANOVA utilities: Kruskal-Wallis with effect sizes, a
 from-scratch one-way F-test (Fisher or Welch), Games-Howell post-hoc
@@ -159,26 +167,27 @@ def compute_one_way_test(formula, df, var_equal=True):
     m_i = grouped.mean().to_numpy()
     v_i = grouped.var(ddof=1).to_numpy()
     k = len(n_i)
-    w_i = n_i / v_i
-    sum_w_i = w_i.sum()
-    n = int(n_i.sum())
-    df_effect = k - 1
-    if var_equal:
-        df_error = n - k
-        ss_effect = float(np.sum(n_i * (m_i - y.mean()) ** 2))
-        ss_error = np.float64(np.sum((n_i - 1) * v_i))
-        ms_effect = np.float64(ss_effect) / df_effect
-        ms_error = ss_error / df_error
-        method = "Assuming homoscedasticity (Fisher)"
-    else:
-        tmp = np.float64(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1))) / (k ** 2 - 1)
-        df_error = 1 / (3 * tmp)
-        m = float(np.sum(w_i * m_i) / sum_w_i)
-        ms_effect = float(np.sum(w_i * (m_i - m) ** 2))
-        ms_error = df_effect * (1 + 2 * (k - 2) * tmp)
-        ss_effect = ms_effect * df_effect
-        ss_error = ms_error * df_error
-        method = "Not assuming homoscedasticity (Welch)"
+    with np.errstate(divide="ignore", invalid="ignore"):  # R's arithmetic does not warn
+        w_i = n_i / v_i
+        sum_w_i = w_i.sum()
+        n = int(n_i.sum())
+        df_effect = k - 1
+        if var_equal:
+            df_error = n - k
+            ss_effect = float(np.sum(n_i * (m_i - y.mean()) ** 2))
+            ss_error = np.float64(np.sum((n_i - 1) * v_i))
+            ms_effect = np.float64(ss_effect) / df_effect
+            ms_error = ss_error / df_error
+            method = "Assuming homoscedasticity (Fisher)"
+        else:
+            tmp = np.float64(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1))) / (k ** 2 - 1)
+            df_error = 1 / (3 * tmp)
+            m = float(np.sum(w_i * m_i) / sum_w_i)
+            ms_effect = float(np.sum(w_i * (m_i - m) ** 2))
+            ms_error = df_effect * (1 + 2 * (k - 2) * tmp)
+            ss_effect = ms_effect * df_effect
+            ss_error = ms_error * df_error
+            method = "Not assuming homoscedasticity (Welch)"
     ss_total = ss_effect + ss_error
     with np.errstate(divide="ignore", invalid="ignore"):
         return _one_way_test_row(y_var, g_var, method, n, ss_effect, ss_error, ms_effect, ms_error,
@@ -272,12 +281,38 @@ def _r_model_label(text):
     return re.sub(r"C\(\s*([^,\)]+?)\s*(,[^\)]*)?\)", r"\1", text)
 
 
-def _r_formula_call(formula):
-    """R's deparse of a formula: C(x, Sum) becomes x, ** becomes ^, one space around ~, + and *,
-    none around :."""
-    lhs, _, rhs = _r_model_label(formula).partition("~")
-    rhs = re.sub(r"\s*([+*])\s*", r" \1 ", re.sub(r"\s*:\s*", ":", rhs.strip()))
-    return f"{lhs.strip()} ~ {rhs}"
+# two-character operators R's deparse spaces as binary operators
+_R_SPACED_PAIRS = ("==", "!=", "<=", ">=", "&&", "||")
+
+
+def _r_formula_call(formula, cutoff=60):
+    """
+    R's paste(deparse(formula), collapse = ""): C(x, Sum) becomes x, ** becomes ^; one space around
+    ~, the binary + - * and the comparisons and logical operators (== != < > <= >= & | && ||),
+    one after a comma, none around : / ^ and after a unary minus. As deparse, a line ends after a
+    spaced operator or a comma once it is longer than cutoff characters and the next starts with
+    4 spaces (deeper indents of nested breaks are not modeled); cutoff None keeps one line.
+    """
+    # a space stays only between two names (x and y), as Python needs it
+    text = re.sub(r"\s+", " ", _r_model_label(formula).strip())
+    text = re.sub(r"(?<![\w.]) | (?![\w.])", "", text)
+    lines, line, k = [], "", 0
+    while k < len(text):
+        token = text[k:k + 2] if text[k:k + 2] in _R_SPACED_PAIRS else text[k]
+        previous = text[k - 1] if k else ""
+        k += len(token)
+        if token in ("+", "-") and previous in ("", "~", "+", "-", "*", "/", "^", ":", "(", ",",
+                                                "=", "<", ">", "&", "|", "!"):
+            line += token  # unary
+            continue
+        if token in _R_SPACED_PAIRS or token in "~+-*,<>&|":
+            line += ", " if token == "," else f" {token} "
+            if cutoff is not None and len(line) > cutoff:
+                lines.append(line)
+                line = "    "
+        else:
+            line += token
+    return "".join(lines) + line
 
 
 def _r_significant(p, adjustment):
@@ -1126,6 +1161,13 @@ _FACTORIAL_COMMENT = {
     "ges": "Effect size\ngeneralized eta squared (Bakeman, 2005)",
 }
 
+# ez's stop() when car::Anova fails on a design with within factors (inside its try())
+_EZ_ANOVA_FAILED = ("The car::Anova() function used to compute results and assumption tests seems "
+                    "to have failed. Most commonly this is because you have too few subjects "
+                    "relative to the number of cells in the within-Ss design. It is possible that "
+                    "trying the ANOVA again with \"type=1\" may yield results (but definitely no "
+                    "assumption tests).")
+
 
 def _check_ez_design(testdata, wid, within, between, diffs):
     """
@@ -1216,11 +1258,17 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     per cell of within_full and then per cell of within, as ez does. The post
     hoc comparisons use the factors of within and between.
 
-    type: 1, 2 or 3 (a string "1".."3" is accepted, as in R); 4, which ez lets through on within-only designs,
-    is not ported. 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
+    type: 3 (default) is car's type III with sum-to-zero contrasts, 2 car's type II,
     1 ez's sequential aov strata (aov with an Error term). On a balanced
     between-subjects-only design, type 1 stops in R (match.arg) and pwf raises
-    R's message.
+    R's message. Any other type (4, say) gives car's type III on a within-only
+    design, as ez there tests type 3 whatever type says (but 1); with between
+    factors car stops: 'arg' should be one of "II", "III", "2", "3" (between
+    only) or, with within factors too, ez's "The car::Anova() function used to
+    compute results ... seems to have failed" message, and so does pwf. A string
+    is read as rwf reads it (it pastes type into the ezANOVA call it parses):
+    "4" (or "4L") is 4, "TRUE" is 1, and "III" stops with "object 'III' not
+    found". The titles of the Excel sheets show type as given.
 
     Parameters:
     df (pandas.DataFrame): Long data, one row per observation.
@@ -1235,7 +1283,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         score (see above). Defaults to None.
     reverse_diff (bool, optional): Subtract the second level from the first
         instead. Defaults to False.
-    type (int, optional): Sums of squares type: 3 (default), 2 or 1, see above.
+    type (int, optional): Sums of squares type: 3 (default), 2, 1 or another value, see above.
     white_adjust (bool, optional): HC3 tests for between-only designs and,
         as in ez, no ges column. R's white.adjust. Defaults to True.
     detailed (bool, optional): If False, drop SSn, SSd and the (Intercept) row, as ez does.
@@ -1247,7 +1295,51 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     object (per dv: the ANOVA, sphericity or Levene tables and the strata table).
 
     Examples:
-    >>> report_factorial_anova(df=df, wid="id", dv=["DV1"], within=["W1", "W2"], between=["B1"])
+    rwf's example; the files go into a new temporary folder (rwf: R's temporary folder).
+
+    >>> import itertools, os, shutil, tempfile
+    >>> from pwf import set_seed
+    >>> from pwf.functions_generate_data import generate_correlation_matrix
+    >>> folder = tempfile.mkdtemp()
+    >>> # 36 participants: B1 and B2 vary between participants (4 per cell),
+    >>> # W1 and W2 vary within participants (every participant has all 9 conditions)
+    >>> set_seed(12345)
+    >>> grid = itertools.product(range(1, 37), ["D", "E", "F"], ["A", "B", "C"])
+    >>> df = pd.DataFrame([(w1, w2, i) for i, w2, w1 in grid], columns=["W1", "W2", "id"])
+    >>> df["B1"] = np.array(["G", "H", "I"])[(df["id"] - 1) % 3]
+    >>> df["B2"] = np.array(["J", "K", "L"])[(df["id"] - 1) // 3 % 3]
+    >>> df = df[["id", "B1", "B2", "W1", "W2"]]
+    >>> correlation_matrix = np.full((4, 4), 0.01)
+    >>> np.fill_diagonal(correlation_matrix, 1)
+    >>> dvs = generate_correlation_matrix(correlation_matrix, nrows=len(df)) + 10
+    >>> dvs.columns = [f"DV{i}" for i in range(1, 5)]
+    >>> df = pd.concat([df, dvs.set_index(df.index)], axis=1)
+    >>> # DV1 differs across the levels of W1 and B1
+    >>> df["DV1"] = (df["DV1"] + df["W1"].map({"A": 1, "B": 2, "C": 3})
+    ...              + df["B1"].map({"G": 1, "H": 2, "I": 3}))
+    >>> # within-subjects design
+    >>> r1 = report_factorial_anova(df=df, wid="id", dv=["DV1", "DV2"],
+    ...                             within=["W1", "W2"], within_full=["W1", "W2"],
+    ...                             file=os.path.join(folder, "anova_within"))
+    >>> # between-subjects design
+    >>> r2 = report_factorial_anova(df=df, wid="id", dv=["DV1", "DV2"],
+    ...                             between=["B1", "B2"],
+    ...                             file=os.path.join(folder, "anova_between"))
+    >>> # mixed design
+    >>> r3 = report_factorial_anova(df=df, wid="id", dv=["DV1", "DV2"],
+    ...                             within=["W1", "W2"], within_full=["W1", "W2"],
+    ...                             between=["B1", "B2"],
+    ...                             file=os.path.join(folder, "anova_mixed"),
+    ...                             post_hoc_test=False)
+    >>> # within-subjects design with within-subjects covariates
+    >>> r4 = report_factorial_anova(df=df, wid="id", dv=["DV1", "DV2"],
+    ...                             within=["W1", "W2"], within_full=["W1", "W2"],
+    ...                             within_covariates=["DV3", "DV4"],
+    ...                             file=os.path.join(folder, "anova_within_cov"))
+    >>> # the difference between the levels E and D of W2, and how it changes across W1
+    >>> r5 = report_factorial_anova(df=df[df["W2"].isin(["D", "E"])], wid="id", dv="DV1",
+    ...                             within="W1", diff="W2")
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     # a single name may be given as a string, as in R (list("W1") would split it into letters)
     within, within_full, between = ([v] if isinstance(v, str) else list(v or []) for v in (within, within_full, between))
@@ -1257,10 +1349,20 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     # one name, a list of one name (as in R) or none; more than one stops in ez
     diffs = [] if diff is None else [diff] if isinstance(diff, str) else list(diff)
     diff_name = diffs[0] if len(diffs) == 1 else None
-    if isinstance(type, str) and type in ("1", "2", "3"):
-        type = int(type)  # R compares type == 1, so "2" works there too
-    if type not in (1, 2, 3):
-        raise ValueError("type must be 1, 2 or 3")
+    type_given = type  # rwf's title and call show type as given
+    missing_object = None
+    if isinstance(type, str):
+        # rwf pastes type into the ezANOVA call it parses: "2" (or "2L") is 2, "TRUE" (or "T") TRUE,
+        # "Inf" Inf, "III" a missing object, which stops R where ez first uses type
+        literal = type.strip()
+        if re.fullmatch(r"[+-]?((\d+\.?\d*|\.\d+)([eE][+-]?\d+)?L?|Inf)", literal):
+            type = float(literal.rstrip("L"))
+        elif literal in ("TRUE", "T", "FALSE", "F"):
+            type = literal in ("TRUE", "T")
+        else:
+            missing_object, type = type, 3
+    if np.isfinite(type) and type == int(type):
+        type = int(type)  # TRUE is 1, as R's type != 1
     if observed is not None and white_adjust:
         observed = None
     dvs = [dv] if isinstance(dv, str) else list(dv)
@@ -1306,6 +1408,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         design = _Design(long, dependent, wid, within, between, order=order)
         counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
         balanced = counts is None or counts.nunique() == 1
+        if missing_object is not None:
+            raise ValueError(f"object '{missing_object}' not found")
         if type == 1 and not within and diff_name:
             # a diff on a within covariate leaves only rounding noise: ez has reached car's residual check
             # (balanced: before its match.arg) or, unbalanced, aov's strata table, which then fails in R's
@@ -1317,10 +1421,17 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         if type == 1 and not within and balanced:
             # R: car::Anova has no type 1, and ez's match.arg(type) stops
             raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
+        if type != 1 and between and type not in (2, 3):
+            # car::Anova's match.arg(type); on a design with within factors ez's try() catches it
+            if not within:
+                raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, "
+                                 "\u201c2\u201d, \u201c3\u201d")
+            raise ValueError(_EZ_ANOVA_FAILED)
         if type == 1:
             sphericity = pd.DataFrame()
         else:
-            anova, sphericity = _mlm_univariate_tests(design, white_adjust, type)
+            # ez tests a within-only design with car's type 3 whatever type says (but 1)
+            anova, sphericity = _mlm_univariate_tests(design, white_adjust, type if between else 3)
         if type == 1:
             strata_type1 = _Strata(long.copy(), dependent, wid, within, between, design.levels)
             anova = _aov_anova_table(_aov_table(strata_type1)[0])
@@ -1390,7 +1501,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         if os.path.exists(filename):
             os.remove(filename)
         with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
-            title = f"Sum of Squares type: {r_label(type)}"  # rwf's paste("Sum of Squares type:", type)
+            # rwf's paste("Sum of Squares type:", type)
+            title = f"Sum of Squares type: {r_label(type_given)}"
             if "p[GG]" in omnibus.columns:
                 excel_critical_value(omnibus, writer, sheet="ANOVA within", comment=_FACTORIAL_COMMENT, title=title,
                                      critical={"p": "<0.05", "p[M]": "<0.05", "p[GG]": "<0.05", "p[HF]": "<0.05"})
@@ -1410,7 +1522,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
                 ("df", df), ("dv", dv), ("wid", wid), ("within", within), ("within_full", within_full),
                 ("between", between), ("within_covariates", within_covariates),
                 ("between_covariates", between_covariates), ("observed", observed), ("diff", diff),
-                ("reverse_diff", reverse_diff or None), ("type", type if type != 3 else None),
+                ("reverse_diff", reverse_diff or None), ("type", type_given if type != 3 else None),
                 ("white.adjust", None if white_adjust else False), ("detailed", None if detailed else False),
                 ("return_aov", None if return_aov else False), ("file", file),
                 ("post_hoc_test", None if post_hoc_test else False)], inspect.currentframe().f_back)
@@ -1471,7 +1583,7 @@ def _r_manova_call(model):
     """
     lhs, _, rhs = (getattr(model, "formula", "") or "").partition("~")
     outcomes = ", ".join(v.strip() for v in lhs.split("+"))
-    rhs = _r_formula_call(f"~{rhs}").partition("~ ")[2]
+    rhs = _r_formula_call(f"~{rhs}", cutoff=None).partition("~ ")[2]
     frame, name = getattr(getattr(model, "data", None), "frame", None), "data"
     caller = inspect.currentframe().f_back.f_back  # past report_manova
     try:

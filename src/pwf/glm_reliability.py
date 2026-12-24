@@ -48,14 +48,16 @@ Deviations from the R original, by design:
     generator state afterwards included. With R's default mc.cores the
     forked workers reseed themselves (not reproducible even in R); the
     L'Ecuyer-CMRG variant (worker j takes iterations j, j + cores, ... on
-    next_rng_substream() streams) is not implemented.
+    the j-th of mclapply's successive nextRNGStream() streams, pwf's
+    _r_random.next_rng_stream) is not implemented.
   - extract_components takes a model from random_anova() (Python only), a
     balanced random-effects ANOVA with variance components from the expected
     mean squares and Satterthwaite F tests, which reproduces
     mixlm::Anova(mixlm::lm(...), type = "III") for fully random balanced
     designs (rwf passes a mixlm model). No R installation is needed.
   - plot_mtmm's `round(value,2)` + "strip a leading zero" cell label
-    (R: stringr::str_replace(round(value,2),"0\\.",".")) is reproduced by
+    (R: str_replace(string = round(value, 2), pattern = "0\\.", replacement = "."),
+    with rwf's own str_replace) is reproduced by
     formatting to 2 decimals, stripping trailing zeros the way R's
     automatic numeric-to-character conversion would (so a perfect 1.00
     renders as "1", not "1.00"), then replacing the first "0." substring
@@ -153,6 +155,15 @@ def compute_alpha_diagnostics(df):
     item.total.correlation, item.total.correlation.r.drop.
 
     Examples:
+    rwf's example, without its psych::alpha(df) (pwf's report_alpha() shows those numbers):
+
+    >>> from pwf import set_seed
+    >>> from pwf.functions_generate_data import generate_correlation_matrix
+    >>> set_seed(12345)
+    >>> correlation_matrix = np.full((6, 6), 0.5)
+    >>> np.fill_diagonal(correlation_matrix, 1)
+    >>> df = generate_correlation_matrix(correlation_matrix=correlation_matrix, nrows=1000)
+    >>> df = df.round(0) + 5
     >>> compute_alpha_diagnostics(df=df)
     """
     covariance_matrix = df.cov().to_numpy()
@@ -189,6 +200,13 @@ def compute_mean_sd_alpha(df, divisor=None):
     the two branches).
 
     Examples:
+    >>> from pwf import set_seed
+    >>> from pwf.functions_generate_data import generate_correlation_matrix
+    >>> set_seed(12345)
+    >>> correlation_matrix = np.full((6, 6), 0.5)
+    >>> np.fill_diagonal(correlation_matrix, 1)
+    >>> df = generate_correlation_matrix(correlation_matrix=correlation_matrix, nrows=1000)
+    >>> df = df.round(0) + 5
     >>> compute_mean_sd_alpha(df)
     >>> compute_mean_sd_alpha(df, divisor=100)
     """
@@ -252,8 +270,25 @@ def plot_mtmm(df, key, method, subject, title=""):
     plotnine.ggplot
 
     Examples:
+    rwf's example: lavaan::simulateData is pwf's simulate_data and sample() is get_rng().sample(),
+    both on R's random numbers.
+
     >>> # see glm_reliability.py's __main__ block for a full worked example
-    >>> plot_mtmm(df=model_data, key={"t1": ["x1", "x2", "x3"]}, method="method", subject="id")
+    >>> from pwf import get_rng, set_seed
+    >>> from pwf._sem import simulate_data
+    >>> set_seed(12345)
+    >>> population_model = '''t1=~x1+.9*x2+.9*x3
+    ...                      t2=~x4+.9*x5+.9*x6
+    ...                      t3=~x7+.9*x8+.9*x9'''
+    >>> model_data = simulate_data(model=population_model, sample_nobs=1000)
+    >>> rows = get_rng().sample(np.arange(1, 1001), size=1000, replace=True)
+    >>> model_data = model_data.iloc[rows - 1]
+    >>> model_data = pd.concat([model_data, model_data, model_data])
+    >>> model_data["method"] = np.repeat(["m1", "m2", "m3"], 1000)
+    >>> model_data["id"] = np.tile(np.arange(1, 1001), 3)
+    >>> key = {"t1": [f"x{i}" for i in range(1, 4)], "t2": [f"x{i}" for i in range(4, 7)],
+    ...        "t3": [f"x{i}" for i in range(7, 10)]}
+    >>> plot_mtmm(df=model_data, key=key, method="method", subject="id")
     """
     # R builds `trait` with one row per row of `df` (not per unique subject) and relies
     # on silent vector recycling to fill it from each (usually shorter) per-method subset
@@ -1513,8 +1548,8 @@ def compute_shrout(sperson, spersonitem, stime, spersontime, serror, m, k):
 
     Raises:
     ValueError: An argument is not one finite number (as an empty selection
-    of a component name that is not in the table, rwf's numeric(0), or a
-    missing value), or m or k is below 1; rwf's messages.
+        of a component name that is not in the table, rwf's numeric(0), or a
+        missing value), or m or k is below 1; rwf's messages.
 
     References:
     Cranford, J. A., Shrout, P. E., Iida, M., Rafaeli, E., Yip, T., & Bolger,
@@ -1636,15 +1671,19 @@ if __name__ == "__main__":
     print("plot_mtmm built")
 
     print("\n" + "=" * 80, "\nrandom_anova / extract_components / compute_shrout\n", "=" * 80, sep="")
-    rng = np.random.default_rng(42)
-    design = pd.DataFrame([(t, i, p_) for p_ in range(1, 11) for i in range(1, 4) for t in range(1, 4)],
-                          columns=["time", "item", "person"])
+    pwf.set_seed(1)  # as set.seed(1) in R: the data of rwf's compute_shrout example
+    rng = pwf.get_rng()
+    design = pd.DataFrame([(t, i, p_) for p_ in range(1, 11) for i in range(1, 3)
+                           for t in range(1, 4)], columns=["time", "item", "person"])
     person_index, time_index, item_index = design["person"] - 1, design["time"] - 1, design["item"] - 1
-    person = rng.normal(0, 1, 10)  # stable differences between people
-    person_time = rng.normal(0, 0.7, (10, 3))  # people change differently over time
-    person_item = rng.normal(0, 0.4, (10, 3))  # people answer the items differently
+    person = rng.rnorm(n=10)  # stable differences between people
+    # people change differently over time
+    person_time = rng.rnorm(n=30, sd=0.7).reshape((10, 3), order="F")
+    # people answer the items differently
+    person_item = rng.rnorm(n=20, sd=0.4).reshape((10, 2), order="F")
     design["response"] = (person[person_index] + 0.5 * design["time"] + person_time[person_index, time_index]
-                          + person_item[person_index, item_index] + rng.normal(0, 0.5, len(design)))
+                          + person_item[person_index, item_index]
+                          + rng.rnorm(n=len(design), sd=0.5))
     # all six effects, every pair of time, person and item crossed, as compute_shrout needs
     model = random_anova(formula="response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)",
                          data=design)
@@ -1653,4 +1692,4 @@ if __name__ == "__main__":
     print(vc)
     v = vc.set_index("component")["VC"]
     print(compute_shrout(sperson=v["person"], spersonitem=v["person:item"], stime=v["time"],
-                         spersontime=v["time:person"], serror=v["Residuals"], m=3, k=3))
+                         spersontime=v["time:person"], serror=v["Residuals"], m=2, k=3))

@@ -2,17 +2,23 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.42">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
 <title>simulate_correlation_from_sample – pwf</title>
 <style>
-code{white-space: pre-wrap;}
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
@@ -21,8 +27,9 @@ ul.task-list li input[type="checkbox"] {
   vertical-align: middle;
 }
 /* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -33,7 +40,7 @@ div.sourceCode { overflow: auto; }
 }
 @media print {
 pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
 }
 pre.numberSource code
   { counter-reset: source-line 0; }
@@ -57,22 +64,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </style>
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -99,7 +107,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
 <script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
@@ -107,7 +115,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link rel="stylesheet" href="../styles.css">
 </head>
 
-<body class="nav-fixed">
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -188,7 +196,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>simulate_correlation_from_sample(cordata, nrows<span class="op">=</span><span class="dv">10</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>simulate_correlation_from_sample(cordata, nrows<span class="op">=</span><span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Simulate data that preserves the correlation structure of an input data frame, by drawing from a multivariate normal distribution parameterized by its sample covariance and column means.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
@@ -250,17 +258,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="f62880b9" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
+<div id="9321dac6" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">7</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>correlation_matrix <span class="op">=</span> generate_correlation_matrix(nrows<span class="op">=</span><span class="dv">100</span>)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>correlation_matrix.corr()</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>simulate_correlation_from_sample(correlation_matrix, nrows<span class="op">=</span><span class="dv">1000</span>).corr()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>simulate_correlation_from_sample(correlation_matrix, nrows<span class="op">=</span><span class="dv">1000</span>).corr()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
 
 
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
 <thead>
 <tr class="header">
 <th data-quarto-table-cell-role="th"></th>
@@ -299,377 +307,799 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">X1</td>
+<th data-quarto-table-cell-role="th">X1</th>
 <td>1.000000</td>
-<td>-0.029583</td>
-<td>0.075063</td>
-<td>0.343628</td>
-<td>0.084029</td>
-<td>0.057003</td>
-<td>0.086543</td>
-<td>0.207523</td>
-<td>0.095560</td>
-<td>0.184656</td>
-<td>0.152217</td>
-<td>0.135698</td>
-<td>0.122864</td>
-<td>0.207797</td>
-<td>0.324148</td>
+<td>-0.008286</td>
+<td>0.086283</td>
+<td>0.287213</td>
+<td>0.079243</td>
+<td>0.030523</td>
+<td>0.060327</td>
+<td>0.186559</td>
+<td>0.065554</td>
+<td>0.175051</td>
+<td>0.114204</td>
+<td>0.126861</td>
+<td>0.137133</td>
+<td>0.169188</td>
+<td>0.262514</td>
 <td>...</td>
-<td>0.174967</td>
-<td>0.263448</td>
-<td>0.147050</td>
-<td>0.188893</td>
-<td>0.192001</td>
-<td>0.048795</td>
-<td>0.132423</td>
-<td>0.018101</td>
-<td>0.090553</td>
-<td>0.066485</td>
-<td>0.111791</td>
-<td>0.063696</td>
-<td>0.114050</td>
-<td>0.117029</td>
-<td>0.254749</td>
+<td>0.136470</td>
+<td>0.244481</td>
+<td>0.126733</td>
+<td>0.196874</td>
+<td>0.171335</td>
+<td>0.009712</td>
+<td>0.136229</td>
+<td>-0.005403</td>
+<td>0.075217</td>
+<td>0.039320</td>
+<td>0.097072</td>
+<td>0.054444</td>
+<td>0.125644</td>
+<td>0.125472</td>
+<td>0.223531</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">X2</td>
-<td>-0.029583</td>
+<th data-quarto-table-cell-role="th">X2</th>
+<td>-0.008286</td>
 <td>1.000000</td>
-<td>0.172706</td>
-<td>0.076971</td>
-<td>0.206623</td>
-<td>0.099847</td>
-<td>0.011323</td>
-<td>0.129330</td>
-<td>0.119364</td>
-<td>-0.080188</td>
-<td>-0.093536</td>
-<td>0.166869</td>
-<td>-0.007708</td>
-<td>-0.082232</td>
-<td>-0.057479</td>
+<td>0.165709</td>
+<td>0.073727</td>
+<td>0.196248</td>
+<td>0.110205</td>
+<td>0.010516</td>
+<td>0.123377</td>
+<td>0.100037</td>
+<td>-0.074573</td>
+<td>-0.094755</td>
+<td>0.155753</td>
+<td>-0.019925</td>
+<td>-0.082108</td>
+<td>-0.019642</td>
 <td>...</td>
-<td>0.074366</td>
-<td>0.043300</td>
-<td>0.196479</td>
-<td>0.045137</td>
-<td>0.020626</td>
-<td>0.036503</td>
-<td>0.038095</td>
-<td>0.166314</td>
-<td>0.147887</td>
-<td>0.048373</td>
-<td>-0.010438</td>
-<td>0.076879</td>
-<td>0.089489</td>
-<td>0.173181</td>
-<td>-0.048483</td>
+<td>0.047823</td>
+<td>0.050831</td>
+<td>0.163347</td>
+<td>0.050747</td>
+<td>0.011194</td>
+<td>0.037178</td>
+<td>0.047976</td>
+<td>0.129386</td>
+<td>0.162325</td>
+<td>-0.006692</td>
+<td>0.008031</td>
+<td>0.120660</td>
+<td>0.118727</td>
+<td>0.145170</td>
+<td>-0.051378</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">X3</td>
-<td>0.075063</td>
-<td>0.172706</td>
+<th data-quarto-table-cell-role="th">X3</th>
+<td>0.086283</td>
+<td>0.165709</td>
 <td>1.000000</td>
-<td>0.176995</td>
-<td>0.180764</td>
-<td>-0.009051</td>
-<td>0.205161</td>
-<td>0.094693</td>
-<td>0.207883</td>
-<td>-0.066996</td>
-<td>0.174610</td>
-<td>0.231319</td>
-<td>0.365535</td>
-<td>-0.051976</td>
-<td>0.260955</td>
+<td>0.164371</td>
+<td>0.156317</td>
+<td>0.011736</td>
+<td>0.179702</td>
+<td>0.134819</td>
+<td>0.122531</td>
+<td>-0.075875</td>
+<td>0.162260</td>
+<td>0.197769</td>
+<td>0.383413</td>
+<td>-0.041412</td>
+<td>0.230233</td>
 <td>...</td>
-<td>0.110379</td>
-<td>0.209026</td>
-<td>0.191302</td>
-<td>0.078192</td>
-<td>-0.053823</td>
-<td>-0.168464</td>
-<td>0.163421</td>
-<td>0.120844</td>
-<td>0.058427</td>
-<td>0.371485</td>
-<td>-0.161949</td>
-<td>-0.109196</td>
-<td>0.262171</td>
-<td>0.178019</td>
-<td>0.136130</td>
+<td>0.118767</td>
+<td>0.184596</td>
+<td>0.193764</td>
+<td>0.065896</td>
+<td>-0.064528</td>
+<td>-0.119655</td>
+<td>0.108671</td>
+<td>0.105549</td>
+<td>0.065824</td>
+<td>0.311454</td>
+<td>-0.141671</td>
+<td>-0.094686</td>
+<td>0.211891</td>
+<td>0.149434</td>
+<td>0.140172</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">X4</td>
-<td>0.343628</td>
-<td>0.076971</td>
-<td>0.176995</td>
+<th data-quarto-table-cell-role="th">X4</th>
+<td>0.287213</td>
+<td>0.073727</td>
+<td>0.164371</td>
 <td>1.000000</td>
-<td>0.068574</td>
-<td>0.120696</td>
-<td>0.233401</td>
-<td>0.093131</td>
-<td>0.313413</td>
-<td>0.261026</td>
-<td>0.180234</td>
-<td>0.039918</td>
-<td>0.230770</td>
-<td>0.108592</td>
-<td>0.171484</td>
+<td>0.090455</td>
+<td>0.115849</td>
+<td>0.215009</td>
+<td>0.112736</td>
+<td>0.261850</td>
+<td>0.257268</td>
+<td>0.179522</td>
+<td>0.090766</td>
+<td>0.251393</td>
+<td>0.092461</td>
+<td>0.147062</td>
 <td>...</td>
-<td>0.207992</td>
-<td>0.180522</td>
-<td>0.112992</td>
+<td>0.212996</td>
+<td>0.140083</td>
+<td>0.083108</td>
+<td>0.141437</td>
+<td>0.154055</td>
+<td>0.140739</td>
+<td>0.163026</td>
+<td>0.211004</td>
+<td>0.224589</td>
+<td>0.031378</td>
+<td>0.036104</td>
+<td>0.143421</td>
+<td>0.143800</td>
+<td>0.077814</td>
+<td>0.202759</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X5</th>
+<td>0.079243</td>
+<td>0.196248</td>
+<td>0.156317</td>
+<td>0.090455</td>
+<td>1.000000</td>
+<td>0.087392</td>
+<td>0.274252</td>
+<td>0.083546</td>
+<td>0.078014</td>
+<td>0.165298</td>
+<td>0.200449</td>
+<td>0.185375</td>
+<td>0.310040</td>
+<td>0.022613</td>
+<td>0.174095</td>
+<td>...</td>
+<td>0.113858</td>
+<td>0.352010</td>
+<td>0.160263</td>
+<td>0.216769</td>
+<td>0.023266</td>
+<td>0.076900</td>
+<td>0.193003</td>
+<td>0.172359</td>
+<td>0.211227</td>
+<td>0.126762</td>
+<td>0.105957</td>
+<td>0.113118</td>
+<td>0.260031</td>
+<td>0.061608</td>
+<td>0.198891</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">...</th>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X96</th>
+<td>0.097072</td>
+<td>0.008031</td>
+<td>-0.141671</td>
+<td>0.036104</td>
+<td>0.105957</td>
+<td>0.324114</td>
+<td>0.249770</td>
+<td>0.314689</td>
+<td>0.053542</td>
+<td>0.335661</td>
+<td>0.203460</td>
+<td>0.111757</td>
+<td>0.131540</td>
+<td>0.070671</td>
+<td>0.242484</td>
+<td>...</td>
+<td>0.072220</td>
+<td>0.107468</td>
+<td>0.039241</td>
+<td>0.210156</td>
+<td>0.193184</td>
+<td>0.143289</td>
+<td>0.242432</td>
+<td>0.175503</td>
+<td>0.125339</td>
+<td>0.143286</td>
+<td>1.000000</td>
+<td>0.159748</td>
+<td>0.131859</td>
+<td>-0.010881</td>
+<td>0.219075</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">X97</th>
+<td>0.054444</td>
+<td>0.120660</td>
+<td>-0.094686</td>
+<td>0.143421</td>
+<td>0.113118</td>
+<td>0.154940</td>
+<td>0.058548</td>
+<td>0.165931</td>
+<td>-0.058553</td>
+<td>0.117748</td>
+<td>0.164739</td>
+<td>0.016707</td>
+<td>0.120621</td>
+<td>0.045665</td>
+<td>0.167267</td>
+<td>...</td>
+<td>0.165264</td>
+<td>0.053249</td>
+<td>0.225470</td>
+<td>0.173944</td>
+<td>0.042092</td>
+<td>0.069615</td>
+<td>0.027389</td>
+<td>0.071868</td>
+<td>-0.038600</td>
+<td>-0.061627</td>
+<td>0.159748</td>
+<td>1.000000</td>
+<td>0.077636</td>
+<td>0.190750</td>
+<td>0.159197</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X98</th>
+<td>0.125644</td>
+<td>0.118727</td>
+<td>0.211891</td>
+<td>0.143800</td>
+<td>0.260031</td>
+<td>0.132925</td>
+<td>0.066793</td>
+<td>0.050319</td>
+<td>0.003350</td>
+<td>0.039518</td>
+<td>0.077868</td>
+<td>0.241665</td>
+<td>0.098815</td>
+<td>0.133506</td>
+<td>0.259866</td>
+<td>...</td>
+<td>0.109399</td>
+<td>0.367153</td>
+<td>-0.038961</td>
+<td>0.057954</td>
+<td>-0.024705</td>
+<td>0.105361</td>
+<td>0.139081</td>
+<td>0.113796</td>
+<td>0.196242</td>
+<td>0.073871</td>
+<td>0.131859</td>
+<td>0.077636</td>
+<td>1.000000</td>
+<td>-0.065661</td>
+<td>0.071102</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">X99</th>
+<td>0.125472</td>
+<td>0.145170</td>
+<td>0.149434</td>
+<td>0.077814</td>
+<td>0.061608</td>
+<td>0.106401</td>
+<td>0.096558</td>
+<td>0.041903</td>
+<td>0.068729</td>
+<td>0.042351</td>
+<td>-0.040106</td>
+<td>0.037443</td>
+<td>0.166317</td>
+<td>0.122820</td>
+<td>0.062044</td>
+<td>...</td>
+<td>0.059770</td>
+<td>0.208058</td>
+<td>0.284556</td>
+<td>-0.023573</td>
+<td>-0.094892</td>
+<td>-0.008204</td>
+<td>0.022144</td>
+<td>0.133221</td>
+<td>-0.051844</td>
+<td>0.070732</td>
+<td>-0.010881</td>
+<td>0.190750</td>
+<td>-0.065661</td>
+<td>1.000000</td>
+<td>0.183414</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X100</th>
+<td>0.223531</td>
+<td>-0.051378</td>
+<td>0.140172</td>
+<td>0.202759</td>
+<td>0.198891</td>
+<td>0.007554</td>
+<td>0.197023</td>
+<td>0.237716</td>
+<td>0.221456</td>
+<td>0.070280</td>
+<td>0.244262</td>
+<td>0.079629</td>
+<td>0.307663</td>
+<td>0.167760</td>
+<td>0.108808</td>
+<td>...</td>
+<td>0.338378</td>
+<td>0.260466</td>
+<td>0.196738</td>
+<td>0.052348</td>
+<td>0.089810</td>
+<td>0.118711</td>
+<td>-0.003020</td>
+<td>0.216326</td>
+<td>0.190516</td>
+<td>0.211454</td>
+<td>0.219075</td>
+<td>0.159197</td>
+<td>0.071102</td>
+<td>0.183414</td>
+<td>1.000000</td>
+</tr>
+</tbody>
+</table>
+
+<p>100 rows × 100 columns</p>
+</div>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">X1</th>
+<th data-quarto-table-cell-role="th">X2</th>
+<th data-quarto-table-cell-role="th">X3</th>
+<th data-quarto-table-cell-role="th">X4</th>
+<th data-quarto-table-cell-role="th">X5</th>
+<th data-quarto-table-cell-role="th">X6</th>
+<th data-quarto-table-cell-role="th">X7</th>
+<th data-quarto-table-cell-role="th">X8</th>
+<th data-quarto-table-cell-role="th">X9</th>
+<th data-quarto-table-cell-role="th">X10</th>
+<th data-quarto-table-cell-role="th">X11</th>
+<th data-quarto-table-cell-role="th">X12</th>
+<th data-quarto-table-cell-role="th">X13</th>
+<th data-quarto-table-cell-role="th">X14</th>
+<th data-quarto-table-cell-role="th">X15</th>
+<th data-quarto-table-cell-role="th">...</th>
+<th data-quarto-table-cell-role="th">X86</th>
+<th data-quarto-table-cell-role="th">X87</th>
+<th data-quarto-table-cell-role="th">X88</th>
+<th data-quarto-table-cell-role="th">X89</th>
+<th data-quarto-table-cell-role="th">X90</th>
+<th data-quarto-table-cell-role="th">X91</th>
+<th data-quarto-table-cell-role="th">X92</th>
+<th data-quarto-table-cell-role="th">X93</th>
+<th data-quarto-table-cell-role="th">X94</th>
+<th data-quarto-table-cell-role="th">X95</th>
+<th data-quarto-table-cell-role="th">X96</th>
+<th data-quarto-table-cell-role="th">X97</th>
+<th data-quarto-table-cell-role="th">X98</th>
+<th data-quarto-table-cell-role="th">X99</th>
+<th data-quarto-table-cell-role="th">X100</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X1</th>
+<td>1.000000</td>
+<td>-0.012541</td>
+<td>0.111310</td>
+<td>0.349109</td>
+<td>0.109293</td>
+<td>0.017445</td>
+<td>0.080075</td>
+<td>0.163020</td>
+<td>0.107592</td>
+<td>0.165749</td>
+<td>0.156361</td>
+<td>0.165582</td>
+<td>0.132512</td>
+<td>0.192262</td>
+<td>0.329150</td>
+<td>...</td>
+<td>0.164901</td>
+<td>0.255639</td>
+<td>0.186578</td>
+<td>0.203696</td>
+<td>0.175320</td>
+<td>-0.011043</td>
+<td>0.131693</td>
+<td>0.026501</td>
+<td>0.101917</td>
+<td>0.073374</td>
+<td>0.098614</td>
+<td>0.063579</td>
+<td>0.130471</td>
+<td>0.126250</td>
+<td>0.261519</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">X2</th>
+<td>-0.012541</td>
+<td>1.000000</td>
+<td>0.197541</td>
+<td>0.099245</td>
+<td>0.205674</td>
+<td>0.088040</td>
+<td>0.003470</td>
+<td>0.125064</td>
+<td>0.098263</td>
+<td>-0.061738</td>
+<td>-0.126412</td>
+<td>0.192982</td>
+<td>-0.015393</td>
+<td>-0.109561</td>
+<td>-0.013867</td>
+<td>...</td>
+<td>0.073847</td>
+<td>0.037822</td>
+<td>0.156273</td>
+<td>0.060052</td>
+<td>0.042710</td>
+<td>0.009866</td>
+<td>0.067923</td>
+<td>0.176081</td>
+<td>0.128041</td>
+<td>0.029745</td>
+<td>-0.009820</td>
+<td>0.096479</td>
+<td>0.115752</td>
+<td>0.165968</td>
+<td>-0.041012</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X3</th>
+<td>0.111310</td>
+<td>0.197541</td>
+<td>1.000000</td>
+<td>0.212483</td>
+<td>0.195851</td>
+<td>0.009434</td>
+<td>0.215892</td>
+<td>0.129106</td>
+<td>0.205332</td>
+<td>-0.038854</td>
+<td>0.196623</td>
+<td>0.234986</td>
+<td>0.386261</td>
+<td>-0.065882</td>
+<td>0.278489</td>
+<td>...</td>
+<td>0.129726</td>
+<td>0.227795</td>
+<td>0.195444</td>
+<td>0.099932</td>
+<td>-0.063667</td>
+<td>-0.154744</td>
+<td>0.154047</td>
+<td>0.131393</td>
+<td>0.067312</td>
+<td>0.342863</td>
+<td>-0.140617</td>
+<td>-0.117068</td>
+<td>0.228799</td>
+<td>0.181577</td>
+<td>0.159062</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">X4</th>
+<td>0.349109</td>
+<td>0.099245</td>
+<td>0.212483</td>
+<td>1.000000</td>
+<td>0.089191</td>
+<td>0.097864</td>
+<td>0.220232</td>
+<td>0.080745</td>
+<td>0.309862</td>
+<td>0.248947</td>
+<td>0.160169</td>
+<td>0.082368</td>
+<td>0.236699</td>
+<td>0.065722</td>
+<td>0.201975</td>
+<td>...</td>
+<td>0.182685</td>
+<td>0.195190</td>
+<td>0.132027</td>
+<td>0.160167</td>
+<td>0.143153</td>
+<td>0.105901</td>
+<td>0.192388</td>
+<td>0.266811</td>
+<td>0.258620</td>
+<td>0.039051</td>
+<td>0.015180</td>
+<td>0.167669</td>
+<td>0.165140</td>
+<td>0.156720</td>
+<td>0.243357</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X5</th>
+<td>0.109293</td>
+<td>0.205674</td>
+<td>0.195851</td>
+<td>0.089191</td>
+<td>1.000000</td>
+<td>0.032775</td>
+<td>0.264555</td>
+<td>0.082861</td>
+<td>0.079283</td>
+<td>0.149838</td>
+<td>0.196827</td>
+<td>0.254834</td>
+<td>0.305490</td>
+<td>0.047758</td>
+<td>0.194710</td>
+<td>...</td>
+<td>0.133316</td>
+<td>0.353846</td>
+<td>0.209613</td>
+<td>0.268939</td>
+<td>0.003084</td>
+<td>0.077318</td>
+<td>0.208966</td>
+<td>0.172385</td>
+<td>0.214235</td>
+<td>0.149119</td>
+<td>0.074644</td>
+<td>0.103666</td>
+<td>0.280488</td>
+<td>0.135701</td>
+<td>0.217055</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">...</th>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">X96</th>
+<td>0.098614</td>
+<td>-0.009820</td>
+<td>-0.140617</td>
+<td>0.015180</td>
+<td>0.074644</td>
+<td>0.353786</td>
+<td>0.233237</td>
+<td>0.304869</td>
+<td>0.041031</td>
+<td>0.316744</td>
+<td>0.193353</td>
+<td>0.138225</td>
+<td>0.125342</td>
+<td>0.111298</td>
+<td>0.250951</td>
+<td>...</td>
+<td>0.040629</td>
+<td>0.154525</td>
+<td>0.049274</td>
+<td>0.212524</td>
+<td>0.220420</td>
+<td>0.142038</td>
+<td>0.228993</td>
+<td>0.190657</td>
+<td>0.156324</td>
+<td>0.161206</td>
+<td>1.000000</td>
+<td>0.149704</td>
 <td>0.140748</td>
-<td>0.158578</td>
-<td>0.178506</td>
-<td>0.169824</td>
-<td>0.254361</td>
-<td>0.248559</td>
-<td>0.049479</td>
-<td>0.026866</td>
-<td>0.142508</td>
-<td>0.127909</td>
-<td>0.155611</td>
-<td>0.248121</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">X5</td>
-<td>0.084029</td>
-<td>0.206623</td>
-<td>0.180764</td>
-<td>0.068574</td>
-<td>1.000000</td>
-<td>0.076833</td>
-<td>0.260948</td>
-<td>0.121091</td>
-<td>0.083562</td>
-<td>0.134615</td>
-<td>0.194485</td>
-<td>0.229412</td>
-<td>0.300635</td>
-<td>0.035717</td>
-<td>0.195358</td>
-<td>...</td>
-<td>0.123242</td>
-<td>0.373953</td>
-<td>0.197406</td>
-<td>0.269486</td>
-<td>-0.010012</td>
-<td>0.101611</td>
-<td>0.212208</td>
-<td>0.174888</td>
-<td>0.211964</td>
-<td>0.138567</td>
-<td>0.084510</td>
-<td>0.131572</td>
-<td>0.295705</td>
-<td>0.127454</td>
-<td>0.203606</td>
+<td>0.040912</td>
+<td>0.221734</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">...</td>
+<th data-quarto-table-cell-role="th">X97</th>
+<td>0.063579</td>
+<td>0.096479</td>
+<td>-0.117068</td>
+<td>0.167669</td>
+<td>0.103666</td>
+<td>0.176002</td>
+<td>0.065597</td>
+<td>0.160114</td>
+<td>-0.063299</td>
+<td>0.099191</td>
+<td>0.172667</td>
+<td>0.038397</td>
+<td>0.133937</td>
+<td>0.074736</td>
+<td>0.150808</td>
 <td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
-<td>...</td>
+<td>0.161137</td>
+<td>0.042641</td>
+<td>0.288331</td>
+<td>0.161619</td>
+<td>0.023869</td>
+<td>0.059587</td>
+<td>0.015056</td>
+<td>0.093492</td>
+<td>-0.016635</td>
+<td>-0.059592</td>
+<td>0.149704</td>
+<td>1.000000</td>
+<td>0.125402</td>
+<td>0.258761</td>
+<td>0.196106</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">X96</td>
-<td>0.111791</td>
-<td>-0.010438</td>
-<td>-0.161949</td>
-<td>0.026866</td>
-<td>0.084510</td>
-<td>0.368788</td>
-<td>0.235939</td>
-<td>0.327232</td>
-<td>0.051107</td>
-<td>0.309820</td>
-<td>0.191637</td>
-<td>0.117537</td>
-<td>0.134865</td>
-<td>0.082340</td>
-<td>0.261284</td>
+<th data-quarto-table-cell-role="th">X98</th>
+<td>0.130471</td>
+<td>0.115752</td>
+<td>0.228799</td>
+<td>0.165140</td>
+<td>0.280488</td>
+<td>0.155590</td>
+<td>0.069669</td>
+<td>0.102250</td>
+<td>0.038779</td>
+<td>0.052670</td>
+<td>0.082660</td>
+<td>0.228159</td>
+<td>0.100345</td>
+<td>0.175817</td>
+<td>0.330975</td>
 <td>...</td>
-<td>0.016005</td>
-<td>0.163985</td>
-<td>0.032182</td>
-<td>0.213768</td>
-<td>0.190952</td>
-<td>0.166110</td>
-<td>0.236477</td>
-<td>0.186556</td>
-<td>0.142511</td>
-<td>0.110374</td>
+<td>0.088587</td>
+<td>0.386472</td>
+<td>-0.008535</td>
+<td>0.102875</td>
+<td>-0.045097</td>
+<td>0.097616</td>
+<td>0.173585</td>
+<td>0.118711</td>
+<td>0.181841</td>
+<td>0.115941</td>
+<td>0.140748</td>
+<td>0.125402</td>
 <td>1.000000</td>
-<td>0.155704</td>
-<td>0.124253</td>
-<td>0.018731</td>
-<td>0.195525</td>
+<td>-0.006889</td>
+<td>0.062315</td>
 </tr>
 <tr class="even">
-<td data-quarto-table-cell-role="th">X97</td>
-<td>0.063696</td>
-<td>0.076879</td>
-<td>-0.109196</td>
-<td>0.142508</td>
-<td>0.131572</td>
-<td>0.170156</td>
-<td>0.058564</td>
-<td>0.162735</td>
-<td>-0.071277</td>
-<td>0.077073</td>
-<td>0.202190</td>
-<td>0.013319</td>
-<td>0.148947</td>
-<td>0.040058</td>
-<td>0.146376</td>
+<th data-quarto-table-cell-role="th">X99</th>
+<td>0.126250</td>
+<td>0.165968</td>
+<td>0.181577</td>
+<td>0.156720</td>
+<td>0.135701</td>
+<td>0.116412</td>
+<td>0.134678</td>
+<td>0.098066</td>
+<td>0.094943</td>
+<td>0.099376</td>
+<td>0.015153</td>
+<td>0.059184</td>
+<td>0.258973</td>
+<td>0.145752</td>
+<td>0.123682</td>
 <td>...</td>
-<td>0.168148</td>
-<td>0.030329</td>
-<td>0.274222</td>
-<td>0.162638</td>
-<td>0.002244</td>
-<td>0.066994</td>
-<td>-0.022102</td>
-<td>0.098971</td>
-<td>-0.014607</td>
-<td>-0.049603</td>
-<td>0.155704</td>
+<td>0.094971</td>
+<td>0.240742</td>
+<td>0.358010</td>
+<td>0.000610</td>
+<td>-0.067414</td>
+<td>0.035387</td>
+<td>0.060984</td>
+<td>0.218634</td>
+<td>0.007371</td>
+<td>0.104014</td>
+<td>0.040912</td>
+<td>0.258761</td>
+<td>-0.006889</td>
 <td>1.000000</td>
-<td>0.104117</td>
-<td>0.233746</td>
-<td>0.209214</td>
+<td>0.246432</td>
 </tr>
 <tr class="odd">
-<td data-quarto-table-cell-role="th">X98</td>
-<td>0.114050</td>
-<td>0.089489</td>
-<td>0.262171</td>
-<td>0.127909</td>
-<td>0.295705</td>
-<td>0.120522</td>
-<td>0.059438</td>
-<td>0.038234</td>
-<td>0.051745</td>
-<td>0.012059</td>
-<td>0.081310</td>
-<td>0.236084</td>
-<td>0.101845</td>
-<td>0.146157</td>
-<td>0.312451</td>
+<th data-quarto-table-cell-role="th">X100</th>
+<td>0.261519</td>
+<td>-0.041012</td>
+<td>0.159062</td>
+<td>0.243357</td>
+<td>0.217055</td>
+<td>0.012159</td>
+<td>0.200583</td>
+<td>0.225192</td>
+<td>0.203743</td>
+<td>0.048535</td>
+<td>0.238330</td>
+<td>0.074632</td>
+<td>0.314511</td>
+<td>0.156643</td>
+<td>0.158074</td>
 <td>...</td>
-<td>0.092004</td>
-<td>0.360875</td>
-<td>0.004128</td>
-<td>0.104643</td>
-<td>-0.070858</td>
-<td>0.060410</td>
-<td>0.154076</td>
-<td>0.093271</td>
-<td>0.165566</td>
-<td>0.116791</td>
-<td>0.124253</td>
-<td>0.104117</td>
-<td>1.000000</td>
-<td>-0.010196</td>
-<td>0.059566</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">X99</td>
-<td>0.117029</td>
-<td>0.173181</td>
-<td>0.178019</td>
-<td>0.155611</td>
-<td>0.127454</td>
-<td>0.126429</td>
-<td>0.159844</td>
-<td>0.098315</td>
-<td>0.081093</td>
-<td>0.093705</td>
-<td>0.008867</td>
-<td>0.040291</td>
-<td>0.266113</td>
-<td>0.122901</td>
-<td>0.120586</td>
-<td>...</td>
-<td>0.073681</td>
-<td>0.230765</td>
-<td>0.348390</td>
-<td>-0.011692</td>
-<td>-0.075110</td>
-<td>0.084111</td>
-<td>0.029512</td>
-<td>0.206662</td>
-<td>-0.009053</td>
-<td>0.071439</td>
-<td>0.018731</td>
-<td>0.233746</td>
-<td>-0.010196</td>
-<td>1.000000</td>
-<td>0.224772</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">X100</td>
-<td>0.254749</td>
-<td>-0.048483</td>
-<td>0.136130</td>
-<td>0.248121</td>
-<td>0.203606</td>
-<td>0.051288</td>
-<td>0.199763</td>
-<td>0.265004</td>
-<td>0.220683</td>
-<td>0.051449</td>
-<td>0.242000</td>
-<td>0.041428</td>
-<td>0.302043</td>
-<td>0.133200</td>
-<td>0.144063</td>
-<td>...</td>
-<td>0.361680</td>
-<td>0.295679</td>
-<td>0.241971</td>
-<td>0.076471</td>
-<td>0.020641</td>
-<td>0.152571</td>
-<td>-0.001107</td>
-<td>0.271939</td>
-<td>0.221024</td>
-<td>0.231011</td>
-<td>0.195525</td>
-<td>0.209214</td>
-<td>0.059566</td>
-<td>0.224772</td>
+<td>0.380194</td>
+<td>0.277266</td>
+<td>0.261156</td>
+<td>0.093131</td>
+<td>0.023624</td>
+<td>0.105781</td>
+<td>0.001324</td>
+<td>0.267719</td>
+<td>0.217913</td>
+<td>0.255733</td>
+<td>0.221734</td>
+<td>0.196106</td>
+<td>0.062315</td>
+<td>0.246432</td>
 <td>1.000000</td>
 </tr>
 </tbody>
@@ -679,243 +1109,250 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<!-- source 96f1664b262c -->
+<!-- source 474d80822969 -->
 
 
 </section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) => {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () => {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) => {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copied!");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copied!");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
       }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
       for (const childEl of codeEl.children) {
         if (isCodeAnnotation(childEl)) {
           childEl.remove();
         }
       }
       return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
     });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
-    var isInternal = (href) => {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
     }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i<links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i<noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) => {
-    // Strip column container classes
-    const stripColumnClz = (el) => {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children && note.children.length > 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i < note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" && child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
           }
         }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
         }
-        return container.innerHTML
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
       } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
         if (window.Quarto?.typesetMath) {
           window.Quarto.typesetMath(note);
         }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
       }
     }
-  }
-  for (var i=0; i<xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
           }
         } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
           .then(res => res.text())
           .then(html => {
             const parser = new DOMParser();
             const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
+            const note = htmlDoc.querySelector('main.content');
             if (note !== null) {
-              const html = processXRef(id, note);
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
               instance.setContent(html);
             } 
           }).finally(() => {
@@ -923,185 +1360,161 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
             instance.show();
           });
         }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res => res.text())
-        .then(html => {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() => {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) => {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) => {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) => {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length > 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length > 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null && height !== null && parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () => {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) => {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() => {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) => {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() => {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) => {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) => {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i<bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
+      }, function(instance) {
       });
     }
-  }
-});
-</script>
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

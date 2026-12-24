@@ -27,6 +27,9 @@ CASES = {
     "within_covariate": dict(within=["W1"], between=["B1"], within_covariates=["W2"]),
     "both_covariates": dict(within=["W1"], between=["B1"], within_covariates=["W2"], between_covariates=["B2"],
                             type=2),
+    # ez tests a within-only design with car's type 3 whatever type says (but 1)
+    "type4_within": dict(within=["W1", "W2"], type=4),
+    "type4_within_string": dict(within=["W1"], type="4", white_adjust=False),
 }
 # ids 1, 2 and 14 dropped as in tests/reference/make_reference.R ("FACTORIAL ANOVA OPTIONS")
 UNBALANCED_CASES = {
@@ -81,8 +84,63 @@ def test_diff_with_a_between_factor_as_in_r(df_factorial, reference):
 
 
 def test_unknown_type_rejected(df_factorial):
-    with pytest.raises(ValueError):
+    # car's match.arg(type) (R's message is checked in test_type_four_stops_as_in_r)
+    with pytest.raises(ValueError, match="should be one of"):
         anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", between=["B1"], type=4)
+
+
+TYPE4_ERRORS = {
+    "type4_between": (False, dict(between=["B1"], type=4)),
+    "type4_mixed": (False, dict(within=["W1"], between=["B1"], type=4)),
+    "type4_between_unbalanced": (True, dict(between=["B1"], type=4)),
+    "type4_mixed_unbalanced": (True, dict(within=["W1"], between=["B1"], type=4)),
+    "type_text_within": (False, dict(within=["W1"], type="III")),
+}
+
+
+@pytest.mark.parametrize("case", TYPE4_ERRORS)
+def test_type_four_stops_as_in_r(df_factorial, reference, case):
+    # R: make_reference.R's report_factorial_anova_options_type4_errors (car's match.arg, ez's
+    # message after its try(), and the missing object of a type pasted into ez's call)
+    unbalanced, kwargs = TYPE4_ERRORS[case]
+    data = df_factorial[~df_factorial["id"].isin([1, 2, 14])] if unbalanced else df_factorial
+    expected = reference("report_factorial_anova_options_type4_errors").set_index("case")["message"]
+    with pytest.raises(ValueError) as error:
+        anova.report_factorial_anova(df=data, wid="id", dv="DV1", **kwargs)
+    assert str(error.value) == expected[case]
+
+
+@pytest.mark.parametrize("kwargs, expected", [
+    # R: report_factorial_anova(df, wid = "id", dv = "DV1", ...): "TRUE" and "T" are TRUE, which ez
+    # takes as type 1 (aov); "Inf" gives car's type 3 (within only); "2L" is 2
+    (dict(within=["W2"], type="TRUE"), [("W2", 2.72041170097358, 0.072812627753566)]),
+    (dict(within=["W2"], type="T"), [("W2", 2.72041170097358, 0.072812627753566)]),
+    (dict(within=["W2"], type="Inf"), [("W2", 2.72041170097351, 0.0728126277535704),
+                                       ("(Intercept)", 8746.61061262989, 1.3685708562477e-43)]),
+    (dict(within=["W2"], type=np.inf), [("W2", 2.72041170097351, 0.0728126277535704),
+                                        ("(Intercept)", 8746.61061262989, 1.3685708562477e-43)]),
+    (dict(between=["B2"], type="2L"), [("B2", 0.0136450743753854, 0.986453160215424)]),
+])
+def test_type_text_read_as_r(df_factorial, kwargs, expected):
+    # rwf pastes type into the ezANOVA call it parses, so a string is read as R code
+    omnibus = anova.report_factorial_anova(df=df_factorial, wid="id", dv="DV1", **kwargs)["omnibus"]
+    assert list(omnibus["Effect"]) == [effect for effect, _, _ in expected]
+    np.testing.assert_allclose(omnibus["F"].astype(float), [f for _, f, _ in expected], rtol=1e-9)
+    np.testing.assert_allclose(omnibus["p"].astype(float), [p for _, _, p in expected], rtol=1e-8)
+
+
+def test_type_four_title_and_call_as_in_r(df_factorial, tmp_path):
+    # R: report_factorial_anova(df = d, ..., within = c("W1", "W2"), type = 4, file = ...): the
+    # title says type 4 and the call keeps type=4
+    file = str(tmp_path / "t4")
+    anova.report_factorial_anova(df=df_factorial, wid="id", dv=["DV1", "DV2"], within=["W1", "W2"],
+                                 type=4, file=file)
+    import openpyxl
+    workbook = openpyxl.load_workbook(f"{file}.xlsx")
+    assert workbook["ANOVA within"]["A1"].comment.text == "Sum of Squares type: 4"  # rwf's title
+    call = workbook["call"]["B2"].value
+    assert call.startswith("report_factorial_anova(df=df_factorial,dv=c(DV1,DV2),wid=id,"
+                           "within=c(W1,W2),type=4,file=")
 
 
 ##########################################################################################

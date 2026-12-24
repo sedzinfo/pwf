@@ -462,6 +462,24 @@ def test_compute_parallel_analysis_n_iter_as_r(check_models, session_rng):
         glm_efa.compute_parallel_analysis(model=model, n_iter=-1)
 
 
+def test_compute_parallel_analysis_n_iter_0_draws_first_as_r(session_rng):
+    """rwf::compute_parallel_analysis(psych::fa(mtcars, 2), n_iter) after set.seed(1) and
+    options(mc.cores = 1): 1:n_iter makes psych draw two data sets (n_iter 0 and -0.5) or one (0.5)
+    before matrix() stops; runif(3) afterwards is R's (R 4.6.2)."""
+    model = glm_efa.fa(_load_reference("efa_hook_data_mtcars"), nfactors=2, warnings=False)
+    after_two = [0.130621740594506264, 0.161438316106796265, 0.089453159831464291]
+    after_one = [0.648013445781543851, 0.073246869724243879, 0.423558418406173587]
+    for n_iter, after in [(0, after_two), (-0.5, after_two), (0.5, after_one)]:
+        set_seed(1)
+        with pytest.raises(ValueError, match="^data is too long$"):
+            glm_efa.compute_parallel_analysis(model=model, n_iter=n_iter)
+        np.testing.assert_allclose(get_rng().runif(3), after, rtol=0, atol=1e-15)
+    set_seed(1)
+    with pytest.raises(ValueError, match="invalid 'length' argument"):
+        glm_efa.compute_parallel_analysis(model=model, n_iter=-1)
+    np.testing.assert_allclose(get_rng().runif(1), [0.26550866314209998], rtol=0, atol=1e-15)
+
+
 def test_compute_parallel_analysis_refuses_minrank(check_models):
     """fm = "minrank" works in psych but is not ported: compute_parallel_analysis stops."""
     model = check_models["complete"]

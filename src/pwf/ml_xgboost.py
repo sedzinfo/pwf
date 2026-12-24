@@ -183,7 +183,30 @@ def plot_trees_xgboost(model, train, file="xgboost"):
     (From, To) of the diagram.
 
     Examples:
-    >>> plot_trees_xgboost(model=booster, train=x_train, file="classification_trees")
+    rwf's example (in rwf its plot_trees_xgboost calls are commented out). R's MASS::Boston is not
+    shipped by pwf, so the regression model uses df_insurance; the files go into a new temporary
+    folder (rwf: R's temporary folder).
+
+    >>> import os, shutil, tempfile
+    >>> import xgboost
+    >>> folder = tempfile.mkdtemp()
+    >>> infert_formula = "case ~ education + spontaneous + induced"
+    >>> insurance_formula = "charges ~ age + bmi + children"
+    >>> train_test_classification = k_fold(df=df_infert, model_formula=infert_formula)
+    >>> train_test_regression = k_fold(df=df_insurance, model_formula=insurance_formula)
+    >>> fold = train_test_classification["xgb"]["f1"]
+    >>> xgb_classification = xgboost.train(
+    ...     {"eta": 0.1, "nthread": 8, "objective": "binary:logistic"}, fold["train"],
+    ...     num_boost_round=20, evals=[(d, name) for name, d in fold["watchlist"].items()])
+    >>> fold = train_test_regression["xgb"]["f1"]
+    >>> xgb_regression = xgboost.train(
+    ...     {"eta": 0.3, "nthread": 8}, fold["train"], num_boost_round=20,
+    ...     evals=[(d, name) for name, d in fold["watchlist"].items()])
+    >>> plot_trees_xgboost(model=xgb_classification, train=train_test_classification["xgb"]["f1"],
+    ...                    file=os.path.join(folder, "Classification"))
+    >>> plot_trees_xgboost(model=xgb_regression, train=train_test_regression["xgb"]["f1"],
+    ...                    file=os.path.join(folder, "Regression"))
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     booster = _booster(model)
     columns = list(getattr(train, "columns", []))
@@ -313,10 +336,41 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     predicted, feature_names, as in rwf.
 
     Examples:
-    >>> evals = {}
-    >>> booster = xgboost.train({"objective": "binary:logistic"}, dtrain, 20,
-    ...                         evals=[(dtrain, "train")], evals_result=evals)
-    >>> report_xgboost(booster, validation_data=test, label="admit", evals_result=evals, file=None)
+    rwf's example. R's MASS::Boston is not shipped by pwf, so the regression model uses
+    df_insurance; the files go into a new temporary folder (rwf: R's temporary folder).
+    report_xgboost does not yet turn a factor of validation_data into its codes, as R's
+    data.matrix does, so the example does that for education (as k_fold does for training).
+
+    >>> import os, shutil, tempfile
+    >>> import xgboost
+    >>> folder = tempfile.mkdtemp()
+    >>> infert_formula = "case ~ education + spontaneous + induced"
+    >>> insurance_formula = "charges ~ age + bmi + children"
+    >>> train_test_classification = k_fold(df=df_infert, model_formula=infert_formula)
+    >>> train_test_regression = k_fold(df=df_insurance, model_formula=insurance_formula)
+    >>> fold = train_test_classification["xgb"]["f1"]
+    >>> evals_classification = {}
+    >>> xgb_classification = xgboost.train(
+    ...     {"objective": "binary:logistic"}, fold["train"], num_boost_round=20,
+    ...     evals=[(d, name) for name, d in fold["watchlist"].items()],
+    ...     evals_result=evals_classification)
+    >>> fold = train_test_regression["xgb"]["f1"]
+    >>> evals_regression = {}
+    >>> xgb_regression = xgboost.train(
+    ...     {}, fold["train"], num_boost_round=20,
+    ...     evals=[(d, name) for name, d in fold["watchlist"].items()],
+    ...     evals_result=evals_regression)
+    >>> validation = train_test_classification["f"]["test"]["f1"]
+    >>> validation = validation.assign(education=validation["education"].cat.codes + 1)
+    >>> report_xgboost(model=xgb_classification, validation_data=validation,
+    ...                label=train_test_classification["outcome"],
+    ...                file=os.path.join(folder, "Classification"),
+    ...                evals_result=evals_classification)
+    >>> report_xgboost(model=xgb_regression,
+    ...                validation_data=train_test_regression["f"]["test"]["f1"],
+    ...                label=train_test_regression["outcome"],
+    ...                file=os.path.join(folder, "Regression"), evals_result=evals_regression)
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     booster = _booster(model)
     if validation_data is not None and (label is None or label not in validation_data.columns):

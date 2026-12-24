@@ -182,6 +182,42 @@ def test_report_regression_confidence_intervals_use_r_qt():
                                rtol=1e-13)
 
 
+@pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
+def test_report_regression_diagnostics_of_an_aliased_model_match_r(reference, load_data):
+    # bmi is NA in R's lm (age_bmi = age + bmi): stats' influence measures and dfbeta(model),
+    # whose columns leave bmi out (tests/reference/make_reference.R), and car::outlierTest(model)
+    # (case 35: rstudent 2.580582, p 0.0142164012722707, bonf.p 0.568656050890826); rwf stops on
+    # an aliased coefficient, pwf runs (notes/TODO.md section 5)
+    data = load_data("insurance").iloc[:40].copy()
+    data["age_bmi"] = data["age"] + data["bmi"]
+    fit = smf.ols("charges ~ age + age_bmi + bmi + children", data=data).fit()
+    result = glm_linear_regression.report_regression(fit, plot_diagnostics=False)
+    diagnostics = result["diagnostics"]
+    expected = reference("lm_influence_aliased_collinear")
+    for column, r_column in [("standard_residuals", "rstandard"), ("student_residuals", "rstudent"),
+                             ("cooks_distance", "cooks_distance"), ("dffits", "dffits"),
+                             ("hatvalues", "hatvalues"), ("covariance_ratio", "covratio")]:
+        np.testing.assert_allclose(diagnostics[column], expected[r_column], rtol=1e-11,
+                                   err_msg=column)
+    names = ["dfbeta.(Intercept)", "dfbeta.age", "dfbeta.age_bmi", "dfbeta.children"]
+    assert [c for c in diagnostics.columns if c.startswith("dfbeta")] == names
+    np.testing.assert_allclose(diagnostics[names], expected[names], rtol=1e-11)
+    outlier = result["outlier_test"]
+    assert outlier.index.tolist() == [34]  # pwf's 0-based row label of R's case 35
+    np.testing.assert_allclose(outlier[["p", "bonf.p"]].iloc[0],
+                               [0.0142164012722707, 0.568656050890826], rtol=1e-11)
+
+
+def test_data_frame_names_match_r():
+    # R 4.6.2: names(data.frame(dfbeta = m, check.names = FALSE)) with m a matrix with columns
+    # "(Intercept)" and "x", then only "(Intercept)"; the same with variable = a data frame
+    names = glm_linear_regression._data_frame_names
+    assert names(["(Intercept)", "x"], "dfbeta") == ["dfbeta.(Intercept)", "dfbeta.x"]
+    assert names(["(Intercept)"], "dfbeta") == ["(Intercept)"]
+    assert names(pd.Index(["y", "x"]), "variable") == ["variable.y", "variable.x"]
+    assert names(pd.Index(["y"]), "variable") == ["y"]
+
+
 def test_report_regression_diagnostics_of_a_hat_value_of_one_match_r():
     # R 4.6.2, d = data.frame(y = c(1.2, 3.4, 2.2, 5.1, 4.4, 2.5, 3.9),
     # g = c(rep("a", 3), rep("b", 3), "c")): rstandard, rstudent, dffits, cooks.distance and

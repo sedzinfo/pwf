@@ -92,6 +92,69 @@ def test_recycling_and_overflow_like_r():
                                rtol=1e-12)
 
 
+def _recorded(fn, **kwargs):
+    """The result of fn and the number of warnings it gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = fn(**kwargs)
+    return result, len(caught)
+
+
+def test_recycling_warns_once_per_operation_like_r():
+    """R recycles and warns per operation, so the counts and the recycled values are R's."""
+    # R: compute_info_2pl(a = c(1, 2), b = 0, theta = c(-1, 0, 1)) warns twice
+    info, n = _recorded(irt.compute_info_2pl, a=[1, 2], b=0, theta=[-1, 0, 1])
+    assert n == 2
+    np.testing.assert_allclose(info, [0.196611933241482, 1, 0.196611933241482], rtol=1e-12)
+    # R: compute_info_2pl(a = 1:5, b = c(0, 1), theta = c(-1, 0, 1)): theta - b has 3 values,
+    # which run to 5 (the 4th is a[4] * (theta[1] - b[1]))
+    info, n = _recorded(irt.compute_info_2pl, a=[1, 2, 3, 4, 5], b=[0, 1], theta=[-1, 0, 1])
+    assert n == 2
+    np.testing.assert_allclose(info, [0.196611933241482, 0.419974341614026, 0.406589937578208,
+                                      0.282603299412658, 0.166201416769754], rtol=1e-12)
+    # R: compute_info_3pl(a = c(1, 2), b = 0, g = .2, theta = c(-1, 0, 1)) warns twice
+    info, n = _recorded(irt.compute_info_3pl, a=[1, 2], b=0, g=.2, theta=[-1, 0, 1])
+    assert n == 2
+    np.testing.assert_allclose(info, [0.1018941456719185, 0.666666666666667, 0.146509947100134],
+                               rtol=1e-12)
+    # R: compute_info_3pl(a = 1, b = 0, g = c(.1, .2), theta = c(-1, 0, 1)) warns 4 times
+    info, n = _recorded(irt.compute_info_3pl, a=1, b=0, g=[.1, .2], theta=[-1, 0, 1])
+    assert n == 4
+    np.testing.assert_allclose(info, [0.1391310102292120, 0.1666666666666666, 0.1706720655090299],
+                               rtol=1e-12)
+    # R: compute_info_3pl(a = c(1, 2), b = c(0, 1, 2), g = c(.1, .2, .3, .4), theta = -1:3)
+    info, n = _recorded(irt.compute_info_3pl, a=[1, 2], b=[0, 1, 2], g=[.1, .2, .3, .4],
+                        theta=[-1, 0, 1, 2, 3])
+    assert n == 7
+    np.testing.assert_allclose(info, [0.1391310102292120, 0.1355952667452286, 0.0758080554196346,
+                                      0.0420821900333794, 0.0932324626886741], rtol=1e-12)
+    info, n = _recorded(irt.compute_info_3pl, a=[1, 2, 3, 4, 5], b=[0, 1], g=.2, theta=[-1, 0, 1])
+    assert n == 2
+    np.testing.assert_allclose(info, [0.10189414567191846, 0.13559526674522865, 0.32206501547370797,
+                                      0.01896725312819237, 0.00433343313551421], rtol=1e-12)
+    # R: compute_unidimensional_theta with the same a, b, g and theta warns 4 times
+    p, n = _recorded(irt.compute_unidimensional_theta, a=[1, 2], b=[0, 1, 2], g=[.1, .2, .3, .4],
+                     theta=[-1, 0, 1, 2, 3])
+    assert n == 4
+    np.testing.assert_allclose(p, [0.238783810660461, 0.225736550742317, 0.407942963847025,
+                                   0.999337791379063, 0.971046380414894], rtol=1e-12)
+    p, n = _recorded(irt.compute_unidimensional_theta, a=[1, 2, 3, 4, 5], b=[0, 1],
+                     theta=[-1, 0, 1])
+    assert n == 2
+    np.testing.assert_allclose(p, [0.154204234067178703, 0.032170688427895930, 0.993976230097404656,
+                                   0.001103681034895266, 0.000201403253470474], rtol=1e-12)
+    # R: a = 1:4 against a 2 x 3 matrix theta keeps the matrix and warns twice
+    info, n = _recorded(irt.compute_info_2pl, a=[1, 2, 3, 4], b=0,
+                        theta=np.array([[-1, 1, 3], [0, 2, 4]]))
+    assert n == 2
+    np.testing.assert_allclose(info, [[0.196611933241482, 0.40658993757820799, 0.04517665973091200],
+                                      [1, 0.00536380273210189, 0.00134095068302547]], rtol=1e-12)
+    # R: compute_info_1pl(b = c(0, 1), theta = c(-1, 0, 1)) warns once; numeric(0) gives numeric(0)
+    assert _recorded(irt.compute_info_1pl, b=[0, 1], theta=[-1, 0, 1])[1] == 1
+    info, n = _recorded(irt.compute_info_2pl, a=[], b=0, theta=[1, 2])
+    assert info.size == 0 and n == 0
+
+
 def test_ability_missing_response_errors_like_r():
     """R: missing value where TRUE/FALSE needed (NA in u, or a and b shorter than u)."""
     with pytest.raises(ValueError, match="missing value where TRUE/FALSE needed"):

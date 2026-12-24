@@ -7,6 +7,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 import statsmodels.api as sm  # noqa: E402
 import statsmodels.formula.api as smf  # noqa: E402
+from statsmodels.tools.sm_exceptions import PerfectSeparationWarning  # noqa: E402
 
 from conftest import _load_reference, assert_autoplot_matches, assert_matches_reference  # noqa: E402
 from pwf import datasets, glm_logistic_regression  # noqa: E402
@@ -270,6 +271,70 @@ def test_report_logistic_call_keeps_the_link(capsys):
         'glm(formula=case~age+parity,family=binomial(link="probit"),,data=d0)')
 
 
+def test_report_logistic_call_shows_the_weights(capsys):
+    # R: w <- rep(c(1, 2, 3, 1), 62); call_to_string(glm(case ~ age, family = binomial, data = d,
+    # weights = w)), the same with five predictors (deparse breaks the line: ",,"), and
+    # d$ww <- w; glm(case ~ age + parity + spontaneous + induced, ..., weights = ww)
+    d = datasets.load_dataset("infert")
+    w = np.tile([1.0, 2, 3, 1], 62)
+    binomial = sm.families.Binomial()
+    cases = [("case ~ age", {"var_weights": w},
+              "glm(formula=case~age,family=binomial,data=d,weights=w)"),
+             ("case ~ age", {"freq_weights": w},
+              "glm(formula=case~age,family=binomial,data=d,weights=w)"),
+             ("case ~ age + parity + spontaneous + induced + education", {"var_weights": w},
+              "glm(formula=case~age+parity+spontaneous+induced+education,,family=binomial,data=d,"
+              "weights=w)")]
+    for formula, weights, expected in cases:
+        model = smf.glm(formula, data=d, family=binomial, **weights).fit()
+        result = glm_logistic_regression.report_logistic(model, fast=True)
+        assert result["model_call"]["call"].iloc[0] == expected
+    d["ww"] = w
+    model = smf.glm("case ~ age + parity + spontaneous + induced", data=d, family=binomial,
+                    var_weights=d["ww"]).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert result["model_call"]["call"].iloc[0] == (
+        "glm(formula=case~age+parity+spontaneous+induced,family=binomial,,data=d,weights=ww)")
+
+
+def test_report_logistic_weights_with_dropped_rows_match_rwf(capsys):
+    # R: d <- infert; d$age[c(5, 9)] <- NA; w <- rep(c(1, 2, 3, 1), 62);
+    # report_logistic(glm(case ~ age + parity, binomial, d, weights = w)): the call names w
+    # (deparse breaks the line before weights: ",,"), model$model ends with "(weights)" (scores
+    # rows 4, 6, 7: weights 1, 2, 3), and VIF of age and parity 1.013107
+    d = datasets.load_dataset("infert")
+    d.loc[[4, 8], "age"] = np.nan
+    w = np.tile([1.0, 2, 3, 1], 62)
+    model = smf.glm("case ~ age + parity", data=d, family=sm.families.Binomial(),
+                    var_weights=w).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert result["model_call"]["call"].iloc[0] == (
+        "glm(formula=case~age+parity,family=binomial,data=d,,weights=w)")
+    scores = result["scores"]
+    assert list(scores.columns[:5]) == ["variable.case", "variable.age", "variable.parity",
+                                        "variable.(weights)", "weights"]
+    assert scores["variable.(weights)"].iloc[3:6].tolist() == [1, 2, 3]
+    np.testing.assert_allclose(result["VIF"]["VIF"], [1.013107] * 2, rtol=1e-6)
+    descriptives = result["score_descriptives"]
+    row = descriptives[descriptives["variable"] == "variable.(weights)"].iloc[0]
+    np.testing.assert_allclose(row[["n", "mean", "sd"]].astype(float),
+                               [246, 1.756098, 0.831438031], rtol=1e-6)
+    # R: report_logistic(glm(case ~ age, binomial, infert, weights = w)): "(weights)" makes
+    # model$model 3 columns, so car::vif runs and stops ("model contains fewer than 2 terms");
+    # an intercept-only model's scores start with variable.case, variable.(weights)
+    d0 = datasets.load_dataset("infert")
+    model = smf.glm("case ~ age", data=d0, family=sm.families.Binomial(), var_weights=w).fit()
+    capsys.readouterr()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert "model contains fewer than 2 terms" in capsys.readouterr().out
+    assert result["VIF"].empty
+    model = smf.glm("case ~ 1", data=d0, family=sm.families.Binomial(), var_weights=w).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert list(result["scores"].columns[:3]) == ["variable.case", "variable.(weights)", "weights"]
+    assert result["model_call"]["call"].iloc[0] == (
+        "glm(formula=case~1,family=binomial,data=d0,weights=w)")
+
+
 def test_report_logistic_separation_matches_rwf(capsys):
     # R: set.seed(1); x <- 1:20; z <- rnorm(20); y <- as.numeric(x > 10);
     # report_logistic(glm(y ~ x + z, binomial)): the clamped logit link gives working weights of
@@ -279,7 +344,9 @@ def test_report_logistic_separation_matches_rwf(capsys):
          -0.6212405999, -2.2146998871, 1.1249309181, -0.0449336090, -0.0161902630, 0.9438362342,
          0.8212211700, 0.5939013212]
     sep = pd.DataFrame({"x": np.arange(1, 21), "z": z, "y": (np.arange(1, 21) > 10).astype(float)})
-    model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial()).fit()
+    # R's glm() warns too: "algorithm did not converge", "fitted probabilities numerically 0 or 1"
+    with pytest.warns(PerfectSeparationWarning):
+        model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial()).fit()
     with np.errstate(all="ignore"):
         result = glm_logistic_regression.report_logistic(model, fast=True)
     scores = result["scores"].head(3)
@@ -356,7 +423,8 @@ def test_report_logistic_separation_other_links_match_rwf(link, capsys):
     sep = pd.DataFrame({"x": np.arange(1, 21), "z": z, "y": (np.arange(1, 21) > 10).astype(float)})
     links = {"probit": sm.families.links.Probit(), "cloglog": sm.families.links.CLogLog(),
              "cauchit": sm.families.links.Cauchy()}
-    model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial(link=links[link])).fit()
+    with pytest.warns(PerfectSeparationWarning):  # R's glm(): "algorithm did not converge"
+        model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial(link=links[link])).fit()
     with np.errstate(all="ignore"):
         result = glm_logistic_regression.report_logistic(model, fast=True)
     np.testing.assert_allclose(result["coefficients"]["Estimate"], estimate, rtol=1e-6)
@@ -388,6 +456,33 @@ def test_report_logistic_contrast_and_external_terms_match_rwf(capsys):
     np.testing.assert_allclose(result["coefficients"]["Estimate"],
                                [-0.75368274303532345, 0.00113734178344451, 0.01466174225078348],
                                rtol=1e-9)
+
+
+def test_report_logistic_external_term_with_dropped_rows_matches_rwf(capsys):
+    # R: infert with age NA in rows 3, 11 and 31, z <- (0:247) %% 7 / 3 outside the data;
+    # report_logistic(glm(case ~ age + z, binomial, infert)): model.frame takes z from the
+    # formula's environment and drops the same 3 rows (245 left)
+    infert_data = datasets.load_dataset("infert")
+    with_na = infert_data.assign(age=infert_data["age"].where(~infert_data.index.isin([2, 10, 30])))
+    z = np.arange(len(with_na)) % 7 / 3  # noqa: F841 (read by the formula)
+    model = smf.glm("case ~ age + z", data=with_na, family=sm.families.Binomial()).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    scores = result["scores"]
+    assert len(scores) == 245 and list(scores.columns[:3]) == ["variable.case", "variable.age",
+                                                                "variable.z"]
+    np.testing.assert_allclose(scores["variable.z"].iloc[:4], [0, 1 / 3, 1, 4 / 3], rtol=1e-15)
+    np.testing.assert_allclose(scores["variable.z"].iloc[27:30], [1 / 3, 1, 4 / 3], rtol=1e-15)
+    columns = ["weights", "effects", "dfbeta.z", "hatvalues"]
+    np.testing.assert_allclose(scores[columns].iloc[[0, 1, 2]],
+                               [[0.219989380016415, 5.3135874237953642, -0.026700235421120839,
+                                 0.01658188442322822],
+                                [0.218786105529082, 0.0397292859555263, -0.022195456941362511,
+                                 0.02578822652661502],
+                                [0.219701926544921, -0.0239819638338733, -0.000592726903652501,
+                                 0.00502851863234554]], rtol=1e-9)
+    np.testing.assert_allclose(result["coefficients"]["Estimate"],
+                               [-0.69473956693609, -0.00108147299890, 0.00488692014304], rtol=1e-9)
+    np.testing.assert_allclose(result["VIF"].iloc[:, 0], [1.00644234001159] * 2, rtol=1e-12)
 
 
 def test_report_logistic_intercept_only_names_match_rwf(capsys):

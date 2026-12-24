@@ -70,6 +70,26 @@ def test_confusion_matrix_percent_matches_rwf(case, reference):
     assert table.to_numpy().tolist() == expected.iloc[:, 1:].to_numpy().tolist()
 
 
+@pytest.mark.parametrize("observed, predicted, rows, columns, last", [
+    # rwf::confusion_matrix_percent (R 4.6.2): data.frame() makes the row names unique with
+    # make.unique, the columns keep their names
+    (["p", "q", "p", "q"], ["p", "q", "q", "q"], ["p", "q", "sum", "p.1"],
+     ["p", "q", "sum", "p"], ["0.50", "1.00", "1.00", "0.75"]),
+    (["sum", "a", "a"], ["sum", "a", "sum"], ["a", "sum", "sum.1", "p"],
+     ["a", "sum", "sum", "p"], ["0.50", "1.00", "1.00", "0.67"]),
+    (["p", "sum", "p.1", "p"], ["p", "sum", "p", "p.1"], ["p", "p.1", "sum", "sum.1", "p.2"],
+     ["p", "p.1", "sum", "sum", "p"], ["0.50", "0.00", "1.00", "1.00", "0.50"]),
+    (["sum.1", "sum", "x"], ["sum.1", "sum", "sum"], ["sum", "sum.1", "x", "sum.2", "p"],
+     ["sum", "sum.1", "x", "sum", "p"], ["1.00", "1.00", "0.00", "1.00", "0.67"]),
+])
+def test_confusion_matrix_percent_makes_row_names_unique_as_rwf(observed, predicted, rows, columns,
+                                                                last):
+    table = functions_train_test.confusion_matrix_percent(observed, predicted)
+    assert table.index.tolist() == rows
+    assert table.columns.tolist() == columns
+    assert table.iloc[-1].tolist() == last
+
+
 @pytest.mark.parametrize("case", TRAIN_TEST_CASES)
 def test_compute_proportion_accurate_matches_rwf(case, reference):
     result = functions_train_test.compute_proportion_accurate(**TRAIN_TEST_CASES[case])

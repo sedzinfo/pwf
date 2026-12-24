@@ -80,6 +80,35 @@ def test_extract_components_rejects_other_models():
         glm_reliability.extract_components(object())
 
 
+def test_alpha_diagnostics_and_mean_sd_alpha_examples_match_rwf():
+    """rwf's examples (set.seed(12345), R 4.6.2, reference BLAS)."""
+    namespace = _run_docstring_example(glm_reliability.compute_alpha_diagnostics)
+    result = glm_reliability.compute_alpha_diagnostics(df=namespace["df"])
+    np.testing.assert_allclose(result["alpha.if.item.removed"], [
+        0.817277456305, 0.807469121061, 0.805018780154, 0.813332715512, 0.812938903055,
+        0.810691090676], rtol=1e-11)
+    np.testing.assert_allclose(result["item.total.correlation.r.drop"], [
+        0.581327096040, 0.630566239393, 0.642339088013, 0.601423635136, 0.603434542976,
+        0.614835098626], rtol=1e-11)
+    namespace = _run_docstring_example(glm_reliability.compute_mean_sd_alpha)
+    np.testing.assert_allclose(glm_reliability.compute_mean_sd_alpha(namespace["df"]).iloc[0],
+                               [5.00683333333, 0.768341857718], rtol=1e-11)
+    np.testing.assert_allclose(glm_reliability.compute_mean_sd_alpha(namespace["df"], divisor=100)
+                               .iloc[0], [0.30041, 0.0461005114631], rtol=1e-11)
+
+
+def test_plot_mtmm_example_data_match_rwf():
+    """rwf's example (set.seed(12345), lavaan::simulateData, sample(); R 4.6.2): the rows drawn
+    and the means of x1-x9."""
+    namespace = _run_docstring_example(glm_reliability.plot_mtmm)
+    assert namespace["rows"][:3].tolist() == [203, 705, 611]
+    model_data = namespace["model_data"]
+    assert model_data.shape == (3000, 11)
+    np.testing.assert_allclose(model_data.iloc[:, :9].mean(), [
+        0.0211121645455, -0.0880646495580, -0.0602645107751, -0.0234223271047, -0.0522747707588,
+        -0.0871733854419, 0.0229077359218, 0.0317032441377, 0.0566166052916], rtol=1e-9)
+
+
 ALPHA_KEY = {"E": [f"E{i}" for i in range(1, 6)], "N": [f"N{i}" for i in range(1, 6)], "single": ["E1"]}
 ALPHA_PARTS = ["total", "item_statistics", "dropped"]
 

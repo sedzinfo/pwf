@@ -13,15 +13,14 @@ plot_ts, plot_acf and compute_moving_average match rwf
   - compute_moving_average averages the rows within w of each row,
     including the last row.
 
-ts_smoothing draws, as rwf, one curve per smoothing value from start to
-stop (inclusive, R's seq): "default" is R's two-sided filter (missing at
-the ends), "kernel" R's ksmooth with the normal kernel, "lowess"
-R's lowess (_rcompat.r_lowess, a port of clowess; f is not capped at 1, as
-R's). "friedman" is R's supsmu (_supsmu.supsmu, a port of Friedman's Fortran
-in ppr.f) and "splines" R's smooth.spline with spar = value
-(_smooth_spline.smooth_spline, a port of sbart.c and friends); supsmu matches R to about 1e-13; smooth.spline to about 1e-11 where R's own result is stable (cases from spar -1.5 to 3, GCV searches); see
-_smooth_spline.smooth_spline for where it can differ by more (flat GCV surfaces, a few spar above 1.5 where R
-jumps between two states, up to about 1e-3).
+ts_smoothing draws, as rwf, one curve per smoothing value from start to stop (inclusive, R's seq):
+"default" is R's two-sided filter (missing at the ends), "kernel" R's ksmooth with the normal
+kernel, "lowess" R's lowess (_rcompat.r_lowess, a port of clowess; f is not capped at 1, as R's).
+"friedman" is R's supsmu (_supsmu.supsmu, a port of Friedman's Fortran in ppr.f) and "splines" R's
+smooth.spline with spar = value (_smooth_spline.smooth_spline, a port of sbart.c and friends);
+supsmu matches R to about 1e-13; smooth.spline to about 1e-11 where R's own result is stable (cases
+from spar -1.5 to 3, GCV searches); see _smooth_spline.smooth_spline for where it can differ by more
+(flat GCV surfaces, a few spar above 1.5 where R jumps between two states, up to about 1e-3).
 """
 ##########################################################################################
 # LOAD SYSTEM

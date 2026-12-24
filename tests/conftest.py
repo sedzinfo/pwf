@@ -1,8 +1,37 @@
+"""
+Shared fixtures and helpers of pwf's tests.
+
+Options:
+    --windows-longdouble  simulate numpy for Windows, whose longdouble is a 64-bit double (R keeps
+                          its 80-bit long double there): sets np.longdouble = np.float64 before pwf
+                          is imported, in the main process and in every xdist worker, e.g.
+                          pytest --windows-longdouble -n 6 --dist loadfile
+"""
 import pathlib
+import sys
 
 import numpy as np
 import pandas as pd
 import pytest
+
+
+def pytest_addoption(parser):
+    parser.addoption("--windows-longdouble", action="store_true", default=False,
+                     help="set np.longdouble = np.float64 before pwf is imported, as numpy for "
+                          "Windows has it")
+
+
+def pytest_configure(config):
+    # runs in each xdist worker too, before the test modules (and so pwf) are imported
+    if config.getoption("--windows-longdouble"):
+        if any(name == "pwf" or name.startswith("pwf.") for name in sys.modules):
+            raise pytest.UsageError("--windows-longdouble: pwf was imported before conftest")
+        np.longdouble = np.float64
+
+
+def pytest_report_header(config):
+    if config.getoption("--windows-longdouble"):
+        return "windows-longdouble: np.longdouble = np.float64"
 
 
 def assert_matches_reference(result, expected, rtol=1e-8, atol=0.0, column_tol=None):
@@ -81,6 +110,10 @@ def assert_autoplot_matches(composition, layers, labels, rtol=1e-8, atol=1e-10):
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "src" / "pwf" / "data"
 REFERENCE_DIR = pathlib.Path(__file__).resolve().parent / "reference"
+# pandas 3.1 parses every float as float_precision="round_trip" did and deprecates the argument
+# (all 2560 reference CSVs read bit for bit the same either way); pandas 2.x still needs it
+_ROUND_TRIP = ({} if tuple(int(part) for part in pd.__version__.split(".")[:2]) >= (3, 1)
+               else {"float_precision": "round_trip"})
 
 
 def _load_data(name):
@@ -93,9 +126,9 @@ def _load_reference(name, **read_csv_kwargs):
         pytest.skip(f"no R reference {path.name}; run tests/reference/make_reference.R")
     # Read as text, so the CRLF line endings of a Git checkout on Windows become "\n" again, also inside quoted
     # cells that span lines (make_reference.R writes "\n"); read_csv(path) would keep their "\r".
-    # "round_trip" parses numbers as R's read.csv() does: pandas' default parser is off by an ulp
+    # "round_trip" parses numbers as R's read.csv() does: pandas 2.x's default is off by an ulp
     # in some cells, enough to flip the signs of LAPACK's eigenvectors in MASS::mvrnorm ports
-    read_csv_kwargs.setdefault("float_precision", "round_trip")
+    read_csv_kwargs = {**_ROUND_TRIP, **read_csv_kwargs}
     with open(path, encoding="utf-8", newline=None) as handle:
         return pd.read_csv(handle, **read_csv_kwargs)
 

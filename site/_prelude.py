@@ -7,6 +7,7 @@ It also moves the example into a temporary folder, so a report that writes .xlsx
 files cannot write into the repository, and draws the plotnine plots that an example creates but
 does not print.
 """
+import atexit
 import importlib
 import inspect
 import os
@@ -20,6 +21,16 @@ from pathlib import Path
 
 _work = Path(tempfile.mkdtemp(prefix="pwf_example_"))
 os.chdir(_work)
+
+
+def remove_work_folder():
+    """Removes the temporary folder; pwf_renderer.py calls it in a hidden last cell of the page
+    (Quarto stops the kernel without running atexit)."""
+    os.chdir(tempfile.gettempdir())
+    shutil.rmtree(_work, ignore_errors=True)
+
+
+atexit.register(shutil.rmtree, _work, ignore_errors=True)  # and when the kernel stops normally
 
 import matplotlib
 matplotlib.use("module://matplotlib_inline.backend_inline")
@@ -40,6 +51,13 @@ globals().update({k: v for k, v in vars(importlib.import_module(PWF_MODULE)).ite
 for _file in Path(pwf.__file__).parent.joinpath("data").glob("*"):
     if _file.is_file():
         shutil.copy(_file, _work)
+
+# every expression of an example shows its value, as in a doctest and in rwf's examples (IPython
+# shows only the last one of a cell)
+try:
+    get_ipython().ast_node_interactivity = "all"
+except NameError:  # not run by IPython
+    pass
 
 pd.set_option("display.max_columns", 30)
 pd.set_option("display.width", 200)

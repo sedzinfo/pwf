@@ -37,12 +37,17 @@ the build: its page shows the error where the output would be.
 2. **quartodoc** writes one `reference/<function>.qmd` per function from the docstrings.
    `pwf_docstrings.py` first indents pwf's `Parameters:` / `Returns:` / `Examples:` sections, which are
    written at the left margin, so that quartodoc's Google parser reads them; `src/` is not touched.
+   A note paragraph after the parameters or the errors (after a blank line, not an entry), or a
+   header griffe does not know such as `References:`, ends the section, and a parameter written
+   with its type only (`df (pandas.DataFrame)`) gets the colon griffe needs.
 3. **`pwf_renderer.py`** is the renderer. It turns each group of `>>>` lines of an Examples section
    into an executable Quarto cell, without the doctest expected-output lines (the real output is shown
    instead). So the examples are never copied by hand: change a docstring and rebuild.
    Every page also gets a hidden first cell that runs **`_prelude.py`**:
    - the example moves into a temporary folder, so a report that writes `.xlsx`, `.pdf` or `.log`
-     files writes there and not into the repository;
+     files writes there and not into the repository; a hidden last cell of the page removes it;
+   - every expression of an example shows its value (IPython's `ast_node_interactivity = "all"`),
+     as in a doctest and in rwf's examples, not only the last one of a cell;
    - numpy, pandas and matplotlib are imported, rwf's datasets exist as `df_insurance`, ... and every public
      pwf function is in scope, as the examples (written like rwf's `@examples`) assume;
    - a plotnine plot that the example creates but does not print is drawn.

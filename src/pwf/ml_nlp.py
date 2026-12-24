@@ -236,15 +236,15 @@ def tag_pos(text):
 
     Parameters:
     text (str or list of str): Text; several strings are joined with new lines.
-    Numbers are written as R's as.character() does ("123.5", "1e+06",
-    "TRUE"), and None, NaN or pandas' NA (R's NA) as "NA".
+        Numbers are written as R's as.character() does ("123.5", "1e+06",
+        "TRUE"), and None, NaN or pandas' NA (R's NA) as "NA".
 
     Returns:
     dict: POStagged (one string of "word/TAG" pairs) and POStags (list of tags).
 
     Raises:
     ValueError: If the text has no words (R: "no word token annotations
-    found"), or, with characters above U+FFFF, as rwf does (see below).
+        found"), or, with characters above U+FFFF, as rwf does (see below).
 
     Characters above U+FFFF (emoji): rwf's output there is a bug that pwf
     copies. Java counts such a character as two units and R as one, so after
@@ -327,7 +327,31 @@ def compute_text_similarity(text1, text2):
     of words).
 
     Examples:
-    >>> compute_text_similarity("word_one word_two word_three".split(), "word_three word_four word_six".split())
+    >>> text1 = "word_one word_two word_three"
+    >>> text2 = "word_three word_four word_six"
+    >>> text3 = ("All the Lorem Ipsum generators on the Internet tend to repeat predefined \\n"
+    ...          "chunks as necessary, making this the first true generator on the Internet.")
+    >>> text4 = ("It uses a dictionary of over 200 Latin words, combined with a handful of \\n"
+    ...          "model sentence structures, to generate Lorem Ipsum which looks reasonable.")
+    >>> text5 = ("The generated Lorem Ipsum is therefore always free from repetition, \\n"
+    ...          "injected humour, or non-characteristic words etc.")
+    >>> text = [word for t in [text1, text2, text3, text4, text5] for word in t.split(" ")]
+    >>> text1, text2, text3 = text1.split(" "), text2.split(" "), text3.split(" ")
+    >>> text4, text5 = text4.split(" "), text5.split(" ")
+    >>> compute_text_similarity(text1, text1)
+       tversky  intersect  intersect_weight  setdiff1  setdiff2  lengtht1  lengtht2
+    0      1.0          3                 3         0         0         3         3
+    >>> compute_text_similarity(text1, text2)
+        tversky  intersect  intersect_weight  ...  setdiff2  lengtht1  lengtht2
+    0  0.333333          1                 1  ...         2         3         3
+    <BLANKLINE>
+    [1 rows x 7 columns]
+    >>> compute_text_similarity(text1, text3)
+       tversky  intersect  intersect_weight  setdiff1  setdiff2  lengtht1  lengtht2
+    0      0.0          0                 0         3        20         3        24
+    >>> compute_text_similarity(text1, text4)
+       tversky  intersect  intersect_weight  setdiff1  setdiff2  lengtht1  lengtht2
+    0      0.0          0                 0         3        22         3        24
     """
     text1, text2 = _as_list(text1), _as_list(text2)
     set1, set2 = set(text1), set(text2)
@@ -393,7 +417,12 @@ def stat_word_char(text, dictionary=None):
     gives words 1, the lengths missing and spell_error 0, as in rwf.
 
     Examples:
-    >>> stat_word_char("There are many variations of passages of Lorem Ipsum available")
+    >>> text = ("There are many variations of passages of Lorem Ipsum available,\\n"
+    ...         "but the majority have suffered alteration in some form, by injected humour,\\n"
+    ...         "or randomised words which don't look even slightly believable.")
+    >>> stat_word_char(text)
+       words  mean_char   sd_char  max_char  min_char  spell_error
+    0     32    5.21875  2.802469      10.0       1.0            4
     """
     checker = _hunspell_dictionary(dictionary)
     rows = []

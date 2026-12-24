@@ -10,9 +10,9 @@ import pandas as pd
 import scipy.stats
 
 try:
-    from ._rcompat import r_recycle_arrays
+    from ._rcompat import r_arith, r_recycle_arrays
 except ImportError:
-    from _rcompat import r_recycle_arrays
+    from _rcompat import r_arith, r_recycle_arrays
 ##########################################################################################
 # ADJUST
 ##########################################################################################
@@ -25,7 +25,7 @@ def compute_adjustment(a, ntests):
     a (float or array-like): Desired family-wise alpha level (e.g. 0.05).
     ntests (int or array-like): Number of tests/comparisons being performed.
         Both are vectorised and recycled as in R; ntests = 0 gives sidak 1 and
-        bonferroni inf.
+        bonferroni inf. None is R's NULL and gives empty arrays.
 
     Returns:
     dict: {'sidak': 1 - (1-a)**(1/ntests), 'bonferroni': a/ntests}.
@@ -33,11 +33,15 @@ def compute_adjustment(a, ntests):
     Examples:
     >>> compute_adjustment(0.05, 100)
     """
-    # vectorised and recycled as in R, where a zero divisor gives Inf instead of an error
-    (alpha, n_tests), scalar = r_recycle_arrays(a, ntests)
+    # vectorised and recycled as in R (one warning per operation), where a zero divisor gives Inf
+    # instead of an error; None is R's NULL, numeric(0)
+    a, ntests = ([] if v is None else v for v in (a, ntests))
+    recycled, scalar = r_recycle_arrays(a, ntests, warn=False)
+    shape = recycled[0].shape
+    alpha, n_tests = (np.ravel(np.asarray(v, dtype=float), order="F") for v in (a, ntests))
     with np.errstate(divide="ignore", invalid="ignore"):
-        sidak = 1 - ((1 - alpha) ** (1 / n_tests))
-        bonferroni = alpha / n_tests
+        sidak = (1 - r_arith(np.power, 1 - alpha, 1 / n_tests)).reshape(shape, order="F")
+        bonferroni = r_arith(np.divide, alpha, n_tests).reshape(shape, order="F")
     if scalar:
         return {'sidak': float(sidak[0]), 'bonferroni': float(bonferroni[0])}
     return {'sidak': sidak, 'bonferroni': bonferroni}

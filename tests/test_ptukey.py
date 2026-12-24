@@ -9,7 +9,7 @@ from pwf._ptukey import ptukey
 @pytest.fixture(scope="module")
 def grid():
     """R's ptukey on a grid (tests/reference/make_reference.R, "FACTORIAL ANOVA DIFF, ...")."""
-    d = _load_reference("ptukey_grid", float_precision="round_trip")  # default: not exact
+    d = _load_reference("ptukey_grid")  # parsed as round_trip (conftest), else not exact
     d["df"] = d["df"].astype(float)  # "Inf" -> inf
     return d
 
@@ -64,6 +64,18 @@ def test_ptukey_agrees_with_scipy_to_its_accuracy():
     from scipy import stats
     q = np.array([0.5, 1.5, 3.0, 4.5])
     assert np.allclose(ptukey(q, 5, 17), stats.studentized_range.cdf(q, 5, 17), rtol=0, atol=1e-6)
+
+
+def test_ptukey_docstring_example_shows_r():
+    """R 4.6.2: round(ptukey(3.5, 3, 20), 6) is 0.944108 and the upper tail 0.055892
+    (ptukey(3.5, 3, 20) = 0.94410815091794065); the docstring printed 0.945346 and 0.054654
+    before."""
+    import doctest
+    from pwf import _ptukey
+    assert float(ptukey(3.5, 3, 20)) == pytest.approx(0.94410815091794065, rel=1e-13)
+    test = doctest.DocTestParser().get_doctest(ptukey.__doc__, dict(vars(_ptukey)), "ptukey",
+                                               None, 0)
+    assert doctest.DocTestRunner().run(test).failed == 0
 
 
 def test_ptukey_scalar_in_float_out_and_array_flags_rejected():

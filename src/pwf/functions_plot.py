@@ -149,9 +149,13 @@ def plot_duplicate_y_axis(p1, p2=None):
     device and returns NULL). p1 and p2 are left as they are.
 
     Examples:
-    >>> from plotnine import ggplot, aes, geom_line
-    >>> p1 = ggplot(df, aes("x", "y")) + geom_line()
-    >>> plot_duplicate_y_axis(p1, p1)
+    rwf's example draws R's ChickWeight, which pwf does not ship; this one draws R's CO2
+    (df_co2), growth curves of the same kind.
+
+    >>> from plotnine import ggplot, aes, geom_line, ggtitle
+    >>> p1 = (ggplot(df_co2, aes(x="conc", y="uptake", colour="Type", group="Plant"))
+    ...       + geom_line() + ggtitle("CO2 uptake of individual plants"))
+    >>> plot_duplicate_y_axis(p1=p1, p2=p1)
     """
     if isinstance(p1, plt.Axes):
         p1.secondary_yaxis("right")

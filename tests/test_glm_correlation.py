@@ -78,8 +78,13 @@ def test_polychoric_matches_psych(datasets, reference, case):
 
 
 def test_polychoric_unequal_categories_sets_global_false(datasets):
-    with pytest.warns(UserWarning, match="global set to FALSE"):
+    # R warns twice: global set to FALSE, then psych's count of the 0 cells it corrected
+    with pytest.warns(UserWarning) as record:
         glm_correlation.polychoric(datasets["unequal"])
+    assert [str(w.message) for w in record] == [
+        "The items do not have an equal number of response alternatives, global set to FALSE.",
+        "5 cells were adjusted for 0 values using the correction for continuity. Examine your "
+        "data carefully."]
 
 
 @pytest.mark.parametrize("type", ["polyserial", "biserial"])
@@ -187,6 +192,31 @@ def test_compute_power_r_matrix_matches_rwf(reference):
     assert_matches_reference(result, reference("compute_power_r_matrix"), rtol=1e-12)
 
 
+def test_compute_power_r_matrix_one_by_one_like_rwf():
+    """R: compute_power_r_matrix(matrix(1), n = 12): r is Inf (min), Inf (|max| of -Inf), NaN (mean)
+    and NA (median), power NaN, NaN, NaN, NA; min and max warn, and atanh(Inf) warns "NaNs produced"
+    once per n."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        table = glm_correlation.compute_power_r_matrix(np.array([[1.0]]), n=12)["power_table"]
+    nans = ["NaNs produced"] * 3
+    assert [str(w.message) for w in caught if w.category is RuntimeWarning] == [
+        "no non-missing arguments to min; returning Inf", *nans,
+        "no non-missing arguments to max; returning -Inf", *nans]
+    assert table["n"].tolist() == [10, 11, 12] * 4
+    np.testing.assert_array_equal(table["r"], [np.inf] * 6 + [np.nan] * 6)
+    assert table["power"].isna().all()
+
+
+def test_compute_power_r_of_one_does_not_warn_like_rwf():
+    """R: compute_power_r(n = 11, r = 1): atanh(1) is Inf without a warning, power 1, 1."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        table = glm_correlation.compute_power_r(n=11, r=1)["power_table"]
+    assert [str(w.message) for w in caught if w.category is RuntimeWarning] == []
+    assert table["power"].tolist() == [1, 1] and table["r"].tolist() == [1, 1]
+
+
 def test_compute_power_r_accepts_scipy_spelling():
     two_sided = glm_correlation.compute_power_r(n=12, r=0.4, alternative="two-sided")["power_table"]
     assert two_sided["alternative"].unique().tolist() == ["two.sided"]
@@ -237,7 +267,15 @@ def test_plot_corrplot_fills_match_rwf(load_data, reference):
     ([.5, .4, .3], [0.607092103631048, -0.2533471031358, 0, 1.279854225974138]),
 ])
 def test_tetrachoric_table_input_matches_psych(x, expected):
-    result = glm_correlation.report_choric_serial(x, type="tetrachoric")
+    # only the table with a 0 cell gives psych's message (R: message(), a warning in pwf as the
+    # module's other psych messages); the other tables give nothing in R either
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        result = glm_correlation.report_choric_serial(x, type="tetrachoric")
+    zero = np.asarray(x, dtype=float).min() == 0
+    assert [str(w.message) for w in record] == (
+        ["For i = 1 j = 1  A cell entry of 0 was replaced with correct =  0.5.  Check your data!"]
+        if zero else [])
     found = [result["rho"], *result["tau"], result["objective"]]
     assert found == pytest.approx(expected, abs=1e-9)
 
@@ -338,6 +376,188 @@ def test_tetrachoric_square_input_as_psych(tmp_path):
     assert sheets["R Squared"].iloc[0, 1] == "result.rho...result.rho"
     assert sheets["R Squared"].iloc[1, 1] == pytest.approx(0.595183749641306, abs=1e-12)
     assert sheets["Observations"].empty
+
+
+def _choric_cases():
+    """make_reference.R's choric_options cases: function, x and psych's options in pwf's names."""
+    complete = _load_reference("lavaan_data")[ITEMS]
+    missing = _load_reference("lavaan_fiml_data")
+    weight = np.resize([0, 1, 2, 0.5], len(missing))
+    e2_na = complete.iloc[:120].copy()
+    e2_na.loc[e2_na.index[[2, 49]], "E2"] = np.nan
+    unequal = complete.iloc[:200].copy()
+    unequal["N5"] = unequal["N5"].clip(upper=3)
+    return {
+        "tet_weight": ("tetrachoric", dichotomize(missing), dict(weight=weight)),
+        "tet_weight_local": ("tetrachoric", dichotomize(missing),
+                             dict(weight=weight, global_=False)),
+        "tet_local": ("tetrachoric", dichotomize(complete.iloc[:100]), dict(global_=False)),
+        "tet_xy": ("tetrachoric", dichotomize(complete.iloc[:, :5]),
+                   dict(y=dichotomize(complete.iloc[:, 5:8]))),
+        "tet_na_rm": ("tetrachoric", dichotomize(e2_na), dict(na_rm=False)),
+        "tet_keep": ("tetrachoric", dichotomize(e2_na), dict(na_rm=False, delete=False)),
+        "tet_constant": ("tetrachoric", dichotomize(complete.iloc[:60, :3]).assign(K=1.0),
+                         dict(delete=False)),
+        "pol_weight": ("polychoric", missing, dict(weight=weight)),
+        "pol_weight_local": ("polychoric", missing.iloc[:150],
+                             dict(weight=weight[:150], global_=False)),
+        "pol_unequal_weight": ("polychoric", unequal, dict(weight=weight[:200])),
+        "pol_xy": ("polychoric", missing.iloc[:80, :3], dict(y=missing.iloc[:80, 5:7])),
+        "pol_xy_shifted": ("polychoric", complete.iloc[:80, :3],
+                           dict(y=complete.iloc[:80, 5:7] + 1)),
+        "pol_na_rm": ("polychoric", e2_na, dict(na_rm=False)),
+        "pol_keep": ("polychoric", e2_na, dict(na_rm=False, delete=False, polycor=True)),
+        "pol_table": ("polychoric", np.array([[40, 12], [0, 38]]), dict()),
+        "tet_table_weight": ("tetrachoric", [10, 0, 5, 7], dict(weight=[1, 2])),
+    }
+
+
+@pytest.mark.parametrize("case", ["tet_weight", "tet_weight_local", "tet_local", "tet_xy",
+                                  "tet_na_rm", "tet_keep", "tet_constant", "pol_weight",
+                                  "pol_weight_local", "pol_unequal_weight", "pol_xy",
+                                  "pol_xy_shifted", "pol_na_rm", "pol_keep", "pol_table",
+                                  "tet_table_weight"])
+def test_choric_options_match_psych(reference, case, capsys):
+    # psych's options (R: make_reference.R's choric_options, through rwf::report_choric_serial; the
+    # x/y form calls psych itself, as rwf's y does not reach it): values, and psych's warnings and
+    # messages in order
+    function, x, options = _choric_cases()[case]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if "y" in options:
+            result = getattr(glm_correlation, function)(x, **options)
+        else:
+            result = glm_correlation.report_choric_serial(x, type=function, **options)
+    rows = reference("choric_options", keep_default_na=False, na_values=["NA"])
+    rows = rows[rows["case"] == case]
+    expected = [text.split(": ", 1)[1] for text in rows.loc[rows["part"] == "condition", "column"]]
+    # R's optimize() also warns "Inf replaced by maximum positive value"; r_optimize does not
+    expected = [text for text in expected if text != "Inf replaced by maximum positive value"]
+    assert [str(w.message) for w in caught] == expected
+    if case == "pol_table":
+        assert capsys.readouterr().out == ('[1] "You seem to have a table, I will return just one '
+                                           'correlation."\n')
+    names = {"n.obs": "n_obs", "tau.row": "tau_row", "tau.col": "tau_col"}
+    for part, cells in rows[rows["part"] != "condition"].groupby("part"):
+        if case == "pol_xy_shifted" and part == "rho":
+            continue  # psych's rounding residues decide this rho (see _poly_f)
+        found = result[names.get(part, part)]
+        if isinstance(found, pd.DataFrame):
+            found = [found.loc[r, c]
+                     for r, c in zip(cells["row"].astype(str), cells["column"].astype(str))]
+        elif isinstance(found, pd.Series):
+            found = found.loc[cells["row"].astype(str)]
+        np.testing.assert_allclose(np.ravel(np.asarray(found, dtype=float)),
+                                   cells["value"].astype(float), atol=ATOL, rtol=0)
+
+
+def test_tetrachoric_pair_with_one_value_as_psych(reference):
+    # psych's tableVeryFast always gives a 2 x 2 table: the complete cases of a and b show a = 0
+    # only, psych replaces the empty cells and finds rho (R: make_reference.R's choric_options_toy)
+    toy = pd.DataFrame({"a": [0, 0, 0, 0, 1, 1, np.nan, np.nan, 1, 0],
+                        "b": [1, 0, 1, 0, np.nan, np.nan, 1, 0, np.nan, 1],
+                        "c": [1, 1, 0, 0, 1, 0, 1, 0, 1, 0]})
+    with pytest.warns(UserWarning) as caught:
+        result = glm_correlation.tetrachoric(toy)
+    assert [str(w.message) for w in caught] == [
+        "For i = 2 j = 1  A cell entry of 0 was replaced with correct =  0.5.  Check your data!"]
+    np.testing.assert_allclose(result["rho"].to_numpy(), reference("choric_options_toy").to_numpy(),
+                               atol=ATOL)
+    # R: weight = rep(1, 10) gives the same rho (wtd.table keeps the values of the whole column);
+    # a constant d kept (delete = FALSE) gets NA with psych's warnings
+    with pytest.warns(UserWarning) as caught:
+        result = glm_correlation.tetrachoric(toy.assign(d=1.0), weight=np.ones(10), delete=False)
+    assert [str(w.message) for w in caught][1:] == [
+        "For i = 4 j = 1  No variance for either i or j   rho set to NA",
+        "For i = 4 j = 2  No variance for either i or j   rho set to NA",
+        "For i = 4 j = 3  No variance for either i or j   rho set to NA",
+        "some correlations are missing, smoothing turned off"]
+    np.testing.assert_allclose(result["rho"].iloc[:3, :3].to_numpy(),
+                               reference("choric_options_toy").to_numpy(), atol=ATOL)
+    assert result["rho"]["d"].iloc[:3].isna().all()
+
+
+def test_tetrachoric_options_stop_as_psych():
+    items = dichotomize(_load_reference("lavaan_data")[ITEMS]).iloc[:12]
+    # R: psych::tetrachoric(items[, 1:3], y = items[, 9:10]) on 12 rows: an empty cell, and psych's
+    # message without its i; a vector y; weights of the wrong length (also for a table)
+    with pytest.raises(ValueError, match='^argument "i" is missing, with no default$'):
+        glm_correlation.tetrachoric(items.iloc[:, :3], y=items.iloc[:, 8:10])
+    with pytest.raises(ValueError, match="^dim\\(X\\) must have a positive length$"):
+        glm_correlation.tetrachoric(items.iloc[:, :3], y=items.iloc[:, 8])
+    wrong = "^The number of weights must match the number of observations$"
+    with pytest.raises(ValueError, match=wrong):
+        glm_correlation.tetrachoric(items, weight=[1, 2, 3])
+    with pytest.raises(ValueError, match=wrong):
+        glm_correlation.tetrachoric([10, 0, 5, 7], weight=[1, 2, 3])
+    with pytest.raises(ValueError, match="^length of the weight vector must match the number"):
+        glm_correlation.polychoric(items, weight=[1, 2, 3])
+    # R: a missing weight makes the weighted thresholds missing, and mnormt::sadmvn stops
+    # (lavaan_data rows 1-60, E1 to E3, weights 0, 1, 2, 0.5 with the 7th missing); with
+    # global = FALSE the thresholds are not used and psych finds rho
+    first = dichotomize(_load_reference("lavaan_data")[["E1", "E2", "E3"]].iloc[:60])
+    weight = np.resize([0, 1, 2, 0.5], 60)
+    weight[6] = np.nan
+    with pytest.raises(ValueError, match="^missing value where TRUE/FALSE needed$"):
+        glm_correlation.tetrachoric(first, weight=weight)
+    rho = glm_correlation.tetrachoric(first, weight=weight, global_=False)["rho"].to_numpy()
+    np.testing.assert_allclose(rho[np.tril_indices(3, -1)],
+                               [-0.420750502829455, 0.476762238837056, -0.399604345799447],
+                               atol=ATOL, rtol=0)
+
+
+def test_choric_fewer_than_two_items_stop_as_psych():
+    # R: psych::tetrachoric and psych::polychoric when deleting the items without variance leaves
+    # one item (a vector) or none (on lavaan_data rows 1-50, E1 to E3)
+    items = _load_reference("lavaan_data")[["E1", "E2", "E3"]].iloc[:50]
+    one = items.gt(3).astype(int).assign(E2=1, E3=0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(ValueError, match="^dim\\(X\\) must have a positive length$"):
+            glm_correlation.tetrachoric(one)
+        with pytest.raises(ValueError, match="^subscript out of bounds$"):
+            glm_correlation.tetrachoric(one * 0 + 1)
+        with pytest.raises(ValueError, match="^dim\\(X\\) must have a positive length$"):
+            glm_correlation.polychoric(items.assign(E2=3, E3=3))
+        with pytest.raises(ValueError, match="^'x' must be an array of at least two dimensions$"):
+            glm_correlation.polychoric(items * 0 + 3)
+    # one item given: psych's pair loop runs over 2:1
+    with pytest.raises(ValueError, match="^subscript out of bounds$"):
+        glm_correlation.tetrachoric(items[["E1"]].gt(3).astype(int))
+    with pytest.raises(ValueError, match="^subscript out of bounds$"):
+        glm_correlation.polychoric(items[["E1"]])
+
+
+def test_report_choric_serial_call_as_rwf(tmp_path):
+    # R: toString(report_choric_serial(..., weight = wts, global = FALSE)$Call) and others:
+    # match.call orders the arguments as psych's formals; a vector given through ... shows as ..N
+    items = dichotomize(_load_reference("lavaan_data")[ITEMS[:4]].iloc[:60])
+    wts = np.resize([0, 1, 2, 0.5], 60)
+    file = str(tmp_path / "tw")
+    report = glm_correlation.report_choric_serial
+    result = run_quietly(report, items, type="tetrachoric", weight=wts, global_=False, file=file)
+    assert result["call"] == "psych::tetrachoric, x, FALSE, ..1"
+    sheets = pd.read_excel(f"{file}.xlsx", sheet_name=None, header=None)
+    assert sheets["Call"].iloc[1, 1] == "psych::tetrachoric, x, FALSE, ..1"
+    assert sheets["R"].iloc[2, 1] == pytest.approx(-0.468905777017573, abs=1e-9)
+    assert sheets["Tau"].iloc[4, 1] == pytest.approx(-0.155800246663884, abs=1e-12)
+    result = run_quietly(report, items, type="tetrachoric", delete=True, correct=0.1, weight=wts)
+    assert result["call"] == "psych::tetrachoric, x, 0.1, ..3, TRUE"
+    # R: correct = -1 (a call of - in R), smooth = FALSE: "psych::tetrachoric, x, ..1, FALSE"
+    result = run_quietly(report, items, type="tetrachoric", correct=-1, smooth=False)
+    assert result["call"] == "psych::tetrachoric, x, ..1, FALSE"
+    ordinal = _load_reference("lavaan_data")[ITEMS[:4]].iloc[:60]
+    result = run_quietly(report, ordinal, type="polychoric", na_rm=True, max_cat=6)
+    assert result["call"] == "psych::polychoric, x, TRUE, 6"
+    # psych's polytab() result has no tau, n.obs or Call: empty sheets and toString(NULL)
+    file = str(tmp_path / "pt")
+    result = report(np.array([[40, 12], [0, 38]]), type="polychoric", file=file)
+    assert "call" not in result
+    sheets = pd.read_excel(f"{file}.xlsx", sheet_name=None, header=None)
+    assert sheets["R"].iloc[0, 1] == "result.rho"
+    assert sheets["R"].iloc[1, 1] == pytest.approx(0.965931965496113, abs=1e-12)
+    assert sheets["Tau"].empty and sheets["Observations"].empty
+    assert sheets["Call"].iloc[0, 1] == "call" and pd.isna(sheets["Call"].iloc[1, 1])
 
 
 def test_compute_power_r_sizes_follow_r_colon_operator():

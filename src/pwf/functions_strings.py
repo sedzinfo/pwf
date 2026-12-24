@@ -3,16 +3,14 @@
 Python port of R rwf::FUNCTIONS_STRINGS.R.
 
 Notes:
-  - R's file defines str_wrap() twice; the second definition (in the
-    "BASE R REPLACEMENTS FOR stringr FUNCTIONS" section) overwrites the
-    first when the file is sourced, so only that final, vectorized
-    version is actually reachable in R. Only that one is ported here.
-  - fixed()/str_replace_all()/str_replace()/str_count()/str_split_fixed()
-    exist in R because base R doesn't cleanly separate "literal string"
-    from "regex" the way Python's str.replace()/re.sub() already do —
-    Python doesn't need a fixed() marker trick for its own sake, but
-    it's ported anyway (as a str subclass marker) for 1:1 R-name parity
-    with the rest of this project.
+  - fixed(), str_replace_all(), str_replace(), str_wrap(),
+    str_split_fixed(), str_count(), str_pad() and str_squish() are rwf's
+    base-R replacements for stringr's functions (rwf's other functions
+    call these, not stringr), so pwf ports rwf's versions, with their
+    differences from stringr (str_pad pads on the right by default, as
+    rwf's). fixed() is ported as a str subclass marker for 1:1 R-name
+    parity. str_wrap is rwf's vectorized base-R version (rwf's file once
+    defined it twice, and the later definition is the one R used).
   - call_to_string: R models keep the call that fitted them (model$call);
     Python models don't. pwf uses a call an object keeps (pwf's lda()
     does), else rebuilds the R call of a statsmodels formula model (lm or

@@ -190,6 +190,8 @@ def test_report_xgboost_multi_class_validation_matches_rwf(reference):
                              reference("report_xgboost_iris_multi_importance"), rtol=1e-6)
 
 
+# xgboost 3.5 warns that gblinear is deprecated (through its logging callback); not a pwf warning
+@pytest.mark.filterwarnings("ignore:.*`booster=gblinear` is deprecated:UserWarning")
 def test_report_xgboost_gblinear_matches_rwf(reference):
     """booster = "gblinear": no depth plots, importance is Feature and Weight (the coefficients)."""
     report = iris_report("gblinear")
@@ -201,6 +203,8 @@ def test_report_xgboost_gblinear_matches_rwf(reference):
     assert_matches_reference(report["result"]["validation_metrics"], metrics, rtol=1e-6)
 
 
+# xgboost 3.5 warns that gblinear is deprecated (through its logging callback); not a pwf warning
+@pytest.mark.filterwarnings("ignore:.*`booster=gblinear` is deprecated:UserWarning")
 def test_report_xgboost_multi_class_gblinear_fails_as_rwf(reference):
     """A multi-class linear model: xgb.importance gives Feature, Weight and Class, each feature once
     per class, and rwf's importance plot then fails with "factor level [4] is duplicated"."""

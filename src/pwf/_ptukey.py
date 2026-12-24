@@ -231,10 +231,10 @@ def ptukey(q, nmeans, df, nranges=1, lower_tail=True, log_p=False):
     a float when every argument is a scalar.
 
     Examples:
-    >>> round(float(ptukey(3.5, 3, 20)), 6)
-    0.945346
+    >>> round(float(ptukey(3.5, 3, 20)), 6)  # R: round(ptukey(3.5, 3, 20), 6)
+    0.944108
     >>> round(float(ptukey(3.5, 3, 20, lower_tail=False)), 6)
-    0.054654
+    0.055892
     """
     if np.ndim(lower_tail) or np.ndim(log_p):
         raise ValueError("lower_tail and log_p must be single True/False values, as in R")

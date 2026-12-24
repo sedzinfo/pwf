@@ -30,6 +30,30 @@ def result(tmp_path_factory):
     return _compute(tmp_path_factory.mktemp("efa_cfa"))
 
 
+def test_example_matches_rwf(tmp_path, monkeypatch):
+    """rwf's example (the 50 items of df_ocean, 0 as NA, the first 2000 rows; R 4.6.2): the first
+    rows of efa_cfa_models and round(cor(cfa_scores, use = "pairwise.complete.obs"), 2)."""
+    import doctest
+    monkeypatch.chdir(tmp_path)
+    from pwf.datasets import load_dataset
+    namespace = {**vars(glm_validity), "df_ocean": load_dataset("ocean")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for example in doctest.DocTestParser().get_examples(glm_validity.compute_efa_cfa.__doc__):
+            exec(compile(example.source, "compute_efa_cfa", "exec"), namespace)
+    models = namespace["result"]["efa_cfa_models"]
+    assert models["variable"].head(5).tolist() == ["A4", "A9", "A7", "A5", "A8"]
+    np.testing.assert_array_equal(models["F1"].head(5), [0.79, 0.73, -0.66, -0.65, 0.60])
+    np.testing.assert_array_equal(models["P3F2"].head(6), [-0.04, 0.02, 0.89, 0.52, -0.23, 0.05])
+    corr = namespace["result"]["cfa_scores"].corr().round(2)
+    np.testing.assert_array_equal(corr.to_numpy(), [[1.00, -0.13, -0.35, 0.06, -0.15],
+                                                    [-0.13, 1.00, 0.15, -0.32, 0.10],
+                                                    [-0.35, 0.15, 1.00, -0.27, 0.20],
+                                                    [0.06, -0.32, -0.27, 1.00, -0.11],
+                                                    [-0.15, 0.10, 0.20, -0.11, 1.00]])
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_efa_cfa_models(result, reference):
     expected = reference("compute_efa_cfa_models")
     got = result["efa_cfa_models"]

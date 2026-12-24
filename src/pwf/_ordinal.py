@@ -2,7 +2,14 @@
 """
 Ordinal (categorical) structural equation modeling as lavaan's WLSMV:
 sample statistics of ordered indicators and diagonally weighted least
-squares estimation of factor models.
+squares estimation of factor models; also lavaan's ULSMV, DWLS, ULS, WLSM
+and ULSM estimators, the delta and theta parameterizations, factor scores
+(lavPredict, GHK integration for indicators joined by residual covariances)
+and the checks that cfa() and sem() of _sem.py run before they hand a model
+with ordered indicators to OrdinalSEM. Not supported (NotImplementedError):
+regressions, a mix of ordered and continuous indicators, estimator "WLS",
+missing="pairwise" (missing="ml" and the two-stage options are a
+ValueError, as lavaan stops) and non-linear constraints.
 
 Sample statistics follow lavaan's two-step approach (Muthen, 1984): each
 variable's thresholds from its marginal proportions (probit), each pair's

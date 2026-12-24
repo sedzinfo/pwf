@@ -884,7 +884,13 @@ def fit_tirt(model, data, estimator="ULSMV"):
     OrdinalSEM: The fitted model (parameter_estimates(), fit_measures(), inspect()).
 
     Examples:
-    >>> fit = fit_tirt(open("tirt_lavaan_model.txt").read(), triplets)
+    thurstonianIRT's triplets and the lavaan syntax that make_lavaan_code writes for rwf's blocks
+    (the example of rwf::extract_tirt_params), as pwf ships them:
+
+    >>> from pwf.datasets import data_path, load_dataset
+    >>> triplets = load_dataset("tirt_triplets")
+    >>> model = data_path("tirt_lavaan_model.txt").read_text(encoding="utf-8")
+    >>> fit = fit_tirt(model, triplets)
     >>> extract_tirt_params(fit)
     """
     return OrdinalSEM(model, data, estimator=estimator, parameterization="theta", auto=False)
@@ -914,7 +920,14 @@ def extract_tirt_params(fit_lavaan_obj):
     (Series by indicator) and Psi (DataFrame traits x traits).
 
     Examples:
-    >>> pars = extract_tirt_params(fit_tirt(model, triplets))
+    rwf's example: thurstonianIRT's triplets with its four blocks, fitted with fit_TIRT_lavaan. pwf
+    ships the data and the lavaan syntax of those blocks:
+
+    >>> from pwf.datasets import data_path, load_dataset
+    >>> triplets = load_dataset("tirt_triplets")
+    >>> model = data_path("tirt_lavaan_model.txt").read_text(encoding="utf-8")
+    >>> fit = fit_tirt(model, triplets)
+    >>> pars = extract_tirt_params(fit)
     """
     est = _fit_of(fit_lavaan_obj).inspect("est")
     lambda_ = est["lambda"]
@@ -946,7 +959,16 @@ def check_heywood(fit_model, verbose=True):
     dict: has_issues (bool), issues (dict of DataFrames or a message) and converged (bool).
 
     Examples:
-    >>> check_heywood(fit_tirt(model, triplets), verbose=True)
+    rwf's example screens lavaan's cfa of HolzingerSwineford1939; check_heywood takes only the
+    models of pwf's native lavaan for ordinal data, so this one screens the Thurstonian IRT model
+    of extract_tirt_params' example.
+
+    >>> from pwf.datasets import data_path, load_dataset
+    >>> triplets = load_dataset("tirt_triplets")
+    >>> model = data_path("tirt_lavaan_model.txt").read_text(encoding="utf-8")
+    >>> fit = fit_tirt(model, triplets)
+    >>> chk = check_heywood(fit, verbose=True)
+    >>> check_heywood(fit, verbose=True)
     """
     fit = _fit_of(fit_model)
     params = fit.parameter_estimates(standardized=True)

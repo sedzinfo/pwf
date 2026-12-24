@@ -2,17 +2,23 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.42">
+<meta name="generator" content="quarto-1.10.19">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
 <title>report_alpha – pwf</title>
 <style>
-code{white-space: pre-wrap;}
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
@@ -21,8 +27,9 @@ ul.task-list li input[type="checkbox"] {
   vertical-align: middle;
 }
 /* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -33,7 +40,7 @@ div.sourceCode { overflow: auto; }
 }
 @media print {
 pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
 }
 pre.numberSource code
   { counter-reset: source-line 0; }
@@ -64,15 +71,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<script src="../site_libs/quarto-html/quarto.js"></script>
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-2f5df379a58b258e96c21c0638c20c03.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-54506147822e3a19868e3671abd6919c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -104,7 +112,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link rel="stylesheet" href="../styles.css">
 </head>
 
-<body class="nav-fixed">
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -184,7 +192,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_alpha(</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>report_alpha(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    df,</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    key<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    questions<span class="op">=</span><span class="va">None</span>,</span>
@@ -194,8 +202,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">file</span><span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    cumulative<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    n_iter<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    check_keys<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Cronbach’s alpha reliability report for one or more scales, with item- level diagnostics and optional Excel export. See module docstring for exactly which psych::alpha() statistics are reproduced.</p>
+<p>Each scale is classified by its alpha after George and Mallery (2003): Excellent .90 or more, Good .80 to .90, Acceptable .70 to .80, Questionable .60 to .70, Poor .50 to .60 and Unacceptable below .50; an alpha on a boundary gets the higher class. In the workbook, red marks alphas below .70, the lowest Acceptable alpha, and, on the if dropped sheet, an alpha without the item that is higher than the alpha of the scale.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -241,13 +251,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>mini, maxi</td>
 <td>float</td>
-<td>Min/max rating used for item reversal. If None (default), the empirical min/max is used.</td>
+<td>Lowest and highest possible rating, used for item reversal. If None (default), each item’s own lowest and highest rating in the data is used.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>file</td>
 <td>str</td>
-<td>Output filename (without extension) for an Excel report. Defaults to None.</td>
+<td>Output filename (without extension) of an Excel workbook with the sheets total statistics, bootstrap (with n_iter &gt; 1), item statistics, if dropped and call. Defaults to None (no file).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
@@ -261,6 +271,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>int</td>
 <td>Bootstrap iterations for alpha’s CI (rwf: psych’s n.iter). 1 (default) skips the bootstrap. The draws come from pwf’s session generator (pwf.set_seed), one sample.int(nsub, replace = TRUE) per iteration, scale after scale in the order of <code>key</code>: equal to rwf after set.seed() with options(mc.cores = 1).</td>
 <td><code>1</code></td>
+</tr>
+<tr class="odd">
+<td>check_keys</td>
+<td>bool</td>
+<td>rwf: psych’s check.keys. If True, items that correlate negatively with the first principal component are reversed (a warning), by the highest plus the lowest rating of all the scale’s items (those without variance left out), and named “item-”. Defaults to False (a warning that suggests it).</td>
+<td><code>False</code></td>
 </tr>
 </tbody>
 </table>
@@ -281,292 +297,346 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>dict</td>
-<td>result_total, result_boot, result_item_statistics, result_dropped.</td>
+<td>result_total (the statistics of each scale, with the 2.5th, 50th and 97.5th percentiles of the bootstrap alphas when n_iter &gt; 1: a 95% percentile interval and its median), result_boot (the statistics of each bootstrap sample, one row per sample), result_item_statistics, result_dropped.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="027d9235" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
+<div id="08edb8d0" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>np.random.seed(<span class="dv">12345</span>)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>corr <span class="op">=</span> np.full((<span class="dv">6</span>, <span class="dv">6</span>), <span class="fl">.5</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>np.fill_diagonal(corr, <span class="dv">1</span>)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.DataFrame(np.<span class="bu">round</span>(generate_correlation_matrix(corr, nrows<span class="op">=</span><span class="dv">1000</span>), <span class="dv">0</span>) <span class="op">+</span> <span class="dv">5</span>,</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>                  columns<span class="op">=</span>[<span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span>, <span class="st">"X4"</span>, <span class="st">"X5"</span>, <span class="st">"X6"</span>])</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>key <span class="op">=</span> {<span class="st">"f1"</span>: [<span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span>], <span class="st">"f2"</span>: [<span class="st">"X4"</span>, <span class="st">"X5"</span>, <span class="st">"X6"</span>]}</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, cumulative<span class="op">=</span><span class="va">True</span>, n_iter<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">12345</span>)   <span class="co"># the bootstrap draws, as set.seed() before rwf's n.iter</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, reverse<span class="op">=</span>{<span class="st">"f1"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>], <span class="st">"f2"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>]}, n_iter<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, n_iter<span class="op">=</span><span class="dv">2</span>, <span class="bu">file</span><span class="op">=</span><span class="st">"alpha"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>/tmp/claude-1001/s/269752944257/scratchpad/fresh/lib/python3.12/site-packages/xlsxwriter/workbook.py:547: UserWarning: Calling close() on already closed file.</code></pre>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the data and the bootstrap draws of rwf's example (set.seed, options(mc.cores = 1))</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">12345</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>corr <span class="op">=</span> np.full((<span class="dv">6</span>, <span class="dv">6</span>), <span class="fl">.5</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>np.fill_diagonal(corr, <span class="dv">1</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.DataFrame(np.<span class="bu">round</span>(generate_correlation_matrix(corr, nrows<span class="op">=</span><span class="dv">1000</span>), <span class="dv">0</span>) <span class="op">+</span> <span class="dv">5</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>                  columns<span class="op">=</span>[<span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span>, <span class="st">"X4"</span>, <span class="st">"X5"</span>, <span class="st">"X6"</span>])</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>key <span class="op">=</span> {<span class="st">"f1"</span>: [<span class="st">"X1"</span>, <span class="st">"X2"</span>, <span class="st">"X3"</span>], <span class="st">"f2"</span>: [<span class="st">"X4"</span>, <span class="st">"X5"</span>, <span class="st">"X6"</span>]}</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, cumulative<span class="op">=</span><span class="va">True</span>, n_iter<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, reverse<span class="op">=</span>{<span class="st">"f1"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>], <span class="st">"f2"</span>: [<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>]}, check_keys<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>             n_iter<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>report_alpha(df<span class="op">=</span>df, key<span class="op">=</span>key, check_keys<span class="op">=</span><span class="va">False</span>, n_iter<span class="op">=</span><span class="dv">2</span>, <span class="bu">file</span><span class="op">=</span><span class="st">"alpha"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase    mean        sd  median_r alpha_criterion
+ 0        f1      3                 1   0.724783   0.724639  0.638072   0.467292  2.631599  0.015061  15.074  2.520491  0.451347      Acceptable
+ 1        f2      3                 1   0.709356   0.709341  0.620254   0.448576  2.440463  0.015923  14.967  2.439234  0.445209      Acceptable,
+ 'result_boot': Empty DataFrame
+ Columns: []
+ Index: [],
+ 'result_item_statistics':   dimension question  scale_alpha     n     raw_r     std_r     r_cor    r_drop   mean        sd      1      2      3      4      5      6      7      8      9  miss
+ 0        f1       X1     0.724783  1000  0.783701  0.788657  0.607774  0.519238  5.014  1.024135  0.001  0.002  0.067  0.225  0.387  0.257  0.057  0.004  0.000   0.0
+ 1        f1       X2     0.724783  1000  0.811686  0.810790  0.659564  0.560586  5.035  1.049226  0.000  0.010  0.053  0.234  0.372  0.262  0.065  0.003  0.001   0.0
+ 2        f1       X3     0.724783  1000  0.813622  0.809651  0.657036  0.558273  5.025  1.064664  0.000  0.004  0.066  0.229  0.393  0.231  0.064  0.013  0.000   0.0
+ 3        f2       X4     0.709356  1000  0.782029  0.783281  0.598516  0.505333  4.988  1.017296    NaN  0.006  0.053  0.254  0.389  0.236  0.056  0.006    NaN   0.0
+ 4        f2       X5     0.709356  1000  0.798338  0.796637  0.629991  0.529722  5.018  1.029921    NaN  0.006  0.052  0.246  0.388  0.235  0.068  0.005    NaN   0.0
+ 5        f2       X6     0.709356  1000  0.805300  0.805759  0.650362  0.546723  4.961  1.020059    NaN  0.008  0.060  0.243  0.403  0.231  0.048  0.007    NaN   0.0,
+ 'result_dropped':   dimension question  scale_alpha  raw_alpha  std_alpha   g6(smc)  average_r       s/n  alpha se  var_r     med_r
+ 0        f1       X1     0.724783   0.668327   0.668375  0.501924   0.501924  2.015451  0.020974    NaN  0.501924
+ 1        f1       X2     0.724783   0.619038   0.619360  0.448604   0.448604  1.627155  0.024071    NaN  0.448604
+ 2        f1       X3     0.724783   0.621845   0.621970  0.451347   0.451347  1.645293  0.023908    NaN  0.451347
+ 3        f2       X4     0.709356   0.645951   0.645971  0.477073   0.477073  1.824626  0.022391    NaN  0.477073
+ 4        f2       X5     0.709356   0.616116   0.616117  0.445209   0.445209  1.604961  0.024279    NaN  0.445209
+ 5        f2       X6     0.709356   0.594928   0.594960  0.423447   0.423447  1.468891  0.025617    NaN  0.423447}</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase      mean        sd  median_r  boot_ci_2_5%  boot_ci_50%  boot_ci_97_5%      alpha_criterion
- 0        f1      3                 1   0.720670   0.720668  0.633179   0.462362  2.579967  0.015303  5.012000  0.850046  0.456777      0.716099     0.719121       0.722142  Good and Acceptable
- 1        f2      3                 1   0.709935   0.709985  0.620356   0.449349  2.448096  0.015891  5.025667  0.817386  0.456946      0.703292     0.712972       0.722653  Good and Acceptable,
+<pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase      mean        sd  median_r  boot_ci_2_5%  boot_ci_50%  boot_ci_97_5% alpha_criterion
+ 0        f1      3                 1   0.724783   0.724639  0.638072   0.467292  2.631599  0.015061  5.024667  0.840164  0.451347      0.725735     0.737844       0.749952      Acceptable
+ 1        f2      3                 1   0.709356   0.709341  0.620254   0.448576  2.440463  0.015923  4.989000  0.813078  0.445209      0.704622     0.714415       0.724207      Acceptable,
  'result_boot':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase    unidim   goodfit     var_r  median_r
- 0        f1      3                 1   0.715940   0.715857  0.627335   0.456458  2.519349  0.241767  0.791150  0.999059  0.000417  0.453136
- 1        f1      3                 1   0.722301   0.722179  0.638370   0.464232  2.599435  0.231331  0.797048  0.992666  0.003181  0.486130
- 2        f2      3                 1   0.723162   0.722927  0.637049   0.465160  2.609155  0.229413  0.799115  0.996156  0.001656  0.456415
- 3        f2      3                 1   0.702783   0.702758  0.611993   0.440743  2.364259  0.264961  0.774649  0.999725  0.000129  0.447063,
- 'result_item_statistics':   dimension question  raw_alpha     n     raw_r     std_r     r_cor    r_drop   mean        sd      1      2      3      4      5      6      7      8      9     10  miss
- 0        f1       X1   0.720670  1000  0.805057  0.803308  0.643112  0.545028  5.007  1.069624  0.001  0.009  0.060  0.237  0.376  0.248  0.060  0.009  0.000  0.000   0.0
- 1        f1       X2   0.720670  1000  0.809507  0.810278  0.658696  0.558168  5.023  1.057161  0.000  0.007  0.061  0.229  0.391  0.236  0.071  0.004  0.000  0.001   0.0
- 2        f1       X3   0.720670  1000  0.788377  0.789365  0.610282  0.519396  5.006  1.056921  0.000  0.008  0.065  0.232  0.373  0.261  0.053  0.007  0.001  0.000   0.0
- 3        f2       X4   0.709935  1000  0.801479  0.802737  0.642990  0.541138  5.013  1.021702  0.000  0.003  0.054  0.257  0.369  0.252  0.062  0.002    NaN  0.001   0.0
- 4        f2       X5   0.709935  1000  0.792318  0.791545  0.617439  0.520467  5.012  1.030980  0.001  0.005  0.054  0.250  0.370  0.255  0.061  0.004    NaN  0.000   0.0
- 5        f2       X6   0.709935  1000  0.792846  0.792367  0.619360  0.521951  5.052  1.029736  0.001  0.004  0.059  0.223  0.372  0.276  0.062  0.003    NaN  0.000   0.0,
+ 0        f1      3                 1   0.750590   0.750268  0.670053   0.500357  3.004291  0.186348  0.831937  0.993846  0.002319  0.503760
+ 1        f1      3                 1   0.725098   0.724756  0.641238   0.467438  2.633146  0.226797  0.800139  0.992180  0.003353  0.449578
+ 2        f2      3                 1   0.724722   0.724610  0.639221   0.467255  2.631213  0.227247  0.801129  0.995856  0.001771  0.472993
+ 3        f2      3                 1   0.704107   0.703991  0.614518   0.442200  2.378276  0.262281  0.775563  0.997787  0.001035  0.431187,
+ 'result_item_statistics':   dimension question  scale_alpha     n     raw_r     std_r     r_cor    r_drop   mean        sd      1      2      3      4      5      6      7      8      9  miss
+ 0        f1       X1     0.724783  1000  0.783701  0.788657  0.607774  0.519238  5.014  1.024135  0.001  0.002  0.067  0.225  0.387  0.257  0.057  0.004  0.000   0.0
+ 1        f1       X2     0.724783  1000  0.811686  0.810790  0.659564  0.560586  5.035  1.049226  0.000  0.010  0.053  0.234  0.372  0.262  0.065  0.003  0.001   0.0
+ 2        f1       X3     0.724783  1000  0.813622  0.809651  0.657036  0.558273  5.025  1.064664  0.000  0.004  0.066  0.229  0.393  0.231  0.064  0.013  0.000   0.0
+ 3        f2       X4     0.709356  1000  0.782029  0.783281  0.598516  0.505333  4.988  1.017296    NaN  0.006  0.053  0.254  0.389  0.236  0.056  0.006    NaN   0.0
+ 4        f2       X5     0.709356  1000  0.798338  0.796637  0.629991  0.529722  5.018  1.029921    NaN  0.006  0.052  0.246  0.388  0.235  0.068  0.005    NaN   0.0
+ 5        f2       X6     0.709356  1000  0.805300  0.805759  0.650362  0.546723  4.961  1.020059    NaN  0.008  0.060  0.243  0.403  0.231  0.048  0.007    NaN   0.0,
  'result_dropped':   dimension question  scale_alpha  raw_alpha  std_alpha   g6(smc)  average_r       s/n  alpha se  var_r     med_r
- 0        f1       X1     0.720670   0.627106   0.627106  0.456777   0.456777  1.681726  0.023584    NaN  0.456777
- 1        f1       X2     0.720670   0.611108   0.611139  0.440028   0.440028  1.571610  0.024593    NaN  0.440028
- 2        f1       X3     0.720670   0.657942   0.657972  0.490282   0.490282  1.923739  0.021632    NaN  0.490282
- 3        f2       X4     0.709935   0.603542   0.603543  0.432196   0.432196  1.522340  0.025074    NaN  0.432196
- 4        f2       X5     0.709935   0.629096   0.629109  0.458905   0.458905  1.696212  0.023457    NaN  0.458905
- 5        f2       X6     0.709935   0.627247   0.627265  0.456946   0.456946  1.682872  0.023574    NaN  0.456946}</code></pre>
+ 0        f1       X1     0.724783   0.668327   0.668375  0.501924   0.501924  2.015451  0.020974    NaN  0.501924
+ 1        f1       X2     0.724783   0.619038   0.619360  0.448604   0.448604  1.627155  0.024071    NaN  0.448604
+ 2        f1       X3     0.724783   0.621845   0.621970  0.451347   0.451347  1.645293  0.023908    NaN  0.451347
+ 3        f2       X4     0.709356   0.645951   0.645971  0.477073   0.477073  1.824626  0.022391    NaN  0.477073
+ 4        f2       X5     0.709356   0.616116   0.616117  0.445209   0.445209  1.604961  0.024279    NaN  0.445209
+ 5        f2       X6     0.709356   0.594928   0.594960  0.423447   0.423447  1.468891  0.025617    NaN  0.423447}</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/xlsxwriter/workbook.py:547: UserWarning: Calling close() on already closed file.</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase      mean        sd  median_r  boot_ci_2_5%  boot_ci_50%  boot_ci_97_5% alpha_criterion
+ 0        f1      3                 1   0.724783   0.724639  0.638072   0.467292  2.631599  0.015061  5.024667  0.840164  0.451347      0.724583     0.736348       0.748112      Acceptable
+ 1        f2      3                 1   0.709356   0.709341  0.620254   0.448576  2.440463  0.015923  4.989000  0.813078  0.445209      0.682374     0.706214       0.730053      Acceptable,
+ 'result_boot':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase    unidim   goodfit     var_r  median_r
+ 0        f1      3                 1   0.748731   0.748678  0.666852   0.498240  2.978955  0.189514  0.830773  0.996467  0.001339  0.497889
+ 1        f1      3                 1   0.723964   0.723868  0.637156   0.466331  2.621460  0.227519  0.800864  0.997938  0.000883  0.451277
+ 2        f2      3                 1   0.681119   0.681400  0.590222   0.416198  2.138732  0.305817  0.745379  0.996064  0.002020  0.393817
+ 3        f2      3                 1   0.731308   0.731069  0.646625   0.475380  2.718423  0.216298  0.809158  0.995817  0.001734  0.468992,
+ 'result_item_statistics':   dimension question  scale_alpha     n     raw_r     std_r     r_cor    r_drop   mean        sd      1      2      3      4      5      6      7      8      9  miss
+ 0        f1       X1     0.724783  1000  0.783701  0.788657  0.607774  0.519238  5.014  1.024135  0.001  0.002  0.067  0.225  0.387  0.257  0.057  0.004  0.000   0.0
+ 1        f1       X2     0.724783  1000  0.811686  0.810790  0.659564  0.560586  5.035  1.049226  0.000  0.010  0.053  0.234  0.372  0.262  0.065  0.003  0.001   0.0
+ 2        f1       X3     0.724783  1000  0.813622  0.809651  0.657036  0.558273  5.025  1.064664  0.000  0.004  0.066  0.229  0.393  0.231  0.064  0.013  0.000   0.0
+ 3        f2       X4     0.709356  1000  0.782029  0.783281  0.598516  0.505333  4.988  1.017296    NaN  0.006  0.053  0.254  0.389  0.236  0.056  0.006    NaN   0.0
+ 4        f2       X5     0.709356  1000  0.798338  0.796637  0.629991  0.529722  5.018  1.029921    NaN  0.006  0.052  0.246  0.388  0.235  0.068  0.005    NaN   0.0
+ 5        f2       X6     0.709356  1000  0.805300  0.805759  0.650362  0.546723  4.961  1.020059    NaN  0.008  0.060  0.243  0.403  0.231  0.048  0.007    NaN   0.0,
+ 'result_dropped':   dimension question  scale_alpha  raw_alpha  std_alpha   g6(smc)  average_r       s/n  alpha se  var_r     med_r
+ 0        f1       X1     0.724783   0.668327   0.668375  0.501924   0.501924  2.015451  0.020974    NaN  0.501924
+ 1        f1       X2     0.724783   0.619038   0.619360  0.448604   0.448604  1.627155  0.024071    NaN  0.448604
+ 2        f1       X3     0.724783   0.621845   0.621970  0.451347   0.451347  1.645293  0.023908    NaN  0.451347
+ 3        f2       X4     0.709356   0.645951   0.645971  0.477073   0.477073  1.824626  0.022391    NaN  0.477073
+ 4        f2       X5     0.709356   0.616116   0.616117  0.445209   0.445209  1.604961  0.024279    NaN  0.445209
+ 5        f2       X6     0.709356   0.594928   0.594960  0.423447   0.423447  1.468891  0.025617    NaN  0.423447}</code></pre>
 </div>
 </div>
-<!-- source ad30c9abd6a9 -->
+<!-- source 598444e6cced -->
 
 
 </section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) => {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () => {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) => {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
       }
+      return false;
     }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copied!");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copied!");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
       }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
       for (const childEl of codeEl.children) {
         if (isCodeAnnotation(childEl)) {
           childEl.remove();
         }
       }
       return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
     });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
-    var isInternal = (href) => {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
     }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i<links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/sedzinfo\.github\.io\/pwf\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i<noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) => {
-    // Strip column container classes
-    const stripColumnClz = (el) => {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children && note.children.length > 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i < note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" && child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
           }
         }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
         }
-        return container.innerHTML
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
       } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
         if (window.Quarto?.typesetMath) {
           window.Quarto.typesetMath(note);
         }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
       }
     }
-  }
-  for (var i=0; i<xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
           }
         } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
           .then(res => res.text())
           .then(html => {
             const parser = new DOMParser();
             const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
+            const note = htmlDoc.querySelector('main.content');
             if (note !== null) {
-              const html = processXRef(id, note);
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
               instance.setContent(html);
             } 
           }).finally(() => {
@@ -574,185 +644,161 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
             instance.show();
           });
         }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res => res.text())
-        .then(html => {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() => {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) => {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) => {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) => {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length > 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length > 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null && height !== null && parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () => {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) => {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() => {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) => {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() => {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) => {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) => {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i<bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
+      }, function(instance) {
       });
     }
-  }
-});
-</script>
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

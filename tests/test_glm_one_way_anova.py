@@ -156,6 +156,26 @@ def test_report_factorial_anova_writes_excel(df_factorial, tmp_path):
     assert sheets == ["ANOVA within", "effect size", "post hoc", "descriptives", "call"]
 
 
+def test_report_factorial_anova_example_matches_rwf(tmp_path, monkeypatch):
+    """rwf's example (set.seed(12345), R 4.6.2): its data and r5, the W2 difference across W1."""
+    import doctest
+    monkeypatch.chdir(tmp_path)
+    namespace = dict(vars(anova))
+    for example in doctest.DocTestParser().get_examples(anova.report_factorial_anova.__doc__):
+        exec(compile(example.source, "report_factorial_anova", "exec"), namespace)
+    np.testing.assert_allclose(namespace["df"]["DV1"].head(3),
+                               [12.58552882, 13.60588746, 13.71584026], rtol=1e-9)
+    np.testing.assert_allclose(namespace["df"]["DV4"].head(3),
+                               [9.558377380, 9.718093549, 11.80396186], rtol=1e-9)
+    omnibus = namespace["r5"]["omnibus"]
+    assert omnibus["Effect"].tolist() == ["W1", "(Intercept)"]
+    np.testing.assert_allclose(omnibus["F"], [1.3855494845, 0.1884015558], rtol=1e-9)
+    np.testing.assert_allclose(omnibus["p"], [0.2569618946, 0.6669143748], rtol=1e-9)
+    np.testing.assert_allclose(omnibus.loc[0, ["W[M]", "GGe", "HFe"]].to_numpy(dtype=float),
+                               [0.9938687634, 0.9939061264, 1.053569088], rtol=1e-9)
+    assert list(tmp_path.iterdir()) == []  # the files went into a temporary folder, removed after
+
+
 def test_report_factorial_anova_diff_as_in_r(df_factorial, reference):
     # within_covariates, between_covariates and types 1/2 are in tests/test_factorial_anova_options.py; diff
     # finishes since rwf's report_factorial_anova() of 22/12: the second level of W2 minus the first
@@ -288,6 +308,26 @@ def test_compute_one_way_test_group_of_one_and_one_group(df_blood_pressure):
     assert np.isnan(one[missing].astype(float)).all()
 
 
+@pytest.mark.parametrize("groups, var_equal, warned", [
+    (["a"] * 4, True, ["NaNs produced"]), (["a"] * 4, False, []),
+    (["a", "b", "c", "c"], True, []), (["a", "b", "c", None], True, ["NaNs produced"]),
+    (["a", "b", "c", None], False, [])])
+def test_compute_one_way_test_warnings_like_r(groups, var_equal, warned):
+    """R warns "NaNs produced" only from qf() with df_effect 0 or df_error 0 (y = c(1, 2, 4, 7)):
+    one group with var.equal = TRUE (ms_error 7, power NaN), three groups of one with TRUE; a NaN
+    df_error (Welch) gives NA without a warning."""
+    import warnings
+    data = pd.DataFrame({"y": [1, 2, 4, 7], "g": groups})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        row = anova.compute_one_way_test("y ~ g", data, var_equal=var_equal).iloc[0]
+    assert [str(w.message) for w in caught] == warned
+    if groups == ["a"] * 4 and var_equal:
+        values = row[["ss_effect", "ss_error", "ms_error", "df_error"]].tolist()
+        assert values == [0, 21, 7, 3]
+        assert np.isnan(row[["ms_effect", "power", "statistic", "p"]].astype(float)).all()
+
+
 def test_report_oneway_significant_is_missing_where_p_is_nan():
     # R: Games-Howell a:b has p NaN (ptukey warns "NaNs produced") and significant NA
     data = pd.DataFrame({"y": [1, 2, 3, 4, 3, 10, 12, 11], "g": list("aabbbccc")})
@@ -302,6 +342,31 @@ def test_compute_aov_es_call_spacing(df_blood_pressure):
     import statsmodels.formula.api as smf
     model = smf.ols("bp_before~sex*C(agegrp, Sum)", data=df_blood_pressure).fit()
     assert anova.compute_aov_es(model)["call"].iloc[0] == "bp_before ~ sex * agegrp"
+
+
+@pytest.mark.parametrize("formula, expected", [
+    ("bp_before ~ sex*agegrp-1", "bp_before ~ sex * agegrp - 1"),
+    ("bp_before ~ I(bp_after-1) + sex", "bp_before ~ I(bp_after - 1) + sex"),
+    ("bp_before ~ sex / agegrp", "bp_before ~ sex/agegrp"),
+    ("bp_before ~ I(bp_after**2) + sex : agegrp", "bp_before ~ I(bp_after^2) + sex:agegrp"),
+    ("bp_before ~ - 1 + sex", "bp_before ~ -1 + sex"),
+    ("bp_before ~ sex + agegrp + sex:agegrp + I(bp_after/10) + I(bp_after-100) + I(bp_after*2)",
+     "bp_before ~ sex + agegrp + sex:agegrp + I(bp_after/10) + I(bp_after -     100) + "
+     "I(bp_after * 2)"),
+    # comparisons are spaced binary operators too, and deparse may break after one
+    ("bp_before ~ I(bp_after>150) + sex", "bp_before ~ I(bp_after > 150) + sex"),
+    ("bp_before ~ I((bp_after-100)*2) + I(-bp_after)",
+     "bp_before ~ I((bp_after - 100) * 2) + I(-bp_after)"),
+    ("bp_before ~ I(bp_after == 150) + I(bp_after>=140) + I(bp_after != 1) + sex",
+     "bp_before ~ I(bp_after == 150) + I(bp_after >= 140) + I(bp_after !=     1) + sex")])
+@pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
+def test_compute_aov_es_call_is_r_deparse(df_blood_pressure, formula, expected):
+    # R: compute_aov_es(aov(<formula>, blood_pressure))$call,
+    # paste(deparse(formula), collapse = ""): spaces around binary + - *, none around / ^ :,
+    # and deparse's line break after 60 characters
+    import statsmodels.formula.api as smf
+    model = smf.ols(formula, data=df_blood_pressure).fit()
+    assert anova.compute_aov_es(model)["call"].iloc[0] == expected
 
 
 def test_compute_aov_es_puts_main_effects_before_interactions(load_data):

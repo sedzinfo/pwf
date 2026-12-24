@@ -20,6 +20,7 @@ glm_anova_plot._autoplot_lm) from the values R's glm keeps.
 # LOAD SYSTEM
 ##########################################################################################
 import contextlib
+import inspect
 import io
 import os
 import re
@@ -44,8 +45,8 @@ try:
     from .functions_plot import report_pdf
     from .functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from ._rcompat import r_deparse_call as _r_deparse_call
-    from .glm_linear_regression import (_data_name, _deparse_formula, _design_info, _dfbeta_names,
-                                        _r_column_name, _r_spelling, _r_terms)
+    from .glm_linear_regression import (_data_frame_names, _data_name, _deparse_formula,
+                                        _design_info, _r_column_name, _r_spelling, _r_terms)
     from .glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 except ImportError:
     from explore_descriptives import compute_descriptives
@@ -54,8 +55,8 @@ except ImportError:
     from functions_plot import report_pdf
     from functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from _rcompat import r_deparse_call as _r_deparse_call
-    from glm_linear_regression import (_data_name, _deparse_formula, _design_info, _dfbeta_names,
-                                       _r_column_name, _r_spelling, _r_terms)
+    from glm_linear_regression import (_data_frame_names, _data_name, _deparse_formula,
+                                       _design_info, _r_column_name, _r_spelling, _r_terms)
     from glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 ##########################################################################################
 # LOGISTIC FUNCTION
@@ -239,6 +240,57 @@ def _family_text(model, name):
     return f'{name}(link = "{link}")'
 
 
+def _weights_kind(glm_model):
+    """"var" or "freq" for statsmodels' var_weights or freq_weights (R's weights), else None."""
+    return ("var" if getattr(glm_model, "_has_var_weights", False)
+            else "freq" if getattr(glm_model, "_has_freq_weights", False) else None)
+
+
+def _weights_name(model):
+    """
+    The weights argument of R's glm call (model$call$weights) for statsmodels' var_weights or
+    freq_weights: a column's name (a Series), else the name of the variable holding the array in
+    report_logistic's callers, else "weights". None for a model without weights. With rows
+    dropped for NA statsmodels keeps a copy of the model's rows, so the variable is found by its
+    values on those rows.
+    """
+    glm_model = model.model
+    kind = _weights_kind(glm_model)
+    if kind is None:
+        return None
+    name = getattr(glm_model, f"_{kind}_weights_name", None)
+    if name and name != f"{kind}_weights":
+        return name
+    weights = getattr(glm_model, f"{kind}_weights")
+    n, dropped = len(glm_model.data.frame), getattr(glm_model.data, "missing_row_idx", None)
+    keep = np.setdiff1d(np.arange(n), [] if dropped is None else dropped)
+    caller = inspect.currentframe().f_back.f_back  # skip this helper and report_logistic
+    try:
+        while caller is not None:
+            for name, value in {**caller.f_globals, **caller.f_locals}.items():
+                if not name.startswith("_") and _same_weights(value, weights, keep, n):
+                    return name
+            caller = caller.f_back
+    finally:
+        del caller
+    return "weights"
+
+
+def _same_weights(value, weights, keep, n):
+    """
+    Whether a caller's variable is the model's weights: the same array, or, with rows dropped for
+    NA, an array of the data's n rows whose values on the model's rows (keep) are the weights.
+    """
+    if value is weights:
+        return True
+    if len(keep) == n or not isinstance(value, (np.ndarray, pd.Series)) or len(value) != n:
+        return False
+    try:
+        return np.array_equal(np.asarray(value, dtype=float)[keep], weights)
+    except (TypeError, ValueError):
+        return False
+
+
 def _r_linkinv(link, eta):
     """
     R's linkinv (binomial()$linkinv, make.link) of a statsmodels link, with R's clamps at the
@@ -417,13 +469,19 @@ def _model_frame(model):
     """
     R's model$model: the response and the variables of the formula, in formula order. A function
     term is evaluated as patsy evaluated it for the model (its environment and the memorized
-    state of center() or standardize()); C(x, ...) gives x.
+    state of center() or standardize()); C(x, ...) gives x. A model with weights ends with R's
+    "(weights)" column.
     """
     desc = ModelDesc.from_formula(model.model.formula)
     factor_infos = _design_info(model).factor_infos
-    frame = model.model.data.frame.loc[model.model.data.row_labels]
+    full = model.model.data.frame
+    frame = full.loc[model.model.data.row_labels]
+    # a variable from the formula's environment has a value for every row of the data: evaluate
+    # on all rows and keep the model's, as R's model.frame drops the rows with NA from all
+    dropped = getattr(model.model.data, "missing_row_idx", None)
+    keep = np.setdiff1d(np.arange(len(full)), [] if dropped is None else dropped)
     environment = {"np": np, "numpy": np, "I": lambda x: x, "C": lambda x, *args, **kwargs: x,
-                   "Q": lambda name: frame[name]}
+                   "Q": lambda name: full[name]}
     columns = {}
     for term in list(desc.lhs_termlist) + list(desc.rhs_termlist):
         for factor in term.factors:
@@ -432,13 +490,33 @@ def _model_frame(model):
                 continue
             if code in frame.columns:
                 value = frame[code]
-            elif factor in factor_infos:
-                value = factor.eval(factor_infos[factor].state, frame)
-                value = value.data if type(value).__name__ == "_CategoricalBox" else value
-            else:  # the response, which the design of the predictors does not hold
-                value = eval(code, environment, frame)
+            else:
+                if factor in factor_infos:
+                    value = factor.eval(factor_infos[factor].state, full)
+                    value = value.data if type(value).__name__ == "_CategoricalBox" else value
+                else:  # the response, which the design of the predictors does not hold
+                    try:
+                        value = eval(code, environment, full)
+                    except NameError:  # from the formula's environment: statsmodels' response
+                        endog = model.model.data.orig_endog
+                        if np.ndim(endog) > 1 and np.shape(endog)[1] > 1:
+                            raise
+                        value = np.ravel(np.asarray(endog, dtype=float))  # the model's rows
+                value = _model_rows(value, keep, len(full))
             columns[_r_spelling(code)] = value
+    kind = _weights_kind(model.model)
+    if kind is not None:  # the model's rows of the weights, as R's model.frame keeps them
+        columns["(weights)"] = np.asarray(getattr(model.model, f"{kind}_weights"), dtype=float)
     return pd.DataFrame(columns, index=frame.index)
+
+
+def _model_rows(value, keep, n):
+    """The model's rows (positions keep) of a variable evaluated on all n rows of the data."""
+    if np.ndim(value) == 0 or len(value) != n:
+        return value
+    if isinstance(value, pd.Series):
+        return value.iloc[keep].to_numpy()
+    return value[keep] if isinstance(value, pd.Categorical) else np.asarray(value)[keep]
 ##########################################################################################
 # LOGISTIC
 ##########################################################################################
@@ -481,10 +559,47 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     model_call (rwf's result), plus cmatrix and confusion_performance.
 
     Examples:
+    rwf's example, without its two models of R's quasi family (identity link, constant variance):
+    a statsmodels Gaussian fit is the same model, but report_logistic reads it as R's gaussian
+    family (its name and AIC), not as quasi. R's quasibinomial and quasipoisson are a Binomial and
+    a Poisson fit with scale="X2". The reports with a file go into a new temporary folder (rwf: R's
+    temporary folder).
+
+    >>> import os, shutil, tempfile
     >>> import statsmodels.api as sm
     >>> import statsmodels.formula.api as smf
-    >>> model = smf.glm("case ~ age + parity + spontaneous", data=infert, family=sm.families.Binomial()).fit()
-    >>> result = report_logistic(model)
+    >>> folder = tempfile.mkdtemp()
+    >>> families = sm.families
+    >>> def glm(formula, family, scale=None):
+    ...     return smf.glm(formula, data=df_infert, family=family).fit(scale=scale)
+    >>> modelcategoricalpredictor0 = glm("case ~ education", families.Binomial())
+    >>> modelcategoricalpredictor1 = glm("case ~ education", families.Gaussian())
+    >>> modelcategoricalpredictor4 = glm("case ~ education", families.Poisson())
+    >>> modelcategoricalpredictor6 = glm("case ~ education", families.Binomial(), scale="X2")
+    >>> modelcategoricalpredictor7 = glm("case ~ education", families.Poisson(), scale="X2")
+    >>> modelcontinuouspredictor0 = glm("case ~ stratum", families.Binomial())
+    >>> modeltwopredictors0 = glm("case ~ education + stratum", families.Binomial())
+    >>> modeltwopredictors1 = glm("case ~ education + stratum", families.Gaussian())
+    >>> modeltwopredictors4 = glm("case ~ education + stratum", families.Poisson())
+    >>> modeltwopredictors6 = glm("case ~ education + stratum", families.Binomial(), scale="X2")
+    >>> modeltwopredictors7 = glm("case ~ education + stratum", families.Poisson(), scale="X2")
+    >>> report_logistic(model=modelcategoricalpredictor0)
+    >>> report_logistic(model=modelcategoricalpredictor1)
+    >>> report_logistic(model=modelcategoricalpredictor4)
+    >>> report_logistic(model=modelcategoricalpredictor6)
+    >>> report_logistic(model=modelcategoricalpredictor7)
+    >>> report_logistic(model=modelcontinuouspredictor0)
+    >>> report_logistic(model=modeltwopredictors0)
+    >>> report_logistic(model=modelcategoricalpredictor0,
+    ...                 file=os.path.join(folder, "logistic_categorical_predictor"),
+    ...                 validation_data=df_infert)
+    >>> report_logistic(model=modelcontinuouspredictor0,
+    ...                 file=os.path.join(folder, "logistic_continuous_predictor"),
+    ...                 validation_data=df_infert)
+    >>> report_logistic(model=modeltwopredictors0,
+    ...                 file=os.path.join(folder, "logistic_two_predictors"),
+    ...                 validation_data=df_infert.iloc[:10])
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     score_notes = [
         "Problematic values for standardized residuals > +- 1.96",
@@ -511,9 +626,11 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
         "Notes": ["", "Cox and Snell R^2 never reaches maximum of 1", ""],
     })
     # rwf's call_to_string: R's deparse() lines of the call joined by ", ", spaces removed
+    weights = _weights_name(model)  # R's call has weights = <name> after data
     call_lines = _r_deparse_call("glm", [("formula", _deparse_formula(model.model.formula)),
                                          ("family", _family_text(model, fit["family"])),
-                                         ("data", _data_name(model.model.data.frame))])
+                                         ("data", _data_name(model.model.data.frame))]
+                                 + ([("weights", weights)] if weights else []))
     model_call = pd.DataFrame({"call": [", ".join(call_lines).replace(" ", "")]})
 
     frame = _model_frame(model)
@@ -525,13 +642,13 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
             print(error)
 
     variables = frame.reset_index(drop=True)
-    variables.columns = _dfbeta_names(variables.columns, prefix="variable")
+    variables.columns = _data_frame_names(variables.columns, "variable")
     scores = pd.concat([variables, pd.DataFrame({
         "weights": fit["weights"], "prior_weights": fit["prior_weights"],
         "linear_predictors": fit["linear_predictors"], "effects": fit["effects"], "fitted": fit["fitted"],
         "residuals": fit["residuals"], "standardized_residuals": fit["rstandard"],
         "student_residuals": fit["rstudent"]}),
-        pd.DataFrame(fit["dfbeta"], columns=_dfbeta_names(names)),
+        pd.DataFrame(fit["dfbeta"], columns=_data_frame_names(names, "dfbeta")),
         pd.DataFrame({"dffits": fit["dffits"], "hatvalues": fit["hat"]})], axis=1)
     scores.index = model.model.data.row_labels
 

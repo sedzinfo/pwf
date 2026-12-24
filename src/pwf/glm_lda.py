@@ -124,7 +124,7 @@ def lda(formula, data, prior=None, tol=None):
     (ratios of between- to within-group standard deviations), N, call and terms; .predict().
 
     Examples:
-    >>> model = lda("Species ~ .", data=iris)
+    >>> model = lda("Species ~ .", data=df_iris)
     >>> model.scaling
     """
     prior_given, tol_given = prior, tol is not None  # in the call text only when given, as R
@@ -202,8 +202,16 @@ def report_lda(model, file=None):
     model_description, cmatrix (rwf's text confusion table) and call.
 
     Examples:
-    >>> result = report_lda(lda("Species ~ .", data=iris))
-    >>> result = report_lda(lda("case ~ .", data=infert), file="lda")
+    rwf's example writes into R's temporary folder; this one into a new temporary folder.
+
+    >>> import os, shutil, tempfile
+    >>> folder = tempfile.mkdtemp()
+    >>> model = lda("case ~ .", data=df_infert)
+    >>> result = report_lda(model=model)
+    >>> result = report_lda(model=model, file=os.path.join(folder, "lda"))
+    >>> model = lda("Species ~ .", data=df_iris)
+    >>> result = report_lda(model=model, file=os.path.join(folder, "lda"))
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     prior_counts = pd.DataFrame({"prior": model.prior, "counts": model.counts})
     means = model.means.copy()

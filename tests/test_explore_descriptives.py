@@ -71,6 +71,15 @@ def test_compute_frequencies(df_insurance, reference):
     assert_matches_reference(result, text_reference(reference, "compute_frequencies", ["Observation"]))
 
 
+def test_compute_frequencies_of_numbers_beyond_r_integers():
+    # rwf: compute_frequencies(data.frame(x = c(123456789012345678, 123456789012345678, 3e9,
+    # 2147483648))) (R 4.6.2)
+    df = pd.DataFrame({"x": [123456789012345678, 123456789012345678, 3000000000, 2147483648]})
+    result = ed.compute_frequencies(df=df)
+    assert result["Observation"].tolist() == ["123456789012345680", "2147483648", "3e+09"]
+    assert result["Frequency"].tolist() == [2, 1, 1]
+
+
 def test_compute_frequencies_na(df_blood_pressure_na, reference):
     result = ed.compute_frequencies(df=df_blood_pressure_na[["sex", "agegrp"]])
     assert_matches_reference(result, reference("compute_frequencies_na"))

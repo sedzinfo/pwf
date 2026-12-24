@@ -11,7 +11,9 @@ modification indices and factor scores for maximum likelihood, with
 listwise deletion (default) or with missing = "ml" (full information
 maximum likelihood, as lavaan's missing = "ml", with its FIML-corrected
 ("robust") fit indices and the GFI family). Equality, non-linear equality and
-inequality constraints work. No R installation is needed.
+inequality constraints work. Categorical CFAs (cfa(..., ordered=...), fitted
+by pwf._ordinal with lavaan's WLSMV and related estimators) go through the
+same functions. No R installation is needed.
 
 plot_cfa_gg's layouts are ports of igraph's, with rwf's coordinates: "tree"
 is layout_as_tree, "circle" layout_in_circle, and "spring" layout_with_fr,
@@ -25,6 +27,8 @@ Deviations from the R original, by design:
   - inspect(fit, "est"/"std") results are dicts of DataFrames (one per
     model matrix), and the text summary written to the log is pwf's own
     layout, not lavaan's summary() print.
+  - report_cfa and simulate_cfa_fit write their plots to the PDF only; rwf
+    also draws them on the screen.
   - simulate_cfa_fit runs its sample sizes one after another (rwf runs them
     in parallel with future.apply). Its draws are R's: every sample size
     uses the L'Ecuyer-CMRG stream future.apply gives it, so after
@@ -119,11 +123,19 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
     plotnine.ggplot
 
     Examples:
-    >>> fit = cfa("LATENT1 =~ X1 + X2 + X3; LATENT2 =~ X4 + X5 + X6", df)
+    rwf's example (lavaan::simulateData is pwf's simulate_data):
+
+    >>> from pwf._sem import cfa, simulate_data
+    >>> from pwf.functions_generate_data import generate_missing
+    >>> model = '''LATENT1=~X1+X2+X3
+    ...        LATENT2=~X4+X5+X6'''
+    >>> df = simulate_data(model=model, model_type="cfa", return_type="data.frame",
+    ...                    sample_nobs=100)
+    >>> df = generate_missing(df)
+    >>> fit = cfa(model, data=df, missing="ML")
     >>> plot_cfa_gg(fit, what="std")
+    >>> plot_cfa_gg(fit, what="std", layout="tree")
     >>> plot_cfa_gg(fit, what="std", layout="circle")
-    >>> import pwf
-    >>> pwf.set_seed(1)
     >>> plot_cfa_gg(fit, what="std", layout="spring")
     """
     _check_model(model)
@@ -261,7 +273,17 @@ def plot_cfa(model, **kwargs):
     printed message.
 
     Examples:
-    >>> plot_cfa(fit)
+    >>> from pwf._sem import cfa, simulate_data
+    >>> model_sim = '''LATENT1=~X1+X2+X3
+    ...             LATENT2=~X4+X5+X6'''
+    >>> df = simulate_data(model=model_sim, model_type="cfa", return_type="data.frame",
+    ...                    sample_nobs=100)
+    >>> model = '''LATENT1=~X1+a*X2+a*X3
+    ...         LATENT2=~X4+b*X5+b*X6'''
+    >>> fit = cfa(model=model, data=df)
+    >>> plots = plot_cfa(model=fit)
+    >>> list(plots)
+    >>> plots["tree_standard_estimates"]
     """
     layouts = ["circle", "tree", "spring"]
     whats = ["est", "std", "eq"]
@@ -337,9 +359,21 @@ def report_cfa(model, file=None, w=10, h=10):
     the open device); they are in the PDF and in plot_cfa().
 
     Examples:
-    >>> fit = cfa("LATENT =~ ITEM1 + ITEM2 + ITEM3 + ITEM4 + ITEM5", df)
-    >>> result = report_cfa(fit)
-    >>> result = report_cfa(fit, file="cfa")
+    rwf's example; its file goes into a new temporary folder (rwf: R's temporary folder).
+
+    >>> import os, shutil, tempfile
+    >>> from pwf._sem import cfa, simulate_data
+    >>> from pwf.functions_generate_data import generate_missing
+    >>> folder = tempfile.mkdtemp()
+    >>> file = os.path.join(folder, "cfa")
+    >>> model = "LATENT=~ITEM1+ITEM2+ITEM3+ITEM4+ITEM5"
+    >>> df = simulate_data(model=model, model_type="cfa", return_type="data.frame",
+    ...                    sample_nobs=100)
+    >>> df = generate_missing(df=df)
+    >>> fit = cfa(model=model, data=df, missing="ML")
+    >>> report_cfa(model=fit)
+    >>> report_cfa(model=fit, file=file)
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     _check_model(model)
     r_squared = pd.DataFrame({"r_squared": pd.Series(model.rsquare())})
@@ -480,11 +514,27 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     against sample size)].
 
     Examples:
-    >>> import pwf
-    >>> pwf.set_seed(1)
+    rwf's example; the files go into a new temporary folder (rwf: R's temporary folder). The
+    scatter plots are seaborn JointGrids, which plot_multiplot does not take yet, so their
+    figures are passed.
+
+    >>> import os, shutil, tempfile
+    >>> from pwf._sem import simulate_data
+    >>> from pwf.functions_plot import plot_multiplot
+    >>> folder = tempfile.mkdtemp()
+    >>> file = os.path.join(folder, "report")
     >>> model_sim = "LATENT =~ 1*X1 + 0.5*X2 + 1.5*X3 + 1.5*X4 + X5"
     >>> model = "LATENT =~ X1 + X2 + X3 + X4 + X5"
-    >>> result = simulate_cfa_fit(model_sim=model_sim, model=model, minnobs=50, maxnobs=300, stepping=100)
+    >>> # from known population parameters
+    >>> result = simulate_cfa_fit(model_sim=model_sim, model=model,
+    ...                           minnobs=50, maxnobs=1000, stepping=100, file=file)
+    >>> plot_multiplot(plotlist=[plot.figure for plot in list(result[1].values())[:2]], cols=2)
+    >>> # from the means and covariance matrix of observed data
+    >>> df = simulate_data(model=model_sim, model_type="cfa", return_type="data.frame",
+    ...                    sample_nobs=1000)
+    >>> result = simulate_cfa_fit(model=model, df=df, minnobs=50, maxnobs=500, stepping=150)
+    >>> result[0][["observations", "cfi", "rmsea"]]
+    >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     try:
         from ._r_random import get_rng

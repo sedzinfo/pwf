@@ -112,6 +112,43 @@ def test_stat_word_char_missing_and_number_as_rwf():
     assert result["spell_error"].tolist() == [0, 0]
 
 
+def _doctest_failures(function):
+    """Failures of the function's docstring examples run as doctests in its module's namespace."""
+    import doctest
+    test = doctest.DocTestParser().get_doctest(function.__doc__, dict(vars(ml_nlp)),
+                                               function.__name__, None, 0)
+    return doctest.DocTestRunner().run(test).failed
+
+
+def test_compute_text_similarity_example_shows_rwf():
+    """rwf's example; R 4.6.2: tversky, intersect, intersect_weight, setdiff1, setdiff2, lengtht1,
+    lengtht2 of text1 with text1 to text4 (the docstring prints these)."""
+    assert _doctest_failures(ml_nlp.compute_text_similarity) == 0
+    words = "word_one word_two word_three".split(" ")
+    text3 = ("All the Lorem Ipsum generators on the Internet tend to repeat predefined \n"
+             "chunks as necessary, making this the first true generator on the Internet.")
+    text3 = text3.split(" ")
+    np.testing.assert_allclose(ml_nlp.compute_text_similarity(words, words).iloc[0],
+                               [1, 3, 3, 0, 0, 3, 3])
+    np.testing.assert_allclose(ml_nlp.compute_text_similarity(words, text3).iloc[0],
+                               [0, 0, 0, 3, 20, 3, 24])
+
+
+def test_stat_word_char_example_shows_rwf():
+    """rwf's example; R 4.6.2: words 32, mean_char 5.21875, sd_char 2.80246866979121, max_char 10,
+    min_char 1, spell_error 4."""
+    text = ("There are many variations of passages of Lorem Ipsum available,\n"
+            "but the majority have suffered alteration in some form, by injected humour,\n"
+            "or randomised words which don't look even slightly believable.")
+    try:
+        result = ml_nlp.stat_word_char(text)
+    except FileNotFoundError:
+        pytest.skip("no hunspell en_US dictionary on this machine")
+    np.testing.assert_allclose(result.iloc[0], [32, 5.21875, 2.80246866979121, 10, 1, 4],
+                               rtol=1e-13)
+    assert _doctest_failures(ml_nlp.stat_word_char) == 0
+
+
 def test_clear_text_keeps_pandas_missing_values():
     """rwf: clear_text(c("Ab", NA)) is c("ab", NA); pandas' NA is R's NA, not the text "<NA>"."""
     texts = pd.Series(["Ab", None], dtype="string")
