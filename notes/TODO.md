@@ -16,13 +16,13 @@ The list below is what still differs from rwf, in a suggested order.
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
   loadfile`, 75 s). Under `-W error` 3 fail (warnings pwf gives and R does not; 0d).
 - Suite on 24/12 night after the third round, Windows (`venv`, with the 15 references of the work machine
-  copied in): 4418 passed, 31 skipped (IRT without rpy2, openNLPdata, LAPACK-dependent signs, the x87-only
-  tests), 6 xfailed (biquartimin's random starts), 0 failed (`-n 16`, 72 s); under `-W error` the same 3 fail
-  as on Linux (checked after the second round). Not run since on Linux. The second round (multi-group SEM,
-  psych's random starts, ordinal regressions, mixlm designs, glm.fit, ez's missing values, R's pt and pnf) and
-  the third (ez's covariate levels and relabeled ids, lavaan's `c(...)` group values in `simulate_data` and
-  in multi-group fits) are the last sections of `notes/handoff_2026-12-24.md`; what came after your commit
-  4cf9a12 is uncommitted.
+  copied in): 4430 passed, 31 skipped (IRT without rpy2, openNLPdata, LAPACK-dependent signs, the x87-only
+  tests), 6 xfailed (biquartimin's random starts), 0 failed (`-n 16`, 72 to 135 s with the machine's load);
+  under `-W error` the same 3 fail as on Linux (checked after the second round). Not run since on Linux. The
+  second round (multi-group SEM, psych's random starts, ordinal regressions, mixlm designs, glm.fit, ez's
+  missing values, R's pt and pnf) and the third (ez's covariate levels and relabeled ids, lavaan's `c(...)`
+  group values in `simulate_data` and in fits, the robust measures of restricted thresholds) are the last
+  sections of `notes/handoff_2026-12-24.md`; what came after your commit 029fda9 is uncommitted.
 - `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
   `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
   A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
@@ -380,6 +380,11 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   `ov_var` of the wrong length: lavaan uses the first p values of a longer one and makes data from NA start
   values with a shorter one, silently, where pwf raises a ValueError; with `return_type = "matrix"` R's
   matrices have no column names (V1, V2 after as.data.frame) and pwf's have them.
+- Ordinal `cfa()` with `parameterization = "theta"` and a free residual variance of an ordered indicator
+  (`x1 ~~ x1`, not identified in one group): lavaan 0.7.4 inverts its information and gives standard errors
+  (x1 ~~ x1: est 2.612, se 3.746 on `cfa_scale_data`), warning only "could not invert information matrix
+  needed for robust test statistic"; pwf gives NaN standard errors and warns "Could not compute standard
+  errors!" too. Both give the "scale" warning of fitMeasures and NA robust measures (since 24/12 night).
 - `tetrachoric` and `polychoric`: R's optimize() warning "Inf replaced by maximum positive value" (68 times
   with a constant item and `delete = FALSE`) is not given (decision).
 - Warnings pwf gives and R does not, so these 3 tests fail under `-W error`, on Linux and on Windows

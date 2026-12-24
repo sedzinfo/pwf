@@ -7188,3 +7188,59 @@ ref("sem_group_modifiers_errors", do.call(rbind, lapply(names(sem_modifier_error
                     error = function(e) conditionMessage(e))
   return(data.frame(case = case, error = trimws(gsub("\\s+", " ", error))))
 })))
+##########################################################################################
+# CFA ORDINAL SYNTAX: ONE-GROUP MODIFIERS, RESTRICTED THRESHOLDS AND IGNORED VARIANCES
+##########################################################################################
+# lavaan's c(...) modifiers in an ordinal cfa() without groups: c(0.7) is the value 0.7, c(a) the label a (equal
+# loadings), start(c(0.9)) a start value and c(-0.6) a fixed threshold; two values stop lavaan. Thresholds that are
+# fixed, equal or constrained make fitMeasures() warn and give NA robust measures (lav_fit_catml_check), also in
+# theta and with DWLS, which has no robust measures. With parameterization "delta" lavaan ignores the variances of
+# ordered variables that the syntax gives, with a warning. Parameters, fit measures and the warnings of the fit
+# and of fitMeasures(). Data: the cfa_scale_data of section "CFA ORDINAL SCALE ROWS"
+cfa_syntax_data <- utils::read.csv(file.path(out_dir, "cfa_scale_data.csv"))
+cfa_syntax_six <- "F =~ x1 + x2 + x3 + x4 + x5 + x6"
+cfa_syntax_cases <- list(
+  value = list(model = "F =~ x1 + c(0.7)*x2 + x3 + x4 + x5 + x6"),
+  labels = list(model = "F =~ x1 + c(a)*x2 + c(a)*x3 + x4 + x5 + x6"),
+  start = list(model = "F =~ x1 + start(c(0.9))*x2 + x3 + x4 + x5 + x6"),
+  threshold = list(model = paste0(cfa_syntax_six, "; x1 | c(-0.6)*t1")),
+  equal_thresholds = list(model = paste0(cfa_syntax_six, "; x1 | a*t1; x2 | a*t1")),
+  constrained_thresholds = list(model = paste0(cfa_syntax_six, "; x1 | a*t1; x2 | b*t1; a == b")),
+  theta_threshold = list(model = paste0(cfa_syntax_six, "; x1 | -0.6*t1"), parameterization = "theta"),
+  dwls_threshold = list(model = paste0(cfa_syntax_six, "; x1 | -0.6*t1"), estimator = "DWLS"),
+  variances = list(model = paste0(cfa_syntax_six, "; x1 ~~ NA*x1; x2 ~~ x2")),
+  fixed_variance = list(model = paste0(cfa_syntax_six, "; x1 ~~ 0.5*x1"))
+)
+cfa_syntax_conditions <- list()
+cfa_syntax_catch <- function(case, stage, expression) {
+  return(withCallingHandlers(expression, warning = function(w) {
+    cfa_syntax_conditions[[length(cfa_syntax_conditions) + 1]] <<- data.frame(
+      case = case, stage = stage, text = trimws(gsub("\\s+", " ", conditionMessage(w)))
+    )
+    invokeRestart("muffleWarning")
+  }))
+}
+cfa_syntax_fits <- lapply(names(cfa_syntax_cases), function(case) {
+  return(cfa_syntax_catch(case, "fit", do.call(lavaan::cfa, c(list(data = cfa_syntax_data, ordered = TRUE),
+                                                              cfa_syntax_cases[[case]]))))
+})
+names(cfa_syntax_fits) <- names(cfa_syntax_cases)
+ref("cfa_ordinal_syntax_parameters", do.call(rbind, lapply(names(cfa_syntax_fits), function(case) {
+  pe <- lavaan::parameterEstimates(cfa_syntax_fits[[case]], standardized = TRUE)
+  if (is.null(pe$label)) {
+    pe$label <- ""
+  }
+  return(data.frame(case = case, pe[, c("lhs", "op", "rhs", "label", "est", "se", "std.lv", "std.all")]))
+})))
+ref("cfa_ordinal_syntax_fit", do.call(rbind, lapply(names(cfa_syntax_fits), function(case) {
+  fm <- cfa_syntax_catch(case, "measures", lavaan::fitMeasures(cfa_syntax_fits[[case]]))
+  return(data.frame(case = case, measure = names(fm), value = as.numeric(fm)))
+})))
+cfa_syntax_error <- tryCatch(
+  lavaan::cfa("F =~ x1 + c(0.7, 0.5)*x2 + x3 + x4 + x5 + x6", data = cfa_syntax_data, ordered = TRUE),
+  error = function(e) conditionMessage(e)
+)
+cfa_syntax_conditions[[length(cfa_syntax_conditions) + 1]] <- data.frame(
+  case = "two_values", stage = "error", text = trimws(gsub("\\s+", " ", cfa_syntax_error))
+)
+ref("cfa_ordinal_syntax_conditions", do.call(rbind, cfa_syntax_conditions))

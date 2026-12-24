@@ -29,8 +29,11 @@ def test_fit_tirt_matches_lavaan(fits, reference, estimator):
     for column in ["est", "se"]:
         np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float),
                                    atol=tol, rtol=tol, err_msg=column)
-    measures = fit.fit_measures()
+    # lavaan's fitMeasures warns that the robust measures are NA: the uniquenesses are free parameters
+    with pytest.warns(UserWarning, match="residual variances of the ordered indicators are free parameters"):
+        measures = fit.fit_measures()
     reference_fit = reference(f"tirt_{estimator.lower()}_fit").set_index("measure")["value"]
+    assert np.isnan(measures["cfi.robust"]) and np.isnan(reference_fit["cfi.robust"])
     for name in ["npar", "chisq", "df", "chisq.scaled", "pvalue.scaled", "baseline.chisq", "cfi", "tli",
                  "cfi.scaled", "rmsea", "rmsea.scaled", "srmr", "wrmr"]:
         assert measures[name] == pytest.approx(reference_fit[name], rel=1e-4, abs=1e-6), name

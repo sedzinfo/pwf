@@ -366,3 +366,69 @@ def test_other_argument_validation_follows_lavaan(reference):
         cfa(model, flat)
     with pytest.raises(TypeError, match="DataFrame"):
         cfa(model, data.to_numpy().astype(float))
+
+
+# the cases of cfa_syntax_cases in make_reference.R (section "CFA ORDINAL SYNTAX: ONE-GROUP MODIFIERS, RESTRICTED
+# THRESHOLDS AND IGNORED VARIANCES")
+SYNTAX_SIX = "F =~ x1 + x2 + x3 + x4 + x5 + x6"
+SYNTAX_CASES = {
+    "value": ("F =~ x1 + c(0.7)*x2 + x3 + x4 + x5 + x6", {}),
+    "labels": ("F =~ x1 + c(a)*x2 + c(a)*x3 + x4 + x5 + x6", {}),
+    "start": ("F =~ x1 + start(c(0.9))*x2 + x3 + x4 + x5 + x6", {}),
+    "threshold": (SYNTAX_SIX + "; x1 | c(-0.6)*t1", {}),
+    "equal_thresholds": (SYNTAX_SIX + "; x1 | a*t1; x2 | a*t1", {}),
+    "constrained_thresholds": (SYNTAX_SIX + "; x1 | a*t1; x2 | b*t1; a == b", {}),
+    "theta_threshold": (SYNTAX_SIX + "; x1 | -0.6*t1", {"parameterization": "theta"}),
+    "dwls_threshold": (SYNTAX_SIX + "; x1 | -0.6*t1", {"estimator": "DWLS"}),
+    "variances": (SYNTAX_SIX + "; x1 ~~ NA*x1; x2 ~~ x2", {}),
+    "fixed_variance": (SYNTAX_SIX + "; x1 ~~ 0.5*x1", {}),
+}
+
+
+def _syntax_conditions(reference, case, stage):
+    """lavaan's warnings (or error) of a case at the fit, at fitMeasures() or as an error, without "lavaan->f(): "."""
+    conditions = reference("cfa_ordinal_syntax_conditions")
+    rows = conditions[(conditions["case"] == case) & (conditions["stage"] == stage)]
+    return rows["text"].str.replace(r"^lavaan->[^:]*: ", "", regex=True).tolist()
+
+
+@pytest.mark.parametrize("case", list(SYNTAX_CASES))
+def test_ordinal_syntax_matches_lavaan(reference, case):
+    """c(...) modifiers of one group; thresholds that are fixed, equal or constrained give NA robust measures with
+    lavaan's warning (also with DWLS, which has none); delta ignores the variances of ordered variables, warning."""
+    model, options = SYNTAX_CASES[case]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fit = cfa(model, reference("cfa_scale_data"), ordered=True, **options)
+    assert [str(w.message) for w in caught] == _syntax_conditions(reference, case, "fit")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        measures = fit.fit_measures()
+    assert [str(w.message) for w in caught] == _syntax_conditions(reference, case, "measures")
+    expected = reference("cfa_ordinal_syntax_parameters", keep_default_na=False, na_values=["NA"])
+    expected = expected[expected["case"] == case].drop(columns="case").reset_index(drop=True)
+    mine = fit.parameter_estimates()
+    if "label" not in mine:  # lavaan's table has no label column when nothing is labeled (make_reference.R wrote "")
+        mine = mine.assign(label="")
+    keys = ["lhs", "op", "rhs", "label"]
+    assert mine[keys].astype(str).values.tolist() == expected[keys].astype(str).values.tolist()
+    for column in ["est", "se", "std.lv", "std.all"]:
+        # measured: 1.3e-5 absolute at most (se), the standardized values 3.3e-6
+        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float),
+                                   rtol=1e-6, atol=5e-5, equal_nan=True, err_msg=column)
+    expected_fit = reference("cfa_ordinal_syntax_fit")
+    expected_fit = expected_fit[expected_fit["case"] == case]
+    assert list(measures.index) == expected_fit["measure"].tolist()
+    # measured: 1.5e-5 relative at most; the robust measures are NA on both sides when a threshold is restricted
+    np.testing.assert_allclose(measures.to_numpy(float), expected_fit["value"].to_numpy(float), rtol=4e-5,
+                               atol=1e-12, equal_nan=True)
+
+
+def test_ordinal_syntax_cases_cover_the_reference(reference):
+    assert list(dict.fromkeys(reference("cfa_ordinal_syntax_parameters")["case"])) == list(SYNTAX_CASES)
+
+
+def test_ordinal_modifier_with_two_values_stops_as_lavaan(reference):
+    with pytest.raises(ValueError) as failure:
+        cfa("F =~ x1 + c(0.7, 0.5)*x2 + x3 + x4 + x5 + x6", reference("cfa_scale_data"), ordered=True)
+    assert [str(failure.value)] == _syntax_conditions(reference, "two_values", "error")

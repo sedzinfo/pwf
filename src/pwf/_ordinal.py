@@ -477,6 +477,16 @@ def parse_lavaan(model):
 ##########################################################################################
 # DWLS / ULS STRUCTURAL MODEL OF ORDERED INDICATORS
 ##########################################################################################
+# lavaan's lav_fit_catml_warn: why fitMeasures() gives no robust measures (OrdinalSEM._catml_check)
+_CATML_WARNINGS = {
+    "th": "The robust fit measures (eg cfi.robust, rmsea.robust) are not available (NA) for this model: they are "
+          "based on the fit of the model to the polychoric correlations only, and this is no longer valid if the "
+          "thresholds are restricted (eg equal across groups).",
+    "scale": "The robust fit measures (eg cfi.robust, rmsea.robust) are not available (NA) for this model: they can "
+             "not be computed (yet) if the scaling factors or the residual variances of the ordered indicators "
+             "are free parameters."}
+
+
 class OrdinalSEM:
     """
     Factor model of ordered indicators fitted as lavaan's WLSMV (diagonally
@@ -490,8 +500,11 @@ class OrdinalSEM:
     The model is lavaan syntax with factor loadings (=~), regressions among
     the factors (~), variances and covariances (~~), fixed values (1*x), free
     values (NA*x), labels (a*x, equal when shared), start values
-    (start(1)*x), linear equality constraints (a == b + c, a == -b, a == 1)
-    and defined parameters (ind := a*b, with delta-method standard errors).
+    (start(1)*x), lavaan's modifiers of one group (c(0.7)*x, c(a)*x), linear
+    equality constraints (a == b + c, a == -b, a == 1) and defined
+    parameters (ind := a*b, with delta-method standard errors). With
+    parameterization "delta" the variances of the ordered variables that the
+    syntax gives are ignored, with lavaan's warning.
     auto=True adds lavaan::cfa()'s and sem()'s defaults (first loading fixed
     to 1, or factor (residual) variances fixed with std_lv; residual and
     factor variances; covariances among the exogenous factors and among the
@@ -635,6 +648,15 @@ class OrdinalSEM:
 
     # ------------------------------------------------------------------ parameter table
     def _table(self, statements, auto):
+        # lavaan's lav_model_pt: with parameterization "delta" the variances of the ordered variables
+        # are no parameters (each latent response has variance 1), so a variance the syntax gives is
+        # ignored, with a warning
+        ignored = [s["lhs"] for s in statements if self.parameterization == "delta" and s["op"] == "~~"
+                   and s["lhs"] == s["rhs"] and s["lhs"] in self._ov]
+        if ignored:
+            warnings.warn('variances of ordered variables are ignored when parameterization = "Delta"; '
+                          'please remove them from the model syntax or use parameterization = "Theta"; '
+                          f"variables involved are: {' '.join(ignored)}")
         table = []
         seen_factor = set()
         for s in statements:
@@ -643,6 +665,8 @@ class OrdinalSEM:
                 seen_factor.add(s["lhs"])
                 if fixed is None and not s["free"] and not self.std_lv:
                     fixed = 1.0
+            if s["op"] == "~~" and s["lhs"] == s["rhs"] and s["lhs"] in ignored:
+                fixed = 1.0  # as lavaan's own row of the variance
             table.append({"lhs": s["lhs"], "op": s["op"], "rhs": s["rhs"], "label": s["label"] or "",
                           "free": fixed is None, "value": fixed if fixed is not None else s["start"],
                           "start": s["start"], "user": True})
@@ -1566,7 +1590,12 @@ class OrdinalSEM:
         lavaan's satorra.bentler test (the statistic divided by
         tr(U Gamma) / df); DWLS and ULS have lavaan's standard test only, so
         their measures leave out the scaled and robust ones, as lavaan's.
+        Restricted thresholds and free scales make the robust measures NA,
+        with lavaan's warning (_catml_check).
         """
+        reason = self._catml_check()
+        if reason:  # lavaan's fitMeasures warns before it computes anything, also for DWLS and ULS
+            warnings.warn(_CATML_WARNINGS[reason])
         n = self.n
         w = self.weights
         gamma = self.stats.nacov
@@ -1616,7 +1645,7 @@ class OrdinalSEM:
             out.update(_rmsea(chisq, df / a, n - 1, ".scaled"))
         else:
             out.update(_rmsea(chisq_scaled, df, n - 1, ".scaled"))
-        out.update(self._robust(df, base_df))
+        out.update(self._robust(df, base_df, reason))
         out.update(self._residual_measures())
         out.update(self._gfi(chisq, df, nstat))
         out["mfi"] = np.exp(-0.5 * (chisq - df) / (n - 1))
@@ -1685,17 +1714,44 @@ class OrdinalSEM:
             names = [k for k in names if not (".scaled" in k or ".robust" in k or "scaling" in k)]
         return pd.Series({k: known.get(k, np.nan) for k in names})
 
-    def _robust(self, df, base_df):
+    def _catml_check(self):
+        """
+        lavaan's lav_fit_catml_check: why the robust fit measures of a categorical fit are NA. "th"
+        when the model restricts a threshold (fixed, equal to another or constrained), so that its
+        row of Delta K (the derivatives of the model's thresholds and correlations by the free
+        parameters) is outside their column space; "scale" when a residual variance of an ordered
+        indicator is a free parameter (theta); "" otherwise. The column space comes from an SVD, the
+        same as lavaan's qr() when the parameters are identified.
+
+        Returns:
+        str: "th", "scale" or "".
+        """
+        nth = len(self.stats.th)
+        leverage = np.zeros(nth)
+        if self._jac.size and np.abs(self._jac).max() > 0:
+            u, singular, _ = np.linalg.svd(self._jac, full_matrices=False)
+            rank = int(np.sum(singular > 1e-7 * singular.max()))
+            leverage = np.sum(u[:nth, :rank] ** 2, axis=1)
+        if nth and np.all(np.isfinite(leverage)) and np.any(np.abs(1 - leverage) > 1e-6):
+            return "th"
+        if any(row["free"] and row["op"] == "~~" and row["lhs"] == row["rhs"] and row["lhs"] in self._ov
+               for row in self.table):
+            return "scale"
+        return ""
+
+    def _robust(self, df, base_df, reason=""):
         """
         lavaan's robust CFI, TLI, RNI, RMSEA and GFI of a categorical fit (lav_fit_catml_dwls, Savalei):
         the ML discrepancy of the polychoric correlations from the model correlations at the least squares
         estimates (N times, its baseline -N log|R|), corrected by c = tr(U' V U Gamma) / df with the ML
-        weights V of the correlations and U = I - Delta E^-1 Delta' W. NaN when the polychoric matrix is
-        not positive definite (lavaan's cat_nonpd = "na").
+        weights V of the correlations and U = I - Delta E^-1 Delta' W. NaN when _catml_check gives a
+        reason or when the polychoric matrix is not positive definite (lavaan's cat_nonpd = "na").
         """
         names = ["cfi.robust", "tli.robust", "nnfi.robust", "rni.robust", "rmsea.robust", "rmsea.ci.lower.robust",
                  "rmsea.ci.upper.robust", "rmsea.pvalue.robust", "rmsea.notclose.pvalue.robust", "gfi.robust",
                  "gfi.ci.lower.robust", "gfi.ci.upper.robust"]
+        if reason:
+            return dict.fromkeys(names, np.nan)
         r = self.stats.cor
         if np.linalg.eigvalsh(r).min() < np.sqrt(np.finfo(float).eps):
             return dict.fromkeys(names, np.nan)
