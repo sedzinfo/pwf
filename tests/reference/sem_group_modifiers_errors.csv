@@ -1,0 +1,3 @@
+"case","error"
+"long","lavaan->lav_model_pt(): wrong number of arguments in modifier (""a"", ""b"", ""d"") of element visual =~ x2"
+"single_group","lavaan->lav_model_pt(): wrong number of arguments in modifier () of element visual =~ x2"

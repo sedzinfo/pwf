@@ -1,0 +1,8 @@
+"case","parameters","mi","fit","predict_cols","est_names"
+"chain",91,106,77,12,"lambda theta psi beta nu alpha tau delta"
+"chain_stdlv",91,106,77,12,"lambda theta psi beta nu alpha tau delta"
+"chain_theta",91,106,77,12,"lambda theta psi beta nu alpha tau delta"
+"two_pred",91,102,77,12,"lambda theta psi beta nu alpha tau delta"
+"two_out",92,102,77,12,"lambda theta psi beta nu alpha tau delta"
+"equal",91,110,77,12,"lambda theta psi beta nu alpha tau delta"
+"defined",94,102,77,12,"lambda theta psi beta nu alpha tau delta"

@@ -4,8 +4,8 @@ psych::principal and psych::fa on correlation and covariance matrices against ps
 compute_item_checks, compute_factor_reliability, compute_residual_stats, compute_parallel_analysis and report_efa
 (its tables, its result keys, its call text and its Excel files).
 
-psych rotates from one start here (n.rotations = 1), as pwf does; principal() has no random starts. The numbers agree
-to about 1e-13, so the tolerance is 1e-8.
+psych rotates from one start here (n.rotations = 1), and so do the tests; principal() has no random starts by
+default. The numbers agree to about 1e-13, so the tolerance is 1e-8.
 """
 import contextlib
 import io
@@ -55,7 +55,9 @@ def _build(key, inputs):
     if len(parts) <= 4:  # the references with the default rotation were fitted with oblique.scores = TRUE
         kwargs["oblique_scores"] = parts[1] != "corN_missing"
     rotate = parts[4] if len(parts) > 4 else "oblimin"
-    return _quiet(_efa.fa, inputs[parts[1]], nfactors=int(parts[2]), fm=parts[3], rotate=rotate, **kwargs)
+    # make_reference.R fits these with n.rotations = 1
+    return _quiet(_efa.fa, inputs[parts[1]], nfactors=int(parts[2]), fm=parts[3], rotate=rotate, n_rotations=1,
+                  **kwargs)
 
 
 def _parts(model):
@@ -253,7 +255,8 @@ def test_call_text_is_psychs_deparsed_call(inputs, reference):
 # the Excel files
 # ------------------------------------------------------------------------------------------------------
 XLSX_CASES = {
-    "fa_2": lambda i: (_quiet(_efa.fa, i["complete"], nfactors=2, oblique_scores=False), i["complete"], True),
+    "fa_2": lambda i: (_quiet(_efa.fa, i["complete"], nfactors=2, oblique_scores=False, n_rotations=1), i["complete"],
+                       True),
     "fa_3_promax": lambda i: (_quiet(_efa.fa, i["complete"], nfactors=3, rotate="promax", fm="ml"), i["complete"], False),
     "fa_1": lambda i: (_quiet(_efa.fa, i["complete"], nfactors=1), i["complete"], False),
     "fa_2_varimax": lambda i: (_quiet(_efa.fa, i["missing"], nfactors=2, rotate="varimax"), i["missing"], False),
@@ -305,7 +308,7 @@ def test_report_efa_workbook_matches_rwf(case, inputs, tmp_path):
 @pytest.mark.parametrize("matrix_type", ["pattern", "structure"])
 def test_plot_loadings_axis_stretches_to_a_loading_above_one(matrix_type, inputs, reference):
     """rwf: lims(y = c(0, max(1, abs(loading)))), the value axis of the flipped bars runs to the largest loading."""
-    model = _quiet(_efa.fa, inputs["complete"], nfactors=2, oblique_scores=False)
+    model = _quiet(_efa.fa, inputs["complete"], nfactors=2, oblique_scores=False, n_rotations=1)
     model.loadings.iloc[0, 0] = 1.23
     model.Structure.iloc[0, 0] = 1.23
     plot = glm_efa.plot_loadings(model, matrix_type=matrix_type, print_plot=False)["plot_barplot"]
@@ -407,7 +410,8 @@ def test_principal_messages_and_limits(inputs):
         unrotated = _efa.principal(inputs["complete"], nfactors=2, rotate="Varimax")  # psych: not rotated
     assert "Specified rotation not found, rotate='none' used" in stderr.getvalue()
     assert list(unrotated.loadings.columns) == ["PC1", "PC2"] and unrotated.rotation == "Varimax"
-    with pytest.raises(NotImplementedError, match="bifactor"):
+    # bifactor is ported; with 2 components psych stops ("non-numeric matrix extent")
+    with pytest.raises(ValueError, match="at least 3 factors"):
         _efa.principal(inputs["complete"], nfactors=2, rotate="bifactor")
     with pytest.raises(ValueError, match="missing values"):
         _efa.principal(inputs["complete"].assign(E1=np.nan), nfactors=1)
@@ -418,17 +422,18 @@ def test_principal_messages_and_limits(inputs):
 
 
 def test_principal_rotations_the_module_docstring_lists(inputs):
-    """_efa's module docstring: psych::principal (2.6.9) does not know rotate = "target" (R:
-    the message, rotation "target", PC1 and PC2 as with "none"); the GPArotation ones raise."""
+    """_efa's module docstring: psych::principal (2.6.9) does not know rotate = "target" or
+    "TargetQ" (R: the message, PC1 and PC2 as with "none"); its placeholders raise. The other
+    rotations of _gparotation.py are compared with psych in test_efa_random_starts.py."""
     data = inputs["complete"]
-    with contextlib.redirect_stderr(io.StringIO()) as stderr:
-        model = _efa.principal(data, nfactors=2, rotate="target")
-    assert "Specified rotation not found, rotate='none' used" in stderr.getvalue()
-    assert model.rotation == "target" and list(model.loadings.columns) == ["PC1", "PC2"]
     unrotated = _efa.principal(data, nfactors=2, rotate="none")
-    np.testing.assert_array_equal(model.loadings.to_numpy(), unrotated.loadings.to_numpy())
-    for rotate in ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin",
-                   "cluster", "varimin", "specialT", "specialQ"):
+    for rotate in ("target", "TargetQ"):
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            model = _efa.principal(data, nfactors=2, rotate=rotate)
+        assert "Specified rotation not found, rotate='none' used" in stderr.getvalue()
+        assert model.rotation == rotate and list(model.loadings.columns) == ["PC1", "PC2"]
+        np.testing.assert_array_equal(model.loadings.to_numpy(), unrotated.loadings.to_numpy())
+    for rotate in ("specialT", "specialQ"):
         with pytest.raises(NotImplementedError, match=rotate):
             _efa.principal(data, nfactors=2, rotate=rotate)
 

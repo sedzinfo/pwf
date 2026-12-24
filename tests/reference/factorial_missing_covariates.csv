@@ -1,0 +1,46 @@
+"case","kind","text","DFn","DFd","F","p"
+"diff_mixed","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"diff_mixed","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"diff_mixed","warning","Collapsing data to cell means first using variables supplied to ""within_full"", then collapsing the resulting means to means for the cells supplied to ""within"".",NA,NA,NA,NA
+"diff_mixed","warning","Collapsing ""W2"" to a difference score (""E""-""D"") prior to computing statistics.",NA,NA,NA,NA
+"diff_mixed","error","'qr' and 'y' must have the same number of rows",NA,NA,NA,NA
+"diff_between","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"diff_between","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"diff_between","warning","Collapsing data to cell means first using variables supplied to ""within_full"", then collapsing the resulting means to means for the cells supplied to ""within"".",NA,NA,NA,NA
+"diff_between","warning","Collapsing ""W2"" to a difference score (""E""-""D"") prior to computing statistics.",NA,NA,NA,NA
+"diff_between","omnibus","(Intercept)",1,32,7.98720303126932,0.00805190832898153
+"diff_between","omnibus","B1",2,32,0.965467225164657,0.391621503307943
+"between_factor_all","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"between_factor_all","error","replacement has 35 rows, data has 36",NA,NA,NA,NA
+"between_factor_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"between_factor_row","error","replacement has 36 rows, data has 37",NA,NA,NA,NA
+"between_numeric_all","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"between_numeric_all","warning","Covariate""BC"" is numeric and will therefore be fit to a linear effect.",NA,NA,NA,NA
+"between_numeric_all","error","0 (non-NA) cases",NA,NA,NA,NA
+"between_numeric_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"between_numeric_row","warning","Covariate""BC"" is numeric and will therefore be fit to a linear effect.",NA,NA,NA,NA
+"between_numeric_row","omnibus","W1",2,66,95.6305253302158,3.18131436651355e-20
+"between_numeric_row","omnibus","B1:W1",4,66,0.318718772919994,0.864476496296857
+"between_numeric_row","omnibus","(Intercept)",1,33,55097.6668671198,9.16236363868748e-55
+"between_numeric_row","omnibus","B1",2,33,93.7072880722953,2.4661237853548e-14
+"between_dv_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"between_dv_row","omnibus","W1",2,66,96.4404489914114,2.58612589226608e-20
+"between_dv_row","omnibus","B1:W1",4,66,0.337795174245183,0.851527099446452
+"between_dv_row","omnibus","(Intercept)",1,33,55433.0815949093,8.28975730089499e-55
+"between_dv_row","omnibus","B1",2,33,94.8254704491647,2.08773409885234e-14
+"within_factor_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"within_factor_row","error","replacement has 3 rows, data has 4",NA,NA,NA,NA
+"within_numeric_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"within_numeric_row","warning","Covariate""WC"" is numeric and will therefore be fit to a linear effect.",NA,NA,NA,NA
+"within_numeric_row","omnibus","W1",2,66,22.2806803533122,4.03681174483141e-08
+"within_numeric_row","omnibus","B1:W1",4,66,0.352897360237113,0.8411176378428
+"within_numeric_row","omnibus","(Intercept)",1,33,55301.6410823964,8.62071965031402e-55
+"within_numeric_row","omnibus","B1",2,33,94.1461418946087,2.30959876794303e-14
+"within_numeric_cell","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"within_numeric_cell","warning","Covariate""WC"" is numeric and will therefore be fit to a linear effect.",NA,NA,NA,NA
+"within_numeric_cell","error","0 (non-NA) cases",NA,NA,NA,NA
+"within_dv_row","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"within_dv_row","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"within_dv_row","error","replacement has 2 rows, data has 3",NA,NA,NA,NA
+"within_order","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"within_order","error","replacement has 3 rows, data has 4",NA,NA,NA,NA

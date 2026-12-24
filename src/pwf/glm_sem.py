@@ -12,8 +12,9 @@ listwise deletion (default) or with missing = "ml" (full information
 maximum likelihood, as lavaan's missing = "ml", with its FIML-corrected
 ("robust") fit indices and the GFI family). Equality, non-linear equality and
 inequality constraints work. Categorical CFAs (cfa(..., ordered=...), fitted
-by pwf._ordinal with lavaan's WLSMV and related estimators) go through the
-same functions. No R installation is needed.
+by pwf._ordinal with lavaan's WLSMV and related estimators) and multi-group
+fits (cfa(..., group=..., group_equal=..., group_partial=...)) go through
+the same functions. No R installation is needed.
 
 plot_cfa_gg's layouts are ports of igraph's, with rwf's coordinates: "tree"
 is layout_as_tree, "circle" layout_in_circle, and "spring" layout_with_fr,
@@ -53,8 +54,8 @@ from plotnine import (
 try:
     from ._igraph_layout import layout_with_fr
     from ._rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
-                           r_match_arg, r_merge_rows)
-    from ._sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
+                           r_make_names, r_match_arg, r_merge_rows)
+    from ._sem import SEMFit, _GroupFit, _lavaan_call, cfa, sem, simulate_data
     from ._ordinal import OrdinalSEM
     from .functions import remove_nc
     from .functions_generate_data import simulate_correlation_from_sample
@@ -66,8 +67,8 @@ try:
 except ImportError:
     from _igraph_layout import layout_with_fr
     from _rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
-                          r_match_arg, r_merge_rows)
-    from _sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
+                          r_make_names, r_match_arg, r_merge_rows)
+    from _sem import SEMFit, _GroupFit, _lavaan_call, cfa, sem, simulate_data
     from _ordinal import OrdinalSEM
     from functions import remove_nc
     from functions_generate_data import simulate_correlation_from_sample
@@ -107,6 +108,9 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
         or "eq" (the parameters' labels, a*x, and the estimates of the
         others). Defaults to "std". As in rwf, "eq" needs a model with
         labels: on a model without any it raises ValueError, as rwf fails.
+        A multi-group fit's group_equal gives labels. As rwf, which draws
+        lavaan's stacked parameter table, every group's edges and labels
+        of a multi-group fit are drawn at the same places.
     layout (str, optional): "tree", "circle", or "spring". Defaults to "tree".
         As R's match.arg, what and layout take a unique prefix ("st", "tr"),
         and None means the default.
@@ -332,6 +336,40 @@ def _exogenous_flags(model, parameters):
     return [int((lhs, op, rhs) in exo) for lhs, op, rhs in zip(parameters["lhs"], parameters["op"], parameters["rhs"])]
 
 
+def _matrices_text(estimates):
+    """The model matrices as text for the log; a multi-group fit's under each group's label."""
+    def block(matrices):
+        return "\n".join(f"{k}:\n{v}" for k, v in matrices.items())
+
+    if estimates and all(isinstance(v, dict) for v in estimates.values()):
+        return "\n".join(f"{label}:\n{block(matrices)}" for label, matrices in estimates.items())
+    return block(estimates)
+
+
+def _group_report(model):
+    """
+    rwf's report_cfa pieces that differ for a multi-group fit: r_squared (a column
+    r_squared.<group> per group, R's data.frame names), sample_covariance (the groups side by side,
+    columns X1, ..., Xp, X1.1, ...), the group frame and predict (the data columns V1, ..., Vp and
+    the factor scores, the groups one after another).
+    """
+    rsquare = model.rsquare()
+    names = r_make_names([f"r_squared.{label}" for label in rsquare])
+    r_squared = pd.DataFrame({name: pd.Series(values)
+                              for name, values in zip(names, rsquare.values())})
+    observed = [f"X{k + 1}" for k in range(len(model.observed))]
+    columns = observed + [f"{name}.{g}" for g in range(1, len(model.groups)) for name in observed]
+    sample_covariance = pd.DataFrame(np.hstack(model.sample_cov), columns=columns)
+    group = pd.DataFrame({"GROUP_COLUMN": model.group, "GROUPS": model.groups,
+                          "NGROUPS": len(model.groups), "OBSERVATIONS": model.n_g,
+                          "ORIGINAL_OBSERVATIONS": model.n_original, "TOTAL": model.n})
+    data_part = model.data.reset_index(drop=True)
+    # rbind.data.frame of the matrices
+    data_part.columns = [f"V{k + 1}" for k in range(data_part.shape[1])]
+    scores = pd.concat(list(model.predict().values()), ignore_index=True)
+    return r_squared, sample_covariance, group, pd.concat([data_part, scores], axis=1)
+
+
 def report_cfa(model, file=None, w=10, h=10):
     """
     Full report of a fitted CFA/SEM model (port of rwf::report_cfa): R
@@ -353,7 +391,13 @@ def report_cfa(model, file=None, w=10, h=10):
     standardized_estimates (dicts of model matrices), group (empty: one
     group), predict (data and factor scores, only for the cases used, with
     the items named X1, X2, ... and the rows numbered 1 to n) and call, as
-    in rwf.
+    in rwf. Of a multi-group fit (cfa(..., group=...)) as rwf's: r_squared
+    has a column r_squared.<group> per group, the estimates are dicts by
+    group, sample_covariance has the groups side by side (X1, ..., X1.1,
+    ...), group has a row per group (GROUP_COLUMN, GROUPS, NGROUPS,
+    OBSERVATIONS, ORIGINAL_OBSERVATIONS, TOTAL), and predict the data
+    columns V1, V2, ... and the factor scores, the groups one after another;
+    the diagrams draw every group's edges at the same places, as rwf's.
 
     Unlike rwf, the diagrams are not drawn on the screen (rwf prints them to
     the open device); they are in the PDF and in plot_cfa().
@@ -376,7 +420,11 @@ def report_cfa(model, file=None, w=10, h=10):
     >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
     _check_model(model)
-    r_squared = pd.DataFrame({"r_squared": pd.Series(model.rsquare())})
+    grouped = isinstance(model, _GroupFit)
+    if grouped:
+        r_squared, sample_covariance, group, predict = _group_report(model)
+    else:
+        r_squared = pd.DataFrame({"r_squared": pd.Series(model.rsquare())})
     fit_indices = pd.DataFrame({"fit": pd.Series(model.fit_measures())})
     if isinstance(model, OrdinalSEM):
         parameters = model.parameter_estimates(remove_eq=False, rsquare=True)
@@ -386,26 +434,33 @@ def report_cfa(model, file=None, w=10, h=10):
         after = "label" if "label" in parameters.columns else "rhs"
         parameters.insert(parameters.columns.get_loc(after) + 1, "exo", _exogenous_flags(model, parameters))
     modification_indices = model.modification_indices()
-    # rwf's data.frame(model@SampleStats@cov): a matrix without names, so X1, X2, ... and rows 1, 2, ...
-    observed_names = [f"X{k + 1}" for k in range(len(model.observed))]
-    # under missing = "ml" lavaan's SampleStats@cov is the pairwise covariance times (N - 1) / N,
-    # not the EM estimate the fit uses (_start_cov holds it)
-    covariance = model._start_cov if getattr(model, "missing", None) == "ml" else model.sample_cov
-    sample_covariance = pd.DataFrame(np.asarray(covariance), columns=observed_names)
     unstandardized_estimates = model.inspect("est")
     standardized_estimates = model.inspect("std")
-    group = pd.DataFrame()
-    # rwf's data.frame(model@Data@X, lavaan::predict(model)): the data columns are X1, X2, ... as well
-    data_part = (model.ordered_data if isinstance(model, OrdinalSEM) else model.data).reset_index(drop=True)
-    data_part.columns = [f"X{k + 1}" for k in range(data_part.shape[1])]
-    try:
-        scores = model.predict().reset_index(drop=True)
-    except NotImplementedError as error:
-        # a fit whose factor scores are not ported (none since lavaan's GHK integration is): keep
-        # the other nine components rather than lose the whole report, and say what is missing
-        warnings.warn(f"report_cfa: the factor scores are not computed, so predict holds the data only ({error})")
-        scores = pd.DataFrame(index=data_part.index)
-    predict = pd.concat([data_part, scores], axis=1)
+    if not grouped:
+        # rwf's data.frame(model@SampleStats@cov): a matrix without names, so X1, X2, ... and
+        # rows 1, 2, ...
+        observed_names = [f"X{k + 1}" for k in range(len(model.observed))]
+        # under missing = "ml" lavaan's SampleStats@cov is the pairwise covariance times
+        # (N - 1) / N, not the EM estimate the fit uses (_start_cov holds it)
+        covariance = model._start_cov if getattr(model, "missing", None) == "ml" \
+            else model.sample_cov
+        sample_covariance = pd.DataFrame(np.asarray(covariance), columns=observed_names)
+        group = pd.DataFrame()
+        # rwf's data.frame(model@Data@X, lavaan::predict(model)): the data columns are
+        # X1, X2, ... as well
+        data = model.ordered_data if isinstance(model, OrdinalSEM) else model.data
+        data_part = data.reset_index(drop=True)
+        data_part.columns = [f"X{k + 1}" for k in range(data_part.shape[1])]
+        try:
+            scores = model.predict().reset_index(drop=True)
+        except NotImplementedError as error:
+            # a fit whose factor scores are not ported (none since lavaan's GHK integration is):
+            # keep the other nine components rather than lose the whole report, and say what
+            # is missing
+            warnings.warn(f"report_cfa: the factor scores are not computed, so predict holds the "
+                          f"data only ({error})")
+            scores = pd.DataFrame(index=data_part.index)
+        predict = pd.concat([data_part, scores], axis=1)
     call_lines = getattr(model, "r_call", None) or _lavaan_call("sem", None, model.model_syntax, None, model.std_lv,
                                                                   "listwise", False)
     call_string = "\n".join(call_lines)
@@ -424,8 +479,8 @@ def report_cfa(model, file=None, w=10, h=10):
         for section, output in [
             ("SUMMARY", _summary_text(model, fit_indices)), ("R_SQUARED", r_squared),
             ("FIT INDICES", fit_indices), ("PARAMETERS", parameters),
-            ("UNSTANDARDIZED PARAMETERS", "\n".join(f"{k}:\n{v}" for k, v in unstandardized_estimates.items())),
-            ("STANDARDIZED PARAMETERS", "\n".join(f"{k}:\n{v}" for k, v in standardized_estimates.items())),
+            ("UNSTANDARDIZED PARAMETERS", _matrices_text(unstandardized_estimates)),
+            ("STANDARDIZED PARAMETERS", _matrices_text(standardized_estimates)),
             ("SAMPLE COVARIANCE", sample_covariance), ("CALL", call_string),
         ]:
             output_separator(section, output=output)

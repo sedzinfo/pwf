@@ -1,6 +1,7 @@
 """
-The rotations of psych::fa and psych::principal that _efa.py's own engine does not offer. fa() uses
-them; pwf's principal() does not yet (it raises NotImplementedError for them).
+The rotations of psych::fa and psych::principal that _efa.py's own engine does not offer. fa() and
+principal() use them, with one start or, with n_rotations > 1, from psych's random starts
+(_efa.fa_rotations()).
 
 psych rotates with GPArotation (Bernaards & Jennrich's gradient projection algorithm) and with a few functions
 of its own. _efa.py ports the criteria of oblimin, quartimin, geomin, bentler, simplimax, varimax, quartimax and cf.
@@ -17,8 +18,8 @@ This module adds, with the same Barzilai-Borwein step rule as GPArotation::GPFor
 
 The drivers gp_forth() and gp_foblq() take the criterion as a function and return what GPArotation returns: the
 loadings, the rotation matrix Th, Phi, the criterion value, the iteration count and whether it converged.
-rotate_psych() applies one psych rotation value to unrotated loadings the way psych::fa does with one start
-(n.rotations = 1) and returns the loadings, Phi and rot.mat.
+rotate_psych() applies one psych rotation value to unrotated loadings the way psych::fa does, with one start
+(n.rotations = 1) or the best of n_rotations random starts, and returns the loadings, Phi and rot.mat.
 
 psych's rotate = "specialT" and "specialQ" are placeholders (psych says "A dummy function that can be replaced"):
 they fail in psych whatever the data, so they fail here too.
@@ -627,7 +628,11 @@ def _need_three_factors(a, name):
 
 
 def _unusable_target(rotate):
-    return ValueError(f'rotate = "{rotate}" needs a Target matrix (psych passes it on to GPArotation)')
+    """R's error for a target rotation without a Target: GPArotation's for targetT and TargetT,
+    psych::TargetQ's for TargetQ."""
+    if rotate == "TargetQ":
+        return ValueError("argument Target must be specified.")
+    return ValueError("Argument 'Target' must be specified.")
 
 
 def _conformable(loadings, target):
@@ -646,7 +651,8 @@ def _non_conformable(loadings, target):
 def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
     """
     psych's rotation of unrotated loadings for the rotate values that _efa.py's engine does not have, as
-    psych::fa(rotate = ...) and psych::principal(rotate = ...) do it from the identity (n.rotations = 1).
+    psych::fa(rotate = ...) and psych::principal(rotate = ...) do it: from the identity (n.rotations = 1) or
+    from random starts (see below).
     No sign flip, sorting or renaming here: fa and principal do those themselves afterwards.
 
     rotate and what psych calls:
@@ -664,13 +670,14 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         "specialT", "specialQ": psych's placeholders; always an error.
 
     With n_rotations > 1 psych::fa (its default is 20) and principal go through faRotations, which rotates from
-    random starts and keeps the one with the most near-zero loadings. pwf rotates from the identity only (as
-    _efa.py does for oblimin and the others) - the same solution when the starts agree. There is one
-    exception that is not about starts: faRotations calls the target rotations again after the loop without
-    the Target, which fails, so psych warns ("The requested transformaton failed, Promax was used instead as an
-    oblique transformation") and returns the UNROTATED loadings for "targetT", "TargetT" and "targetQ". With
-    n_rotations > 1 this function reproduces that: unrotated loadings, rot_mat None, and for "targetQ" the Phi
-    of psych::Promax (with the sign flip faRotations applies to it), for the T versions Phi None.
+    random starts and keeps the one with the most near-zero loadings: this function does the same with
+    _efa.py's fa_rotations(), from R's random numbers (pwf.set_seed(s) gives R's result after set.seed(s)).
+    faRotations calls the target rotations again after the loop without the Target, which fails, so psych
+    warns ("The requested transformaton failed, Promax was used instead as an oblique transformation") and
+    returns the UNROTATED loadings for "targetT", "TargetT" and "targetQ", with rot_mat None and for "targetQ"
+    the Phi of psych::Promax (with the sign flip faRotations applies to it), for the T versions Phi None.
+    faRotations draws all its starts first, so with n_rotations > 1 the errors below (no Target, a Target of
+    another shape, a Target the rotation does not take) come after the starts are drawn, as in psych.
 
     Args:
         loadings (np.ndarray): unrotated loadings (p x k, k >= 2).
@@ -680,10 +687,10 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
             another shape); with n_rotations = 1 that is psych::Promax's result, as in psych's fac.
         n_rotations (int, optional): psych's n.rotations; 1 means one start from the identity.
         maxit (int, optional): override of the maximum number of iterations (psych's: 1000 for bifactor,
-            biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ).
+            biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ); one start only.
 
     Returns:
-        PsychRotation: loadings, phi, rot_mat and the GPResult (None for cluster and the n_rotations fallback).
+        PsychRotation: loadings, phi, rot_mat and the GPResult (None for cluster and n_rotations > 1).
 
     Examples:
         >>> a = np.array([[.8, .3, .1], [.7, .4, .2], [.6, -.5, .1], [.5, -.6, .3], [.6, .1, .5], [.5, .2, -.5]])
@@ -702,37 +709,37 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
     falls_back = rotate == "targetQ" and n_rotations > 1
     usable = target is not None and _conformable(loadings, target)
     if rotate == "targetQ" and n_rotations <= 1 and not usable:
-        # psych's fac: try(targetQ), then Promax when it fails (no Target, or one of another shape)
+        # psych's fac: try(targetQ), which prints R's error, then Promax when it fails (no Target, or
+        # one of another shape)
+        _efa()._r_message(_efa()._TRY_ERRORS["targetQ"] if target is None
+                          else "Error in L - Target : non-conformable arrays")
         _warnings.warn("The requested transformaton failed, Promax was used instead as an oblique "
                        "transformation")
         promax_loadings, phi = _efa()._promax(loadings)
         th = _efa().gpf_orthogonal(loadings, "varimax")[1]  # rot.mat: t(solve(ob$Th)), Varimax's
         return PsychRotation(promax_loadings, phi, np.linalg.inv(th).T)
+    def fail(error):
+        if n_rotations > 1:  # psych's faRotations draws all its starts before the first one fails
+            _efa()._random_starts(loadings.shape[1], int(n_rotations))
+        raise error
+
     if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None and not falls_back:
-        raise _unusable_target(rotate)
+        fail(_unusable_target(rotate))
     # psych calls these without try (n_rotations > 1 too); a bare matrix for TargetQ fails below
     listed = isinstance(target, (list, tuple))
     if (rotate in ("targetT", "TargetT") or rotate == "TargetQ" and listed) \
             and not _conformable(loadings, target):
-        raise _non_conformable(loadings, target)
+        fail(_non_conformable(loadings, target))
     if target is not None and rotate not in ("targetT", "TargetT", "targetQ", "TargetQ"):
         # psych passes Target through ... and these four functions have no such argument.
-        raise TypeError(f'unused argument (Target = ...): psych::fa(rotate = "{rotate}") does not take a Target')
-    if n_rotations > 1 and rotate in ("bifactor", "biquartimin"):
-        # Not ported: psych keeps the best of n.rotations random starts; the identity start can land on another
-        # local solution (measured: biquartimin loadings off by up to 0.74, bifactor factor order permuted).
-        _warnings.warn(f'rotate = "{rotate}" with n_rotations = {n_rotations}: psych keeps the best of '
-                       f'{n_rotations} random starts, pwf rotates from the identity only, so the result can differ '
-                       'from R. Use n_rotations = 1 to compare exactly.')
-    if n_rotations > 1 and rotate in ("targetT", "TargetT", "targetQ"):
-        _warnings.warn("The requested transformaton failed, Promax was used instead as an oblique transformation")
-        phi = None
-        if rotate == "targetQ":
-            promax_loadings, phi = _efa()._promax(loadings)  # the Promax that faRotations falls back on
-            signs = np.sign(promax_loadings.sum(axis=0))
-            signs[signs == 0] = 1
-            phi = np.diag(signs) @ phi @ np.diag(signs)
-        return PsychRotation(loadings.copy(), phi, None)
+        fail(TypeError(f'unused argument (Target = ...): psych::fa(rotate = "{rotate}") does not take a '
+                       'Target'))
+    if rotate == "TargetQ" and (not listed or len(target) != 1):
+        fail(ValueError("psych::TargetQ fails with a matrix Target (unused arguments (...)): the installed "
+                        "GPArotation takes methodArgs as a list. Pass target=[matrix]."))
+    if n_rotations > 1:  # psych's faRotations: the best of n_rotations starts
+        rotated, phi, rot_mat = _efa().fa_rotations(loadings, rotate, target=target, n_rotations=n_rotations)
+        return PsychRotation(rotated, phi, rot_mat)
     if rotate == "cluster":
         varimaxed = _efa().r_varimax(loadings)[0]
         rotated, rotmat, phi = target_rot(varimaxed)
@@ -742,9 +749,6 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
     elif rotate == "targetQ":
         result = target_q(loadings, target, maxit=2000 if maxit is None else maxit)
     elif rotate == "TargetQ":
-        if not isinstance(target, (list, tuple)) or len(target) != 1:
-            raise ValueError("psych::TargetQ fails with a matrix Target (unused arguments (...)): the installed "
-                             "GPArotation takes methodArgs as a list. Pass target=[matrix].")
         result = target_q(loadings, target[0], maxit=2000 if maxit is None else maxit)
     elif rotate == "bifactor":
         result = psych_bifactor(loadings, maxit=PSYCH_MAXIT if maxit is None else maxit)

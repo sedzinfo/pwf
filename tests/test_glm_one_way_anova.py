@@ -19,7 +19,7 @@ EZ_WARNING_FILTERS = [
     pytest.mark.filterwarnings(f"ignore:{re.escape(start)}:UserWarning")
     for start in ("Data is unbalanced", "Collapsing", "Implementation of ANCOVA", 'Covariate"',
                   'Using "type==1"', "You have removed one or more",
-                  "The column supplied as the wid")]
+                  "The column supplied as the wid", "contrasts dropped from factor ezCov")]
 pytestmark = EZ_WARNING_FILTERS
 
 # pwf._ptukey ports R's ptukey; Games-Howell p-values (non-integer df) agree to 2e-9 relative, 4e-13 absolute
@@ -69,9 +69,10 @@ def test_compute_one_way_test(df_blood_pressure, df_blood_pressure_na, load_data
              "region_": ("charges ~ region", load_data("insurance"))}
     for prefix, (formula, data) in cases.items():
         result = anova.compute_one_way_test(formula, data, var_equal=var_equal)
-        # power is R's pnbeta series (_rcompat.r_pnf): scipy's ncf.sf was up to 1.5e-10 away
+        # power is R's pnbeta series with R's lbeta (_rcompat.r_pnf), within 1e-15 of R: scipy's
+        # ncf.sf was up to 1.5e-10 away
         assert_matches_reference(result, reference(f"compute_one_way_test_{prefix}{str(var_equal).upper()}"),
-                                 column_tol={"power": (1e-11, 0)})
+                                 column_tol={"power": (1e-14, 0)})
 
 
 @pytest.mark.parametrize("case", ["bp", "region"])
@@ -342,6 +343,17 @@ def test_compute_one_way_test_warnings_like_r(groups, var_equal, warned):
         values = row[["ss_effect", "ss_error", "ms_error", "df_error"]].tolist()
         assert values == [0, 21, 7, 3]
         assert np.isnan(row[["ms_effect", "power", "statistic", "p"]].astype(float)).all()
+
+
+def test_compute_one_way_test_sums_as_r():
+    """R: y = c(1, 2, 4, 7), g = c("a", "b", "c", NA) gives ss_effect 4.666666666666667 with
+    var.equal = TRUE; R's mean() and sum() add in long double, numpy gave 4.666666666666666."""
+    import warnings
+    data = pd.DataFrame({"y": [1, 2, 4, 7], "g": ["a", "b", "c", None]})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # qf's "NaNs produced", as in R
+        row = anova.compute_one_way_test("y ~ g", data, var_equal=True).iloc[0]
+    assert row["ss_effect"] == 4.666666666666667
 
 
 def test_report_oneway_significant_is_missing_where_p_is_nan():

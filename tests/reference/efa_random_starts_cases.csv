@@ -1,0 +1,206 @@
+"case","error","n_warnings","warnings","n_messages","columns","next_rnorm"
+"fa|test|2|oblimin|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|oblimin|7",NA,0,"",0,"MR2,MR1",0.342585350147299
+"fa|test|2|quartimin|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|quartimin|7",NA,0,"",0,"MR2,MR1",0.342585350147299
+"fa|test|2|simplimax|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|simplimax|7",NA,0,"",0,"MR2,MR1",0.342585350147299
+"fa|test|2|geominQ|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|geominQ|7",NA,0,"",0,"MR2,MR1",0.342585350147299
+"fa|test|2|bentlerQ|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|bentlerQ|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|Varimax|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|Varimax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|quartimax|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|quartimax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|bentlerT|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|bentlerT|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|geominT|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|geominT|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|Promax|1",NA,0,"",0,"MR2,MR1",-0.568668732818502
+"fa|test|2|Promax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|promax|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|promax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|varimax|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|varimax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|equamax|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|equamax|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|varimin|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|varimin|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|cluster|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|cluster|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|2|targetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|targetT|7",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",0.342585350147299
+"fa|test|2|TargetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|TargetT|7",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",0.342585350147299
+"fa|test|2|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|targetQ|7",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2",0.342585350147299
+"fa|test|2|TargetQ|1",NA,0,"",0,"MR1,MR2",-0.568668732818502
+"fa|test|2|TargetQ|7",NA,0,"",0,"MR1,MR2",0.342585350147299
+"fa|test|3|oblimin|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|test|3|oblimin|7",NA,0,"",0,"MR3,MR2,MR1",2.19252992677919
+"fa|test|3|quartimin|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|test|3|quartimin|7",NA,0,"",0,"MR3,MR2,MR1",2.19252992677919
+"fa|test|3|simplimax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|test|3|simplimax|7",NA,0,"",0,"MR3,MR1,MR2",2.19252992677919
+"fa|test|3|geominQ|1",NA,0,"",0,"MR2,MR1,MR3",-1.23132342155804
+"fa|test|3|geominQ|7",NA,0,"",0,"MR3,MR2,MR1",2.19252992677919
+"fa|test|3|bentlerQ|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|bentlerQ|7",NA,0,"",0,"MR2,MR3,MR1",2.19252992677919
+"fa|test|3|Varimax|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|test|3|Varimax|7",NA,0,"",0,"MR3,MR1,MR2",2.19252992677919
+"fa|test|3|quartimax|1",NA,0,"",0,"MR3,MR2,MR1",-1.23132342155804
+"fa|test|3|quartimax|7",NA,0,"",0,"MR3,MR1,MR2",2.19252992677919
+"fa|test|3|bentlerT|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|bentlerT|7",NA,0,"",0,"MR2,MR3,MR1",2.19252992677919
+"fa|test|3|geominT|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|geominT|7",NA,0,"",0,"MR2,MR1,MR3",2.19252992677919
+"fa|test|3|Promax|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|test|3|Promax|7",NA,0,"",0,"MR3,MR1,MR2",2.19252992677919
+"fa|test|3|promax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|promax|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|varimax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|varimax|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|equamax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|equamax|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|bifactor|1",NA,0,"",0,"MR2,MR1,MR3",-1.23132342155804
+"fa|test|3|bifactor|7",NA,0,"",0,"MR3,MR1,MR2",2.19252992677919
+"fa|test|3|biquartimin|1",NA,0,"",0,"MR3,MR2,MR1",-1.23132342155804
+"fa|test|3|biquartimin|7",NA,0,"",0,"MR2,MR3,MR1",2.19252992677919
+"fa|test|3|varimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|varimin|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|cluster|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|cluster|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|targetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|targetT|7",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|TargetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|TargetT|7",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|targetQ|7",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",2.19252992677919
+"fa|test|3|TargetQ|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|test|3|TargetQ|7",NA,0,"",0,"MR1,MR2,MR3",2.19252992677919
+"fa|bfi|3|oblimin|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|quartimin|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|simplimax|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|bfi|3|geominQ|1",NA,0,"",0,"MR3,MR2,MR1",-1.23132342155804
+"fa|bfi|3|bentlerQ|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|Varimax|1",NA,0,"",0,"MR3,MR1,MR2",-1.23132342155804
+"fa|bfi|3|quartimax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|bentlerT|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|geominT|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|bfi|3|Promax|1",NA,0,"",0,"MR3,MR1,MR2",-1.23132342155804
+"fa|bfi|3|promax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|varimax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|equamax|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|bifactor|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|bfi|3|biquartimin|1",NA,0,"",0,"MR3,MR1,MR2",-1.23132342155804
+"fa|bfi|3|varimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|cluster|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|targetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|TargetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|bfi|3|TargetQ|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|oblimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|quartimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|simplimax|1",NA,0,"",0,"MR2,MR1,MR3",-1.23132342155804
+"fa|harman|3|geominQ|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|harman|3|bentlerQ|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|Varimax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|quartimax|1",NA,0,"",0,"MR3,MR2,MR1",-1.23132342155804
+"fa|harman|3|bentlerT|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|geominT|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|harman|3|Promax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|promax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|varimax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|equamax|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|bifactor|1",NA,0,"",0,"MR1,MR3,MR2",-1.23132342155804
+"fa|harman|3|biquartimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|varimin|1",NA,0,"",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|cluster|1",NA,0,"",0,"MR2,MR3,MR1",-1.23132342155804
+"fa|harman|3|targetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|TargetT|1",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"MR1,MR2,MR3",-1.23132342155804
+"fa|harman|3|TargetQ|1",NA,0,"",0,"MR3,MR2,MR1",-1.23132342155804
+"principal|test|2|oblimin|1",NA,0,"",0,"TC1,TC2",-0.568668732818502
+"principal|test|3|oblimin|1",NA,0,"",0,"TC3,TC1,TC2",-1.23132342155804
+"principal|test|2|geominQ|1",NA,0,"",0,"TC2,TC1",-0.568668732818502
+"principal|test|3|geominQ|1",NA,0,"",0,"TC2,TC1,TC3",-1.23132342155804
+"principal|test|2|Varimax|1",NA,0,"",0,"RC2,RC1",-0.568668732818502
+"principal|test|3|Varimax|1",NA,0,"",0,"RC1,RC2,RC3",-1.23132342155804
+"principal|test|2|quartimax|1",NA,0,"",0,"RC1,RC2",-0.568668732818502
+"principal|test|3|quartimax|1",NA,0,"",0,"RC1,RC3,RC2",-1.23132342155804
+"principal|test|2|Promax|1",NA,0,"",0,"RC1,RC2",-0.568668732818502
+"principal|test|3|Promax|1",NA,0,"",0,"RC1,RC2,RC3",-1.23132342155804
+"principal|test|2|varimax|1",NA,0,"",0,"RC1,RC2",-0.568668732818502
+"principal|test|3|varimax|1",NA,0,"",0,"RC1,RC2,RC3",-1.23132342155804
+"principal|test|3|bifactor|1",NA,0,"",0,"RC3,RC1,RC2",-1.23132342155804
+"principal|test|3|biquartimin|1",NA,0,"",0,"RC2,RC3,RC1",-1.23132342155804
+"principal|test|2|varimin|1",NA,0,"",0,"RC1,RC2",-0.568668732818502
+"principal|test|3|varimin|1",NA,0,"",0,"RC1,RC2,RC3",-1.23132342155804
+"principal|test|2|cluster|1",NA,0,"",0,"RC1,RC2",-0.568668732818502
+"principal|test|3|cluster|1",NA,0,"",0,"RC1,RC2,RC3",-1.23132342155804
+"principal|test|2|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"TC1,TC2",-0.568668732818502
+"principal|test|3|targetQ|1",NA,21,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"TC1,TC2,TC3",-1.23132342155804
+"principal|test|2|TargetQ|1","argument Target must be specified.",0,"",0,NA,-0.568668732818502
+"principal|test|3|TargetQ|1","argument Target must be specified.",0,"",0,NA,-1.23132342155804
+"principal|test|2|foo|1","object 'rot.mat' not found",0,"",20,NA,-0.568668732818502
+"principal|test|3|foo|1","object 'rot.mat' not found",0,"",20,NA,-1.23132342155804
+"principal1|test|2|targetT|TRUE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|2|targetT|FALSE","Argument 'Target' must be specified.",0,"",0,NA,-0.626453810742332
+"principal1|test|3|targetT|TRUE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|3|targetT|FALSE","Argument 'Target' must be specified.",0,"",0,NA,-0.626453810742332
+"principal1|test|2|TargetT|TRUE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|2|TargetT|FALSE","Argument 'Target' must be specified.",0,"",0,NA,-0.626453810742332
+"principal1|test|3|TargetT|TRUE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|3|TargetT|FALSE","Argument 'Target' must be specified.",0,"",0,NA,-0.626453810742332
+"principal1|test|2|targetQ|TRUE",NA,0,"",0,"TC1,TC2",-0.626453810742332
+"principal1|test|2|targetQ|FALSE",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"TC1,TC2",-0.626453810742332
+"principal1|test|3|targetQ|TRUE",NA,0,"",0,"TC1,TC2,TC3",-0.626453810742332
+"principal1|test|3|targetQ|FALSE",NA,1,"The requested transformaton failed, Promax was used instead as an oblique transformation",0,"TC1,TC2,TC3",-0.626453810742332
+"principal1|test|2|TargetQ|TRUE",NA,0,"",1,"PC1,PC2",-0.626453810742332
+"principal1|test|2|TargetQ|FALSE",NA,0,"",1,"PC1,PC2",-0.626453810742332
+"principal1|test|3|TargetQ|TRUE",NA,0,"",1,"PC1,PC2,PC3",-0.626453810742332
+"principal1|test|3|TargetQ|FALSE",NA,0,"",1,"PC1,PC2,PC3",-0.626453810742332
+"principal1|test|2|target|TRUE",NA,0,"",1,"PC1,PC2",-0.626453810742332
+"principal1|test|2|target|FALSE",NA,0,"",1,"PC1,PC2",-0.626453810742332
+"principal1|test|3|target|TRUE",NA,0,"",1,"PC1,PC2,PC3",-0.626453810742332
+"principal1|test|3|target|FALSE",NA,0,"",1,"PC1,PC2,PC3",-0.626453810742332
+"principal1|test|2|cluster|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|cluster|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|cluster|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|cluster|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|2|varimin|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|varimin|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|varimin|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|varimin|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|2|bifactor|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|bifactor|FALSE","non-numeric matrix extent",0,"",0,NA,-0.626453810742332
+"principal1|test|3|bifactor|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|bifactor|FALSE",NA,0,"",0,"RC2,RC1,RC3",-0.626453810742332
+"principal1|test|2|biquartimin|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|biquartimin|FALSE","non-numeric matrix extent",0,"",0,NA,-0.626453810742332
+"principal1|test|3|biquartimin|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|biquartimin|FALSE",NA,0,"",0,"RC2,RC3,RC1",-0.626453810742332
+"principal1|test|2|equamax|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|equamax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|equamax|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|equamax|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|2|promax|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1))",0,"",0,NA,-0.626453810742332
+"principal1|test|2|promax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|promax|TRUE","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,"",0,NA,-0.626453810742332
+"principal1|test|3|promax|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|2|Promax|TRUE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|2|Promax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|Promax|TRUE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|3|Promax|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|2|oblimin|TRUE",NA,0,"",0,"TC1,TC2",-0.626453810742332
+"principal1|test|2|oblimin|FALSE",NA,0,"",0,"TC1,TC2",-0.626453810742332
+"principal1|test|3|oblimin|TRUE",NA,0,"",0,"TC1,TC2,TC3",-0.626453810742332
+"principal1|test|3|oblimin|FALSE",NA,0,"",0,"TC1,TC2,TC3",-0.626453810742332
+"principal1|test|2.5|varimax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|2|varimax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|1|varimax|FALSE",NA,0,"",0,"PC1",-0.626453810742332
+"principal1|test|2.9|varimax|FALSE",NA,0,"",0,"RC1,RC2",-0.626453810742332
+"principal1|test|3|varimax|FALSE",NA,0,"",0,"RC1,RC2,RC3",-0.626453810742332
+"principal1|test|0.5|varimax|FALSE",NA,0,"",0,"PC1",-0.626453810742332
+"principal1|test|1.5|varimax|FALSE","'x' must be an array of at least two dimensions",0,"",0,NA,-0.626453810742332

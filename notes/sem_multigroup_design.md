@@ -226,10 +226,27 @@ the population. The model strings and `model.type`/`orthogonal` of each case are
 
 ## 7. Open / not covered
 
-- `missing = "ml"` with groups (lavaan's per-group FIML; pwf's FIML block generalizes by group, no reference),
-  `ordered` with groups, `conditional.x`, `fixed.x = FALSE` with groups, `group.equal` of `regressions` /
-  `thresholds` (no structural model with groups in the references: add a case when needed).
-- The gfi/gfi_lisrel/pgfi formulas for G > 1 are taken from lavaan's source, not independently checked.
-- `lavTestLRT` with one model (against the saturated model), `lavTestScore`, `lavTestWald` are not referenced.
-- pwf's `simulate_data` loading default (0, should be 1) and its refusal of observed regressions are existing
-  gaps; section 5 fixes both.
+Since 24/12 night multi-group fits are `_sem._GroupFit` (sections 2 to 4), checked against lavaan 0.7-4 with
+the `sem_group_*`, `sem_group_more_*` and `sem_higher_groups_*` references. These match: regressions with a
+fixed.x covariate, `fixed.x = FALSE`, every `group.equal` keyword lavaan takes ("none", "" and "all";
+"thresholds" and the composite ones change nothing for continuous data), the gfi/gfi_lisrel/pgfi formulas
+for G > 1, and lavaan's `c(...)` modifiers (values, NA, start values and labels per group, where equal labels
+make the parameters equal and a user label keeps a parameter out of `group.equal`; `_sem._group_syntax`,
+`sem_group_modifiers_*`, since the third round of 24/12 night). `simulate_data` has lavaan's defaults (loadings
+1) and observed regressions (section 5), and group values since the same round. Open:
+
+- `missing = "ml"` with groups (lavaan's per-group FIML), `ordered` with groups, constraints and defined
+  parameters with groups, and `standardized_solution()` of a group fit raise NotImplementedError;
+  `conditional.x` is not ported for any fit.
+- Fact 1 of section 0 holds only for lavaan's default `meanstructure = "default"`: with an explicit
+  `meanstructure = FALSE` lavaan fits groups without a mean structure (metric model: npar 22, AIC 4958.415520,
+  against 34 and 4982.415520 with means). pwf's `meanstructure` defaults to False, so it cannot tell the two
+  apart and always fits means with groups; a "default" value would change the public default.
+- `lavTestLRT` with one model (against the saturated model), `lavTestScore` and `lavTestWald` are neither
+  referenced nor ported (`_lav_test_lrt` is private).
+- Group fits use only lavaan's four optimizer attempts, not pwf's last-resort start search; with std.lv their
+  start values differ from lavaan's (the path, not the optimum).
+- A second-order model with `group.equal = c("loadings", "intercepts")` is not identified in lavaan either: it
+  frees every latent mean in groups 2..G. The fit and the identified parameters match; the split of the latent
+  means does not (`_GroupFit._group_inverse` takes a pseudo-inverse and warns, as lavaan does).
+- The call text writes the `...` arguments in one fixed order, where lavaan keeps the user's.

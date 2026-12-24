@@ -1,9 +1,13 @@
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from conftest import _load_reference
 from pwf import _efa
+from pwf._r_random import get_rng, set_seed
+from pwf._rcompat import r_cov
 
 ITEMS = [f"E{i}" for i in range(1, 6)] + [f"N{i}" for i in range(1, 6)]
 STATS = {"RMSEA": lambda m: m.RMSEA["RMSEA"], "RMSEA.lower": lambda m: m.RMSEA["lower"],
@@ -64,3 +68,28 @@ def test_default_cut_is_the_critical_loading_of_the_sample_size(datasets):
 def test_gpf_oblique_returns_unit_factor_variances(datasets):
     loadings, phi = _efa.gpf_oblique(_efa.fa(datasets["complete"], nfactors=2, rotate="none").loadings.to_numpy())
     np.testing.assert_allclose(np.diag(phi), 1)
+
+
+def test_fa_of_r_cor_matches_psych_in_an_ultra_heywood_case():
+    """efa_infert_heywood of make_reference.R: psych::fa(cor(x), 2, n.obs = 1) for five columns of
+    infert after set.seed(1). Two uniquenesses end on optim's lower bound (0.005), where minres's
+    gradient is not the gradient of its objective, so a last-bit change of the matrix sends
+    L-BFGS-B on another path: pandas' corr() differs from R's cor() by an ulp, and the objectives
+    are then 7e-5 apart. Given R's cor() to the last bit (r_cov), pwf follows R's path (1e-9)."""
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    r = pd.DataFrame(np.asarray(r_cov(x.to_numpy(dtype=float), cor=True)), index=x.columns,
+                     columns=x.columns)
+    expected = _load_reference("efa_infert_heywood").iloc[0]
+    loadings = _load_reference("efa_infert_heywood_loadings").set_index("variable")
+    set_seed(1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = _efa.fa(r, nfactors=2, n_obs=1)
+    assert get_rng().rnorm(1)[0] == pytest.approx(expected["next_rnorm"], abs=1e-14)
+    for name in ("objective", "TLI", "BIC"):
+        assert float(getattr(model, name)) == pytest.approx(expected[name], rel=1e-6), name
+    assert list(model.loadings.columns) == ["MR2", "MR1"]
+    np.testing.assert_allclose(model.loadings.to_numpy(), loadings[["MR2", "MR1"]].to_numpy(),
+                               atol=1e-6)
+    np.testing.assert_allclose(np.asarray(model.uniquenesses, dtype=float),
+                               loadings["uniquenesses"].to_numpy(), atol=1e-6)

@@ -7,7 +7,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 import xgboost as xgb  # noqa: E402
 
-from conftest import REFERENCE_DIR, assert_matches_reference  # noqa: E402
+from conftest import REFERENCE_DIR, _load_reference, assert_matches_reference  # noqa: E402
 from pwf import ml_xgboost  # noqa: E402
 
 # Same splits and features as xgb_cases in tests/reference/make_reference.R; the models themselves
@@ -175,7 +175,7 @@ def test_report_xgboost_unnamed_model_scores_validation_data():
 def iris_report(name):
     """report_xgboost of a model rwf trained on iris (make_reference.R), on its saved test set."""
     booster = xgb.Booster(model_file=str(REFERENCE_DIR / f"xgb_iris_{name}.json"))
-    test = pd.read_csv(REFERENCE_DIR / f"xgb_iris_{name}_test.csv")
+    test = _load_reference(f"xgb_iris_{name}_test")
     return ml_xgboost.report_xgboost(booster, validation_data=test, label="y", file=None)
 
 
@@ -213,7 +213,7 @@ def test_report_xgboost_multi_class_gblinear_fails_as_rwf(reference):
     importance = ml_xgboost._importance(booster, names)
     assert_matches_reference(importance, reference("report_xgboost_iris_multi_gblinear_importance"),
                              rtol=1e-12)
-    test = pd.read_csv(REFERENCE_DIR / "xgb_iris_multi_test.csv")
+    test = _load_reference("xgb_iris_multi_test")
     with pytest.raises(ValueError, match=r"factor level \[4\] is duplicated"):
         ml_xgboost.report_xgboost(booster, validation_data=test, label="y", file=None)
 

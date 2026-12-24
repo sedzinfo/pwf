@@ -58,11 +58,19 @@ Categoricals) fits lavaan's categorical CFA with the ordinal engine (pwf._ordina
 DWLS, ULS, WLSM and ULSM, delta or theta parameterization). simulate_data is lavaan's simulateData
 on R's random numbers (pwf.set_seed).
 
-Not supported: multiple groups and conditional.x (cfa() and sem() have no group or conditional_x
-argument: a TypeError); these raise NotImplementedError: group modifiers such as c(a, b)*x,
-missing="pairwise" and "available.cases", every estimator but ML on continuous data, WLS with
-ordered indicators, and with ordered indicators regressions and a mix of ordered and continuous
-indicators.
+Multiple groups, as lavaan's group =, group.equal and group.partial (_GroupFit): one block of
+the model per group, lavaan's labels and equality constraints across the groups, the ML discrepancy
+sum_g (n_g / N) F_g, and lavaan's fit measures of the whole model (the RMSEA times sqrt(G), the SRMR
+and the classic GFI as the n_g / N weighted means of the groups'). Every group has a mean structure.
+lavaan's modifiers c(...) give each group its own values, start values or labels (a label in several
+groups makes them equal).
+
+Not supported: conditional.x (cfa() and sem() have no conditional_x argument: a TypeError); these
+raise NotImplementedError: missing="pairwise" and
+"available.cases", every estimator but ML on continuous data, WLS with ordered indicators, with
+ordered indicators regressions on observed variables and a mix of ordered and continuous
+indicators, and with groups ordered indicators, missing="ml" and constraints and defined
+parameters (==, <, >, :=).
 """
 import ast
 import inspect
@@ -354,8 +362,9 @@ class Parameter:
 class SEMFit:
     """A fitted model: parameter table, implied covariance, sample statistics and helpers."""
 
-    def __init__(self, model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True):
-        statements, extras = _parse(model)
+    def __init__(self, model, data, std_lv=False, missing="listwise", meanstructure=False,
+                 fixed_x=True, estimate=True):
+        statements, extras = _parse(_group_syntax(model, 1)[0])
         self.model_syntax = model
         self.std_lv = std_lv
         latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
@@ -504,6 +513,8 @@ class SEMFit:
                 prm.value = self.sample_cov[ov[prm.lhs], ov[prm.rhs]]
             elif prm.exo:
                 prm.value = self.sample_mean[ov[prm.lhs]]
+        if not estimate:  # one group of a multi-group fit (_GroupFit starts and estimates it)
+            return
         self._start()
         self._estimate()
 
@@ -1594,7 +1605,7 @@ class SEMFit:
             position += 1
         first_r2 = len(self.table) + len(self._extras) + self._system_eq + 1
         first_r2 -= sum(1 for e in self._inequalities if e["simple"])
-        for k, (name, value) in enumerate(self.rsquare().items(), start=first_r2):
+        for k, (name, value) in enumerate(self._rsquare_items(), start=first_r2):
             rows.append({"lhs": name, "op": "r2", "rhs": name, "label": "", "est": value, "se": np.nan, "z": np.nan,
                          "pvalue": np.nan, "ci.lower": np.nan, "ci.upper": np.nan, "std.lv": np.nan,
                          "std.all": np.nan, "std.nox": np.nan})
@@ -2391,6 +2402,10 @@ class SEMFit:
                 scores[i] = eta + (row[observed] - expected_y[observed]) @ weights.T
         return pd.DataFrame(scores[:, :k], columns=self.latent, index=self.data.index)
 
+    def _rsquare_items(self):
+        """The (variable, R squared) pairs of parameter_estimates' r2 rows."""
+        return list(self.rsquare().items())
+
     def rsquare(self):
         """
         lavaan's R squared (lav_inspect_rsquare): 1 - std.all of the (residual) variance of every indicator and
@@ -2406,8 +2421,758 @@ class SEMFit:
         return result
 
 
+# lavaan's group.equal keywords that pwf ports (lav_pt_labels)
+_GROUP_EQUAL = ("loadings", "intercepts", "means", "residuals", "residual.covariances",
+                "lv.variances", "lv.covariances", "regressions")
+# the other values lavaan accepts (lav_options_default); thresholds and composites are in no
+# model pwf fits with groups, so these keywords change nothing, as in lavaan
+_GROUP_EQUAL_OTHER = ("", "none", "all", "thresholds", "composite.loadings", "composite.weights")
+
+
+def _group_equal_keywords(group_equal):
+    """
+    lavaan's group.equal as lav_options_set reads it: "none" first or only empty strings mean no
+    equal parameters, "all" every kind; a value lavaan does not know stops as in lavaan.
+
+    Examples:
+    >>> _group_equal_keywords("none"), _group_equal_keywords(["loadings", "thresholds"])
+    ([], ['loadings', 'thresholds'])
+    >>> _group_equal_keywords("all")[:3]
+    ['loadings', 'composite.weights', 'intercepts']
+    """
+    values = _as_list(group_equal)
+    unknown = [v for v in values if v not in _GROUP_EQUAL + _GROUP_EQUAL_OTHER]
+    if unknown:
+        raise ValueError(f'invalid value in group_equal option: "{unknown[0]}"')  # lavaan's
+    if not values or values[0] == "none" or all(v == "" for v in values):
+        return []
+    if "all" in values:
+        return ["loadings", "composite.weights", "intercepts", "means", "thresholds",
+                "regressions", "residuals", "residual.covariances", "lv.variances",
+                "lv.covariances"]
+    return values
+
+
+def _group_text(value):
+    """
+    A group's label as lavaan writes it: the value as text, as R's as.character (2.0 is "2").
+
+    Examples:
+    >>> _group_text(2.0), _group_text("Pasteur"), _group_text(10)
+    ('2', 'Pasteur', '10')
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        return str(int(value)) if float(value).is_integer() else f"{float(value):.15g}"
+    return str(value)
+
+
+def _as_list(value):
+    """None, a string or a list of strings (R's character vector) as a list."""
+    if value is None:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def _srmr_family(s, sigma, mean, mu):
+    """
+    The rmr, srmr (Bentler), crmr and srmr_mplus of one group with a mean structure, and their
+    _nomean versions: the single-group formulas of SEMFit.fit_measures (lavaan's
+    lav_fit_srmr_lavobject).
+
+    Examples:
+    >>> s = np.array([[1.0, 0.5], [0.5, 1.0]])
+    >>> round(float(_srmr_family(s, np.eye(2), np.zeros(2), np.zeros(2))["srmr_bentler"]), 4)
+    0.2236
+    """
+    p = len(s)
+    lower, strict_lower = np.tril_indices(p), np.tril_indices(p, -1)
+    residual, mean_residual, none = s - sigma, mean - mu, np.zeros(0)
+
+    def root_mean_square(values, means):
+        return np.sqrt(np.mean(np.concatenate([values, means]) ** 2))
+
+    sd_s = np.sqrt(np.diag(s))
+    scale = np.outer(sd_s, sd_s)
+    out = {"rmr": root_mean_square(residual[lower], mean_residual),
+           "rmr_nomean": root_mean_square(residual[lower], none),
+           "srmr_bentler": root_mean_square((residual / scale)[lower], mean_residual / sd_s),
+           "srmr_bentler_nomean": root_mean_square((residual / scale)[lower], none)}
+    sd_sigma = np.sqrt(np.diag(sigma))
+    correlation_residual = s / scale - sigma / np.outer(sd_sigma, sd_sigma)
+    out["crmr"] = root_mean_square(correlation_residual[strict_lower], mean_residual / sd_s)
+    out["crmr_nomean"] = root_mean_square(correlation_residual[strict_lower], none)
+    mplus = correlation_residual.copy()
+    np.fill_diagonal(mplus, (np.diag(s) - np.diag(sigma)) / np.diag(s))
+    out["srmr_mplus"] = root_mean_square(mplus[lower], mean / sd_s - mu / sd_sigma)
+    out["srmr_mplus_nomean"] = root_mean_square(mplus[lower], none)
+    return out
+
+
+def _browne_moments(block):
+    """
+    One group's pieces of Browne's residual-based statistic (lavaan's lav_test_browne, normal
+    theory, model based, as SEMFit._browne_residual_statistic): the residuals of the means and the
+    covariances (vech), their derivatives by the group's free parameters, the normal-theory Gamma at
+    the model's moments (with fixed predictors Gamma(Sigma) - Gamma(R)) and which moments are the
+    fixed predictors' own.
+    """
+    p = block.p
+    pairs = [(i, j) for j in range(p) for i in range(j, p)]
+    sigma, mu = block.sigma, block.implied_mean()
+    parameters = [(prm.op, prm.lhs, prm.rhs) for prm in block.free]
+    d_sigma, d_mu = block._derivatives(parameters), block._mean_derivatives(parameters)
+    residual = np.concatenate([block.sample_mean - mu,
+                               [block.sample_cov[i, j] - sigma[i, j] for i, j in pairs]])
+    d_cov = np.array([[d[i, j] for d in d_sigma] for i, j in pairs])
+    delta = np.vstack([np.array(d_mu).T.reshape(p, len(parameters)),
+                       d_cov.reshape(len(pairs), len(parameters))])
+
+    def gamma_nt(cov):
+        return np.array([[cov[i, k] * cov[j, l] + cov[i, l] * cov[j, k] for k, l in pairs]
+                         for i, j in pairs])
+
+    x = block._fixed_x()
+    if x:
+        y = [i for i in range(p) if i not in x]
+        conditional = np.zeros((p, p))
+        conditional[np.ix_(y, y)] = sigma[np.ix_(y, y)] - sigma[np.ix_(y, x)] @ np.linalg.solve(
+            sigma[np.ix_(x, x)], sigma[np.ix_(x, y)])
+        gamma, mean_block = gamma_nt(sigma) - gamma_nt(sigma - conditional), conditional
+    else:
+        gamma, mean_block = gamma_nt(sigma), sigma
+    q = len(pairs)
+    gamma = np.block([[mean_block, np.zeros((p, q))], [np.zeros((q, p)), gamma]])
+    drop = np.array([i in x for i in range(p)] + [i in x and j in x for i, j in pairs], dtype=bool)
+    return residual, delta, gamma, drop
+
+
+class _GroupFit(SEMFit):
+    """
+    A multi-group fit, as lavaan's cfa()/sem() with group =: one SEMFit block per group (its rows,
+    data and moments, in the order the groups first appear in the data, and its syntax: the values and
+    labels of lavaan's c(...) modifiers, see _group_syntax), the stacked parameter table
+    with lavaan's group.equal labels (.pN. of the first group's row) less the group.partial rows,
+    and the ML discrepancy F = sum_g (n_g / N) F_g. Every group has a mean structure, as lavaan's.
+    The results are lavaan's: the parameters stacked by group (block and group columns), fit
+    measures of the whole model (the RMSEA times sqrt(G), the SRMR family as the n_g / N weighted
+    mean of the groups'), and per group dicts of inspect(), rsquare() and predict().
+    """
+
+    def __init__(self, model, data, group, group_equal=None, group_partial=None, std_lv=False,
+                 missing="listwise", meanstructure=False, fixed_x=True):
+        if missing != "listwise":
+            raise NotImplementedError('missing = "ml" with groups is not ported')
+        if group not in data.columns:
+            raise ValueError(f"grouping variable {group!r} not found")  # lavaan's message
+        group_equal = _group_equal_keywords(group_equal)  # as lavaan's options: "all" expanded
+        partial = {re.sub(r"\s+", "", name) for name in _as_list(group_partial)}
+        text = [_group_text(v) if pd.notna(v) else None for v in data[group]]
+        self.group, self.group_equal = group, group_equal
+        self.group_partial = _as_list(group_partial)
+        # lavaan: order of appearance
+        self.groups = list(dict.fromkeys(t for t in text if t is not None))
+        if not self.groups:
+            raise ValueError(f"grouping variable {group!r} has no values")
+        # lavaan's c(...) modifiers: each group's block has its own values and labels
+        syntaxes = _group_syntax(model, len(self.groups))
+        _, extras = _parse(syntaxes[0])
+        if extras:
+            raise NotImplementedError("constraints and defined parameters (==, <, >, :=) with "
+                                      "groups are not ported")
+        self.blocks = []
+        for k, label in enumerate(self.groups):
+            with warnings.catch_warnings():
+                if k > 0:  # lavaan warns once about the syntax
+                    warnings.simplefilter("ignore")
+                rows = data.loc[np.array([t == label for t in text])]
+                self.blocks.append(SEMFit(syntaxes[k], rows, std_lv=std_lv, missing=missing,
+                                          meanstructure=True, fixed_x=fixed_x, estimate=False))
+            if not _positive_definite(self.blocks[-1].sample_cov):  # lav_samp_icov stops
+                raise ValueError("sample covariance matrix is not positive-definite")
+        first = self.blocks[0]
+        latent, nox = first.latent, [v for v in first.observed if v not in first.ov_x]
+        # lavaan's lav_pt_flat for groups 2..G: with equal intercepts the latent means are free
+        # (unless the means are equal too), with std.lv and equal loadings the latent variances
+        for block in self.blocks[1:]:
+            for prm in block.table:
+                if prm.user:
+                    continue
+                if prm.op == "~1" and prm.lhs in latent and "intercepts" in group_equal \
+                        and "means" not in group_equal:
+                    prm.free = True
+                if std_lv and "loadings" in group_equal and prm.op == "~~" and prm.lhs == prm.rhs \
+                        and prm.lhs in latent:
+                    prm.free = True
+
+        def is_equal(prm):  # lav_pt_labels: the rows each keyword of group.equal makes equal
+            if prm.op in ("=~", "~"):
+                kind = "loadings" if prm.op == "=~" else "regressions"
+            elif prm.op == "~1":
+                return ("intercepts" in group_equal and prm.lhs in nox) or ("means" in group_equal
+                                                                            and prm.lhs in latent)
+            elif prm.lhs in nox:
+                kind = "residuals" if prm.lhs == prm.rhs else "residual.covariances"
+            elif prm.lhs in latent:
+                kind = "lv.variances" if prm.lhs == prm.rhs else "lv.covariances"
+            else:
+                return False
+            return kind in group_equal
+
+        # equal rows share the label .pN. of their first group's row; a fixed one fixes them all,
+        # unlabeled
+        for k, prm in enumerate(first.table):
+            twins = [block.table[k] for block in self.blocks]
+            if not is_equal(prm) or f"{prm.lhs}{prm.op}{prm.rhs}" in partial \
+                    or any(t.label for t in twins):
+                continue
+            if any(not t.free for t in twins):
+                fixed = next(t for t in twins if not t.free)
+                for t in twins:
+                    t.free, t.value = False, fixed.value
+            else:
+                for t in twins:
+                    t.label = f".p{k + 1}."
+        self.table = []
+        for g, block in enumerate(self.blocks, start=1):
+            for prm in block.table:
+                prm.group = g
+            block.free = [prm for prm in block.table if prm.free]
+            block._start()  # lavaan's starting values per group, from the group's own moments
+            self.table += block.table
+        self.model_syntax, self.std_lv, self.missing, self.fixed_x = model, std_lv, missing, fixed_x
+        self.meanstructure = True
+        for name in ("latent", "observed", "ov_x", "endogenous", "dummies", "lv_names", "_index",
+                     "p", "m"):
+            setattr(self, name, getattr(first, name))
+        self.n_g = [block.n for block in self.blocks]
+        # lavaan's norig: rows before deletion
+        self.n_original = [text.count(label) for label in self.groups]
+        self.n = sum(self.n_g)
+        self._weights = np.array(self.n_g, dtype=float) / self.n
+        self.data = pd.concat([block.data for block in self.blocks])
+        self.sample_cov = [block.sample_cov for block in self.blocks]
+        self.sample_mean = [block.sample_mean for block in self.blocks]
+        self._start_cov = [block._start_cov for block in self.blocks]
+        self.free = [prm for prm in self.table if prm.free]
+        self._extras = []
+        self._setup_constraints()
+        self._estimate()
+
+    # ------------------------------------------------------------------ estimation
+    def _set(self, rows):
+        """Puts the free parameters' values into the table (and so into the groups' tables)."""
+        for prm, value in zip(self.free, rows):
+            prm.value = value
+
+    def _discrepancy(self, theta):
+        """sum_g (n_g / N) times each group's discrepancy (twice lavaan's F_g)."""
+        self._set(theta)
+        total = 0.0
+        for weight, block in zip(self._weights, self.blocks):
+            value = block._discrepancy(None)
+            if not np.isfinite(value):
+                return np.inf
+            total += weight * value
+        return total
+
+    def _gradient(self, theta):
+        self._set(theta)
+        return np.concatenate([weight * block._gradient(None)
+                               for weight, block in zip(self._weights, self.blocks)])
+
+    def _runaway(self, rows):
+        out, start = [], 0
+        for block in self.blocks:
+            out += block._runaway(rows[start:start + len(block.free)])
+            start += len(block.free)
+        return out
+
+    def _parscale(self):
+        return np.concatenate([block._parscale() for block in self.blocks])
+
+    def _simple_start(self, means=False):
+        return np.concatenate([block._simple_start(means) for block in self.blocks])
+
+    def _group_information(self):
+        """sum_g n_g I_g, the expected information of the stacked free parameters (block
+        diagonal)."""
+        q = len(self.free)
+        information, start = np.zeros((q, q)), 0
+        for block in self.blocks:
+            parameters = [(prm.op, prm.lhs, prm.rhs) for prm in block.free]
+            k = len(parameters)
+            information[start:start + k, start:start + k] = block.n * block._information(
+                block._derivatives(parameters), block._mean_derivatives(parameters))
+            start += k
+        return information
+
+    def _group_inverse(self, information, warn=False):
+        """
+        _constrained_inverse, or for a computationally singular matrix (a model that is not
+        identified, such as the scalar model of a higher-order factor, whose latent means are all
+        free) its generalized inverse, as lavaan's lav_model_info_augment_invert: R's solve() stops
+        when the reciprocal condition number is below the machine epsilon, and lavaan then takes
+        MASS::ginv with tol eps^(3/4); its lav_model_vcov warns.
+        """
+        inner = self._jac.T @ information @ self._jac if self._constrained else information
+        try:
+            singular = np.linalg.cond(inner, 1) > 1 / np.finfo(float).eps
+        except np.linalg.LinAlgError:
+            singular = True
+        if not singular:
+            try:
+                return self._constrained_inverse(information)
+            except np.linalg.LinAlgError:
+                pass
+        if warn:
+            warnings.warn("The variance-covariance matrix of the estimated parameters (vcov) does "
+                          "not appear to be positive definite! This may be a symptom that the "
+                          "model is not identified.")
+        inverse = np.linalg.pinv(inner, rcond=np.finfo(float).eps ** 0.75)
+        return self._jac @ inverse @ self._jac.T if self._constrained else inverse
+
+    def _estimate(self):
+        for block in self.blocks:
+            block._logdet_s = np.linalg.slogdet(block.sample_cov)[1]
+        if self._constrained:
+            def objective(theta):
+                return self._discrepancy(self._rows(theta))
+
+            def gradient(theta):
+                return self._jac.T @ self._gradient(self._rows(theta))
+        else:
+            objective, gradient = self._discrepancy, self._gradient
+        rows0 = np.array([prm.value for prm in self.free], dtype=float)
+        self._set(self._rows(self._theta(rows0)))
+        if not all(_positive_definite(block.implied()) for block in self.blocks):
+            for _ in range(4):  # lavaan's 4 optim.attempts each warn and none estimates
+                warnings.warn("initial model-implied matrix (Sigma) is not positive definite; "
+                              "check your model and/or starting parameters.")
+            self._set(rows0)
+            self.converged = False
+            for block in self.blocks:
+                block.sigma = block.implied()
+            self.sigma = [block.sigma for block in self.blocks]
+            self.fmin = self.logl = np.nan
+            self.vcov = np.full((len(self.free), len(self.free)), np.nan)
+            for prm in self.free:
+                prm.se = np.nan
+            return
+        # lavaan's optim.attempts, as SEMFit._estimate (pwf's own last resorts are not used)
+        tried = [self._attempt(objective, gradient, rows0)]
+        if not self._usable(tried[-1][2], objective, gradient):
+            parscale, simple = self._parscale(), self._simple_start()
+            for rows, scaled in ((rows0, True), (simple, False), (simple, True)):
+                tried.append(self._attempt(objective, gradient, rows, parscale if scaled else None,
+                                           scale_start=True, maxiter=2000))
+                if self._usable(tried[-1][2], objective, gradient):
+                    break
+        usable = [self._usable(t[2], objective, gradient) for t in tried]
+        values = [objective(t[2]) if np.all(np.isfinite(t[2])) else np.inf for t in tried]
+        values = [v if np.isfinite(v) else np.inf for v in values]
+        fit, polish, theta = tried[usable.index(True) if any(usable) else int(np.argmin(values))]
+        if not np.all(np.isfinite(theta)):
+            raise RuntimeError("the model did not converge")
+        dx = gradient(theta)
+        rows = self._rows(theta)
+        self._set(rows)
+        self.converged = bool(fit.success or polish.success or np.all(np.abs(dx) <= 1e-3))
+        for block in self.blocks:
+            block.sigma = block.implied()
+        self.sigma = [block.sigma for block in self.blocks]
+        self.fmin = 0.5 * self._discrepancy(rows)
+        self.vcov = self._group_inverse(self._group_information(), warn=True)
+        variances = np.diag(self.vcov)
+        with np.errstate(invalid="ignore"):
+            ses = np.sqrt(variances)
+        if np.any(variances < 0):
+            warnings.warn("some standard errors could not be computed (missing): the information "
+                          "matrix is not positive definite at the solution, so the model may not "
+                          "be identified")
+        for prm, se in zip(self.free, ses):
+            prm.se = se
+
+    # ------------------------------------------------------------------ results
+    def _block_of(self, prm):
+        return self.blocks[prm.group - 1]
+
+    def implied(self, theta=None):
+        """The model-implied covariance matrix of every group (a list)."""
+        if theta is not None:
+            self._set(theta)
+        return [block.implied() for block in self.blocks]
+
+    def implied_mean(self, theta=None):
+        """The model-implied means of every group (a list)."""
+        if theta is not None:
+            self._set(theta)
+        return [block.implied_mean() for block in self.blocks]
+
+    def _standardized(self, prm):
+        return self._block_of(prm)._standardized(prm)
+
+    def _rsquare_items(self):
+        return [(name, value) for values in self.rsquare().values()
+                for name, value in values.items()]
+
+    def parameter_estimates(self, level=0.95, remove_eq=True, remove_ineq=True):
+        """
+        lavaan::parameterEstimates(fit, standardized = TRUE, rsquare = TRUE) of a multi-group fit:
+        the rows of every group in turn, then the R squared rows of every group, with lavaan's block
+        and group columns after rhs (std.lv and std.all are standardized within each group); see
+        SEMFit.parameter_estimates.
+        """
+        table = SEMFit.parameter_estimates(self, level=level, remove_eq=remove_eq,
+                                           remove_ineq=remove_ineq)
+        groups = [prm.group for prm in self.table]
+        groups += [g for g, values in enumerate(self.rsquare().values(), start=1) for _ in values]
+        table.insert(3, "block", groups)
+        table.insert(4, "group", groups)
+        return table
+
+    def standardized_solution(self, level=0.95):
+        raise NotImplementedError("standardized_solution() of a multi-group fit is not ported")
+
+    def inspect(self, what="est"):
+        """lavaan::inspect(fit, "est"/"std") of a multi-group fit: {group label: the group's
+        matrices}."""
+        return {label: block.inspect(what) for label, block in zip(self.groups, self.blocks)}
+
+    def rsquare(self):
+        """lavaan's R squared per group: {group label: {variable: R squared}}."""
+        return {label: block.rsquare() for label, block in zip(self.groups, self.blocks)}
+
+    def predict(self):
+        """lavaan::lavPredict(fit) of a multi-group fit: {group label: the group's factor
+        scores}."""
+        return {label: block.predict() for label, block in zip(self.groups, self.blocks)}
+
+    def _group_statistics(self):
+        """
+        Every group's pieces of the fit (lavaan's stat.group, baseline stat.group, loglik.group,
+        fx.group and SRMR): one row per group with nobs, chisq = 2 n_g F_g, baseline_chisq, logl,
+        unrestricted_logl, fx = F_g, srmr_bentler (with the means) and srmr_mplus.
+        """
+        rows = []
+        for g, (label, block) in enumerate(zip(self.groups, self.blocks), start=1):
+            s, n_g, p = block.sample_cov, block.n, block.p
+            fx = 0.5 * block._discrepancy(None)
+            inv = np.linalg.inv(block.sigma)
+            diff = block.sample_mean - block.implied_mean()
+            logl = -n_g / 2 * (p * np.log(2 * np.pi) + np.linalg.slogdet(block.sigma)[1]
+                               + np.trace(s @ inv) + diff @ inv @ diff)
+            unrestricted = -n_g / 2 * (p * np.log(2 * np.pi) + block._logdet_s + p)
+            bx = [block._index["ov"][v] for v in block.ov_x]
+            y = [i for i in range(p) if i not in bx]
+            logdet_x = np.linalg.slogdet(s[np.ix_(bx, bx)])[1] if bx else 0.0
+            srmr = _srmr_family(s, block.sigma, block.sample_mean, block.implied_mean())
+            baseline = n_g * (np.sum(np.log(np.diag(s)[y])) + logdet_x - block._logdet_s)
+            rows.append({"group": g, "label": label, "nobs": n_g, "chisq": 2 * n_g * fx,
+                         "baseline_chisq": baseline, "logl": logl - block._x_logl(),
+                         "unrestricted_logl": unrestricted - block._x_logl(), "fx": fx,
+                         "srmr_bentler": srmr["srmr_bentler"], "srmr_mplus": srmr["srmr_mplus"]})
+        return pd.DataFrame(rows)
+
+    def _browne_residual_statistic(self):
+        """
+        lavaan's lavTest(fit, "browne.residual.nt.model") of a multi-group fit (lav_test_browne):
+        without equality constraints the sum of the groups' statistics; with them N (q1 - q2) over
+        the stacked groups, q1 = r' W r, q2 = r' W D (D' W D)^+ D' W r, W = bdiag(Gamma_g^-1 n_g /
+        N) and D the stacked derivatives times the constraints' basis.
+        """
+        pieces = [_browne_moments(block) for block in self.blocks]
+        if not self._constrained:
+            total = 0.0
+            for block, (residual, delta, gamma, drop) in zip(self.blocks, pieces):
+                keep = ~drop
+                residual, delta, gamma = residual[keep], delta[keep], gamma[np.ix_(keep, keep)]
+                inverse = np.linalg.inv(gamma)
+                b = delta.T @ inverse @ residual
+                a = delta.T @ inverse @ delta
+                try:
+                    correction = b @ np.linalg.solve(a, b)
+                except np.linalg.LinAlgError:
+                    correction = b @ np.linalg.pinv(a) @ b
+                statistic = residual @ inverse @ residual - correction
+                total += block.n * (0.0 if -1e-8 < statistic < 0 else statistic)
+            return total
+        rows = sum(len(residual) for residual, _, _, _ in pieces)
+        delta_all, weights = np.zeros((rows, len(self.free))), []
+        row, column = 0, 0
+        for block, (residual, delta, gamma, _) in zip(self.blocks, pieces):
+            delta_all[row:row + len(residual), column:column + delta.shape[1]] = delta
+            row, column = row + len(residual), column + delta.shape[1]
+            try:
+                inverse = np.linalg.inv(gamma)
+            except np.linalg.LinAlgError:
+                inverse = np.linalg.pinv(gamma)
+            weights.append(inverse * block.n / self.n)
+        residual_all = np.concatenate([piece[0] for piece in pieces])
+        w = np.zeros((rows, rows))
+        start = 0
+        for block_w in weights:
+            w[start:start + len(block_w), start:start + len(block_w)] = block_w
+            start += len(block_w)
+        d = delta_all @ self._jac
+        wr = w @ residual_all
+        q1 = residual_all @ wr
+        q2 = (d.T @ wr) @ np.linalg.pinv(d.T @ w @ d) @ (d.T @ wr)
+        return self.n * (q1 - q2)
+
+    def fit_measures(self):
+        """
+        lavaan::fitMeasures(fit) of a multi-group fit, in lavaan's order and names: chisq, df, the
+        baseline and the log-likelihoods of the whole model (sums over the groups), the RMSEA and
+        its interval times sqrt(G) (its p values with ncp N df h0^2 / G), the SRMR family and the
+        classic GFI (gfi_lisrel) as the n_g / N weighted mean of the groups', the GFI from Browne's
+        statistic with N and the first group's p.
+        """
+        if not self.converged:
+            raise RuntimeError("fit measures not available if model did not converge")
+        n, p, groups, npar = self.n, self.p, len(self.blocks), self.npar
+        x = self._fixed_x()
+        nx = len(x)
+        moments = groups * (p * (p + 1) / 2 + p - nx * (nx + 1) / 2 - nx)
+        df = moments - npar
+        bx = [self._index["ov"][v] for v in self.ov_x]
+        y = [i for i in range(p) if i not in bx]
+        free_x = 0 if self.fixed_x else len(bx) * (len(bx) + 1) / 2 + len(bx)
+        statistics = self._group_statistics()
+        chisq = 2 * n * self.fmin
+        baseline_chisq = float(statistics["baseline_chisq"].sum())
+        baseline_df = moments - groups * (2 * len(y) + free_x)
+        out = {"npar": npar, "fmin": self.fmin, "chisq": chisq, "df": df,
+               "pvalue": 1 - stats.chi2.cdf(chisq, df) if df > 0 else np.nan,
+               "baseline.chisq": baseline_chisq, "baseline.df": baseline_df,
+               "baseline.pvalue": 1 - stats.chi2.cdf(baseline_chisq, baseline_df)}
+        d, db = max(chisq - df, 0), max(baseline_chisq - baseline_df, 0)
+        out["cfi"] = 1 - d / max(db, d) if max(db, d) > 0 else 1.0
+        baseline_ratio = baseline_chisq / baseline_df
+        tli = (baseline_ratio - chisq / df) / (baseline_ratio - 1) if df > 0 else 1.0
+        out["tli"] = out["nnfi"] = tli
+        out["rfi"] = _rfi(chisq, df, baseline_chisq, baseline_df)
+        out["nfi"] = _nfi(chisq, df, baseline_chisq, baseline_df)
+        out["pnfi"] = (df / baseline_df) * ((baseline_chisq - chisq) / baseline_chisq) \
+            if baseline_df > 0 and baseline_chisq > 0 else np.nan
+        out["ifi"] = (baseline_chisq - chisq) / (baseline_chisq - df)
+        out["rni"] = 1 - (chisq - df) / (baseline_chisq - baseline_df)
+        out["logl"] = logl = float(statistics["logl"].sum())
+        out["unrestricted.logl"] = float(statistics["unrestricted_logl"].sum())
+        out["aic"] = -2 * logl + 2 * npar
+        out["bic"] = -2 * logl + npar * np.log(n)
+        out["ntotal"] = n
+        out["bic2"] = -2 * logl + npar * np.log((n + 2) / 24)
+        root_g = np.sqrt(groups)  # lav_fit_rmsea and its interval: times sqrt(G)
+        out["rmsea"] = np.sqrt(max(chisq / n / df - 1 / n, 0)) * root_g if df > 0 else 0.0
+        lambda_lower, lambda_upper = _ncp_interval(chisq, df, n)
+        out["rmsea.ci.lower"] = np.sqrt(lambda_lower / (n * df)) * root_g \
+            if lambda_lower > 0 else 0.0
+        out["rmsea.ci.upper"] = np.sqrt(lambda_upper / (n * df)) * root_g \
+            if lambda_upper > 0 else 0.0
+        out["rmsea.ci.level"] = 0.90
+        out["rmsea.pvalue"] = (1 - stats.ncx2.cdf(chisq, df, n * df * 0.05 ** 2 / groups) if df > 0
+                               else np.nan)
+        out["rmsea.close.h0"] = 0.05
+        out["rmsea.notclose.pvalue"] = stats.ncx2.cdf(chisq, df, n * df * 0.08 ** 2 / groups) \
+            if df > 0 else np.nan
+        out["rmsea.notclose.h0"] = 0.08
+        families = [_srmr_family(block.sample_cov, block.sigma, block.sample_mean,
+                                 block.implied_mean()) for block in self.blocks]
+        for name in ("rmr", "rmr_nomean", "srmr", "srmr_bentler", "srmr_bentler_nomean", "crmr",
+                     "crmr_nomean", "srmr_mplus", "srmr_mplus_nomean"):
+            source = "srmr_bentler" if name == "srmr" else name
+            out[name] = float(sum(w * family[source] for w, family in zip(self._weights, families)))
+        np_ = n * p
+        x2_rls = self._browne_residual_statistic()
+        denominator = np_ + 2 * x2_rls - 2 * df
+        out["gfi"] = min(np_ / denominator, 1.0) if denominator > 0 else np.nan
+        lambda_lower, lambda_upper = _ncp_interval(x2_rls, df, n)
+        out["gfi.ci.lower"] = min(np_ / (np_ + 2 * lambda_upper), 1.0)
+        out["gfi.ci.upper"] = min(np_ / (np_ + 2 * lambda_lower), 1.0)
+        out["gfi.ci.level"] = 0.90
+        if df == 0 and chisq < np.sqrt(np.finfo(float).eps):
+            out["cn_05"], out["cn_01"] = np.nan, np.nan
+        else:
+            out["cn_05"] = stats.chi2.ppf(0.95, df) / (chisq / n) + 1
+            out["cn_01"] = stats.chi2.ppf(0.99, df) / (chisq / n) + 1
+        # lav_fit_gfi_lisrel: each group's 1 - d'Vd / s'Vs (ML weights, the fixed predictors'
+        # moments zeroed), weighted by n_g / N; nel counts the moments of every group
+        gfi_groups = []
+        for block in self.blocks:
+            inv = np.linalg.inv(block.sigma)
+
+            def weighted(matrix, means, inv=inv):
+                matrix, means = matrix.copy(), means.copy()
+                matrix[np.ix_(x, x)] = 0.0
+                means[x] = 0.0
+                return 0.5 * np.trace(inv @ matrix @ inv @ matrix) + means @ inv @ means
+
+            residual = weighted(block.sample_cov - block.sigma,
+                                block.sample_mean - block.implied_mean())
+            gfi_groups.append(1 - residual / weighted(block.sample_cov, block.sample_mean))
+        gfi_lisrel = float(np.dot(self._weights, gfi_groups))
+        out["gfi_lisrel"] = gfi_lisrel
+        nel = groups * (p * (p + 1) / 2 + p)
+        out["agfi_lisrel"] = 1 - (nel / df) * (1 - gfi_lisrel) if df > 0 else 1.0
+        out["pgfi"] = (df / nel) * gfi_lisrel
+        out["mfi"] = np.exp(-0.5 * (chisq - df) / n)
+        out["ecvi"] = chisq / n + 2 * npar / n
+        return out
+
+    def modification_indices(self, delta=0.1, alpha=0.05, high_power=0.75, power=True,
+                             free_remove=False, minimum_value=0):
+        """
+        lavaan::modificationIndices() of a multi-group fit: the score test of
+        SEMFit.modification_indices on the stacked groups (each group's information and score
+        weighted by n_g / N, under the model's equality constraints), with lavaan's block, group and
+        level columns after rhs. The fixed rows of the table come first, then each group's
+        candidates.
+        """
+        def key(op, lhs, rhs):
+            return (op, *sorted((lhs, rhs))) if op == "~~" else (op, lhs, rhs)
+
+        model_parts, fixed_parts, candidate_parts, information, score = [], [], [], [], []
+        for weight, block in zip(self._weights, self.blocks):
+            existing = {key(p.op, p.lhs, p.rhs) for p in block.table}
+            model = [(p.op, p.lhs, p.rhs) for p in block.free]
+            fixed = [(p.op, p.lhs, p.rhs) for p in block.table if not p.free]
+            candidates = [r for r in block._candidates() if key(*r) not in existing]
+            rows = model + fixed + candidates
+            information.append(weight * block._expected_information(rows))
+            score.append(weight * block._score(rows))
+            model_parts.append(model)
+            fixed_parts.append(fixed)
+            candidate_parts.append(candidates)
+        # the global order: every group's model rows, then every group's fixed rows, then every
+        # group's candidates
+        order = []  # (group, position in its block's rows)
+        for g, model in enumerate(model_parts):
+            order += [(g, k) for k in range(len(model))]
+        q = len(order)
+        for g, (model, fixed) in enumerate(zip(model_parts, fixed_parts)):
+            order += [(g, len(model) + k) for k in range(len(fixed))]
+        for g, candidates in enumerate(candidate_parts):
+            first = len(model_parts[g]) + len(fixed_parts[g])
+            order += [(g, first + k) for k in range(len(candidates))]
+        total = len(order)
+        full = np.zeros((total, total))
+        groups_of = np.array([g for g, _ in order])
+        for g in range(len(self.blocks)):
+            index = np.flatnonzero(groups_of == g)
+            positions = [order[i][1] for i in index]
+            full[np.ix_(index, index)] = information[g][np.ix_(positions, positions)]
+        i22, i12, i11 = full[:q, :q], full[q:, :q], full[q:, q:]
+        i22_inv = self._group_inverse(i22)
+        v_diag = np.diag(i11) - np.einsum("ij,jk,ik->i", i12, i22_inv, i12)
+        v_diag = np.where(v_diag < np.finfo(float).eps ** (1 / 3), np.nan, v_diag)
+        scores = np.array([score[g][k] for g, k in order])
+        n = self.n
+        mi = np.concatenate([n * scores[:q] ** 2 / np.diag(i22), n * scores[q:] ** 2 / v_diag])
+        d = -n * scores
+        d = np.where(np.abs(d) < 1e-15, 1.0, d)
+        epc = mi / d
+        values = {key(p.op, p.lhs, p.rhs) + (p.group,): p.value for p in self.table if not p.exo}
+        parts = [m + f + c for m, f, c in zip(model_parts, fixed_parts, candidate_parts)]
+        rows = []
+        for i, ((g, k), m, e) in enumerate(zip(order, mi, epc)):
+            op, lhs, rhs = parts[g][k]
+            size, small = e, False
+            if op == "~~" and lhs == rhs:
+                size = values.get(key(op, lhs, rhs) + (g + 1,), e)
+                if abs(size) < np.sqrt(np.finfo(float).eps):
+                    size, small = np.nan, True
+            sepc_lv, sepc_all, sepc_nox = self.blocks[g]._standardized(
+                Parameter(lhs, op, rhs, True, abs(size), False))
+            if small:
+                sepc_lv = sepc_all = sepc_nox = 0.0
+            rows.append({"lhs": lhs, "op": op, "rhs": rhs, "block": g + 1, "group": g + 1,
+                         "level": 1, "mi": m, "epc": e, "sepc.lv": np.sign(e) * sepc_lv,
+                         "sepc.all": np.sign(e) * sepc_all, "sepc.nox": np.sign(e) * sepc_nox,
+                         "_model": i < q})
+        table = pd.DataFrame(rows)
+        # lavaan's row names: positions in its table (the hidden == rows included), then in its
+        # candidates
+        lavaan_order = [key(p.op, p.lhs, p.rhs) + (p.group,) for p in self.table]
+        lavaan_order += [None] * self._system_eq
+        lavaan_order += [key(*r) + (g + 1,) for g, candidates in enumerate(candidate_parts)
+                         for r in candidates]
+        position = {k: i + 1 for i, k in enumerate(lavaan_order)}
+        table.index = [position.get(key(op, lhs, rhs) + (g,)) for op, lhs, rhs, g in
+                       zip(table["op"], table["lhs"], table["rhs"], table["group"])]
+        if free_remove:
+            table = table[~table["_model"]]
+        table = table.drop(columns="_model")
+        if not power:
+            table = table.iloc[np.argsort(-table["mi"].to_numpy(), kind="stable")]
+            if minimum_value > 0:
+                table = table[table["mi"] > minimum_value]
+            return table[table["mi"].notna()]
+        table = table.drop(columns=["sepc.lv", "sepc.nox"])
+        table["delta"] = delta
+        table["ncp"] = (table["mi"] / (table["epc"] * table["epc"])) * delta ** 2
+        table["power"] = 1 - stats.ncx2.cdf(stats.chi2.ppf(1 - alpha, 1), 1, table["ncp"])
+        significant = table["mi"] > stats.chi2.ppf(1 - alpha, 1)
+        high = table["power"] > high_power
+        epc_high = table["epc"].abs() > delta
+        decision = np.full(len(table), "", dtype=object)
+        decision[~significant & ~high] = "(i)"
+        decision[significant & ~high] = "**(m)**"
+        decision[~significant & high] = "(nm)"
+        decision[significant & high & ~epc_high] = "epc:nm"
+        decision[significant & high & epc_high] = "*epc:m*"
+        table["decision"] = decision
+        table = table.iloc[np.argsort(-table["mi"].to_numpy(), kind="stable")]
+        if minimum_value > 0:
+            table = table[table["mi"] > minimum_value]
+        return table[table["mi"].notna()]
+
+
+def _lav_test_lrt(*fits, model_names=None):
+    """
+    lavaan::lavTestLRT(fit1, fit2, ...) of nested ML fits (rwf has no wrapper; for the tests): the
+    fits sorted by df, their Df, AIC, BIC and Chisq, and for each fit after the first the difference
+    to the one before it (Chisq diff, Df diff, Pr(>Chisq)) with lavaan's RMSEA of the difference,
+    sqrt(max(Chisq diff - Df diff, 0) / (Df diff N)) sqrt(G).
+
+    Examples:
+    >>> import pandas as pd
+    >>> rng = np.random.default_rng(1)
+    >>> f = rng.normal(size=(200, 1))
+    >>> df = pd.DataFrame(f @ np.ones((1, 4)) + rng.normal(size=(200, 4)),
+    ...                   columns=["a", "b", "c", "d"])
+    >>> df["g"] = np.repeat(["one", "two"], 100)
+    >>> free = sem("F =~ a + b + c + d", df, group="g")
+    >>> equal = sem("F =~ a + b + c + d", df, group="g", group_equal="loadings")
+    >>> _lav_test_lrt(free, equal, model_names=["configural", "metric"])["Df diff"].tolist()
+    [nan, 3.0]
+    """
+    names = list(model_names) if model_names is not None \
+        else [f"fit{k + 1}" for k in range(len(fits))]
+    measures = [fit.fit_measures() for fit in fits]
+    order = np.argsort([m["df"] for m in measures], kind="stable")
+    rows = []
+    for position, k in enumerate(order):
+        m = measures[k]
+        row = {"Df": m["df"], "AIC": m["aic"], "BIC": m["bic"], "Chisq": m["chisq"],
+               "Chisq diff": np.nan, "RMSEA": np.nan, "Df diff": np.nan, "Pr(>Chisq)": np.nan}
+        if position > 0:
+            before = measures[order[position - 1]]
+            difference, df_difference = m["chisq"] - before["chisq"], m["df"] - before["df"]
+            groups = len(getattr(fits[k], "blocks", [None]))
+            row["Chisq diff"], row["Df diff"] = difference, df_difference
+            excess = max(difference - df_difference, 0)
+            row["RMSEA"] = np.sqrt(excess / (df_difference * m["ntotal"])) * np.sqrt(groups)
+            row["Pr(>Chisq)"] = stats.chi2.sf(difference, df_difference)
+        rows.append(row)
+    return pd.DataFrame(rows, index=[names[k] for k in order])
+
+
 def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True, ordered=None,
-        estimator=None, parameterization="delta"):
+        estimator=None, parameterization="delta", group=None, group_equal=None, group_partial=None):
     """
     Fit a structural equation model given in lavaan syntax, like lavaan::sem
     (and lavaan::cfa, which has the same defaults for these models).
@@ -2433,10 +3198,12 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
         ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
         from the data give a warning, as lavaan's; [] and "" mean no ordered variable. Every indicator must be
-        ordered; regressions are not ported for it. Without ordered, indicator columns that are ordered
-        pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
-        categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
-        and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
+        ordered; regressions among latent variables are ported for it, regressions on observed
+        variables and higher-order factors are not. Without ordered, indicator columns that are
+        ordered pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the
+        order of the categories is the order of the levels; an unordered Categorical is a ValueError,
+        a mix of ordered and numeric indicators raises NotImplementedError). Defaults to None
+        (continuous data).
     estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV"
         (default), "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM", case ignored. WLSMV, DWLS and WLSM
         give the diagonally weighted least squares estimates, ULSMV, ULS and ULSM the unweighted
@@ -2448,20 +3215,40 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError as lavaan stops.
     parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
         in lavaan (lavaan ignores it on continuous data).
+    group (str, optional): The column of data that holds the groups, R's group: a multi-group fit,
+        as lavaan's. The groups are in the order they first appear in the data (their labels are the
+        values as text) and rows without a group are dropped. Every group has a mean structure, as
+        in lavaan. Not ported with groups: ordered indicators, missing="ml" and constraints or
+        defined parameters (==, <, >, :=): NotImplementedError. A column with one value gives,
+        as lavaan, the single-group fit with a mean structure. Defaults to None (one group).
+    group_equal (str or list of str, optional): R's group.equal: the parameters held equal across
+        the groups, any of "loadings", "intercepts", "means", "residuals", "residual.covariances",
+        "lv.variances", "lv.covariances" and "regressions" (lavaan's labels .pN. of the first
+        group's rows), or "all" for all of them; "none" first means none, and "thresholds",
+        "composite.loadings" and "composite.weights" change nothing here, as in lavaan for these
+        models. Other values raise ValueError, as lavaan stops. As lavaan, equal intercepts free
+        the latent means of the other groups (unless the means are equal too), and with std_lv
+        equal loadings free their latent variances. Defaults to None.
+    group_partial (str or list of str, optional): R's group.partial: parameters that stay free
+        across the groups although group_equal names their kind, in lavaan syntax ("visual =~ x2",
+        "x3 ~ 1"). Defaults to None.
 
     missing is lowercased: "default" is "listwise", "fiml" and "direct" are "ml". With ordered, "listwise" is the
     only missing: rows with a missing indicator are dropped, "ml" and its aliases raise ValueError (lavaan
     stops); "pairwise" and "available.cases" raise NotImplementedError (also on continuous data, as the
-    two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan, without regressions).
+    two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan).
 
-    Not ported with ordered: mixed ordered/continuous indicators, regressions, missing="pairwise"
-    and estimator="WLS". Factor scores (predict) score indicators joined by residual covariances
-    together, as lavaan: three or more with lavaan's GHK integration (its fixed lattice of 2000
-    points). Warnings lavaan gives for one or two indicators (no standard errors) are not given.
+    Not ported with ordered: mixed ordered/continuous indicators, regressions on observed variables,
+    higher-order factors, missing="pairwise" and estimator="WLS". Factor scores (predict) score
+    indicators joined by residual covariances together, as lavaan: three or more with lavaan's GHK
+    integration (its fixed lattice of 2000 points). A factor with one or two indicators gives
+    lavaan's warnings (its standard errors cannot be computed).
 
     Returns:
-    SEMFit: The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(),
-    rsquare(), predict()), which plot_cfa and plot_cfa_gg accept.
+    SEMFit: The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(),
+    inspect(), rsquare(), predict()), which plot_cfa and plot_cfa_gg accept. With group a
+    multi-group SEMFit: its parameter_estimates() and modification_indices() have lavaan's block and
+    group columns, inspect(), rsquare() and predict() give a dict with one entry per group.
 
     Examples:
     >>> from pwf.datasets import load_dataset
@@ -2475,14 +3262,21 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     ...           parameterization="theta")
     >>> fit.fit_measures()
     >>> sem("E =~ E1 + E2 + E3 + E4; E1 ~~ E2; E2 ~~ E3", df_ocean, ordered=True).predict()
+    >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean, group="gender",
+    ...           group_equal=["loadings", "intercepts"], group_partial="E =~ E2")
+    >>> fit.parameter_estimates()
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)
     check_cfa_inputs(model, data)
+    if group is not None:
+        return _group_fit("sem", model, data, group, group_equal, group_partial, std_lv, missing,
+                          meanstructure, fixed_x, ordered, estimator,
+                          inspect.currentframe().f_back)
     ordered = normalize_ordered(ordered)  # [] and "" mean no ordered variables
     detected = False
     if ordered is None:  # lavaan treats ordered factor columns as ordered without being told
-        detected = bool(detect_ordered(model, data))
+        detected = bool(detect_ordered(_first_group_syntax(model), data))
         ordered = True if detected else None
     if ordered is not None and ordered is not False:
         fit = categorical_fit("sem", model, data, ordered, std_lv=std_lv, estimator=estimator,
@@ -2493,15 +3287,15 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         ordered = None  # none of the names is an indicator: lavaan fits the continuous model
     check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
     missing = check_missing(missing, categorical=False)
-    check_cfa_inputs(model, data, indicators_must_vary=True)
+    check_cfa_inputs(_first_group_syntax(model), data, indicators_must_vary=True)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("sem", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
-                              fixed_x)
+                              fixed_x, estimator=estimator)
     return fit
 
 
 def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True, ordered=None,
-        estimator=None, parameterization="delta"):
+        estimator=None, parameterization="delta", group=None, group_equal=None, group_partial=None):
     """
     lavaan::cfa: the same fit as sem() (the defaults are the same for these
     models); only the call text rwf reports says cfa.
@@ -2512,10 +3306,12 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         ordered (categorical) indicators, R's ordered. It gives lavaan's categorical CFA, fitted with the
         ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing
         from the data give a warning, as lavaan's; [] and "" mean no ordered variable. Every indicator must be
-        ordered; regressions are not ported for it. Without ordered, indicator columns that are ordered
-        pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
-        categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
-        and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
+        ordered; regressions among latent variables are ported for it, regressions on observed
+        variables and higher-order factors are not. Without ordered, indicator columns that are
+        ordered pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the
+        order of the categories is the order of the levels; an unordered Categorical is a ValueError,
+        a mix of ordered and numeric indicators raises NotImplementedError). Defaults to None
+        (continuous data).
     estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV"
         (default), "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM", case ignored. WLSMV, DWLS and WLSM
         give the diagonally weighted least squares estimates, ULSMV, ULS and ULSM the unweighted
@@ -2527,6 +3323,7 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError as lavaan stops.
     parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
         in lavaan (lavaan ignores it on continuous data).
+    group, group_equal, group_partial: a multi-group fit; see sem().
 
     Returns:
     SEMFit, or with ordered an OrdinalSEM (lavaan's categorical CFA); see sem() for what ordered
@@ -2541,14 +3338,21 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="ULSMV",
     ...     parameterization="theta")
     >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="DWLS").fit_measures()
+    >>> metric = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, group="gender",
+    ...              group_equal="loadings")
+    >>> metric.fit_measures()
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)
     check_cfa_inputs(model, data)
+    if group is not None:
+        return _group_fit("cfa", model, data, group, group_equal, group_partial, std_lv, missing,
+                          meanstructure, fixed_x, ordered, estimator,
+                          inspect.currentframe().f_back)
     ordered = normalize_ordered(ordered)  # [] and "" mean no ordered variables
     detected = False
     if ordered is None:  # lavaan treats ordered factor columns as ordered without being told
-        detected = bool(detect_ordered(model, data))
+        detected = bool(detect_ordered(_first_group_syntax(model), data))
         ordered = True if detected else None
     if ordered is not None and ordered is not False:
         fit = categorical_fit("cfa", model, data, ordered, std_lv=std_lv, estimator=estimator,
@@ -2559,17 +3363,52 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         ordered = None  # none of the names is an indicator: lavaan fits the continuous model
     check_continuous_estimator(estimator, ordered)  # parameterization only acts with ordered, as in lavaan
     missing = check_missing(missing, categorical=False)
-    check_cfa_inputs(model, data, indicators_must_vary=True)
+    check_cfa_inputs(_first_group_syntax(model), data, indicators_must_vary=True)
     fit = SEMFit(model, data, std_lv=std_lv, missing=missing, meanstructure=meanstructure, fixed_x=fixed_x)
     fit.r_call = _lavaan_call("cfa", inspect.currentframe().f_back, model, data, std_lv, missing, meanstructure,
-                              fixed_x)
+                              fixed_x, estimator=estimator)
     return fit
 
 
-def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed_x=True):
+def _group_fit(kind, model, data, group, group_equal, group_partial, std_lv, missing, meanstructure,
+               fixed_x, ordered, estimator, frame):
     """
-    Lines of lavaan's fit@call as rwf's report_cfa writes them (deparse, spaces removed): the arguments
-    given, then the ones lavaan::sem/cfa add; model and data by the names they have in the caller.
+    cfa() and sem() with group: lavaan's multi-group fit of continuous data (_GroupFit), with
+    lavaan's call. Ordered indicators (given or ordered pandas Categoricals) raise
+    NotImplementedError. A group column with one value gives, as lavaan, the single-group fit
+    with a mean structure of the rows that have a group (a SEMFit, with flat inspect(),
+    rsquare() and predict() and no block and group columns).
+    """
+    from ._ordinal import (check_cfa_inputs, check_continuous_estimator, check_missing,
+                           detect_ordered, normalize_ordered)
+    ordered = normalize_ordered(ordered)
+    if (ordered is not None and ordered is not False) or detect_ordered(_first_group_syntax(model), data):
+        raise NotImplementedError("ordered indicators with groups are not ported")
+    check_continuous_estimator(estimator, None)
+    missing = check_missing(missing, categorical=False)
+    check_cfa_inputs(_first_group_syntax(model), data, indicators_must_vary=True)
+    _group_equal_keywords(group_equal)  # lavaan checks the options before the data
+    if group in data.columns and data[group].dropna().nunique() == 1:
+        fit = SEMFit(model, data[data[group].notna()], std_lv=std_lv, missing=missing,
+                     meanstructure=True, fixed_x=fixed_x)
+    else:
+        fit = _GroupFit(model, data, group, group_equal=group_equal, group_partial=group_partial,
+                        std_lv=std_lv, missing=missing, meanstructure=meanstructure,
+                        fixed_x=fixed_x)
+    fit.r_call = _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed_x,
+                              estimator=estimator, group=group, group_equal=group_equal,
+                              group_partial=group_partial)
+    return fit
+
+
+def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed_x=True,
+                 estimator=None, group=None, group_equal=None, group_partial=None):
+    """
+    Lines of lavaan's fit@call as rwf's report_cfa writes them (deparse, spaces removed): the
+    arguments given, then the ones lavaan::sem/cfa add; model and data by the names they have in the
+    caller. group follows data (a formal argument of lavaan::cfa); the other arguments are R's ...
+    in the order group.equal, group.partial, std.lv, estimator (as given), missing, meanstructure
+    and fixed.x.
     """
     def name_of(value, default):
         caller = frame
@@ -2581,8 +3420,19 @@ def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed
             caller = caller.f_back
         return default
 
+    def character(values):  # R's deparse of a character vector
+        if len(values) == 1:
+            return f'"{values[0]}"'
+        return "c(" + ", ".join(f'"{v}"' for v in values) + ")"
+
     arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data"))]
+    arguments += [("group", f'"{group}"')] if group is not None else []
+    if _as_list(group_equal):
+        arguments += [("group.equal", character(_as_list(group_equal)))]
+    if _as_list(group_partial):
+        arguments += [("group.partial", character(_as_list(group_partial)))]
     arguments += [("std.lv", "TRUE")] if std_lv else []
+    arguments += [("estimator", f'"{estimator}"')] if estimator is not None else []
     arguments += [("missing", '"ml"')] if missing == "ml" else []
     arguments += [("meanstructure", "TRUE")] if meanstructure else []
     arguments += [("fixed.x", "FALSE")] if not fixed_x else []
@@ -2622,10 +3472,11 @@ def _simulate_thresholds(model):
             raise ValueError(f"invalid variable name {name!r}")
         values = []
         for term in terms.split("+"):
-            threshold, fixed = _parse_term(term.strip())[:2]
+            threshold, fixed, _, start = _parse_term(term.strip())[:4]
             if not re.fullmatch(r"t[0-9]+", threshold):
                 raise ValueError(f"cannot read the threshold {term.strip()!r}")
-            values.append(0.0 if fixed is None else fixed)
+            value = fixed if start is None else start  # lavaan's ustart: a start value first
+            values.append(0.0 if value is None else value)
         thresholds[name] = sorted(thresholds.get(name, []) + values)
         if len(set(thresholds[name])) < len(thresholds[name]):  # R's cut() stops
             raise ValueError("'breaks' are not unique")
@@ -2633,7 +3484,7 @@ def _simulate_thresholds(model):
 
 
 def _simulate_population(model, ov_var=None, ordered=(), standardized=False, residuals=None,
-                         found=None):
+                         found=None, group_variances=None):
     """
     The population moments lavaan::simulateData draws from, for lavaan syntax with values: names of the
     observed variables (lavaan's order: indicators, outcomes, predictors, then variables only in covariances or
@@ -2680,6 +3531,11 @@ def _simulate_population(model, ov_var=None, ordered=(), standardized=False, res
         replace the model's before ov_var rescales them (the standardized ones). Defaults to None.
     found (dict, optional): A dict that receives the residual variances standardized sets.
         Defaults to None.
+    group_variances (dict, optional): A dict that receives, with standardized, the (residual)
+        variances of lavaan's ov.nox (every observed variable but the predictors in no ~~ or ~1
+        statement) and lv.nox (latent outcomes and indicators): the rows lavaan's standardized =
+        TRUE sets in each group to their values in the first group (_simulate_groups). Defaults to
+        None.
 
     Returns:
     tuple: The names of the observed variables, their covariance matrix and their means.
@@ -2700,7 +3556,9 @@ def _simulate_population(model, ov_var=None, ordered=(), standardized=False, res
             warnings.simplefilter("ignore")  # the warnings came already
             return _simulate_population(model, ov_var=ov_var, ordered=ordered, standardized=True,
                                         residuals=residuals)
-    statements = _parse(model)[0]
+    # lavaan's ustart, the value simulateData uses: a start value, also next to a fixed one, or the
+    # fixed value
+    statements = [dict(s, fixed=s["fixed"] if s["start"] is None else s["start"]) for s in _parse(model)[0]]
     latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
     indicators = [v for v in dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~") if v not in latent]
     regressions = [s for s in statements if s["op"] == "~"]
@@ -2868,6 +3726,11 @@ def _simulate_population(model, ov_var=None, ordered=(), standardized=False, res
                 matrix[k, k] = 1.0
             if found is not None:
                 found[v] = matrix[k, k]
+        if group_variances is not None:
+            ov_x_lavaan = {v for v in ov_x if v not in named}
+            for v in [v for v in observed if v not in ov_x_lavaan] + [v for v in latent if v not in lv_x]:
+                matrix, k = (psi, lv[v]) if v in lv else (theta, ov[v])
+                group_variances[v] = matrix[k, k]
     sigma = lam @ c @ psi @ c.T @ lam.T + theta
     mu = nu + lam @ c @ alpha
     for v in ordered:  # lav_model_mu: the mean of an ordered variable is 0 (its thresholds)
@@ -3059,6 +3922,152 @@ def _vale_maurelli(n, cor, skewness, kurtosis, rng):
     return table[:, 0] + table[:, 1] * z + table[:, 2] * z * z + table[:, 3] * z * z * z
 
 
+def _group_syntax(model, ngroups):
+    """
+    The lavaan syntax of each group, for cfa(), sem() and simulate_data. lavaan's parameter table has
+    a row of each parameter for each group, and a modifier c(v1, ..., vG) gives group g the value
+    or label vg, so the syntax of group g has vg in its place (R's c(0.8) is one value, every
+    group's; a label in several groups makes them equal). In a vector with a label every element is
+    a label ("0.5" in c(a, 0.5) too), so the parameter has no value; NA leaves it without a value
+    too (free in a fit, the default in simulate_data). Any other number of values stops with
+    lavaan's error.
+
+    Parameters:
+    model (str): lavaan syntax.
+    ngroups (int or None): The number of groups (of the group column or of sample_nobs). None gives
+        the syntax of the first group whatever the lengths, for the checks that read only names.
+
+    Returns:
+    list of str: The syntax of each group, without c(...) modifiers.
+
+    Examples:
+    >>> _group_syntax("F =~ x1 + c(0.8, 0.5)*x2 + start(c(1, 2))*x3; x1 | c(a, 0.5)*t1", 2)
+    ['F =~ x1 + 0.8*x2 + start(1)*x3; x1 | a*t1', 'F =~ x1 + 0.5*x2 + start(2)*x3; x1 | t1']
+    """
+    vector = re.compile(r"(?<![\w.])c\(([^()]*)\)")
+    number = re.compile(r"[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|NA")
+    first_only = ngroups is None
+    ngroups = 1 if first_only else ngroups
+    syntaxes = [[] for _ in range(ngroups)]
+    for raw in re.split(r"[;\n]", model):
+        line = raw.split("#")[0].strip()
+        parts = re.fullmatch(r"(.+?)\s*(=~|~~|~|\|)\s*(.+)", line) if vector.search(line) else None
+        if parts is None:
+            for syntax in syntaxes:
+                syntax.append(line)
+            continue
+        lhs, op, rhs = parts.groups()
+        terms = [[] for _ in range(ngroups)]
+        for term in (term.strip() for term in rhs.split("+")):
+            *modifiers, name = (part.strip() for part in term.split("*"))
+            element = f"{lhs} ~1" if op == "~" and name == "1" else f"{lhs} {op} {name}"
+            kept = [[] for _ in range(ngroups)]
+            for modifier in modifiers:
+                found = vector.search(modifier)
+                if found is None:
+                    for group in kept:
+                        group.append(modifier)
+                    continue
+                values = [value.strip() for value in found.group(1).split(",")]
+                labels = not all(number.fullmatch(value) for value in values)
+                if len(values) not in (1, ngroups) and not first_only:
+                    shown = ", ".join(value if value == "NA" else f'"{value}"' for value in values) if labels else ""
+                    raise ValueError(f"wrong number of arguments in modifier ({shown}) of element {element}")
+                for g, group in enumerate(kept):
+                    value = values[g if len(values) == ngroups and not first_only else 0]
+                    if labels and not re.fullmatch(_NAME, value):
+                        continue  # a label that is no name gives no value
+                    group.append(modifier[:found.start()] + value + modifier[found.end():])
+            for g in range(ngroups):
+                terms[g].append("*".join(kept[g] + [name]))
+        for g, syntax in enumerate(syntaxes):
+            syntax.append(f"{lhs} {op} " + " + ".join(terms[g]))
+    return ["; ".join(line for line in syntax if line) for syntax in syntaxes]
+
+
+def _first_group_syntax(model):
+    """The syntax of the first group (_group_syntax), for the checks that read only names."""
+    return _group_syntax(model, None)[0] if isinstance(model, str) else model
+
+
+def _merge_in_order(lists):
+    """The distinct items of several lists, each list's items in its own order (a warning once)."""
+    merged = []
+    for items in lists:
+        position = 0
+        for item in items:
+            if item in merged:
+                position = merged.index(item) + 1
+            else:
+                merged.insert(position, item)
+                position += 1
+    return merged
+
+
+def _simulate_groups(model, ngroups, ov_var=None, standardized=False):
+    """
+    The population of each group of lavaan::simulateData, from the syntax of each group
+    (_group_syntax): the names of the observed variables, their covariance matrix, their
+    means and the thresholds of the ordered ones (see _simulate_population). lavaan checks the
+    parameter table of all groups at once, so each of its warnings comes once (the one about
+    variances of ordered variables names them for each group).
+
+    With standardized and several groups, lavaan's lav_data_simulate_sl sets the (residual)
+    variance of every observed variable but the predictors in no ~~ or ~1 statement (ov.nox), and of
+    every latent outcome or indicator (lv.nox), in every group to its value in the first group: its
+    assignment of the groups' values to one row takes the first, with R's warning "number of items
+    to replace is not a multiple of replacement length" for each row (a lavaan bug; the delta
+    parameterization still gives each ordered variable its own).
+
+    Parameters:
+    model (str): lavaan syntax with values, threshold lines too.
+    ngroups (int): The number of groups.
+    ov_var (array-like, optional): lavaan's ov.var, the same for every group. Defaults to None.
+    standardized (bool, optional): lavaan's standardized. Defaults to False.
+
+    Returns:
+    list of tuple: For each group the observed variables, their covariance matrix, their means and
+        the thresholds {variable: sorted thresholds}.
+
+    Examples:
+    >>> [float(population[1][1, 1]) for population in _simulate_groups("F =~ x1 + c(0.8, 0.5)*x2", 2)]
+    [1.6400000000000001, 1.25]
+    """
+    syntaxes = _group_syntax(model, ngroups)
+    if ngroups == 1:
+        text, thresholds = _simulate_thresholds(syntaxes[0])
+        return [(*_simulate_population(text, ov_var=ov_var, ordered=list(thresholds),
+                                       standardized=standardized), thresholds)]
+    shared, caught_lists, populations = None, [], []
+    for syntax in syntaxes:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            text, thresholds = _simulate_thresholds(syntax)
+            if standardized and shared is None:  # the first group's variances (its warnings come next)
+                shared = {}
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    _simulate_population(text, ordered=list(thresholds), standardized=True,
+                                         group_variances=shared)
+            population = _simulate_population(text, ov_var=ov_var, ordered=list(thresholds),
+                                              standardized=standardized, residuals=shared)
+        caught_lists.append([(str(warning.message), warning.category) for warning in caught])
+        populations.append((*population, thresholds))
+    # lavaan names an ordered variable whose variance the syntax gives once for each group's row
+    ignored, involved = "variances of ordered variables are ignored", "variables involved are: "
+    names = [message.split(involved, 1)[1] for caught in caught_lists for message, _ in caught
+             if message.startswith(ignored)]
+    for message, category in _merge_in_order(caught_lists):
+        if message.startswith(ignored):
+            if not names:
+                continue
+            message, names = message.split(involved, 1)[0] + involved + " ".join(names), []
+        warnings.warn(message, category, stacklevel=3)
+    for _ in range(ngroups * len(shared or {})):
+        warnings.warn("number of items to replace is not a multiple of replacement length", stacklevel=3)
+    return populations
+
+
 def _r_cov2cor(v):
     """R's cov2cor: sqrt(1/diag(V)) on both sides, the diagonal set to 1."""
     scale = np.sqrt(1 / np.diag(v))
@@ -3073,7 +4082,8 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     """
     Data from a model with fixed values: R's lavaan::simulateData(model, model.type,
     return.type, sample.nobs, orthogonal, seed, ov.var, skewness, kurtosis, empirical,
-    ordered.center) with lavaan's defaults. Every parameter the syntax gives no value is
+    ordered.center) with lavaan's defaults. A start value is a value too, as lavaan's ustart
+    (start(0.8)*x2 and 0.6*start(0.8)*x2 are 0.8). Every parameter the syntax gives no value is
     1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept,
     so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are
     written. Observed variables, indicators too, may be regressed on each other and on latent
@@ -3092,14 +4102,19 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     the Fleishman coefficients, so these data agree with R's to about 1e-8, not to the last bit).
     standardized and ov_var change the population moments (see _simulate_population).
 
-    Not supported: lavaan's mass, group-specific c(...) values, multilevel models and return.fit
-    (a TypeError or NotImplementedError).
+    Several groups (a list sample_nobs) have the same moments unless a modifier c(v1, v2, ...)
+    gives each group its own value, of any parameter, threshold or start value
+    ("F =~ x1 + c(0.8, 0.5)*x2"; see _group_syntax and, for standardized, the lavaan bug
+    in _simulate_groups).
+
+    Not supported: lavaan's mass, multilevel models and return.fit (a TypeError or
+    NotImplementedError).
 
     Parameters:
     model (str): lavaan syntax with fixed values, e.g. "F =~ 1*x1 + 0.8*x2 + 0.5*x3".
     sample_nobs (int or list of int, optional): Number of rows, R's sample.nobs. A list gives one group
-        per number (rows stacked, a column "group" of 1, 2, ...), all with the same moments, as lavaan
-        does with a model that has no group-specific values. Defaults to 500.
+        per number (rows stacked, a column "group" of 1, 2, ...), with the same moments unless the
+        model's c(...) modifiers give the groups their own values. Defaults to 500.
     orthogonal (bool, optional): R's orthogonal. It only stops lavaan adding covariances among latent
         variables, which are 0 when unspecified anyway, so it changes nothing here. Defaults to False.
     seed (int, optional): Seeds the session generator (set.seed(seed)) before drawing. Without it the
@@ -3166,11 +4181,9 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     if seed is not None:
         set_seed(seed)
     groups = [int(n) for n in np.atleast_1d(sample_nobs)]
-    model, thresholds = _simulate_thresholds(model)
-    observed, sigma, mu = _simulate_population(model, ov_var=ov_var, ordered=list(thresholds),
-                                               standardized=standardized)
+    populations = _simulate_groups(model, len(groups), ov_var=ov_var, standardized=standardized)
     parts = []
-    for n in groups:
+    for n, (observed, sigma, mu, thresholds) in zip(groups, populations):
         cov_1 = sigma * n / (n - 1) if empirical else sigma
         if skewness is None and kurtosis is None:
             x = _lav_mvrnorm(n, mu, cov_1, get_rng(), empirical=empirical)

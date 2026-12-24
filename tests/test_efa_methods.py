@@ -2,9 +2,8 @@
 psych::fa's extraction methods and rotations against psych itself (make_reference.R, "EFA METHODS AND
 ROTATIONS"), and rwf::report_efa on models of other methods.
 
-psych rotates from the identity and 19 random starts; pwf from the identity only. The references of
-GPArotation's rotations are therefore psych's with n.rotations = 1; varimax, promax and equamax have no
-random starts and use psych's defaults.
+The references of GPArotation's rotations are psych's with n.rotations = 1, and the tests make the same
+calls; varimax, promax and equamax use psych's default of 20 starts, which they ignore.
 """
 import contextlib
 import io
@@ -16,6 +15,7 @@ import pytest
 
 from conftest import _load_reference
 from pwf import _efa
+from pwf._r_random import get_rng, set_seed
 from pwf.glm_efa import report_efa
 
 ITEMS = [f"E{i}" for i in range(1, 6)] + [f"N{i}" for i in range(1, 6)]
@@ -55,11 +55,13 @@ except pytest.skip.Exception:  # no references: the tests below skip themselves
 @pytest.mark.parametrize("key", KEYS)
 def test_fa_matches_psych(key):
     data_case, fm, nfactors, rotate = key.split("|")
-    # the extraction methods with rwf's oblique.scores = TRUE, the rotations with psych's default FALSE
+    # the extraction methods with rwf's oblique.scores = TRUE, the rotations with psych's default FALSE;
+    # make_reference.R's n.rotations: 1, but 20 for the rotations that have no random starts
+    n_rotations = 20 if data_case == "rotation" and rotate in ("varimax", "promax", "equamax") else 1
     with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
         warnings.simplefilter("ignore")
         model = _efa.fa(_data(data_case), nfactors=int(nfactors), fm=fm, rotate=rotate,
-                        oblique_scores=data_case != "rotation")
+                        oblique_scores=data_case != "rotation", n_rotations=n_rotations)
     parts = dict(list(METHODS[METHODS["model"] == key].groupby("part")))
     # psych leaves the columns of "ols" unnamed (empty in the reference); pwf numbers them as rwf's data frames
     expected_columns = COLUMNS[key] if isinstance(COLUMNS[key], str) else ",".join(
@@ -90,7 +92,7 @@ def test_fa_matches_psych(key):
 def test_unknown_method_is_minres_with_psychs_message():
     stderr = io.StringIO()
     with contextlib.redirect_stderr(stderr):
-        model = _efa.fa(_data(), nfactors=2, fm="foo")
+        model = _efa.fa(_data(), nfactors=2, fm="foo", n_rotations=1)
     assert "factor method not specified correctly" in stderr.getvalue()
     assert model.fm == "minres"
     assert ",".join(model.loadings.columns) == COLUMNS["complete|foo|2|oblimin"]
@@ -101,7 +103,7 @@ def test_psychs_errors(key):
     data_case, fm, nfactors, rotate = key.split("|")
     # psych's alpha factoring of one factor takes diag() of one number (an identity matrix of that size)
     assert ERRORS[key] == ("non-conformable arguments" if fm == "alpha" else "object 'rot.mat' not found")
-    message = "non-conformable" if fm == "alpha" else "rotation not found"
+    message = "non-conformable" if fm == "alpha" else "object 'rot.mat' not found"
     with pytest.raises(ValueError, match=message), contextlib.redirect_stderr(io.StringIO()):
         _efa.fa(_data(data_case), nfactors=int(nfactors), fm=fm, rotate=rotate)
 
@@ -123,7 +125,7 @@ def test_report_efa_with_other_methods(reference, fm):
     data = _data()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        model = _efa.fa(data, nfactors=2, fm=fm, rotate="oblimin", oblique_scores=True)
+        model = _efa.fa(data, nfactors=2, fm=fm, rotate="oblimin", oblique_scores=True, n_rotations=1)
         report = report_efa(model, data, scores=True)
     expected = reference(f"report_efa_methods_{fm}_loadings", keep_default_na=False, dtype=str)
     got = report["loadings"].astype(object).where(report["loadings"].notna(), "NA")
@@ -266,8 +268,10 @@ def test_hook_target_with_rotations_that_take_none_as_psych(hook_inputs):
         warnings.simplefilter("ignore")
         for rotate, n_rotations in (("varimax", 1), ("oblimin", 20), ("Promax", 1), ("geominQ", 20),
                                     ("bifactor", 20)):
+            set_seed(1)  # the same random starts
             with_target = _efa.fa(harman, 3, n_obs=145, rotate=rotate, target=tg,
                                   n_rotations=n_rotations)
+            set_seed(1)
             without = _efa.fa(harman, 3, n_obs=145, rotate=rotate, n_rotations=n_rotations)
             np.testing.assert_array_equal(with_target.loadings, without.loadings)
 
@@ -291,7 +295,9 @@ def test_hook_targetq_without_target_falls_back_as_psych(ds, hook_inputs):
                                    err_msg=name)
     for rotate in ("targetT", "TargetT", "TargetQ"):
         assert expected.query("case == @ds + '_' + @rotate")["V1"].item() == 1
-        with pytest.raises(ValueError, match="needs a Target"):
+        # R: GPArotation's "Argument 'Target' must be specified.", psych::TargetQ's "argument
+        # Target must be specified."
+        with pytest.raises(ValueError, match="rgument '?Target'? must be specified"):
             _efa.fa(data[ds], 3, rotate=rotate, **kwargs)
 
 
@@ -355,10 +361,16 @@ def test_hook_engine_rotations_rot_mat_as_psych(ds, rotate, hook_inputs):
 
 
 @pytest.mark.parametrize("rotate", ["bifactor", "biquartimin"])
-def test_hook_random_start_rotations_warn_by_default(rotate):
-    """psych's default n.rotations = 20 keeps the best of 20 random starts for these: pwf warns."""
-    with pytest.warns(UserWarning, match="random starts"):
+def test_hook_random_start_rotations_draw_psychs_starts(rotate):
+    """psych's default n.rotations = 20 keeps the best of 20 random starts for these, as pwf does
+    since it draws them (no warning): 20 starts of 3 x 3 normal numbers (R: set.seed(1);
+    psych::fa(x, 3, rotate = rotate); rnorm(1) is -1.23132342155804, test_efa_random_starts.py)."""
+    set_seed(1)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         _efa.fa(_data(), 3, rotate=rotate)
+    assert not [w for w in caught if "random starts" in str(w.message)]
+    assert get_rng().rnorm(1)[0] == pytest.approx(-1.23132342155804, abs=1e-14)
 
 
 def test_hook_no_rotation_has_no_rot_mat():

@@ -195,27 +195,28 @@ def test_r_pt_matches_r():
     assert r_pt(-np.inf, 3, lower_tail=False) == 1
 
 
-R_PNF = [  # R 4.6.2: q = qf(0.05, df1, df2, lower.tail = FALSE), df1, df2, ncp, pf(q, df1, df2, ncp,
-    # lower.tail = FALSE); the last case goes through pnchisq (df2 > 1e8)
-    (3.3541308285291973, 2, 27, 4.5, 0.41780413101157376),
-    (4.9646027437307128, 1, 10, 0.3, 0.078752019953891583),
-    (2.6993925975521833, 3, 96, 12.7, 0.84652481248278399),
-    (3.1588427192606447, 2, 57, 150, 1),
-    (2.3942489116038468, 4, 400, 0.0001, 0.05000484089232049),
-    (5.317655071578713, 1, 8, 25, 0.99135042094049031),
-    (2.1031100000373408, 6, 2000, 40, 0.99950281193386348),
-    (3.3541308285291973, 2, 27, 0, 0.050000000000000044),
-    (3.8414588206941258, 1, 1e9, 3, 0.40996811153759394),
+R_PNF = [  # R 4.6.2: q = qf(0.05, df1, df2, lower.tail = FALSE), df1, df2, ncp, pf(q, df1, df2, ncp)
+    # and pf(q, df1, df2, ncp, lower.tail = FALSE); the last case goes through pnchisq (df2 > 1e8)
+    (3.3541308285291973, 2, 27, 4.5, 0.58219586898842624, 0.41780413101157376),
+    (4.9646027437307128, 1, 10, 0.3, 0.92124798004610842, 0.078752019953891583),
+    (2.6993925975521833, 3, 96, 12.7, 0.15347518751721606, 0.84652481248278399),
+    (3.1588427192606447, 2, 57, 150, 4.7138273275820636e-22, 1),
+    (2.3942489116038468, 4, 400, 0.0001, 0.94999515910767951, 0.05000484089232049),
+    (5.317655071578713, 1, 8, 25, 0.0086495790595097159, 0.99135042094049031),
+    (2.1031100000373408, 6, 2000, 40, 0.00049718806613654066, 0.99950281193386348),
+    (3.3541308285291973, 2, 27, 0, 0.94999999999999996, 0.050000000000000044),
+    (3.8414588206941258, 1, 1e9, 3, 0.59003188846240606, 0.40996811153759394),
 ]
 
 
 def test_r_pnf_matches_r():
     """R's pf() with ncp sums nmath's pnbeta series until the error left is below 1e-9: pwf sums the
-    same terms and lands within 2.5e-14 of R, where scipy's ncf.sf was up to 2e-8 away."""
+    same terms, with R's lbeta, and lands within 5e-15 of R's upper tails (the power of an F test),
+    where scipy's ncf.sf was up to 2e-8 away; the lower tails are within scipy's betainc's 1e-15."""
     from pwf._rcompat import r_pnf
-    q, df1, df2, ncp, expected = (np.array(column, dtype=float) for column in zip(*R_PNF))
-    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp, lower_tail=False), expected, rtol=5e-14)
-    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp), 1 - expected, rtol=1e-13, atol=1e-16)
+    q, df1, df2, ncp, lower, upper = (np.array(column, dtype=float) for column in zip(*R_PNF))
+    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp, lower_tail=False), upper, rtol=1e-14)
+    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp), lower, rtol=1e-14, atol=1e-15)
     # R: pf(c(0, Inf, NA), 2, 10, 1, lower.tail = FALSE) is 1, 0, NA without a warning;
     # pf(2, 2, 10, Inf) and pf(2, 0, 10, 1) are NaN with "NaNs produced"
     with warnings.catch_warnings():

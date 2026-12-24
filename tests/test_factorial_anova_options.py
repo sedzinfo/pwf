@@ -803,6 +803,13 @@ def test_missing_between_value_as_ez(case):
             data = pd.concat([data, data.iloc[[0]].assign(id=99, B1=np.nan)])
     mixed = case.startswith("mixed")
     design = dict(within="W1", between="B1") if mixed else dict(between=["B1", "B2"])
+    _assert_as_ez(expected, data, design)
+
+
+def _assert_as_ez(expected, data, design):
+    """
+    R's warnings in order, then its error or omnibus table, for report_factorial_anova() on data.
+    """
     errors = expected.loc[expected["kind"] == "error", "text"].tolist()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -823,3 +830,88 @@ def test_missing_between_value_as_ez(case):
         np.testing.assert_allclose(got["F"], omnibus["F"], rtol=1e-10)
         rtol, atol = FACTORIAL_P_TOL
         np.testing.assert_allclose(got["p"], omnibus["p"], rtol=rtol, atol=atol)
+
+
+# factorial_missing_covariates of make_reference.R: rwf averages the numeric columns per participant
+# and cell (na.rm = TRUE), and plyr keeps a missing factor value as a group of its own. ez's
+# lm(dv ~ covariate) then leaves out a point with a missing value, and ez stops on its fitted values
+# (a numeric covariate is centered first, so one missing value leaves no point); a within-subjects
+# covariate is fit a participant at a time, in R's order of the ids (5 before 10). diff keeps a
+# missing between value as a group too
+# (the column made missing, where, and the design with between="B1")
+MISSING_COVARIATE_CASES = {
+    "diff_mixed": ("B1", "id 1", dict(within="W1", within_full="W2", diff="W2")),
+    "diff_between": ("B1", "id 1", dict(within_full=["W1", "W2"], diff="W2")),
+    "between_factor_all": ("B2", "id 1", dict(within="W1", between_covariates="B2")),
+    "between_factor_row": ("B2", "row 1", dict(within="W1", between_covariates="B2")),
+    "between_numeric_all": ("BC", "id 1", dict(within="W1", between_covariates="BC")),
+    "between_numeric_row": ("BC", "row 1", dict(within="W1", between_covariates="BC")),
+    "between_dv_row": ("DV1", "row 1", dict(within="W1", between_covariates="B2")),
+    "within_factor_row": ("W2", "row 1", dict(within="W1", within_covariates="W2")),
+    "within_numeric_row": ("WC", "row 1", dict(within="W1", within_covariates="WC")),
+    "within_numeric_cell": ("WC", "id 1 at A", dict(within="W1", within_covariates="WC")),
+    "within_dv_row": ("DV1", "row 1", dict(within="W1", within_covariates="W2")),
+    "within_order": ("W2", "row 40", dict(within="W1", within_covariates="W2")),
+}
+
+
+@pytest.mark.parametrize("case", list(MISSING_COVARIATE_CASES))
+def test_missing_covariate_value_as_ez(case):
+    expected = _load_reference("factorial_missing_covariates")
+    expected = expected[expected["case"] == case]
+    column, where, design = MISSING_COVARIATE_CASES[case]
+    data = _load_reference("factorial_data")
+    data["BC"] = data["id"] % 5 + data["id"] / 10
+    data["WC"] = np.arange(1, len(data) + 1) % 7 + 0.5
+    rows = {"id 1": data["id"] == 1, "row 1": data.index == 0, "row 40": data.index == 39,
+            "id 1 at A": (data["id"] == 1) & (data["W1"] == "A")}[where]
+    data.loc[rows, column] = np.nan
+    if case == "within_order":
+        data.loc[(data["id"] == 10) & (data["W2"] == "D"), "DV1"] = np.nan
+    if case.startswith("diff"):
+        data = data[data["W2"] != "F"]
+    assert set(expected["case"]) == {case}
+    _assert_as_ez(expected, data, dict(between="B1", **design))
+
+
+def test_missing_covariate_cases_cover_the_reference():
+    assert list(dict.fromkeys(_load_reference("factorial_missing_covariates")["case"])) \
+        == list(MISSING_COVARIATE_CASES)
+
+
+# factorial_covariate_levels of make_reference.R: ez gives a factor covariate Helmert contrasts and
+# does not refactor it, so lm() drops a category that is not in the data, with a warning in each fit.
+# Ids that repeat across the groups of B1 are relabeled ("1 g", "1 H"), and ez fits a within-subjects
+# covariate in R's order of the new labels (g < H < i): "1 g", with a missing covariate value, before
+# "1 H", with missing values of the dependent variable
+COVARIATE_LEVEL_CASES = {
+    "unused_between": dict(between_covariates="B2"),
+    "unused_within": dict(within_covariates="W2"),
+    "relabel": dict(within_covariates="W2"),
+    "relabel_order": dict(within_covariates="W2"),
+}
+
+
+@pytest.mark.parametrize("case", list(COVARIATE_LEVEL_CASES))
+def test_covariate_levels_as_ez(case):
+    expected = _load_reference("factorial_covariate_levels")
+    expected = expected[expected["case"] == case]
+    original = _load_reference("factorial_data")
+    data = original.copy()
+    if case == "unused_between":
+        data["B2"] = pd.Categorical(data["B2"], categories=["J", "K", "L", "M"])
+    if case == "unused_within":
+        data["W2"] = pd.Categorical(data["W2"], categories=["D", "E", "F", "M"])
+    if case.startswith("relabel"):
+        data["id"] = (data["id"] - 1) // 3 + 1
+        data["B1"] = data["B1"].map({"G": "g", "H": "H", "I": "i"})
+    if case == "relabel_order":
+        data.loc[0, "W2"] = np.nan
+        data.loc[(original["id"] == 2) & (original["W2"] == "D"), "DV1"] = np.nan
+    assert set(expected["case"]) == {case}
+    _assert_as_ez(expected, data, dict(within="W1", between="B1", **COVARIATE_LEVEL_CASES[case]))
+
+
+def test_covariate_level_cases_cover_the_reference():
+    assert list(dict.fromkeys(_load_reference("factorial_covariate_levels")["case"])) \
+        == list(COVARIATE_LEVEL_CASES)

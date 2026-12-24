@@ -121,7 +121,16 @@ def test_plot_scree_correlation_and_print_plot(datasets):
 
 @pytest.mark.parametrize("case", ["complete", "missing"])
 def test_report_efa_new_parts_match_rwf(datasets, reference, case):
-    report = glm_efa.report_efa(glm_efa.fa(datasets[case], nfactors=2, fm="minres"), datasets[case])
+    # make_reference.R: set.seed(2026), then fa (psych's 20 random starts) and report_efa (its parallel
+    # analysis) of the complete data and then of the missing data, from the same random numbers
+    set_seed(2026)
+    for data_case in ("complete", "missing"):
+        report = glm_efa.report_efa(glm_efa.fa(datasets[data_case], nfactors=2, fm="minres"), datasets[data_case])
+        if data_case == case:
+            break
+    if case == "complete":  # psych's labels after the same random starts (the missing data's files are older)
+        labels = reference("report_efa_complete_reliability", keep_default_na=False)["factor"]
+        assert list(report["reliability"]["factor"]) == list(labels)
     for part in ["fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
                  "reliability", "score_adequacy", "call"]:
         expected = reference(f"report_efa_{case}_{part}", keep_default_na=False, na_values=["NA"])
@@ -131,10 +140,11 @@ def test_report_efa_new_parts_match_rwf(datasets, reference, case):
         if part == "call":
             got = got[list(expected.columns)]
         if part in ("item_checks", "reliability", "score_adequacy", "eigenvalues", "communalities"):
-            # R names its two factors MR2, MR1 where pwf names them MR1, MR2 (same loadings by position): the
-            # labels of these files are the order of the reliability file (one model, one seed)
+            # the labels of these files are the order of the reliability file (one model, one seed); the
+            # missing data's files name the factors MR1, MR2 where R with rwf e95f6335 and pwf (after the
+            # same random numbers) name them MR2, MR1 (same loadings by position): they came from an older rwf
             names = list(reference(f"report_efa_{case}_reliability", keep_default_na=False)["factor"])
-            expected = expected.replace({n: f"MR{i + 1}" for i, n in enumerate(names)})
+            expected = expected.replace(dict(zip(names, report["reliability"]["factor"])))
         assert list(got.columns) == list(expected.columns), part
         for column in expected.columns:
             if pd.api.types.is_numeric_dtype(expected[column]) and not pd.api.types.is_bool_dtype(expected[column]):
@@ -161,6 +171,7 @@ def test_plot_loadings_matches_rwf(reference, sort):
     """rwf's variables are text, in alphabetical order on every axis; without sort its rows and factors are sorted."""
     from conftest import DATA_DIR
     ocean = pd.read_csv(DATA_DIR / "ocean.csv", sep="	").iloc[:500][ITEMS]
+    set_seed(3)  # make_reference.R: set.seed(3), then psych's 20 random starts
     model = glm_efa.fa(ocean, nfactors=2, fm="minres")
     p = glm_efa.plot_loadings(model, matrix_type="structure", sort=sort, title="T")["plot_barplot"]
     name = str(sort).lower()
@@ -178,6 +189,7 @@ def test_plot_loadings_fills_match_rwf(reference, monkeypatch):
 
     from conftest import DATA_DIR
     ocean = pd.read_csv(DATA_DIR / "ocean.csv", sep="	").iloc[:500][ITEMS]
+    set_seed(3)  # make_reference.R: set.seed(3), then psych's 20 random starts
     model = glm_efa.fa(ocean, nfactors=2, fm="minres")
     arranged = []
     monkeypatch.setattr(glm_efa, "plot_multiplot", lambda *plots, **kwargs: arranged.extend(plots) or list(plots))

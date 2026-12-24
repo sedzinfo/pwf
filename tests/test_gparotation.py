@@ -10,6 +10,7 @@ import pytest
 
 from conftest import _load_reference
 from pwf import _gparotation as gp
+from pwf._r_random import RRandom, get_rng, set_seed
 
 CASES = [f"{ds}_{k}" for ds in ("bfi", "har") for k in (2, 3, 4)]
 ATOL = 1e-10
@@ -210,15 +211,22 @@ def test_default_twenty_starts_leave_target_rotations_unrotated(inputs, rotate, 
 
 @pytest.mark.parametrize("rotate", ("bifactor", "biquartimin", "varimin", "cluster", "TargetQ"))
 @pytest.mark.parametrize("case", [c for c in CASES if not c.endswith("_2")])
-def test_twenty_starts_agree_with_the_identity_start_when_the_best_start_is_the_identity_solution(inputs, rotate, case):
-    """psych's default n.rotations = 20 keeps the start with the most near-zero loadings; compare it with one start."""
+def test_twenty_starts_match_psych_after_the_same_seed(inputs, rotate, case):
+    """psych's default n.rotations = 20 keeps the start with the most near-zero loadings: after
+    set.seed(1) in R and set_seed(1) here, the same starts and the same best one."""
     expected = _fa_reference(rotate, 20)[case]
-    result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=_fa_inputs(inputs, case, rotate))
-    loadings, _ = _fa_finish(result.loadings, result.phi)
-    # not an R equality of the algorithm: random starts may end in another local solution
-    # (recorded per case in the report that came with this file)
-    if np.max(np.abs(loadings - expected["loadings"])) > 1e-4:
-        pytest.xfail(f"R's best of 20 starts is another solution than the identity start: {rotate} {case}")
+    set_seed(1)
+    result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=_fa_inputs(inputs, case, rotate),
+                             n_rotations=20)
+    loadings, phi = _fa_finish(result.loadings, result.phi)
+    if rotate == "biquartimin" and np.max(np.abs(loadings - expected["loadings"])) > 1e-6:
+        # every start stops after 100 or more iterations at the same criterion value, but at mean
+        # complexities that the last bits of those runs move, and psych keeps the smallest
+        pytest.xfail(f"biquartimin: the starts end where the last bits of R's long runs put them: {case}")
+    np.testing.assert_allclose(loadings, expected["loadings"], atol=1e-6)
+    if "phi" in expected:
+        np.testing.assert_allclose(phi, expected["phi"], atol=1e-6)
+    np.testing.assert_allclose(result.rot_mat, expected["rot_mat"], atol=1e-6)
 
 
 def test_target_rotations_need_a_target():
@@ -227,8 +235,16 @@ def test_target_rotations_need_a_target():
         gp.target_t(a)
     with pytest.raises(ValueError, match="Argument 'W' must be specified"):
         gp.pst_q(a)
-    with pytest.raises(ValueError, match="needs a Target"):
+    with pytest.raises(ValueError, match="Argument 'Target' must be specified"):
         gp.rotate_psych(a, "targetT")
+    with pytest.raises(ValueError, match="argument Target must be specified"):
+        gp.rotate_psych(a, "TargetQ")
+    # psych::fa(x, 2, rotate = "targetT", n.rotations = 20) after set.seed(1): faRotations draws
+    # its 20 starts first (R's next rnorm(1) -0.568668732818502)
+    set_seed(1)
+    with pytest.raises(ValueError, match="Argument 'Target' must be specified"):
+        gp.rotate_psych(a, "targetT", n_rotations=20)
+    assert get_rng().rnorm(1)[0] == pytest.approx(-0.568668732818502, abs=1e-14)
     # psych::fa(rotate = "targetQ", n.rotations = 1) catches the failure and uses Promax
     with pytest.warns(UserWarning, match="Promax was used instead"):
         assert gp.rotate_psych(a, "targetQ").phi.shape == (2, 2)
@@ -270,11 +286,18 @@ def test_factor2cluster_drops_empty_clusters_and_keeps_signs():
 
 
 @pytest.mark.parametrize("rotate", ("bifactor", "biquartimin"))
-def test_random_start_rotations_warn_when_n_rotations_is_above_one(inputs, rotate):
-    """psych keeps the best of n.rotations random starts for these; pwf starts from the identity, so it must say so."""
+def test_random_start_rotations_draw_starts_when_n_rotations_is_above_one(inputs, rotate):
+    """psych keeps the best of n.rotations random starts for these; pwf draws them too (3 x 3
+    normal numbers each), without the warning it gave when it rotated from the identity only."""
     a = inputs["bfi_3"]["unrotated"]
-    with pytest.warns(UserWarning, match="random starts"):
-        gp.rotate_psych(a, rotate, n_rotations=20)
+    set_seed(1)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        gp.rotate_psych(a, rotate, n_rotations=5)
+    assert not [w for w in caught if "random starts" in str(w.message)]
+    expected = RRandom(1)
+    expected.rnorm(45)
+    assert get_rng().rnorm(1)[0] == expected.rnorm(1)[0]
 
 
 @pytest.mark.parametrize("rotate", ("bifactor", "biquartimin", "varimin", "cluster"))

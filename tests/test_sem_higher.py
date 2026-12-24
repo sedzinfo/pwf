@@ -1,5 +1,6 @@
 """
-Higher-order factors (a latent variable on the right of =~) against lavaan, single group.
+Higher-order factors (a latent variable on the right of =~) against lavaan, single group and over
+the two schools (GROUP_CASES).
 
 References: tests/reference/sem_higher_* (Holzinger-Swineford, g over visual, textual, speed) and
 sem_higher_extra_* (simulated data: two second-order factors, a third-order chain, regressions on and of
@@ -13,12 +14,12 @@ from conftest import _load_reference, assert_matches_reference
 from pwf import _sem
 from pwf.glm_sem import plot_cfa, plot_cfa_gg, report_cfa
 
-# TODO (multi-group stage): the groups_metric and groups_configural cases of make_reference.R's sem_higher_cases
-# (sem_higher_groups_*.csv) come with group = in cfa()/sem(); add them to HIGHER_CASES with their group options.
-
 HIGHER_MODEL = ("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; speed =~ x7 + x8 + x9; "
                 "g =~ visual + textual + speed")
 HIGHER_CASES = {"single": {}, "single_stdlv": {"std_lv": True}, "single_ms": {"meanstructure": True}}
+# the multi-group cases of sem_higher_cases in make_reference.R
+GROUP_CASES = {"groups_metric": {"group": "school", "group_equal": "loadings"},
+               "groups_configural": {"group": "school"}}
 # lavaan stops its optimizer at a relative tolerance of about 1e-6 to 1e-5; pwf converges further
 ESTIMATE_TOL = 5e-5
 
@@ -64,6 +65,12 @@ def extra_data():
 @pytest.fixture(scope="module")
 def higher_fits(holzinger):
     return {case: _sem.cfa(HIGHER_MODEL, holzinger, **kwargs) for case, kwargs in HIGHER_CASES.items()}
+
+
+@pytest.fixture(scope="module")
+def group_fits(holzinger):
+    return {case: _sem.cfa(HIGHER_MODEL, holzinger, **kwargs)
+            for case, kwargs in GROUP_CASES.items()}
 
 
 @pytest.fixture(scope="module")
@@ -156,6 +163,51 @@ def test_higher_inspect_matches_lavaan(higher_fits, reference, case):
         assert est[matrix].index.tolist() == expected.index.tolist()
         assert est[matrix].columns.tolist() == expected.columns.tolist()
         np.testing.assert_allclose(est[matrix].to_numpy(), expected.to_numpy(), rtol=ESTIMATE_TOL, atol=1e-5)
+
+
+@pytest.mark.parametrize("case", GROUP_CASES)
+def test_higher_groups_match_lavaan(group_fits, reference, case):
+    """Over the two schools: the second-order loadings are loadings of group.equal, g's marker stays
+    fixed."""
+    fit = group_fits[case]
+    _check_parameters(fit, reference(f"sem_higher_{case}_parameters", keep_default_na=False,
+                                     na_values=["NA"]))
+    _check_fit_measures(fit, reference(f"sem_higher_{case}_fit"))
+    expected = reference(f"sem_higher_{case}_rsquare")
+    rsquare = list(fit.rsquare().values())
+    got = [rsquare[g - 1][v] for g, v in zip(expected["group"], expected["variable"])]
+    np.testing.assert_allclose(got, expected["r2"], rtol=ESTIMATE_TOL, atol=1e-5)
+    expected = reference(f"sem_higher_{case}_predict")
+    scores = pd.concat(list(fit.predict().values()), ignore_index=True)
+    assert list(scores.columns) == [c for c in expected.columns if c != "group"]
+    np.testing.assert_allclose(scores.to_numpy(), expected.drop(columns="group").to_numpy(),
+                               atol=1e-4)
+    est = fit.inspect("est")
+    names = reference(f"sem_higher_{case}_inspect_names")["matrices"].tolist()
+    assert [" ".join(matrices) for matrices in est.values()] == names
+    for matrix in ["lambda", "psi", "beta"]:
+        expected = reference(f"sem_higher_{case}_inspect_{matrix}").set_index("row")
+        np.testing.assert_allclose(est["Pasteur"][matrix].to_numpy(), expected.to_numpy(),
+                                   rtol=ESTIMATE_TOL, atol=1e-5)
+
+
+@pytest.mark.parametrize("case", GROUP_CASES)
+def test_higher_groups_modification_indices_match_lavaan(group_fits, reference, case):
+    result = group_fits[case].modification_indices(power=False, free_remove=True)
+    expected = reference(f"sem_higher_{case}_modindices", keep_default_na=False, na_values=["NA"])
+    assert len(result) == len(expected)
+    keys = ["lhs", "op", "rhs", "group"]
+    got = result.sort_values(keys).reset_index(drop=True)
+    want = expected.sort_values(keys).reset_index(drop=True)
+    assert_matches_reference(got[expected.columns], want,
+                             column_tol={c: (3e-3, 1e-3) for c in ["mi", "epc", "sepc.lv", "sepc.all", "sepc.nox"]})
+
+
+def test_higher_groups_degrees_of_freedom(group_fits):
+    """52 free parameters and 56 degrees of freedom with equal loadings, the first-order and g's
+    included."""
+    metric = group_fits["groups_metric"]
+    assert (metric.npar, metric.fit_measures()["df"]) == (52, 56)
 
 
 def test_higher_matrices_have_lavaans_shape(higher_fits):

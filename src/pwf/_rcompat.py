@@ -1210,7 +1210,7 @@ def _r_lbeta(a, b):
 
     Examples:
     >>> round(_r_lbeta(3.0, 1000.0), 10)
-    -20.0217066116
+    -20.0331161594
     """
     from scipy import special
     try:
@@ -1317,7 +1317,7 @@ def r_pnf(q, df1, df2, ncp, lower_tail=True):
     """
     R's pf(q, df1, df2, ncp, lower.tail), the noncentral F: nmath's pnbeta series as R sums it, which
     stops once the error left is below 1e-9, so R's values are that far from the exact ones (scipy's
-    ncf.sf, more exact, differed from R by up to 2e-8). Within about 2e-14 (relative) of R. A float
+    ncf.sf, more exact, differed from R by up to 2e-8). Within about 5e-15 (relative) of R. A float
     for scalar arguments, else an array. As R (math4 in arithmetic.c), a NaN from arguments that are
     not NaN (df1 or df2 <= 0, ncp < 0 or Inf) gives the warning "NaNs produced" once per call.
 
@@ -1761,11 +1761,12 @@ def r_call_text(function, arguments, frame=None, as_given=False):
     return f"{function}({','.join(parts)})".replace(" ", "").replace('"', "")
 
 
-def r_deparse_call(function, arguments, cutoff=60):
+def r_deparse_call(function, arguments, cutoff=60, vectors=False):
     """
     Lines of R's deparse() of a call function(name = value, ...): after each argument's ", " and after
     each binary operator of a formula (" ~ ", " + ", ...), deparse ends the line once it is longer than
-    width.cutoff (60) characters; continuation lines are indented by 4 spaces.
+    width.cutoff (60) characters; continuation lines are indented by 4 spaces. With vectors=True the
+    ", " between the elements of a value such as c("a", "b") is a place to end the line too, as R's.
     """
     lines, line = [], f"{function}("
 
@@ -1775,11 +1776,12 @@ def r_deparse_call(function, arguments, cutoff=60):
             lines.append(line)
             line = "    "
 
+    pattern = r"( [~+\-*/] |, )" if vectors else r"( [~+\-*/] )"
     for k, (name, value) in enumerate(arguments):
         line += f"{name} = "
-        for piece in re.split(r"( [~+\-*/] )", value):
+        for piece in re.split(pattern, value):
             line += piece
-            if re.fullmatch(r" [~+\-*/] ", piece):
+            if re.fullmatch(pattern, piece):
                 check()
         if k < len(arguments) - 1:
             line += ", "

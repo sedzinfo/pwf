@@ -51,10 +51,12 @@ Deviations from the R original, by design:
     the j-th of mclapply's successive nextRNGStream() streams, pwf's
     _r_random.next_rng_stream) is not implemented.
   - extract_components takes a model from random_anova() (Python only), a
-    balanced random-effects ANOVA with variance components from the expected
-    mean squares and Satterthwaite F tests, which reproduces
-    mixlm::Anova(mixlm::lm(...), type = "III") for fully random balanced
-    designs (rwf passes a mixlm model). No R installation is needed.
+    port of mixlm::Anova(mixlm::lm(...), type = "III") (rwf passes a mixlm
+    model): car's type III sums of squares with sum-to-zero contrasts (model
+    comparisons of a contr.treatment glm when coefficients are aliased, as
+    car does), mixlm's error terms for fixed and random factors (unrestricted
+    or restricted model), Satterthwaite F tests and variance components, also
+    for unbalanced and nested designs. No R installation is needed.
   - plot_mtmm's `round(value,2)` + "strip a leading zero" cell label
     (R: str_replace(string = round(value, 2), pattern = "0\\.", replacement = "."),
     with rwf's own str_replace) is reproduced by
@@ -92,12 +94,12 @@ except ImportError:
 
 try:
     from . import _ldouble as _ld  # R's long double on every platform
-    from ._rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_make_names,
-                           r_quantile7, r_round, r_sqrt)
+    from ._rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_levels,
+                           r_make_names, r_quantile7, r_round, r_sqrt)
 except ImportError:
     import _ldouble as _ld
-    from _rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_make_names,
-                          r_quantile7, r_round, r_sqrt)
+    from _rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_levels,
+                          r_make_names, r_quantile7, r_round, r_sqrt)
 ##########################################################################################
 # ALPHA (raw Cronbach's alpha from a covariance matrix)
 ##########################################################################################
@@ -1299,53 +1301,430 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
 # EXTRACT COMPONENTS
 ##########################################################################################
 class RandomAnova:
-    """Balanced random-effects ANOVA: the anova table and variance components (mixlm::Anova)."""
+    """mixlm's mixed-model ANOVA: anova table, variance components and F tests (mixlm::Anova)."""
+
+
+_FORMULA_TOKEN = re.compile(r"\s*(?:(r\(\s*[A-Za-z.][\w.]*\s*\))|([A-Za-z.][\w.]*)|(\S))")
+
+
+def _formula_terms(right):
+    """
+    Terms of the right side of an R formula, as R's terms() expands +, *, / and : (a * b is
+    a + b + a:b, a / b is a + a:b; : binds before * and /), and its variables in order of
+    appearance. r(x) and x are different variables, as in R.
+
+    Parameters:
+    right (str): The right side of the formula, e.g. "r(time) * r(person) + item".
+
+    Returns:
+    tuple: the terms (frozensets of the variables as written, r(x) or x, before R sorts them by
+    degree) and the variables (list, in order of appearance).
+
+    Examples:
+    >>> _formula_terms("group / r(person) + time")
+    """
+    tokens = []
+    for match in _FORMULA_TOKEN.finditer(right):
+        random, name, other = match.groups()
+        if random:
+            tokens.append(("name", "r(" + random[2:-1].strip() + ")"))
+        elif name:
+            tokens.append(("name", name))
+        else:
+            tokens.append(("operator", other))
+    variables, position = [], 0
+
+    def peek():
+        return tokens[position][1] if position < len(tokens) else None
+
+    def take():
+        nonlocal position
+        if position == len(tokens):
+            raise ValueError(f"random_anova: the formula ends too early: {right!r}")
+        position += 1
+        return tokens[position - 1]
+
+    def atom():
+        kind, text = take()
+        if kind == "name":
+            if text not in variables:
+                variables.append(text)
+            return [frozenset([text])]
+        if text == "(":
+            terms = expression()
+            if take()[1] != ")":
+                raise ValueError(f"random_anova: unbalanced parentheses in {right!r}")
+            return terms
+        raise NotImplementedError(f"random_anova: {text!r} in a formula is not supported; write "
+                                  "the terms with +, *, / and :")
+
+    def interaction():
+        terms = atom()
+        while peek() == ":":
+            take()
+            right_terms = atom()
+            terms = [left | other for left in terms for other in right_terms]
+        return terms
+
+    def product():
+        terms = interaction()
+        while peek() in ("*", "/"):
+            operator = take()[1]
+            right_terms = interaction()
+            if operator == "*":
+                terms = (terms + right_terms
+                         + [left | other for left in terms for other in right_terms])
+            else:  # nesting: the right terms within all the factors on the left
+                outer = frozenset().union(*terms)
+                terms = terms + [outer | other for other in right_terms]
+        return terms
+
+    def expression():
+        terms = product()
+        while peek() == "+":
+            take()
+            terms = terms + product()
+        return terms
+
+    terms = expression()
+    if position != len(tokens):
+        raise NotImplementedError(f"random_anova: {peek()!r} in a formula is not supported; write "
+                                  "the terms with +, *, / and :")
+    return terms, variables
 
 
 def _random_terms(formula):
-    """Response and model terms of "y ~ r(a) * r(b) + r(c) * r(b)", in R's term order."""
-    response, right = (part.strip() for part in formula.split("~"))
-    factors, groups = [], []
-    for addend in right.split("+"):
-        parts = [part.strip() for part in addend.split("*")]
-        fixed = [part for part in parts if not re.match(r"^r\(.*\)$", part)]
-        if fixed:
-            # mixlm takes a factor without r() as fixed: its component is NA and the others change
-            raise NotImplementedError("random_anova: fixed effects are not supported "
-                                      f"({', '.join(fixed)}); write every factor as r(factor)")
-        names = [re.sub(r"^r\((.*)\)$", r"\1", part) for part in parts]
-        groups.append(names)
-        for name in names:
-            if name not in factors:
-                factors.append(name)
-    terms = []
-    for names in groups:
-        for size in range(1, len(names) + 1):
-            for subset in itertools.combinations(names, size):
-                term = tuple(sorted(subset, key=factors.index))
-                if term not in terms:
-                    terms.append(term)
-    terms.sort(key=len)
-    return response, factors, terms
-
-
-def random_anova(formula, data):
     """
-    ANOVA of a balanced design in which every factor is random, with variance components from the
-    expected mean squares, as mixlm::Anova(mixlm::lm(formula, data), type = "III") gives them for
-    such designs. Python only: it stands in for the mixlm model rwf's extract_components takes.
+    The terms of a formula with r() as mixlm reads them (random.worker): the model terms in R's
+    order without r(), which of them are random and the factors that are only in random
+    interactions. A term is random when one of its factors is written r(x), and, with mixlm's
+    warning, when it holds a random main effect. When a factor is written both with and without
+    r(), random.worker takes other terms as random, or stops, and so does this function.
 
     Parameters:
-    formula (str): e.g. "response ~ r(time) * r(person) + r(item) * r(person)"; every factor is
-        random and written as r(factor): a factor without r() raises NotImplementedError, as
-        mixlm would take it as fixed.
-    data (pandas.DataFrame): One row per observation; the design must be balanced (the same number
-        of observations in every cell of every term, else ValueError) and hierarchical.
+    formula (str): e.g. "response ~ r(time) * r(person) + item" or "response ~ group / r(person)".
 
     Returns:
-    RandomAnova: anova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value, Pr(>F); F
-    tests use expected-mean-square denominators with Satterthwaite degrees of freedom) and
-    var_comps (Series of variance components, Residuals last).
+    tuple: the response (str), the factors (list, R's order), the terms (list of tuples of
+    factors, R's order), whether each term is random (list of bool) and the factors of random
+    terms that are not main effects (list).
+
+    Raises:
+    ValueError: "subscript out of bounds", R's error, when a factor written with and without r()
+        moves a random term past the last term.
+
+    Examples:
+    >>> _random_terms("response ~ group / r(person)")
+    >>> # person and r(person): random.worker's random terms are person and person:item
+    >>> _random_terms("response ~ time * r(person) + item * person")
+    """
+    response, right = (part.strip() for part in formula.split("~", 1))
+    parsed, variables = _formula_terms(right)
+    written = []
+    for term in parsed:  # R's terms(): each term once, by degree, else in order of appearance
+        if term not in written:
+            written.append(term)
+    written.sort(key=len)
+    written = [sorted(term, key=variables.index) for term in written]
+    # rparse() drops r(), and terms() of that formula orders the factors as they appear there
+    stripped = [[re.sub(r"^r\((.*)\)$", r"\1", key) for key in term] for term in written]
+    factors = list(dict.fromkeys(name for names in stripped for name in names))
+    terms = []
+    for names in stripped:
+        term = tuple(sorted(set(names), key=factors.index))
+        if term not in terms:
+            terms.append(term)
+    terms.sort(key=len)
+    # random.worker finds the random terms by their positions among the terms written with r()
+    # and takes the terms at those positions among the terms without r(). They are the same
+    # terms unless a factor is written both with and without r() (time * r(person) + item *
+    # person): then the terms shift, and a position past the last term is R's error.
+    positions = [i for i, keys in enumerate(written) if any(key.startswith("r(") for key in keys)]
+    if any(i >= len(terms) for i in positions):
+        raise ValueError("subscript out of bounds")
+    random = [i in positions for i in range(len(terms))]
+    if not any(random):
+        raise ValueError("random_anova needs a random factor, written as r(factor): without one "
+                         "mixlm fits an ordinary linear model")
+    main = [term[0] for term in terms if len(term) == 1]
+    main_random = [term[0] for term, is_random in zip(terms, random)
+                   if len(term) == 1 and is_random]
+    only_interactions = [name for term, is_random in zip(terms, random) if is_random
+                         for name in term if name not in main]
+    extra = [i for i, term in enumerate(terms)
+             if not random[i] and any(name in main_random for name in term)]
+    if extra:  # random.worker's warning
+        _r_warn(", ".join(":".join(terms[i]) for i in extra) + " included as random interaction"
+                + ("" if len(extra) == 1 else "s"))
+        # and R's, as random.worker joins the random terms with cbind(rands, extra.randoms)
+        written_random = sum(random)
+        if max(written_random, len(extra)) % min(written_random, len(extra)):
+            _r_warn("number of rows of result is not a multiple of vector length (arg "
+                    + ("1" if written_random < len(extra) else "2") + ")")
+        for i in extra:
+            random[i] = True
+    return response, factors, terms, random, only_interactions
+
+
+def _r_model_columns(terms, codes, levels, contrasts="contr.sum"):
+    """
+    R's model.matrix of the terms, with contr.sum for every factor as mixlm::lm makes it, or with
+    R's default contr.treatment: a factor of a term is coded by contrasts when the term without it
+    is empty or within a term before it, else by indicators (terms.formula's rule, as for a nested
+    a:b without b), and the first factor of a term varies fastest.
+
+    Parameters:
+    terms (list): Model terms, tuples of factors in R's order.
+    codes (dict): Level of each observation (0-based) per factor.
+    levels (dict): Number of levels per factor.
+    contrasts (str or dict, optional): "contr.sum" or "contr.treatment", for every factor or per
+        factor. Defaults to "contr.sum".
+
+    Returns:
+    tuple: the model matrix (numpy.ndarray, the intercept first) and the term of each column
+    (numpy.ndarray, 0 for the intercept, i + 1 for terms[i]).
+
+    Examples:
+    >>> codes = {"a": np.array([0, 0, 1, 1]), "b": np.array([0, 1, 0, 1])}
+    >>> _r_model_columns([("a",), ("a", "b")], codes, {"a": 2, "b": 2})
+    """
+    n = len(next(iter(codes.values())))
+    blocks, assign = [np.ones((n, 1))], [0]
+    for t, term in enumerate(terms):
+        block = np.ones((n, 1))
+        for name in term:
+            reduced = set(term) - {name}
+            contrast = not reduced or any(reduced <= set(other) for other in terms[:t])
+            k = levels[name]
+            if not contrast:
+                coding = np.eye(k)
+            elif (contrasts if isinstance(contrasts, str) else contrasts[name]) == "contr.sum":
+                coding = np.vstack([np.eye(k - 1), -np.ones((1, k - 1))])
+            else:
+                coding = np.vstack([np.zeros((1, k - 1)), np.eye(k - 1)])
+            values = coding[codes[name]]
+            block = np.hstack([block * values[:, [j]] for j in range(values.shape[1])])
+        blocks.append(block)
+        assign.extend([t + 1] * block.shape[1])
+    return np.hstack(blocks), np.array(assign)
+
+
+def _r_least_squares(x, y, tol=1e-7):
+    """
+    The residual sum of squares and the rank of a least-squares fit that may have aliased
+    columns. Both depend only on the space the columns span, so a QR decomposition with column
+    pivoting finds them, without lm.fit's choice of which columns are aliased (LINPACK's dqrdc2).
+
+    Parameters:
+    x (numpy.ndarray): Model matrix.
+    y (numpy.ndarray): Response.
+    tol (float, optional): A column counts when its part outside the columns before it is
+        larger than tol times the largest one, as lm.fit's tolerance. Defaults to 1e-7.
+
+    Returns:
+    tuple: the residual sum of squares (R's long double sum) and the rank.
+
+    Examples:
+    >>> x = np.column_stack([np.ones(4), [1.0, 1, -1, -1], [1.0, 1, -1, -1]])
+    >>> _r_least_squares(x, np.array([1.0, 2, 4, 3]))
+    """
+    q, r, _ = scipy.linalg.qr(x, mode="economic", pivoting=True)
+    diagonal = np.abs(np.diag(r))
+    rank = int(np.sum(diagonal > tol * diagonal[0])) if diagonal.size and diagonal[0] > 0 else 0
+    q = q[:, :rank]
+    residuals = y - q @ (q.T @ y)
+    return _r_sum(residuals ** 2), rank
+
+
+def _type3_sums_of_squares(terms, codes, levels, y, ordered=()):
+    """
+    car::Anova(type = "III", singular.ok = TRUE) of mixlm's linear model (contr.sum): Wald tests
+    of each term's coefficients, or, when coefficients are aliased (an empty cell, a nested factor
+    coded by indicators), car's message and the sums of squares of model comparisons of the glm
+    that car refits, which has R's default contrasts, as car's lm2glm passes none: contr.treatment,
+    and for an ordered factor contr.poly, which spans the space of contr.sum, so contr.sum stands
+    in for it.
+
+    Parameters:
+    terms (list): Model terms, tuples of factors in R's order.
+    codes (dict): Level of each observation (0-based) per factor.
+    levels (dict): Number of levels per factor.
+    y (numpy.ndarray): Response.
+    ordered (collection, optional): The ordered factors (R's ordered()). Defaults to none.
+
+    Returns:
+    tuple: sums of squares and degrees of freedom of the terms and the residuals (numpy.ndarray,
+    Residuals last), and car's F values of the model comparisons (None for Wald tests).
+
+    Examples:
+    >>> codes = {"a": np.array([0, 0, 1, 1, 1]), "b": np.array([0, 1, 0, 1, 1])}
+    >>> _type3_sums_of_squares([("a",), ("b",)], codes, {"a": 2, "b": 2},
+    ...                        np.array([1.0, 2, 4, 3, 5]))
+    """
+    n_terms = len(terms)
+    x, assign = _r_model_columns(terms, codes, levels)
+    n, p = x.shape
+    rss, rank = _r_least_squares(x, y)
+    df_res = n - rank
+    if df_res == 0:
+        raise ValueError("residual df = 0")
+    if rss < np.sqrt(np.finfo(float).eps):
+        raise ValueError("residual sum of squares is 0 (within rounding error)")
+    ss, df = np.zeros(n_terms + 1), np.zeros(n_terms + 1)
+    ss[n_terms], df[n_terms] = rss, df_res
+    if rank == p:  # linearHypothesis of each term's coefficients
+        q_matrix, r_matrix = np.linalg.qr(x)
+        coefficients = scipy.linalg.solve_triangular(r_matrix, q_matrix.T @ y)
+        r_inverse = scipy.linalg.solve_triangular(r_matrix, np.eye(p))
+        vcov = rss / df_res * (r_inverse @ r_inverse.T)
+        for t in range(n_terms):
+            columns = assign == t + 1
+            b = coefficients[columns]
+            wald = float(b @ np.linalg.solve(vcov[np.ix_(columns, columns)], b))
+            # linearHypothesis.lm: the F statistic times its df, and the sum of squares as the
+            # difference of two residual sums of squares
+            q = int(columns.sum())
+            ss[t] = abs((rss + wald / q * q * rss / df_res) - rss)
+            df[t] = q
+        return ss, df, None
+    _r_message("Note: model has aliased coefficients\n"
+               "      sums of squares computed by model comparison")
+    contrasts = {name: "contr.sum" if name in ordered else "contr.treatment" for name in levels}
+    x, assign = _r_model_columns(terms, codes, levels, contrasts=contrasts)
+    rss, rank = _r_least_squares(x, y)  # the glm's deviance, the same space as the lm's
+    ss[n_terms] = rss
+    f_values = np.full(n_terms + 1, np.nan)
+    for t in range(n_terms):  # drop1() of the glm: refit without the term's columns
+        rss_reduced, rank_reduced = _r_least_squares(x[:, assign != t + 1], y)
+        df[t] = rank - rank_reduced
+        # without a lost degree of freedom both fits span the same space: R's difference is 0
+        ss[t] = rss_reduced - rss if df[t] != 0 else 0.0
+        if df[t] != 0:
+            f_values[t] = (ss[t] / df[t]) / (rss / df_res)
+    return ss, df, f_values
+
+
+def _anova_mix(terms, random, only_interactions, ms, df, coefficients, restricted):
+    """
+    mixlm's AnovaMix after the sums of squares: the error term of each effect, built from the
+    mean squares of the interactions that hold it (all of them in the unrestricted model,
+    mixlm's default; in the restricted model only those whose other factors are all random),
+    its F test with Satterthwaite's degrees of freedom and the variance components of the random
+    effects. As in mixlm, the error terms take the coefficients of the expected mean squares as
+    equal, as they are in a balanced design.
+
+    Parameters:
+    terms (list): Model terms, tuples of factors in R's order.
+    random (list): Whether each term is random.
+    only_interactions (list): Factors of random terms that are not main effects.
+    ms (numpy.ndarray): Mean squares of the terms and the residuals (last).
+    df (numpy.ndarray): Their degrees of freedom.
+    coefficients (numpy.ndarray): N / (number of cells) of each term.
+    restricted (bool): The restricted model (mixlm::lm(unrestricted = FALSE)).
+
+    Returns:
+    tuple: F values, p values (1 - pf, as mixlm), variance components (NaN for fixed effects,
+    the residual mean square last) and the denominator degrees of freedom (0 for the residuals).
+
+    Examples:
+    >>> _anova_mix([("a",), ("b",), ("a", "b")], [False, True, True], [],
+    ...            np.array([4.0, 3.0, 2.0, 1.0]), np.array([1.0, 2, 2, 12]),
+    ...            np.array([9.0, 6, 3]), restricted=False)
+    """
+    k = len(terms)
+    random_factors = {term[0] for term, is_random in zip(terms, random)
+                      if is_random and len(term) == 1} | set(only_interactions)
+    approved = []
+    for i, term in enumerate(terms):
+        approved.append([])
+        for j, other in enumerate(terms):
+            if j == i or not set(term) < set(other):
+                continue
+            if restricted:
+                ok = all(name in random_factors for name in other if name not in term)
+            else:
+                ok = any(name in random_factors for name in other)
+            if ok:
+                approved[i].append(j)
+    f_values, p_values = np.full(k + 1, np.nan), np.full(k + 1, np.nan)
+    var_comps, denom_df = np.full(k + 1, np.nan), np.zeros(k + 1)
+    var_comps[k] = ms[k]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for i in range(k):
+            if approved[i]:
+                # rows: the expected mean squares of the approved interactions and the residuals;
+                # weights that add up to the effect's expected mean square without its component
+                size = len(approved[i])
+                a = np.zeros((size + 1, k + 1))
+                for row, other in enumerate(approved[i]):
+                    a[row, approved[other]] = 1
+                    a[row, other] = 1
+                a[:, k] = 1
+                a = a[:, a.sum(axis=0) > 0]
+                weights = np.linalg.solve(a.T, np.ones(size + 1))
+                ids = np.array(approved[i] + [k])
+                ids, weights = ids[weights != 0], weights[weights != 0]
+                if len(weights) == 1:
+                    denom_df[i] = df[ids[0]]
+                else:
+                    parts = ms[ids] * weights
+                    denom_df[i] = _r_sum(parts) ** 2 / _r_sum(parts ** 2 / df[ids])
+            else:
+                ids, weights = np.array([k]), np.array([1.0])
+                denom_df[i] = df[k]
+            error = _r_matmul(ms[ids].reshape(1, -1), weights.reshape(-1, 1))[0, 0]
+            if random[i]:
+                var_comps[i] = (ms[i] - error) / coefficients[i]
+            f_value = ms[i] / error
+            if np.isnan(f_value) or f_value < 0:
+                continue
+            f_values[i] = f_value
+            p_values[i] = 1 - stats.f.cdf(f_value, df[i], denom_df[i])
+    return f_values, p_values, var_comps, denom_df
+
+
+def random_anova(formula, data, unrestricted=True):
+    """
+    Mixed-model ANOVA of factors, random ones written r(factor), with variance components from the
+    expected mean squares and F tests with Satterthwaite's degrees of freedom, as
+    mixlm::Anova(mixlm::lm(formula, data, unrestricted = unrestricted), type = "III") gives them.
+    Python only: it stands in for the mixlm model rwf's extract_components takes.
+
+    The sums of squares are of type III with sum-to-zero contrasts (car::Anova), so they suit
+    unbalanced designs too; with an empty cell, or a nested factor coded by indicators, some
+    coefficients are aliased and they come from model comparisons, as car's message says, and the
+    table has car's F values too (column "F values"). A factor without r() is fixed: its variance
+    component is NaN (R's NA). An interaction that holds a random main effect is random, with
+    mixlm's warning when it is written without r(). As in mixlm, each error term takes the
+    coefficients of the expected mean squares as equal, which they are only in a balanced design,
+    and the coefficient of an effect's own component is N / (number of its cells), empty cells
+    counted. So in a nested design whose inner factor has its own labels (persons 1 to 10, five in
+    each group), the outer factor is aliased with the nested term (its sum of squares and Df are
+    0) and the nested component is as many times too large as there are groups, as in mixlm;
+    labels that repeat in each group (persons 1 to 5) avoid both.
+
+    Parameters:
+    formula (str): e.g. "response ~ r(time) * r(person) + r(item) * r(person)" or
+        "response ~ group / r(person)", with +, *, / and :.
+    data (pandas.DataFrame): One row per observation; rows with missing values in the formula's
+        variables are dropped. Every variable on the right is a factor; its levels are sorted as
+        R's factor() sorts them.
+    unrestricted (bool, optional): The unrestricted model (mixlm's default): the error term of
+        an effect holds every interaction that contains it and a random factor. False gives the
+        restricted model, whose error terms hold only the interactions whose other factors are
+        all random, so a random person crossed with a fixed time is tested against the
+        residuals, not against time:person. Defaults to True.
+
+    Returns:
+    RandomAnova: anova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value and
+    Pr(>F), and with an aliased model F values before F value, as mixlm orders them), var_comps
+    (Series of variance components, NaN for fixed effects, Residuals last), denom_df (Series of
+    the F tests' denominator degrees of freedom, 0 for the residuals), restricted and formula.
+
+    Raises:
+    ValueError: The formula has no random factor, a factor has one level, or the model leaves no
+        residual degrees of freedom or no residual variance (car's messages); mixlm's "subscript
+        out of bounds" for some formulas that write a factor both with and without r().
 
     Examples:
     >>> pwf.set_seed(1)  # as set.seed(1) in R: the data of compute_shrout's example
@@ -1367,81 +1746,98 @@ def random_anova(formula, data):
     ...     data=design)
     >>> model.anova
     >>> model.var_comps
+    >>> # time and item fixed: their components are NaN, and person's error term changes
+    >>> random_anova(formula="response ~ time * r(person) + item * r(person) + time * item",
+    ...              data=design).var_comps
     """
-    response, factors, terms = _random_terms(formula)
+    response, factors, terms, random, only_interactions = _random_terms(formula)
     data = data[[response] + factors].dropna()
     y = data[response].to_numpy(dtype=float)
     n = len(y)
-    codes = {f: pd.factorize(data[f])[0] for f in factors}
-    levels = {f: codes[f].max() + 1 for f in factors}
+    codes, levels = {}, {}
+    for name in factors:
+        values = data[name]
+        if isinstance(values.dtype, pd.CategoricalDtype):  # model.frame drops unused levels
+            values = values.cat.remove_unused_categories()
+        names = r_levels(values)
+        if len(names) < 2:  # mixlm::lm's contr.sum(1)
+            raise ValueError("not enough degrees of freedom to define contrasts")
+        codes[name] = pd.Categorical(values, categories=names).codes.astype(np.int64)
+        levels[name] = len(names)
 
-    for term in terms:  # every cell of every term holds the same number of observations
+    def cell_key(subset):
         key = np.zeros(n, dtype=np.int64)
-        for f in term:
-            key = key * levels[f] + codes[f]
-        counts = np.unique(key, return_counts=True)[1]
-        if np.unique(counts).size != 1 or counts.size != np.prod([levels[f] for f in term]):
-            raise ValueError("random_anova needs a balanced design: mixlm's components differ "
-                             f"otherwise (term {':'.join(term)})")
+        for name in subset:
+            key = key * levels[name] + codes[name]
+        return key
 
-    def cell_means(subset):
-        if not subset:
-            return np.full(n, y.mean())
-        key = np.zeros(n, dtype=np.int64)
-        for f in subset:
-            key = key * levels[f] + codes[f]
-        _, inverse, counts = np.unique(key, return_inverse=True, return_counts=True)
-        return (np.bincount(inverse, weights=y) / counts)[inverse]
+    # balanced: every cell of all the factors crossed holds the same number of observations.
+    # Equal counts in the cells of each term are not enough: margins can be equal while the cells
+    # are not (counts 2 1 1 / 1 2 1 / 1 1 2), and then the terms are not orthogonal.
+    counts = np.unique(np.column_stack([codes[name] for name in factors]), axis=0,
+                       return_counts=True)[1]
+    cells = 1
+    for name in factors:
+        cells *= levels[name]
+    balanced = np.unique(counts).size == 1 and counts.size == cells
+    hierarchical = all(subset in terms for term in terms for size in range(1, len(term))
+                       for subset in itertools.combinations(term, size))
+    names = [":".join(term) for term in terms] + ["Residuals"]
+    f_values_car = None
+    if balanced and hierarchical:
+        # type III sums of squares of a balanced design: the effects of the cell means
+        def cell_means(subset):
+            if not subset:
+                return np.full(n, y.mean())
+            _, inverse, counts = np.unique(cell_key(subset), return_inverse=True,
+                                           return_counts=True)
+            return (np.bincount(inverse, weights=y) / counts)[inverse]
 
-    rows, cell_size = [], {}
-    for term in terms:
-        effect = np.zeros(n)
-        for size in range(len(term) + 1):
-            for subset in itertools.combinations(term, size):
-                effect += (-1) ** (len(term) - size) * cell_means(subset)
-        ss = float(effect @ effect)
-        df = int(np.prod([levels[f] - 1 for f in term]))
-        rows.append((":".join(term), ss, df))
-        cell_size[term] = n / np.prod([levels[f] for f in term])
-    ss_res = float(np.sum((y - y.mean()) ** 2)) - sum(r[1] for r in rows)
-    df_res = n - 1 - sum(r[2] for r in rows)
-    names = [r[0] for r in rows] + ["Residuals"]
-    ss = np.array([r[1] for r in rows] + [ss_res])
-    df = np.array([r[2] for r in rows] + [df_res], dtype=float)
-    ms = ss / df
-    # expected mean squares: E(MS_T) = sigma_e + sum over model terms U containing T of c_U sigma_U
-    k = len(terms)
-    ems = np.zeros((k + 1, k + 1))
-    for i, term in enumerate(terms):
-        for j, other in enumerate(terms):
-            if set(term) <= set(other):
-                ems[i, j] = cell_size[other]
-        ems[i, k] = 1
-    ems[k, k] = 1
-    var_comps = np.linalg.solve(ems, ms)
-    f_values, p_values = np.full(k + 1, np.nan), np.full(k + 1, np.nan)
-    for i in range(k):
-        target = ems[i].copy()
-        target[i] = 0  # the expected mean square without the term's own component
-        weights = np.linalg.lstsq(np.delete(ems, i, axis=0).T, target, rcond=None)[0]
-        weights = np.insert(weights, i, 0.0)
-        denominator = weights @ ms
-        f_values[i] = ms[i] / denominator
-        df_denominator = denominator ** 2 / np.sum((weights * ms) ** 2 / df)
-        p_values[i] = stats.f.sf(f_values[i], df[i], df_denominator)
+        rows = []
+        for term in terms:
+            effect = np.zeros(n)
+            for size in range(len(term) + 1):
+                for subset in itertools.combinations(term, size):
+                    effect += (-1) ** (len(term) - size) * cell_means(subset)
+            rows.append((float(effect @ effect), int(np.prod([levels[f] - 1 for f in term]))))
+        ss_res = float(np.sum((y - y.mean()) ** 2)) - sum(row[0] for row in rows)
+        df_res = n - 1 - sum(row[1] for row in rows)
+        if df_res == 0:
+            raise ValueError("residual df = 0")
+        if ss_res < np.sqrt(np.finfo(float).eps):
+            raise ValueError("residual sum of squares is 0 (within rounding error)")
+        ss = np.array([row[0] for row in rows] + [ss_res])
+        df = np.array([row[1] for row in rows] + [df_res], dtype=float)
+    else:
+        ordered = [name for name in factors if isinstance(data[name].dtype, pd.CategoricalDtype)
+                   and data[name].dtype.ordered]
+        ss, df, f_values_car = _type3_sums_of_squares(terms, codes, levels, y, ordered=ordered)
+    with np.errstate(divide="ignore", invalid="ignore"):  # 0 / 0 is NaN, as in R
+        ms = ss / df
+    coefficients = np.array([n / float(np.prod([levels[f] for f in term])) for term in terms])
+    f_values, p_values, var_comps, denom_df = _anova_mix(
+        terms=terms, random=random, only_interactions=only_interactions, ms=ms, df=df,
+        coefficients=coefficients, restricted=not unrestricted)
+    columns = {"Mean Sq": ms, "Sum Sq": ss, "Df": df}
+    if f_values_car is not None:  # car's table of model comparisons, before mixlm's columns
+        columns.update({"F values": f_values_car, "Pr(>F)": p_values, "F value": f_values})
+    else:
+        columns.update({"F value": f_values, "Pr(>F)": p_values})
     out = RandomAnova()
-    out.anova = pd.DataFrame({"Mean Sq": ms, "Sum Sq": ss, "Df": df, "F value": f_values, "Pr(>F)": p_values},
-                             index=names)
+    out.anova = pd.DataFrame(columns, index=names)
     out.var_comps = pd.Series(var_comps, index=names)
+    out.denom_df = pd.Series(denom_df, index=names)
+    out.restricted = not unrestricted
     out.formula = formula
     return out
 
 
 def extract_components(model, title=""):
     """
-    Variance components of a random-effects model and their percentage of
-    the total absolute variance, with a bar chart (port of
-    rwf::extract_components).
+    Variance components of a mixed model and their percentage of the total
+    absolute variance, with a bar chart (port of rwf::extract_components).
+    Fixed effects have no component: their VC and vc_percent are NaN (R's
+    NA), and the chart leaves them out.
 
     Parameters:
     model (RandomAnova): A model from random_anova() (rwf: a mixlm::lm model).

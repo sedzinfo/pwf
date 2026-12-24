@@ -5,8 +5,10 @@ FACTORS AND SIMULATED DATA" of make_reference.R) and sem_simdata_extra_* (sectio
 run with the reference BLAS/LAPACK: the df branch of simulate_cfa_fit draws with MASS::mvrnorm, whose numbers depend on
 the eigenvector signs of the LAPACK in use), and sem_simdata_options_* (sections "SIMULATE DATA
 OPTIONS": empirical, skewness and kurtosis, ov.var, standardized and thresholds, and "SIMULATE DATA
-ORDERED MEANS, STANDARDIZED VARIANCES AND OV.VAR COVARIANCES").
+ORDERED MEANS, STANDARDIZED VARIANCES AND OV.VAR COVARIANCES"), and sem_simdata_groups_* (section
+"SIMULATE DATA WITH GROUP-SPECIFIC VALUES").
 """
+import re
 import warnings
 
 import numpy as np
@@ -425,3 +427,99 @@ def test_equal_thresholds_stop_as_cut(reference):
     assert row["case"] == "ordered_equal_thresholds"
     with pytest.raises(ValueError, match=row["error"]):
         _sem.simulate_data("F =~ 1*x1 + 0.8*x2; x1 | 0*t1 + 0*t2", sample_nobs=30, seed=48)
+
+
+# Same cases as sim_groups_cases in tests/reference/make_reference.R (section "SIMULATE DATA WITH
+# GROUP-SPECIFIC VALUES")
+GROUP_CASES = {
+    "loadings": ("F =~ x1 + c(0.8, 0.5)*x2 + x3", {"sample_nobs": [40, 30], "seed": 11}),
+    "structure": ("F =~ x1 + x2; y ~ c(0.5, 0.2)*F; x1 ~ c(0, 1)*1; x2 ~~ c(0.3, 0.1)*y",
+                  {"sample_nobs": [30, 30], "seed": 12}),
+    "free": ("F =~ x1 + c(NA, 0.5)*x2 + x3", {"sample_nobs": [20, 20], "seed": 13}),
+    "start": ("F =~ x1 + start(c(0.8, 0.5))*x2 + x3", {"sample_nobs": [20, 20], "seed": 14}),
+    "start_one_group": ("F =~ x1 + 0.6*start(0.8)*x2; y ~ start(0.3)*F; x1 | start(0.5)*t1",
+                        {"sample_nobs": 30, "seed": 42}),
+    "labels": ("F =~ x1 + c(a, b)*x2 + x3", {"sample_nobs": [20, 20], "seed": 15}),
+    "label_number": ("F =~ x1 + c(a, 0.5)*x2 + x3", {"sample_nobs": [20, 20], "seed": 15}),
+    "thresholds": ("F =~ x1 + x2 + x3; x1 | c(-0.5, 0.5)*t1", {"sample_nobs": [30, 30], "seed": 16}),
+    "three": ("F =~ x1 + c(0.8, 0.5, 0.2)*x2", {"sample_nobs": [10, 10, 10], "seed": 17}),
+    "spaces": ("F =~ x1 + c( 0.8 , 0.5 ) * x2", {"sample_nobs": [10, 10], "seed": 18}),
+    "one_value": ("F =~ x1 + c(0.8)*x2", {"sample_nobs": [10, 10], "seed": 24}),
+    "one_value_one_group": ("F =~ x1 + c(0.8)*x2", {"sample_nobs": 10, "seed": 24}),
+    "ov_var": ("F =~ x1 + c(0.8, 0.5)*x2", {"sample_nobs": [30, 30], "seed": 20, "ov_var": [4, 9]}),
+    "empirical": ("F =~ x1 + c(0.8, 0.5)*x2", {"sample_nobs": [30, 30], "seed": 21, "empirical": True}),
+    "skewness": ("F =~ x1 + c(0.8, 0.5)*x2", {"sample_nobs": [30, 30], "seed": 22, "skewness": 1, "kurtosis": 2}),
+    "regressions": ("y ~ c(0.5, NA)*x + c(NA, 0.2)*w", {"sample_nobs": [10, 10], "seed": 39}),
+    "ordered_variances": ("y ~ 0.5*x; x ~~ 2*x; x | 0*t1", {"sample_nobs": [10, 10, 10], "seed": 43}),
+    "standardized": ("F =~ x1 + c(0.6, 0.4)*x2 + x3", {"sample_nobs": [30, 30], "seed": 19, "standardized": True}),
+    "standardized_same": ("F =~ x1 + x2 + x3", {"sample_nobs": [20, 20], "seed": 33, "standardized": True}),
+    "standardized_latent": ("F =~ x1 + c(0.6, 0.4)*x2; G =~ y1 + y2; G ~ c(0.5, 0.2)*F",
+                            {"sample_nobs": [20, 20], "seed": 31, "standardized": True}),
+    "standardized_predictor": ("y ~ c(0.5, 0.3)*x + 0.2*w; F =~ a + b",
+                               {"sample_nobs": [20, 20], "seed": 32, "standardized": True}),
+    "standardized_latent_variance": ("F =~ x1 + x2; G =~ y1 + y2; G ~ 0.5*F; G ~~ c(1, 2)*G",
+                                     {"sample_nobs": [20, 20], "seed": 35, "standardized": True}),
+    "standardized_second_group": ("F =~ x1 + c(0.5, 1.2)*x2 + x3",
+                                  {"sample_nobs": [20, 20], "seed": 36, "standardized": True}),
+    "standardized_ordered": ("F =~ x1 + c(0.6, 0.4)*x2 + x3; x1 | c(0, 0.5)*t1",
+                             {"sample_nobs": [20, 20], "seed": 37, "standardized": True}),
+    "standardized_ov_var": ("F =~ x1 + c(0.6, 0.4)*x2",
+                            {"sample_nobs": [20, 20], "seed": 38, "standardized": True, "ov_var": [4, 9]}),
+    "standardized_mixed": ("y ~ 0.5*x + 0.3*w; x ~~ 2*x; x | 0*t1; w | 0*t1; F =~ c(0.6, 0.4)*a + b",
+                           {"sample_nobs": [20, 20], "seed": 2, "standardized": True}),
+    "error_one_group": ("F =~ x1 + c(0.8, 0.5)*x2", {"sample_nobs": 10, "seed": 25}),
+    "error_long": ("F =~ x1 + c(0.8, 0.5, 0.2)*x2", {"sample_nobs": [10, 10], "seed": 26}),
+    "error_intercept": ("F =~ x1 + x2; x1 ~ c(0, 1, 2)*1", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_threshold": ("F =~ x1 + x2; x1 | c(-0.5, 0.5, 1)*t1", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_covariance": ("F =~ x1 + x2; x1 ~~ c(0.1, 0.2, 0.3)*x2", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_regression": ("y ~ c(0.1, 0.2, 0.3)*x", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_start": ("F =~ x1 + start(c(0.8, 0.5, 1))*x2", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_labels": ("F =~ x1 + c(a, b, d)*x2", {"sample_nobs": [10, 10], "seed": 1}),
+    "error_label_number": ("F =~ x1 + c(a, 0.5, 1)*x2", {"sample_nobs": [10, 10], "seed": 1}),
+}
+
+
+@pytest.mark.parametrize("case", GROUP_CASES)
+def test_group_specific_values_match_lavaan(reference, case):
+    """
+    c(...) modifiers give each group its own value (NA, a label or a number that is a label: the
+    default; start values are values, as lavaan's ustart), lavaan's warnings come once, and
+    standardized copies the first group's (residual) variances to every group with R's warning for
+    each (a lavaan bug). Vale-Maurelli data agree to about 1e-8 (see _fleishman).
+    """
+    model, arguments = GROUP_CASES[case]
+    conditions = reference("sem_simdata_groups_conditions")
+    conditions = conditions[conditions["case"] == case]
+    # pwf leaves out lavaan's "lavaan->function(): " in front of its messages
+    expected = [(kind, re.sub(r"^lavaan->[^:]*: ", "", text))
+                for kind, text in zip(conditions["kind"], conditions["text"])]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if case.startswith("error"):
+            with pytest.raises(ValueError) as failure:
+                _sem.simulate_data(model, **arguments)
+        else:
+            result = _sem.simulate_data(model, **arguments)
+    got = [("warning", str(w.message)) for w in caught]
+    if case.startswith("error"):
+        got.append(("error", str(failure.value)))
+        assert got == expected
+        return
+    assert got == expected
+    data = reference("sem_simdata_groups_data")
+    data = data[data["case"] == case]
+    wide = data.pivot(index="row", columns="variable", values="value")[list(dict.fromkeys(data["variable"]))]
+    assert list(result.columns) == list(wide.columns)
+    np.testing.assert_allclose(result.to_numpy(dtype=float), wide.to_numpy(dtype=float), rtol=0,
+                               atol=1e-8 if case == "skewness" else 1e-12)
+
+
+def test_group_cases_cover_the_reference(reference):
+    cases = list(dict.fromkeys(reference("sem_simdata_groups_data")["case"]))
+    assert cases == [case for case in GROUP_CASES if not case.startswith("error")]
+
+
+def test_group_specific_covariances_match_lavaan(reference):
+    covariances = _sem.simulate_data("F =~ x1 + c(0.8, 0.5)*x2", sample_nobs=[30, 20], seed=27, return_type="cov")
+    np.testing.assert_allclose(np.vstack([c.to_numpy() for c in covariances]),
+                               reference("sem_simdata_groups_cov").to_numpy(dtype=float), rtol=0, atol=1e-12)

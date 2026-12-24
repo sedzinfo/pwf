@@ -224,7 +224,9 @@ def test_category_emptied_by_the_listwise_deletion_stops_as_lavaan(reference):
 
 def test_heywood_case_gives_nan_scores_as_lavaan(reference):
     data = reference("cfa_scale_data")
-    fit = cfa("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; x1 ~~ x2", data, ordered=True)
+    # lavaan's post-fit check warns about the negative residual variance
+    with pytest.warns(UserWarning, match="some estimated ov variances are negative"):
+        fit = cfa("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; x1 ~~ x2", data, ordered=True)
     with pytest.warns(UserWarning, match="negative residual variance"):
         scores = fit.predict()
     expected = reference("cfa_scale_heywood_predict")

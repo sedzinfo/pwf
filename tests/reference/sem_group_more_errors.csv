@@ -1,0 +1,2 @@
+"case","error"
+"tiny_group","lavaan->lav_samp_icov(): sample covariance matrix is not positive-definite"

@@ -364,15 +364,215 @@ def test_plot_mtmm_text_has_the_theme_size(reference):
     assert text.geom.aes_params["size"] == pytest.approx(3.514598 * 72.27 / 25.4, abs=1e-5)
 
 
-def test_random_anova_refuses_what_mixlm_does_otherwise():
-    # mixlm takes item (no r()) as fixed, and gives other components on unbalanced data
-    from conftest import _load_reference
-    design = _load_reference("vc_design")
-    with pytest.raises(NotImplementedError, match="fixed effects"):
-        glm_reliability.random_anova("response ~ r(person) + item", design)
-    with pytest.raises(ValueError, match="balanced design"):
-        glm_reliability.random_anova("response ~ r(time) * r(person)",
-                                     design.drop(index=[0, 6, 19]))
+# The designs of make_reference.R's "MIXLM ANOVA WITH FIXED FACTORS ..." section: mixlm_design.csv
+# and mixlm_replicates.csv, the rows R drops (1-based there) and the empty person 3 x item 2 cell;
+# the formula and mixlm::lm's unrestricted
+MIXLM_SIX = "response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)"
+MIXLM_MIXED = "response ~ time * r(person) + item * r(person) + time * item"
+MIXLM_CASES = {
+    "all_random": (MIXLM_SIX, "all", True),
+    "fixed": (MIXLM_MIXED, "all", True),
+    "fixed_restricted": (MIXLM_MIXED, "all", False),
+    "fixed_written_first": ("response ~ r(person) * time + r(person) * item", "all", True),
+    "unbalanced_random": (MIXLM_SIX, "unbalanced", True),
+    "unbalanced_fixed": (MIXLM_MIXED, "unbalanced", True),
+    "unbalanced_fixed_restricted": (MIXLM_MIXED, "unbalanced", False),
+    "empty_random": (MIXLM_SIX, "empty", True),
+    "empty_fixed": ("response ~ time * r(person) + item * r(person)", "empty", True),
+    "empty_ordered": (MIXLM_SIX, "empty_ordered", True),
+    "nested_own_labels": ("response ~ group + r(person):group", "all", True),
+    "nested_repeated_labels": ("response ~ group / r(member) + time", "all", True),
+    "nested_repeated_restricted": ("response ~ group / r(member) + time", "unbalanced", False),
+    "nested_random": ("response ~ r(group) / r(member)", "unbalanced", True),
+    "interaction_without_r": ("response ~ r(person) + time + person:time", "all", True),
+    "interactions_without_r": ("response ~ r(person) + r(item) + time + person:time + item:time"
+                               " + person:item", "all", True),
+    "old_refused_fixed": ("response ~ r(person) + item", "all", True),
+    "old_refused_unbalanced": ("response ~ r(time) * r(person)", "first_three", True),
+    "three_random": ("response ~ r(person) * r(time) * r(item)", "replicates", True),
+    "three_fixed": ("response ~ r(person) * time * item", "replicates", True),
+    "three_fixed_restricted": ("response ~ r(person) * time * item", "replicates", False),
+    "three_one_fixed": ("response ~ r(person) * time * r(item)", "replicates", True),
+    "three_one_fixed_restricted": ("response ~ r(person) * time * r(item)", "replicates", False),
+    "three_unbalanced_fixed": ("response ~ r(person) * time * item", "replicates_unbalanced", True),
+    "three_unbalanced_one_fixed": ("response ~ r(person) * time * r(item)", "replicates_unbalanced",
+                                   False),
+}
+
+
+def _mixlm_data(reference, rows):
+    if rows.startswith("replicates"):  # two observations in each person x item x time cell
+        replicates = reference("mixlm_replicates")
+        if rows == "replicates_unbalanced":
+            return replicates.drop(index=[0, 3, 12, 29, 49, 50])
+        return replicates
+    design = reference("mixlm_design")
+    if rows == "unbalanced":
+        return design.drop(index=[1, 6, 14, 39, 40, 76, 99, 130])
+    if rows.startswith("empty"):
+        empty = design[~((design["person"] == 3) & (design["item"] == 2))]
+        if rows == "empty_ordered":  # R's ordered(time)
+            empty = empty.assign(time=pd.Categorical(empty["time"], ordered=True))
+        return empty
+    if rows == "first_three":
+        return design.drop(index=[0, 6, 19])
+    return design
+
+
+@pytest.mark.parametrize("case", list(MIXLM_CASES))
+def test_random_anova_matches_mixlm_designs(case, reference, capsys):
+    """R (mixlm 1.4.3, car 3.1.5, rwf e95f6335): mixlm::Anova(mixlm::lm(...), type = "III") and
+    rwf::extract_components() of fixed, unbalanced, empty-cell and nested designs."""
+    formula, rows, unrestricted = MIXLM_CASES[case]
+    expected = reference("mixlm_anova")
+    expected = expected[expected["case"] == case].reset_index(drop=True)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = glm_reliability.random_anova(formula, _mixlm_data(reference, rows),
+                                             unrestricted=unrestricted)
+    warned = expected["warning"].fillna("")[0]
+    assert [str(w.message) for w in caught] == (warned.split("|") if warned else [])
+    message = capsys.readouterr().err.strip()
+    assert message == expected["message"].fillna("")[0]
+    anova = model.anova
+    assert list(anova.index) == expected["term"].tolist()
+    assert "|".join(anova.columns) == expected["columns"][0]
+    columns = {"mean_sq": "Mean Sq", "sum_sq": "Sum Sq", "df": "Df", "f_value": "F value",
+               "p_value": "Pr(>F)", "f_values": "F values"}
+    for column, name in columns.items():
+        if name not in anova:
+            assert expected[column].isna().all()
+            continue
+        # p values are R's 1 - pf(), whose absolute error is about 1e-16
+        atol = 1e-15 if column == "p_value" else 1e-13
+        np.testing.assert_allclose(anova[name].to_numpy(), expected[column].to_numpy(),
+                                   rtol=1e-10, atol=atol, err_msg=column)
+    np.testing.assert_allclose(model.var_comps.to_numpy(), expected["var_comps"].to_numpy(),
+                               rtol=1e-10, atol=1e-13)
+    np.testing.assert_allclose(model.denom_df.to_numpy(), expected["denom_df"].to_numpy(),
+                               rtol=1e-10)
+    components = glm_reliability.extract_components(model=model)["components"]
+    assert components["component"].tolist() == expected["component"].tolist()
+    np.testing.assert_allclose(components["VC"].to_numpy(), expected["vc"].to_numpy(),
+                               rtol=1e-10, atol=1e-13)
+    np.testing.assert_allclose(components["vc_percent"].to_numpy(),
+                               expected["vc_percent"].to_numpy(), rtol=1e-10)
+
+
+@pytest.mark.parametrize("case", ["all_random", "fixed", "unbalanced_random", "empty_random",
+                                  "empty_fixed"])
+def test_compute_shrout_on_mixlm_components(case, reference):
+    """R: rwf::compute_shrout(m = 3, k = 4) of rwf::extract_components()' components; with time
+    fixed its component is NA and compute_shrout stops."""
+    formula, rows, unrestricted = MIXLM_CASES[case]
+    expected = reference("mixlm_shrout")
+    expected = expected[expected["case"] == case].reset_index(drop=True)
+    model = glm_reliability.random_anova(formula, _mixlm_data(reference, rows),
+                                         unrestricted=unrestricted)
+    v = glm_reliability.extract_components(model=model)["components"].set_index("component")["VC"]
+    arguments = {"sperson": v["person"], "spersonitem": v["person:item"], "stime": v["time"],
+                 "spersontime": v["time:person"], "serror": v["Residuals"], "m": 3, "k": 4}
+    error = expected["error"].fillna("")[0]
+    if error:
+        with pytest.raises(ValueError, match=f"^{error}$"):
+            glm_reliability.compute_shrout(**arguments)
+        return
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # negative components, as in R
+        result = glm_reliability.compute_shrout(**arguments)
+    assert result["measure"].tolist() == expected["measure"].tolist()
+    np.testing.assert_allclose(result["result"].to_numpy(), expected["result"].to_numpy(),
+                               rtol=1e-10)
+
+
+def test_random_anova_formula_syntax_and_errors(reference):
+    """R: attr(terms(mixlm:::rparse(f)), "term.labels") and mixlm:::random.worker(f, NULL) of
+    f = response ~ r(a) / b + c:d * e (a / b is a + a:b, : binds before *, and the factors of a
+    term follow the formula without r()) and of b:r(a) + a + c; mixlm::lm stops on a factor with
+    one level (contr.sum(1)) and car::Anova on a model without residual degrees of freedom."""
+    _, _, terms, random, only = glm_reliability._random_terms("y ~ r(a) / b + c:d * e")
+    assert terms == [("a",), ("e",), ("a", "b"), ("c", "d"), ("e", "c", "d")]
+    assert random == [True, False, True, False, False] and only == ["b"]
+    _, _, terms, random, only = glm_reliability._random_terms("y ~ b:r(a) + a + c")
+    assert terms == [("a",), ("c",), ("a", "b")] and random == [False, False, True]
+    assert only == ["b"]
+    design = reference("mixlm_design")
+    with pytest.raises(ValueError, match="random factor"):
+        glm_reliability.random_anova("response ~ time + item", design)
+    with pytest.raises(NotImplementedError, match="not supported"):
+        glm_reliability.random_anova("response ~ r(person) - 1", design)
+    with pytest.raises(ValueError, match="^not enough degrees of freedom to define contrasts$"):
+        glm_reliability.random_anova("response ~ r(person) + item", design[design["item"] == 1])
+    saturated = "response ~ r(time) * r(item) * r(person)"
+    with pytest.raises(ValueError, match="^residual df = 0$"):
+        glm_reliability.random_anova(saturated, design)
+    with pytest.raises(ValueError, match="^residual df = 0$"):
+        glm_reliability.random_anova(saturated, design.drop(index=[0]))
+
+
+def test_extract_components_plot_draws_with_fixed_effects(reference):
+    """R draws the bars of the random effects and leaves out the NA of the fixed ones."""
+    model = glm_reliability.random_anova(MIXLM_MIXED, reference("mixlm_design"))
+    plot = glm_reliability.extract_components(model=model, title="mixed")["plot"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # plotnine's "removed rows" warning, as ggplot2's
+        plot.draw()
+
+
+# make_reference.R's "MIXLM ANOVA WITH EQUAL MARGINS ..." section: the design (mixlm_margins_two or
+# mixlm_margins_three), the formula and mixlm::lm's unrestricted
+MIXLM_MARGINS_CASES = {
+    "two_random": ("response ~ r(person) + r(item)", "two", True),
+    "two_fixed": ("response ~ r(person) + item", "two", True),
+    "three_random": (MIXLM_SIX, "three", True),
+    "three_fixed_restricted": ("response ~ time * r(person) + item * r(person)", "three", False),
+    "with_and_without_r": ("response ~ time * r(person) + item * person", "three", True),
+    "with_and_without_r_error": ("response ~ item * person + r(person) * time", "three", True),
+    "unused_level": ("response ~ r(person) * time", "unused", False),
+}
+
+
+@pytest.mark.parametrize("case", list(MIXLM_MARGINS_CASES))
+def test_random_anova_matches_mixlm_with_equal_margins(case, reference):
+    """R (mixlm 1.4.3, car 3.1.5, rwf e95f6335): designs whose margins are balanced while their
+    cells are not (person x item counts 2 1 1 / 1 2 1 / 1 1 2; equal two-way cells of 3 or 1
+    observations), whose terms are not orthogonal; a factor written with and without r(), where
+    random.worker's warning names another term or R stops; and a person level that no row has."""
+    formula, rows, unrestricted = MIXLM_MARGINS_CASES[case]
+    expected = reference("mixlm_margins_anova")
+    expected = expected[expected["case"] == case].reset_index(drop=True)
+    data = reference("mixlm_margins_two" if rows == "two" else "mixlm_margins_three")
+    if rows == "unused":  # R's factor(person, levels = c(1:4, 99))
+        data = data.assign(person=pd.Categorical(data["person"], categories=[1, 2, 3, 4, 99]))
+    error = expected["error"].fillna("")[0]
+    if error:
+        with pytest.raises(ValueError, match=f"^{error}$"):
+            glm_reliability.random_anova(formula, data, unrestricted=unrestricted)
+        return
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = glm_reliability.random_anova(formula, data, unrestricted=unrestricted)
+    warned = expected["warning"].fillna("")[0]
+    assert [str(w.message) for w in caught] == (warned.split("|") if warned else [])
+    anova = model.anova
+    assert list(anova.index) == expected["term"].tolist()
+    assert "|".join(anova.columns) == expected["columns"][0]
+    columns = {"mean_sq": "Mean Sq", "sum_sq": "Sum Sq", "df": "Df", "f_value": "F value",
+               "p_value": "Pr(>F)"}
+    for column, name in columns.items():
+        atol = 1e-15 if column == "p_value" else 1e-13
+        np.testing.assert_allclose(anova[name].to_numpy(), expected[column].to_numpy(),
+                                   rtol=1e-10, atol=atol, err_msg=column)
+    np.testing.assert_allclose(model.var_comps.to_numpy(), expected["var_comps"].to_numpy(),
+                               rtol=1e-10, atol=1e-13)
+    np.testing.assert_allclose(model.denom_df.to_numpy(), expected["denom_df"].to_numpy(),
+                               rtol=1e-10)
+    components = glm_reliability.extract_components(model=model)["components"]
+    assert components["component"].tolist() == expected["component"].tolist()
+    np.testing.assert_allclose(components["VC"].to_numpy(), expected["vc"].to_numpy(),
+                               rtol=1e-10, atol=1e-13)
+    np.testing.assert_allclose(components["vc_percent"].to_numpy(),
+                               expected["vc_percent"].to_numpy(), rtol=1e-10)
 
 
 def test_raw_alpha_of_one_item_is_nan_and_cfa_model_drops_commas():

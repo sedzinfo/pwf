@@ -1,0 +1,59 @@
+"case","kind","text","DFn","DFd","F","p"
+"unused_between","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"unused_between","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_between","omnibus","W1",2,66,95.6305253302149,3.18131436651428e-20
+"unused_between","omnibus","B1:W1",4,66,0.318718772919992,0.864476496296858
+"unused_between","omnibus","(Intercept)",1,33,55702.3652910308,7.65307014283034e-55
+"unused_between","omnibus","B1",2,33,94.8283393388126,2.08684657402943e-14
+"unused_within","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","contrasts dropped from factor ezCov due to missing levels",NA,NA,NA,NA
+"unused_within","warning","Collapsing data to cell means. *IF* the requested effects are a subset of the full design, you must use the ""within_full"" argument, else results may be inaccurate.",NA,NA,NA,NA
+"unused_within","omnibus","W1",2,66,95.6305253302147,3.18131436651446e-20
+"unused_within","omnibus","B1:W1",4,66,0.31871877291999,0.86447649629686
+"unused_within","omnibus","(Intercept)",1,33,55301.6410823963,8.62071965031427e-55
+"unused_within","omnibus","B1",2,33,94.1461418946086,2.30959876794307e-14
+"relabel","warning","The column supplied as the wid variable contains non-unique values across levels of the supplied between-Ss variables. Automatically fixing this by generating unique wid labels.",NA,NA,NA,NA
+"relabel","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"relabel","warning","Collapsing data to cell means. *IF* the requested effects are a subset of the full design, you must use the ""within_full"" argument, else results may be inaccurate.",NA,NA,NA,NA
+"relabel","omnibus","W1",2,66,95.6305253302164,3.18131436651301e-20
+"relabel","omnibus","B1:W1",4,66,0.318718772919999,0.864476496296854
+"relabel","omnibus","(Intercept)",1,33,55301.6410823963,8.62071965031439e-55
+"relabel","omnibus","B1",2,33,94.1461418946087,2.30959876794305e-14
+"relabel_order","warning","The column supplied as the wid variable contains non-unique values across levels of the supplied between-Ss variables. Automatically fixing this by generating unique wid labels.",NA,NA,NA,NA
+"relabel_order","warning","Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.",NA,NA,NA,NA
+"relabel_order","error","replacement has 3 rows, data has 4",NA,NA,NA,NA

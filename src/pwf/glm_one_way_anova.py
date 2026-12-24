@@ -43,8 +43,8 @@ from itertools import combinations, product
 try:
     from ._ptukey import ptukey
     from ._r_random import get_rng
-    from ._rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_pnf, r_qf,
-                           r_records_call, r_round, resolve_columns)
+    from ._rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_mean, r_pnf, r_qf,
+                           r_records_call, r_round, r_sum, r_var, resolve_columns)
     from .explore_descriptives import compute_aggregate, compute_descriptives
     from .functions import _r_as_number
     from .functions_excel import excel_critical_value
@@ -56,8 +56,8 @@ try:
 except ImportError:
     from _ptukey import ptukey
     from _r_random import get_rng
-    from _rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_pnf, r_qf,
-                          r_records_call, r_round, resolve_columns)
+    from _rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_mean, r_pnf, r_qf,
+                          r_records_call, r_round, r_sum, r_var, resolve_columns)
     from explore_descriptives import compute_aggregate, compute_descriptives
     from functions import _r_as_number
     from functions_excel import excel_critical_value
@@ -163,29 +163,30 @@ def compute_one_way_test(formula, df, var_equal=True):
     y_var, g_var = (part.strip() for part in formula.split("~"))
     data = df[[y_var, g_var]].dropna()
     y = data[y_var].astype(float)
-    grouped = y.groupby(data[g_var].map(r_label), sort=True)
-    # numpy arrays so that the NaN variance of a group of one makes the sums NaN, as in R
-    n_i = grouped.count().to_numpy(dtype=float)
-    m_i = grouped.mean().to_numpy()
-    v_i = grouped.var(ddof=1).to_numpy()
+    groups = [group.to_numpy() for _, group in y.groupby(data[g_var].map(r_label), sort=True)]
+    # tapply's mean() and var() and R's sum(), all in long double (_rcompat): numpy arrays, so that
+    # the NaN variance of a group of one makes the sums NaN, as in R
+    n_i = np.array([len(group) for group in groups], dtype=float)
+    m_i = np.array([r_mean(group) for group in groups])
+    v_i = np.array([r_var(group) for group in groups])
     k = len(n_i)
     with np.errstate(divide="ignore", invalid="ignore"):  # R's arithmetic does not warn
         w_i = n_i / v_i
-        sum_w_i = w_i.sum()
+        sum_w_i = r_sum(w_i)
         n = int(n_i.sum())
         df_effect = k - 1
         if var_equal:
             df_error = n - k
-            ss_effect = float(np.sum(n_i * (m_i - y.mean()) ** 2))
-            ss_error = np.float64(np.sum((n_i - 1) * v_i))
+            ss_effect = float(r_sum(n_i * (m_i - r_mean(y)) ** 2))
+            ss_error = r_sum((n_i - 1) * v_i)
             ms_effect = np.float64(ss_effect) / df_effect
             ms_error = ss_error / df_error
             method = "Assuming homoscedasticity (Fisher)"
         else:
-            tmp = np.float64(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1))) / (k ** 2 - 1)
+            tmp = r_sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1)) / (k ** 2 - 1)
             df_error = 1 / (3 * tmp)
-            m = float(np.sum(w_i * m_i) / sum_w_i)
-            ms_effect = float(np.sum(w_i * (m_i - m) ** 2))
+            m = float(r_sum(w_i * m_i) / sum_w_i)
+            ms_effect = float(r_sum(w_i * (m_i - m) ** 2))
             ms_error = df_effect * (1 + 2 * (k - 2) * tmp)
             ss_effect = ms_effect * df_effect
             ss_error = ms_error * df_error
@@ -824,7 +825,7 @@ def _covariate_slope(x, y):
 
 
 def _adjust_for_covariates(data, dependent, wid, within, within_full, between, diffs, within_covariates,
-                           between_covariates, numeric_covariates):
+                           between_covariates, numeric_covariates, order=None):
     """
     ez's ANCOVA path: the dependent variable is adjusted for each covariate before the ANOVA. The
     between-subjects covariates come first, each fit on the data as they are; then the
@@ -837,14 +838,31 @@ def _adjust_for_covariates(data, dependent, wid, within, within_full, between, d
     of their values of x (a participant with one value keeps their y: lm gives no slope). A factor
     covariate is fit with one coefficient per level (Helmert coded), so the fitted value of a level
     is its mean and the intercept is the mean of the level means.
+
+    As in ez, the means keep a missing value (R's mean()), a missing covariate value is a group of
+    its own (plyr), and each fit warns or stops as R does (_check_ez_covariate_fit). ez warns about
+    a numeric covariate when it comes to it, and fits the participants in R's order of the ids
+    (order, the labels of each column in R's level order).
     """
     data = data.copy()
+    order = order or {}
     within_keys = list(dict.fromkeys(within + within_full + diffs))
+
+    def factor_levels(cov):
+        # None for a numeric covariate; R's levels for a factor (with the unused categories of a
+        # categorical)
+        if cov in numeric_covariates:
+            return None
+        return order[cov] if cov in order else r_levels(data[cov].dropna())
+
     if between_covariates:
         keys = list(dict.fromkeys([wid] + between_covariates + within_keys))
-        temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
-        temp = temp.groupby(list(dict.fromkeys([wid] + between_covariates)), sort=True)[dependent].mean().reset_index()
+        temp = _r_cell_means(data, keys, dependent)
+        temp = _r_cell_means(temp, list(dict.fromkeys([wid] + between_covariates)), dependent)
         for cov in between_covariates:
+            if cov in numeric_covariates:
+                warnings.warn(_EZ_NUMERIC_COVARIATE.format(cov))
+            _check_ez_covariate_fit(temp, cov, dependent, factor_levels(cov))
             if cov in numeric_covariates:
                 slope = _covariate_slope(temp[cov], temp[dependent])
                 data[dependent] = data[dependent] - slope * (data[cov] - temp[cov].mean())
@@ -854,9 +872,18 @@ def _adjust_for_covariates(data, dependent, wid, within, within_full, between, d
             data[dependent] = data[dependent] - data[cov].map(level_means) + intercept
     if within_covariates:
         keys = list(dict.fromkeys([wid] + within_covariates + within_keys))
-        temp = data.groupby(keys, sort=True)[dependent].mean().reset_index()
+        temp = _r_cell_means(data, keys, dependent)
+        # ez fits one participant after another, in the order of its data: R's order of the ids
+        rank = {label: i for i, label in enumerate(order.get(wid, []))}
+        participants = sorted(pd.unique(data[wid]), key=lambda label: rank.get(label, len(rank)))
         for cov in within_covariates:
-            per_subject = temp.groupby([wid, cov], sort=True)[dependent].mean().reset_index()
+            per_subject = _r_cell_means(temp, [wid, cov], dependent)
+            if cov in numeric_covariates:
+                warnings.warn(_EZ_NUMERIC_COVARIATE.format(cov))
+            fits = dict(list(per_subject.groupby(wid, sort=False)))
+            for subject in participants:
+                if subject in fits:
+                    _check_ez_covariate_fit(fits[subject], cov, dependent, factor_levels(cov))
             if cov in numeric_covariates:
                 # one point per participant and value of the covariate
                 slopes = {subject: _covariate_slope(points[cov], points[dependent])
@@ -864,15 +891,52 @@ def _adjust_for_covariates(data, dependent, wid, within, within_full, between, d
                 centers = per_subject.groupby(wid)[cov].mean()
                 data[dependent] = data[dependent] - data[wid].map(slopes) * (data[cov] - data[wid].map(centers))
                 continue
-            if (per_subject.groupby(wid)[cov].nunique() < 2).any():
-                # ez fits dv ~ covariate per subject; lm drops the unused levels, and a factor
-                # left with one level cannot be given contrasts
-                raise ValueError("contrasts can be applied only to factors with 2 or more levels")
             intercept = per_subject.groupby(wid)[dependent].transform("mean")
             shift = per_subject.assign(shift=intercept - per_subject[dependent]).set_index([wid, cov])["shift"]
             index = pd.MultiIndex.from_arrays([data[wid], data[cov]])
             data[dependent] = data[dependent] + shift.reindex(index).to_numpy()
     return data
+
+
+def _check_ez_covariate_fit(points, cov, dependent, levels):
+    """
+    R's warning and stops in one of ez's fits of lm(dv ~ covariate). lm() leaves out a point whose
+    covariate or dependent variable is missing; a numeric covariate is centered first, so one
+    missing value makes all of them missing. A factor covariate is given Helmert contrasts first,
+    which takes two levels; lm() then warns when the points it keeps lack a level, and stops when
+    they have fewer than two. Last, ez's temp$fitted = fitted(fit) stops when lm() left out a
+    point.
+
+    Parameters:
+    points (pandas.DataFrame): The points of the fit, with the columns cov and dependent.
+    cov (str): The covariate.
+    dependent (str): The dependent variable.
+    levels (list or None): The levels of a factor covariate; None for a numeric covariate.
+
+    Examples:
+    >>> points = pd.DataFrame({"c": ["a", "b", np.nan], "y": [1.0, 2.0, 3.0]})
+    >>> _check_ez_covariate_fit(points, "c", "y", levels=["a", "b"])
+    Traceback (most recent call last):
+    ...
+    ValueError: replacement has 2 rows, data has 3
+    """
+    if levels is not None and len(levels) < 2:
+        raise ValueError(_R_CONTRASTS_LEVELS)
+    known = points[cov].notna()
+    if levels is None and not known.all():
+        known = known & False
+    complete = known & points[dependent].notna()
+    if levels is not None:
+        left = set(points.loc[complete, cov])
+        if len(left) < len(levels):
+            warnings.warn(_R_CONTRASTS_DROPPED)
+        if len(left) < 2:
+            raise ValueError(_R_CONTRASTS_LEVELS)
+    kept = int(complete.sum())
+    if kept == 0:
+        raise ValueError("0 (non-NA) cases")
+    if kept < len(points):
+        raise ValueError(f"replacement has {kept} rows, data has {len(points)}")
 
 
 def _aov_anova_table(aov):
@@ -1194,6 +1258,9 @@ _EZ_ANCOVA = ("Implementation of ANCOVA in this version of ez is experimental an
               "effects on the DV that are independent of other predictors. Failure to meet these "
               "conditions may dramatically increase the rate of false-positives.")
 _EZ_NUMERIC_COVARIATE = 'Covariate"{}" is numeric and will therefore be fit to a linear effect.'
+# R's contrasts<- and model.frame() in ez's lm(dv ~ covariate)
+_R_CONTRASTS_LEVELS = "contrasts can be applied only to factors with 2 or more levels"
+_R_CONTRASTS_DROPPED = "contrasts dropped from factor ezCov due to missing levels"
 _EZ_WITHIN_FULL = ('Collapsing data to cell means first using variables supplied to "within_full", '
                    'then collapsing the resulting means to means for the cells supplied to '
                    '"within".')
@@ -1346,7 +1413,7 @@ def _r_cell_means(data, by, column):
     [nan, 3.0]
     """
     grouped = data.groupby(by, sort=True, dropna=False)[column]
-    return grouped.mean().mask(grouped.apply(lambda x: x.isna().any())).reset_index()
+    return grouped.mean().mask((grouped.count() < grouped.size()).to_numpy()).reset_index()
 
 
 def _ez_balanced(testdata, wid, between):
@@ -1470,10 +1537,14 @@ def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff
     if len(long) != long[wid].nunique() * int(np.prod([long[f].nunique() for f in within])) * 2:
         raise ValueError("One or more cells is missing data. Try using ezDesign() to check your data.")
     warnings.warn(_EZ_DIFF.format(diff, levels[1], levels[0]))
-    wide = long.pivot_table(index=[wid] + within + between, columns=diff, values=dependent, aggfunc="first")
-    wide = wide.reset_index()
-    wide[dependent] = wide[levels[1]] - wide[levels[0]]
-    return wide[[wid] + within + between + [dependent]].sort_values([wid] + between + within, kind="stable") \
+    keys = [wid] + within + between
+    second = long.loc[long[diff] == levels[1], keys + [dependent]]
+    first = long.loc[long[diff] == levels[0], keys + [dependent]]
+    # merge() matches missing keys with each other, so a participant with a missing between value
+    # keeps a score, as plyr keeps NA as a group of its own (pivot_table would drop them)
+    wide = second.merge(first, on=keys, suffixes=("", "_first"))
+    wide[dependent] = wide[dependent] - wide[dependent + "_first"]
+    return wide[keys + [dependent]].sort_values([wid] + between + within, kind="stable") \
         .reset_index(drop=True)
 
 
@@ -1667,6 +1738,11 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     data = df.copy()
     # R's as.factor() sorts numbers as numbers (1, 2, 10) and keeps the order of categories
     order = {column: [r_label(v) for v in r_levels(df[column])] for column in design_columns}
+    # ez refactors the factors of the design, not a covariate: a categorical covariate keeps the
+    # categories that are not in the data as levels (R's factor), which each of ez's fits then drops
+    for column in covariates:
+        if column not in within + between and isinstance(df[column].dtype, pd.CategoricalDtype):
+            order[column] = [r_label(v) for v in df[column].cat.categories]
     for column in design_columns:
         # plain labels: a Categorical would make pandas 2's groupby add the unobserved combinations
         data[column] = data[column].astype(object).map(lambda v: r_label(v) if pd.notna(v) else v)
@@ -1694,6 +1770,9 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     relabeled = bool(between) and ids.drop_duplicates()[wid].duplicated().any()
     if relabeled:
         testdata = testdata.assign(**{wid: ids.fillna("NA").astype(str).agg(" ".join, axis=1)})
+        # the new labels are a factor, so ez fits a within-subjects covariate in R's order of them
+        # ("1 g" before "1 H"), not in the order of the old ids
+        order[wid] = r_levels(testdata[wid])
     balanced = _ez_balanced(testdata, wid, between)
     # the cells of ez's ANOVA: a factor covariate can split them, and ez then averages its levels
     cells = list(dict.fromkeys([wid] + between + within + diffs))
@@ -1718,11 +1797,9 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         _check_ez_diff(testdata, wid, within, diffs)
         if within_covariates or between_covariates:
             warnings.warn(_EZ_ANCOVA)
-        for covariate in between_covariates + within_covariates:
-            if covariate in numeric_covariates:
-                warnings.warn(_EZ_NUMERIC_COVARIATE.format(covariate))
         adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between, diffs,
-                                           within_covariates, between_covariates, numeric_covariates)
+                                           within_covariates, between_covariates,
+                                           numeric_covariates, order=order)
                     if within_covariates or between_covariates else testdata)
         # ez collapses over within_full (and diff) first, then over within; its means keep NA (R's
         # mean() without na.rm), so a within_full cell with no value makes the cell NA

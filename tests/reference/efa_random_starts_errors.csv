@@ -1,0 +1,13 @@
+"case","error","n_messages","n_warnings","columns","next_rnorm"
+"fa|foo|20","object 'rot.mat' not found",20,0,NA,-1.03040366948029
+"fa|Oblimin|20","object 'rot.mat' not found",5,0,NA,1.99092043558031
+"fa|foo|1",NA,1,0,"MR1,MR2,MR3",-0.896914546624981
+"fa|cluster|Target","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,0,NA,0.323094220611287
+"fa|varimin|Target","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,0,NA,0.323094220611287
+"fa|biquartimin|Target","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,0,NA,0.323094220611287
+"fa|equamax|Target","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,0,NA,0.323094220611287
+"fa|promax|Target","unused argument (Target = c(1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))",0,0,NA,0.323094220611287
+"fa|targetT|narrow","non-conformable arrays",0,0,NA,0.323094220611287
+"fa|TargetQ|narrow","non-conformable arrays",0,0,NA,0.323094220611287
+"fa|TargetQ|matrix","unused arguments (1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0)",0,0,NA,0.323094220611287
+"principal|abc|1","NA/NaN argument",0,1,NA,-0.961933415919883

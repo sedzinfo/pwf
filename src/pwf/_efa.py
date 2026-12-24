@@ -14,12 +14,13 @@ and psych's fit statistics (factor.stats: objective, chi square, RMSEA with
 its confidence interval, TLI, CFI, rms). With missing values the
 correlations are pairwise, as psych's default use = "pairwise".
 
-psych::fa rotates from 20 starts (n.rotations = 20: the identity and 19
-random orthogonal matrices from R's random numbers) and keeps the one with
-the most loadings in the hyperplane; pwf rotates from the identity only.
-The two agree when the starts reach the same solution (the usual case),
-up to the rotation's tolerance (eps = 1e-5) and the order of the factors.
-varimax, promax and equamax have no random starts in psych.
+psych::fa rotates from 20 starts (n.rotations = 20, psych's faRotations: the
+identity and 19 random orthogonal matrices, qr.Q of R's normal random
+numbers) and keeps the one with the most loadings in the hyperplane, then
+the lowest complexity. pwf draws the same starts from its port of R's random
+numbers (fa_rotations), so after pwf.set_seed(s) fa() gives psych's result
+after set.seed(s) and leaves the random numbers where R leaves them. Every
+rotation draws the starts, varimax, promax and equamax too, which ignore them.
 
 Not ported: fm = "minrank" (psych's glb.algebraic needs the Rcsdp
 semidefinite programming solver) and psych's placeholder rotations
@@ -29,12 +30,12 @@ _gparotation.py, the score methods other than "regression" from
 _factor_scores.py.
 
 Also principal (psych::principal, with the rotations varimax, quartimax,
-bentlerT, geominT, equamax, promax, Promax, oblimin, quartimin, simplimax,
-geominQ and bentlerQ; targetT, TargetT, targetQ, TargetQ, bifactor,
-biquartimin, cluster, varimin, specialT and specialQ are not hooked into it
-and raise NotImplementedError; other names, "Varimax" among them, are not
-rotated, with psych's message "Specified rotation not found"),
-fa_values (the eigenvalues psych::fa keeps in values, which
+bentlerT, geominT, equamax, promax, Promax, targetT, TargetT, bifactor,
+varimin, cluster and biquartimin (RC), oblimin, quartimin, simplimax, geominQ,
+bentlerQ and targetQ (TC), and psych's n.rotations; specialT and specialQ
+raise NotImplementedError; other names, "Varimax", "TargetQ" and "target"
+among them, are not rotated, with psych's message "Specified rotation not
+found"), fa_values (the eigenvalues psych::fa keeps in values, which
 psych::fa.parallel uses), score_adequacy, fa_sort (psych::fa.sort),
 critical_loading and model_loadings (rwf::model_loadings).
 """
@@ -350,14 +351,16 @@ _VGQ = {"oblimin": _vgq_oblimin, "quartimin": _vgq_quartimin, "quartimax": _vgq_
         "cf": _vgq_cf}
 
 
-def gpf_oblique(a, method="oblimin", eps=1e-5, maxit=2000, fwindow=10, **method_args):
+def gpf_oblique(a, method="oblimin", eps=1e-5, maxit=2000, fwindow=10, tmat=None, return_th=False,
+                **method_args):
     """
-    GPArotation::GPFoblq(A, method = method) with its default Barzilai-Borwein steps, from the
-    identity: returns the rotated loadings and the factor correlations Phi.
+    GPArotation::GPFoblq(A, Tmat, method = method) with its default Barzilai-Borwein steps, from
+    the identity or from the start tmat (psych's random starts): returns the rotated loadings and
+    the factor correlations Phi, and with return_th also GPArotation's Th.
     """
     criterion = _VGQ[method]
     k = a.shape[1]
-    t = np.eye(k)
+    t = np.eye(k) if tmat is None else np.array(tmat, dtype=float)
     alpha = 1.0
     t_prev = gp_prev = None
     t_inv = np.linalg.inv(t)
@@ -395,16 +398,19 @@ def gpf_oblique(a, method="oblimin", eps=1e-5, maxit=2000, fwindow=10, **method_
         g = -(loadings.T @ gq @ t_new_inv).T
     if not converged:
         _warnings.warn(f"Convergence not obtained in GPFoblq. {maxit} iterations used.")
+    if return_th:
+        return loadings, t.T @ t, t
     return loadings, t.T @ t
 
 
-def gpf_orthogonal(a, method="varimax", eps=1e-5, maxit=2000, fwindow=10, **method_args):
+def gpf_orthogonal(a, method="varimax", eps=1e-5, maxit=2000, fwindow=10, tmat=None, **method_args):
     """
-    GPArotation::GPForth(A, method = method) with its default Barzilai-Borwein steps, from the
-    identity: returns the rotated loadings and the rotation matrix Th.
+    GPArotation::GPForth(A, Tmat, method = method) with its default Barzilai-Borwein steps, from
+    the identity or from the start tmat (psych's random starts): returns the rotated loadings and
+    the rotation matrix Th.
     """
     criterion = _VGQ[method]
-    t = np.eye(a.shape[1])
+    t = np.eye(a.shape[1]) if tmat is None else np.array(tmat, dtype=float)
     alpha = 1.0
     t_prev = gp_prev = None
     loadings = a @ t
@@ -468,9 +474,12 @@ def r_varimax(x, normalize=True, eps=1e-5):
     return z, tt
 
 
-def _promax(x, m=4):
-    """psych::Promax: GPArotation's Varimax followed by the promax power target; returns loadings and Phi."""
-    rotated, th = gpf_orthogonal(x, "varimax")
+def _promax(x, m=4, tmat=None):
+    """
+    psych::Promax: GPArotation's Varimax (from tmat, psych's Tmat) followed by the promax power
+    target; returns loadings and Phi.
+    """
+    rotated, th = gpf_orthogonal(x, "varimax", tmat=tmat)
     q = rotated * np.abs(rotated) ** (m - 1)
     u = np.linalg.lstsq(rotated, q, rcond=None)[0]  # lm.fit(x, Q)$coefficients
     try:
@@ -491,12 +500,15 @@ def _promax(x, m=4):
 
 def _rotate(loadings, rotate, target=None, n_rotations=20):
     """
-    psych's rotation of unrotated loadings (fac/faRotations from the identity): loadings, Phi and
-    rot.mat (taken before psych's sign flip and ordering, as psych keeps it). The rotations of
-    _gparotation.py go through rotate_psych(), with the Target for the rotations that take one; the
-    others ignore the Target, as psych does, except equamax and promax, where psych stops.
+    psych's rotation of unrotated loadings: loadings, Phi and rot.mat (taken before psych's sign
+    flip and ordering, as psych keeps it). With n_rotations > 1 psych's faRotations (see
+    fa_rotations()), else fac's one rotation from the identity. The rotations of _gparotation.py go
+    through rotate_psych(), with the Target for the rotations that take one; the others ignore the
+    Target, as psych does, except equamax and promax, where psych stops.
     """
     if target is not None and rotate in _NO_TARGET:
+        if n_rotations > 1:  # psych's faRotations draws its starts before the rotation fails
+            _random_starts(loadings.shape[1], int(n_rotations))
         raise TypeError(f'unused argument (Target = ...): psych::fa(rotate = "{rotate}") does not '
                         'take a Target')
     if rotate in _GP_ROTATIONS:
@@ -505,6 +517,11 @@ def _rotate(loadings, rotate, target=None, n_rotations=20):
         rotation = rotate_psych(loadings, rotate, target=target if takes_target else None,
                                 n_rotations=n_rotations)
         return rotation.loadings, rotation.phi, rotation.rot_mat
+    if n_rotations > 1:
+        return fa_rotations(loadings, rotate, target=target, n_rotations=n_rotations)
+    if rotate not in _ORTHOGONAL + _OBLIQUE:  # psych's fac does not rotate other names
+        _r_message("Specified rotation not found, rotate='none' used")
+        return loadings, None, None
     if rotate == "varimax":
         rotated, rot_mat = r_varimax(loadings)
         return rotated, None, rot_mat
@@ -530,6 +547,233 @@ def _rotate(loadings, rotate, target=None, n_rotations=20):
         rotated, phi = gpf_oblique(loadings, method)
     # psych's rot.mat (t(solve(Th)), or Promax's Th %*% U): rotated = loadings %*% rot.mat
     return rotated, phi, np.linalg.lstsq(loadings, rotated, rcond=None)[0]
+
+
+##########################################################################################
+# PSYCH'S RANDOM STARTS (faRotations)
+##########################################################################################
+# psych's list of the rotations faRotations calls again, without the Target, after its loop
+_FA_ROTATIONS_GPA = ("Varimax", "quartimax", "bentlerQ", "bentlerT", "geominT", "geominQ",
+                     "targetT", "targetQ", "TargetT", "quartimin", "oblimin", "simplimax")
+_FA_ROTATIONS_OBLIQUE = {"oblimin": "oblimin", "quartimin": "quartimin", "simplimax": "simplimax",
+                         "geominQ": "geomin", "bentlerQ": "bentler"}
+_FA_ROTATIONS_ORTHOGONAL = {"Varimax": "varimax", "quartimax": "quartimax", "bentlerT": "bentler",
+                            "geominT": "geomin"}
+# what R's try() prints when GPArotation's targetT and targetQ get no Target, and when psych asks
+# GPArotation for its own TargetT
+_TRY_ERRORS = {
+    "targetT": "Error in (function (A, Tmat = NULL, Target = NULL, normalize = FALSE,  : \n"
+               "  Argument 'Target' must be specified.",
+    "TargetT": "Error in get(x, envir = ns, inherits = FALSE) : \n  object 'TargetT' not found"}
+_TRY_ERRORS["targetQ"] = _TRY_ERRORS["targetT"]
+_PROMAX_INSTEAD = ("The requested transformaton failed, Promax was used instead as an oblique "
+                   "transformation")
+
+
+def _gparotation():
+    """_gparotation.py, imported when needed (it imports this module lazily too)."""
+    try:
+        from . import _gparotation as module
+    except ImportError:
+        import _gparotation as module
+    return module
+
+
+def r_qr_q(x):
+    """
+    R's qr.Q(qr(x)) of a square matrix: LINPACK's dqrdc2 (as qr() without LAPACK = TRUE) and
+    dqrqy, which applies the Householder reflections to the columns of the identity in reverse
+    order, with the sequential sums of the reference BLAS, so the doubles are R's.
+
+    Parameters:
+    x (numpy.ndarray): A square matrix.
+
+    Returns:
+    numpy.ndarray: The orthogonal matrix Q.
+
+    Examples:
+    >>> q = r_qr_q(np.array([[2.0, 1.0], [1.0, 3.0]]))
+    >>> np.allclose(q.T @ q, np.eye(2))
+    True
+    """
+    try:
+        from .glm_linear_regression import _dqrdc2
+    except ImportError:
+        from glm_linear_regression import _dqrdc2
+    x = np.asarray(x, dtype=float)
+    n = x.shape[0]
+    qr, qraux, _, rank = _dqrdc2(x.T.tolist())
+    ju = min(rank, n - 1)
+    q = np.zeros((n, n))
+    for column in range(n):
+        y = [0.0] * n
+        y[column] = 1.0
+        for j in range(ju - 1, -1, -1):  # dqrsl's job 10000: Q y
+            if qraux[j] == 0.0:
+                continue
+            v = list(qr[j])
+            v[j] = qraux[j]
+            dot = 0.0
+            for i in range(j, n):
+                dot += v[i] * y[i]
+            t = -dot / v[j]
+            for i in range(j, n):
+                y[i] = y[i] + t * v[i]
+        q[:, column] = y
+    return q
+
+
+def _random_starts(k, n_rotations, rng=None):
+    """
+    psych's starts of faRotations: n_rotations matrices qr.Q(qr(matrix(rnorm(k^2), k, k))),
+    drawn in order from R's random numbers (pwf.set_seed), the first then replaced by the identity.
+    """
+    try:
+        from ._r_random import get_rng
+    except ImportError:
+        from _r_random import get_rng
+    rng = get_rng() if rng is None else rng
+    starts = [r_qr_q(rng.rnorm(k * k).reshape((k, k), order="F")) for _ in range(n_rotations)]
+    if starts:
+        starts[0] = np.eye(k)
+    return starts
+
+
+def _rotate_start(loadings, rotate, tmat, target):
+    """
+    One rotation of psych's faRotations from the start tmat: loadings, Phi and rot.mat. As psych:
+    stats::varimax, equamax, varimin, promax, cluster and (in the loop) TargetQ ignore the start;
+    targetT and TargetT rotate towards the Target; targetQ is handled by fa_rotations().
+    """
+    gp = _gparotation()
+    if rotate == "varimax":
+        rotated, rot_mat = r_varimax(loadings)
+        return rotated, None, rot_mat
+    if rotate in _FA_ROTATIONS_ORTHOGONAL:
+        method_args = {"delta": 0.01} if rotate == "geominT" else {}
+        rotated, th = gpf_orthogonal(loadings, _FA_ROTATIONS_ORTHOGONAL[rotate], tmat=tmat,
+                                     **method_args)
+        return rotated, None, np.linalg.inv(th).T
+    if rotate == "equamax":  # psych::equamax passes Tmat = diag(ncol(L)) to cfT
+        kappa = loadings.shape[1] / (2 * loadings.shape[0])
+        rotated, th = gpf_orthogonal(loadings, "cf", maxit=1000, kappa=kappa)
+        return rotated, None, np.linalg.inv(th).T
+    if rotate in _FA_ROTATIONS_OBLIQUE:
+        rotated, phi, th = gpf_oblique(loadings, _FA_ROTATIONS_OBLIQUE[rotate], tmat=tmat,
+                                       return_th=True)
+        return rotated, phi, np.linalg.inv(th).T
+    if rotate in ("Promax", "promax"):
+        if rotate == "Promax":  # psych::Promax(loadings, Tmat = initial): Varimax from the start
+            rotated, phi = _promax(loadings, tmat=tmat)
+        else:  # psych's kaiser(loadings, rotate = "Promax"): rows normalized, the identity
+            h2 = np.sqrt(np.diag(loadings @ loadings.T))
+            rotated, phi = _promax(loadings / h2[:, None])
+            rotated = rotated * h2[:, None]
+        return rotated, phi, np.linalg.lstsq(loadings, rotated, rcond=None)[0]
+    if rotate in ("targetT", "TargetT"):
+        result = gp.target_t(loadings, target, tmat=tmat)
+    elif rotate == "TargetQ":
+        result = gp.target_q(loadings, target[0], tmat=tmat)
+    elif rotate == "bifactor":
+        result = gp.psych_bifactor(loadings, tmat=tmat)
+    elif rotate == "biquartimin":
+        result = gp.biquartimin(loadings, tmat=tmat)
+    elif rotate == "varimin":
+        result = gp.varimin(loadings)
+    elif rotate == "cluster":
+        rotated, rot_mat, phi = gp.target_rot(r_varimax(loadings)[0])
+        return rotated, phi, rot_mat
+    else:
+        raise ValueError(f"Specified rotation not found: {rotate!r}")
+    return result.loadings, result.phi, result.rot_mat
+
+
+def _r_complexity(loadings):
+    """psych's mean item complexity, with R's long double sum() and mean()."""
+    squares = _ld.to_double(_ld.seq_sum(_ld.array((loadings ** 2).T), axis=0))
+    fourths = _ld.to_double(_ld.seq_sum(_ld.array((loadings ** 4).T), axis=0))
+    return _r_mean(np.asarray(squares) ** 2 / np.asarray(fourths))
+
+
+def fa_rotations(loadings, rotate="oblimin", target=None, n_rotations=10, hyper=0.15, rng=None):
+    """
+    psych::faRotations(loadings, rotate, hyper, n.rotations, Target): rotates from n_rotations
+    starts and keeps the one with the most loadings in the hyperplane, as psych::fa (n.rotations =
+    20) and psych::principal (n.rotations > 1) do. The starts are qr.Q(qr(matrix(rnorm(k^2), k,
+    k))), drawn from R's random numbers (pwf.set_seed(s) gives R's after set.seed(s)), the first
+    replaced by the identity; all are drawn, whatever the rotation, so R's random state moves on by
+    n_rotations k^2 normal numbers. Each start is rotated and sign-flipped; the best has the
+    largest share of absolute loadings below hyper, then (psych's code) the position of the
+    smallest mean item complexity among those tied, taken as an index of all starts. That start is
+    rotated again, as psych does, without the Target: targetT, TargetT and targetQ fail there
+    (psych's try() message and its warning "The requested transformaton failed, Promax was used
+    instead ...") and leave the loadings unrotated, with rot.mat None and, for targetQ, the Phi of
+    psych::Promax from the loop. targetQ fails in the loop too, where psych calls it without the
+    Target, and Promax is used, with the same warning for every start.
+
+    Parameters:
+    loadings (numpy.ndarray): The unrotated loadings (p x k, k >= 2).
+    rotate (str, optional): A rotation of psych::fa. Defaults to "oblimin", as psych.
+    target (numpy.ndarray or list, optional): psych's Target, for "targetT" and "TargetT" (a
+        matrix) and "TargetQ" (a list holding the matrix).
+    n_rotations (int, optional): The number of starts. Defaults to 10, as psych.
+    hyper (float, optional): The bound of the hyperplane count. Defaults to 0.15.
+    rng (RRandom, optional): The generator. Defaults to pwf.get_rng().
+
+    Returns:
+    tuple: The rotated loadings (before psych's sign flip and ordering), Phi (None for an
+    orthogonal rotation) and rot.mat (None when the rotation failed).
+
+    Examples:
+    >>> rng = np.random.default_rng(1)
+    >>> unrotated = rng.normal(size=(9, 3)) * 0.3 + np.repeat(np.eye(3), 3, axis=0) * 0.5
+    >>> import pwf
+    >>> pwf.set_seed(1)
+    >>> rotated, phi, rot_mat = fa_rotations(unrotated, "oblimin", n_rotations=5)
+    >>> rotated.shape, phi.shape
+    ((9, 3), (3, 3))
+    """
+    loadings = np.asarray(loadings, dtype=float)
+    n_rotations = int(n_rotations)
+    starts = _random_starts(loadings.shape[1], n_rotations, rng)
+    known = rotate in ("varimax", "equamax", "Promax", "promax", "targetT", "TargetT", "TargetQ",
+                       "bifactor", "biquartimin", "varimin", "cluster", "targetQ") \
+        or rotate in _FA_ROTATIONS_ORTHOGONAL or rotate in _FA_ROTATIONS_OBLIQUE
+    hyperplane, complexity = [], []
+    phi = None
+    for initial in starts:
+        if not known:
+            _r_message("Specified rotation not found, rotate='none' used")
+            rotated, phi = loadings, None
+        elif rotate == "targetQ":  # psych calls GPArotation's targetQ here without the Target
+            _r_message(_TRY_ERRORS["targetQ"])
+            _warnings.warn(_PROMAX_INSTEAD)
+            rotated, phi = _promax(loadings)
+        else:  # psych's loop calls TargetQ without Tmat: the identity
+            start = None if rotate == "TargetQ" else initial
+            rotated, phi, _ = _rotate_start(loadings, rotate, start, target)
+        signs = np.sign(rotated.sum(axis=0))
+        signs[signs == 0] = 1
+        rotated = rotated * signs
+        if phi is not None:
+            phi = np.diag(signs) @ phi @ np.diag(signs)
+        hyperplane.append(np.mean(np.abs(rotated) < hyper))
+        complexity.append(_r_complexity(rotated))
+    if not known:
+        raise ValueError(f"object 'rot.mat' not found (psych's faRotations with "
+                         f"rotate = {rotate!r})")
+    hyperplane, complexity = np.array(hyperplane), np.array(complexity)
+    best = np.flatnonzero(hyperplane == hyperplane.max())
+    if len(best) > 1:
+        # psych's which() of the tied starts gives positions among them, used as start numbers
+        best = np.flatnonzero(complexity[best] == complexity[best].min())
+    tmat = starts[best[0]]
+    if rotate in ("targetT", "targetQ", "TargetT"):  # called again without the Target
+        _r_message(_TRY_ERRORS[rotate])
+        _warnings.warn(_PROMAX_INSTEAD)
+        return loadings, phi, None
+    # the orthogonal rotations keep the loop's Phi, which is None for them too
+    return _rotate_start(loadings, rotate, tmat, target)
 
 
 def _r_mean(x):
@@ -647,8 +891,9 @@ _FA_FORMALS = ("r", "nfactors", "n.obs", "n.iter", "rotate", "scores", "residual
                "impute", "min.err", "max.iter", "symmetric", "warnings", "fm", "alpha", "p", "oblique.scores",
                "np.obs", "use", "cor", "correct", "weight", "n.rotations", "hyper", "smooth",
                "Grice", "Target")
-_PRINCIPAL_FORMALS = ("r", "nfactors", "residuals", "rotate", "n.obs", "covar", "scores", "missing", "impute",
-                      "oblique.scores", "method", "use", "cor", "correct", "weight", "n.rotations", "hyper")
+_PRINCIPAL_FORMALS = ("r", "nfactors", "residuals", "rotate", "n.obs", "covar", "scores", "missing",
+                      "impute", "oblique.scores", "method", "use", "cor", "correct", "weight",
+                      "n.rotations", "hyper", "Target")
 
 
 def _records_call(function, formals):
@@ -736,7 +981,9 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
         "TargetQ" (these four need target; "targetQ" runs without one, or with one of another
         shape, falling back on Promax as in psych), "bifactor", "biquartimin" (3 or more factors),
         "varimin" or "cluster", as psych. psych's placeholders "specialT" and "specialQ" are not
-        ported.
+        ported. As psych, other names print "Specified rotation not found, rotate='none' used" and
+        leave the loadings unrotated; with n_rotations > 1 they print it once per start and then
+        stop with R's "object 'rot.mat' not found".
     fm (str, optional): "minres" (default, as psych), "ml", "uls", "ols",
         "wls", "gls", "minchi", "old.min", "pa" or "alpha". "mle", "MLE" and "ML" mean "ml"; an unknown method is
         minres, with psych's message.
@@ -761,13 +1008,14 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     impute (str, optional): "none" (default), "median" or "mean"; with missing=True, anything but
         "mean" imputes the median, and anything but "none" scores the items present
         (psych:::factorScoresSapa).
-    n_rotations (int, optional): psych's n.rotations. psych rotates from n_rotations starts and
-        keeps the best; pwf rotates from the identity only (see the module notes), with two
-        consequences copied from psych: the target rotations "targetT", "TargetT" and "targetQ" fail
-        with n_rotations > 1 and leave the loadings unrotated (psych's warning "The requested
-        transformaton failed, Promax was used instead ..."), and for "bifactor" and "biquartimin"
-        pwf warns that R's best of n_rotations random starts can differ from the identity start.
-        Defaults to 20, as psych.
+    n_rotations (int, optional): psych's n.rotations. Above 1 (and with more than one factor)
+        psych rotates from n_rotations starts, the identity and random orthogonal matrices from
+        R's random numbers, and keeps the one with the most loadings in the hyperplane, then the
+        lowest complexity; pwf draws the same starts (fa_rotations(); pwf.set_seed() sets them).
+        Copied from psych: "targetT", "TargetT" and "targetQ" fail in the last rotation (psych
+        calls it without the Target) and leave the loadings unrotated, with psych's warning "The
+        requested transformaton failed, Promax was used instead ...", and "targetQ" fails at
+        every start too (Promax instead). Defaults to 20, as psych.
     grice (bool, optional): psych's Grice: R2 by Grice's (2001) formula. Defaults to False.
     target (numpy.ndarray or list, optional): psych's Target (passed on through ...) for the target
         rotations: a loadings-shaped matrix (NaN cells are free for "targetT" and "targetQ"); for
@@ -794,6 +1042,8 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     sum of the final communality estimates (one number, as psych).
 
     Examples:
+    >>> from pwf.datasets import load_dataset
+    >>> df_ocean = load_dataset("ocean")
     >>> model = fa(df_ocean[["E1", "E2", "E3", "E4", "E5"]], nfactors=1)
     >>> model.loadings
     >>> fa(df_ocean[["E1", "E2", "E3", "N1", "N2", "N3"]], nfactors=2, fm="pa", rotate="varimax").loadings
@@ -809,13 +1059,10 @@ def fa(data, nfactors=1, rotate="oblimin", fm="minres", alpha=0.1, oblique_score
     if fm not in _FM_METHODS:
         _r_message("factor method not specified correctly, minimum residual (unweighted least squares  used")
         fm = "minres"
-    if nfactors > 1 and rotate != "none":
-        if rotate in _NOT_PORTED:
-            raise NotImplementedError(f'rotate = "{rotate}" is not ported')
-        if rotate not in _ORTHOGONAL + _OBLIQUE + _GP_ROTATIONS:
-            # psych prints "Specified rotation not found, rotate='none' used" for each start, then fails
-            raise ValueError(f"Specified rotation not found: {rotate!r} (psych::fa stops with \"object 'rot.mat' "
-                             "not found\")")
+    # other names than psych's: _rotate() prints psych's "Specified rotation not found" and leaves
+    # the loadings unrotated, or with n_rotations > 1 prints it once per start and then stops
+    if nfactors > 1 and rotate != "none" and rotate in _NOT_PORTED:
+        raise NotImplementedError(f'rotate = "{rotate}" is not ported')
     data_frame_input = isinstance(data, pd.DataFrame)
     if matrix_input and not isinstance(data, pd.DataFrame):
         data = pd.DataFrame(np.asarray(data), columns=[f"V{i + 1}" for i in range(np.asarray(data).shape[1])])
@@ -969,8 +1216,14 @@ def _stats_promax(x, m=4):
     return rotated @ u, rotmat @ u
 
 
-_PRINCIPAL_ORTHOGONAL = ("varimax", "quartimax", "bentlerT", "geominT", "equamax", "Promax", "promax")
-_PRINCIPAL_OBLIQUE = ("oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ")
+# psych::principal's first list (components RC1, ...; its "varimax" | "varimax" leaves "Varimax"
+# out) and its second (TC1, ...); TargetQ is in neither, so psych does not rotate it
+_PRINCIPAL_ORTHOGONAL = ("varimax", "quartimax", "bentlerT", "geominT", "equamax", "Promax",
+                         "promax", "targetT", "TargetT", "bifactor", "varimin", "cluster",
+                         "biquartimin")
+_PRINCIPAL_OBLIQUE = ("oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ", "targetQ")
+# psych::principal passes its ... (the Target) to these, which take no Target
+_PRINCIPAL_NO_TARGET = ("equamax", "promax", "bifactor", "varimin", "cluster", "biquartimin")
 _R_TRUE_STRINGS = ("T", "True", "TRUE", "true")
 _R_FALSE_STRINGS = ("F", "False", "FALSE", "false")
 
@@ -1117,9 +1370,11 @@ def _r_n_obs(n_obs):
 
 
 @_records_call("psych::principal", _PRINCIPAL_FORMALS)
-def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, oblique_scores=True):
+def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, oblique_scores=True,
+              n_rotations=1, target=None):
     """
-    Principal components analysis, as psych::principal(data, nfactors, rotate, n.obs, scores, oblique.scores):
+    Principal components analysis, as psych::principal(data, nfactors, rotate, n.obs, scores,
+    oblique.scores, n.rotations, Target):
     the eigen decomposition of the correlation matrix, the loadings of the first nfactors components
     (communalities from the unrotated ones), the rotation, and psych's fit statistics. rwf's EFA functions take its
     result as they take fa()'s. Like psych's, the result has no model, fm, method, e_values, RMSEA, TLI, CFI, BIC,
@@ -1129,12 +1384,17 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     data (pandas.DataFrame or numpy.ndarray): Raw data (correlations are computed pairwise), or a correlation or
         covariance matrix (see fa()).
     nfactors (int, optional): Number of components; 0 or less means all; more than the variables
-        stops with R's "subscript out of bounds". Defaults to 1.
-    rotate (str, optional): "varimax" (psych's default and stats::varimax), "none", "quartimax", "bentlerT",
-        "geominT", "equamax", "Promax", "promax" (stats::promax here, unlike fa()), "oblimin", "quartimin",
-        "simplimax", "geominQ" or "bentlerQ". As psych, "Varimax" and unknown names are not rotated (with its message,
-        components PC1, PC2, ...); the components are RC1, ... after an orthogonal rotation and TC1, ... after an
-        oblique one. psych's other rotations are not ported.
+        stops with R's "subscript out of bounds". As psych's loadings[, 1:nfactors], a number that
+        is not whole keeps 1:nfactors components (2.5 gives 2), and a text such as "2" is that
+        number (psych compares it with 0 and 1 as text). Defaults to 1.
+    rotate (str, optional): "varimax" (psych's default and stats::varimax), "none", "quartimax",
+        "bentlerT", "geominT", "equamax", "Promax", "promax" (stats::promax here, unlike fa()),
+        "oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ", "targetT", "TargetT" and
+        "targetQ" (towards target; "targetQ" without one falls back on Promax, as psych),
+        "bifactor" and "biquartimin" (3 or more components), "varimin" or "cluster". As psych,
+        "Varimax", "TargetQ" and unknown names are not rotated (with its message, components PC1,
+        PC2, ...); the components are RC1, ... after an orthogonal rotation and TC1, ... after an
+        oblique one. psych's placeholders "specialT" and "specialQ" are not ported.
     n_obs (int, optional): Number of cases of a matrix; ignored for raw data. Without it n_obs is NaN (see fa()).
         As psych's factor.stats reads it, a text, a dict or a vector of another length than one
         stops with R's error, such as "non-numeric argument to binary operator" for n_obs="100".
@@ -1143,6 +1403,14 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
         As psych tests them (if (scores) for raw data, then scores && raw, and !is.null(Phi) &&
         oblique.scores), scores and oblique_scores must be one logical value or number: other values
         stop with R's errors, such as "argument is not interpretable as logical" for scores="foo".
+    n_rotations (int, optional): psych's n.rotations: above 1 psych rotates from that many random
+        starts (see fa_rotations()), without the Target, as psych: "targetT", "TargetT" and
+        "TargetQ" then stop after drawing the starts, and unknown names after the rotations.
+        Defaults to 1, as psych.
+    target (numpy.ndarray, optional): psych's Target (passed on through ...) for "targetT",
+        "TargetT" and "targetQ": a loadings-shaped matrix. As psych, "equamax", "promax",
+        "bifactor", "varimin", "cluster" and "biquartimin" stop with "unused argument (Target =
+        ...)" (TypeError); the other rotations ignore it.
 
     Returns:
     FAResult: values (the eigenvalues of the correlation matrix), loadings, Structure, Phi, communality (of the
@@ -1151,7 +1419,10 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     rot.mat, None without a rotation), rotation, factors, Call.
 
     Examples:
-    >>> model = principal(df_ocean[["E1", "E2", "E3", "N1", "N2", "N3"]], nfactors=2, rotate="varimax")
+    >>> from pwf.datasets import load_dataset
+    >>> df_ocean = load_dataset("ocean")
+    >>> model = principal(df_ocean[["E1", "E2", "E3", "N1", "N2", "N3"]], nfactors=2,
+    ...                   rotate="varimax")
     >>> model.loadings
     """
     matrix_input = is_matrix_input(data)
@@ -1174,10 +1445,23 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     eigenvalues = values.copy()
     values = np.where(values < np.finfo(float).eps, np.finfo(float).eps, values)
     loadings = vectors * np.sqrt(values)
-    if _r_if(_r_test(nfactors, lambda v: v > 0)):  # psych: if (nfactors > 0)
+    # psych: if (nfactors > 0), which compares a text as text (R's "2" > "0")
+    if _r_if(_r_test(nfactors, lambda v: str(v) > "0" if isinstance(v, str) else v > 0)):
         if (isinstance(nfactors, (bool, np.bool_, float, np.floating))
                 and float(nfactors).is_integer()):
             nfactors = int(nfactors)  # R's numbers: TRUE is 1, 2.0 is 2
+        elif isinstance(nfactors, (str, float, np.floating)):
+            # psych: loadings[, 1:nfactors] keeps 1:2.5 (1, 2) components; then nfactors > 1
+            # with one component left (1 < nfactors < 2) is rowSums() of a vector
+            try:
+                number = float(nfactors)
+            except ValueError:  # R: 1:"abc" is 1:NA, with a warning, and stops
+                _warnings.warn("NAs introduced by coercion")
+                raise ValueError("NA/NaN argument") from None
+            more_than_one = nfactors > "1" if isinstance(nfactors, str) else nfactors > 1
+            nfactors = int(np.floor(number)) if number >= 1 else 1
+            if more_than_one and nfactors == 1:
+                raise ValueError("'x' must be an array of at least two dimensions")
         if nfactors > n:  # psych: loadings[, 1:nfactors]
             raise ValueError("subscript out of bounds")
         loadings = loadings[:, :nfactors]
@@ -1195,7 +1479,24 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     phi = rot_mat = None
     # psych: if (rotate != "none"), whatever nfactors is
     if _r_if(_r_test(rotate, lambda v: not isinstance(v, str) or v != "none")) and nfactors > 1:
-        if rotate in _PRINCIPAL_ORTHOGONAL:
+        if rotate in _NOT_PORTED:
+            raise NotImplementedError(f'rotate = "{rotate}" is not ported')
+        if n_rotations > 1:  # psych's faRotations, which gets no Target from principal
+            oblique = rotate in _PRINCIPAL_OBLIQUE
+            columns = [f"{'TC' if oblique else 'RC'}{i + 1}" for i in range(nfactors)]
+            if rotate in ("TargetQ", "targetT", "TargetT"):  # psych draws the starts, then the
+                _random_starts(nfactors, int(n_rotations))  # first start's rotation has no Target
+                raise ValueError("argument Target must be specified." if rotate == "TargetQ"
+                                 else "Argument 'Target' must be specified.")
+            if rotate in _GP_ROTATIONS:
+                rotation = rotate_psych(loadings, rotate, n_rotations=n_rotations)
+                loadings, phi, rot_mat = rotation.loadings, rotation.phi, rotation.rot_mat
+            else:
+                loadings, phi, rot_mat = fa_rotations(loadings, rotate, n_rotations=n_rotations)
+        elif target is not None and rotate in _PRINCIPAL_NO_TARGET:
+            raise TypeError(f'unused argument (Target = ...): psych::principal(rotate = '
+                            f'"{rotate}") does not take a Target')
+        elif rotate in _PRINCIPAL_ORTHOGONAL:
             columns = [f"RC{i + 1}" for i in range(nfactors)]
             if rotate == "varimax":
                 loadings, rot_mat = r_varimax(loadings)
@@ -1203,13 +1504,17 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
                 loadings, rot_mat = _stats_promax(loadings)
                 inverse = np.linalg.inv(rot_mat)
                 phi = _cov2cor(inverse @ inverse.T)
-            else:
-                loadings, phi, rot_mat = _rotate(loadings, rotate)
+            elif rotate in ("targetT", "TargetT") and target is None:
+                raise ValueError("Argument 'Target' must be specified.")
+            else:  # the Target only reaches the target rotations
+                with_target = rotate in ("targetT", "TargetT")
+                loadings, phi, rot_mat = _rotate(loadings, rotate, n_rotations=1,
+                                                 target=target if with_target else None)
         elif rotate in _PRINCIPAL_OBLIQUE:
             columns = [f"TC{i + 1}" for i in range(nfactors)]
-            loadings, phi, rot_mat = _rotate(loadings, rotate)
-        elif rotate in _NOT_PORTED + _GP_ROTATIONS:  # not hooked into principal() yet
-            raise NotImplementedError(f'rotate = "{rotate}" is not ported')
+            # targetQ without a usable Target: rotate_psych() prints psych's try() error, then Promax
+            loadings, phi, rot_mat = _rotate(loadings, rotate, n_rotations=1,
+                                             target=target if rotate == "targetQ" else None)
         else:
             _r_message("Specified rotation not found, rotate='none' used")
     if nfactors > 1:  # psych orders by the sum of squares of the rotated loadings, whatever Phi is
@@ -1403,7 +1708,11 @@ def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
     fitted = model.copy()
     np.fill_diagonal(fitted, np.diag(r))
     m_inv_r = np.linalg.solve(fitted, r)
-    objective = np.trace(m_inv_r) - np.log(np.linalg.det(m_inv_r)) - n
+    determinant = np.linalg.det(m_inv_r)
+    if determinant < 0:  # R's log() of a negative number: NaN, with a warning
+        _warnings.warn("NaNs produced")
+    with np.errstate(invalid="ignore"):
+        objective = np.trace(m_inv_r) - np.log(determinant) - n
     out.objective = objective
     f0 = np.trace(r) - np.log(np.linalg.det(r)) - n
     out.null_model = f0
@@ -1424,7 +1733,9 @@ def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
     out.TLI = (m0 - mm) / (m0 - 1 / nm)
     out.CFI = (np.float64(max(out.null_chisq - out.null_dof, 0) - max(raw_chisq - dof, 0))
                / np.float64(max(out.null_chisq - out.null_dof, 0)))
-    if dof > 0:  # psych reports no RMSEA, BIC and SABIC for a model without degrees of freedom
+    # psych reports no RMSEA, BIC and SABIC for a model without degrees of freedom or with a NaN
+    # objective
+    if dof > 0 and not np.isnan(objective):
         rmsea = np.sqrt(max(raw_chisq / (dof * n_obs) - 1 / (n_obs - 1), 0))
         tail = alpha / 2
         bound = max(n_obs, raw_chisq) + 2 * n_obs

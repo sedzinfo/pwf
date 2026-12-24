@@ -6,10 +6,13 @@ squares estimation of factor models; also lavaan's ULSMV, DWLS, ULS, WLSM
 and ULSM estimators, the delta and theta parameterizations, factor scores
 (lavPredict, GHK integration for indicators joined by residual covariances)
 and the checks that cfa() and sem() of _sem.py run before they hand a model
-with ordered indicators to OrdinalSEM. Not supported (NotImplementedError):
-regressions, a mix of ordered and continuous indicators, estimator "WLS",
-missing="pairwise" (missing="ml" and the two-stage options are a
-ValueError, as lavaan stops) and non-linear constraints.
+with ordered indicators to OrdinalSEM. Models may have regressions among
+the latent variables and defined parameters (:=). Not supported
+(NotImplementedError): regressions with observed variables (covariates,
+which lavaan fits with conditional.x), a mix of ordered and continuous
+indicators, estimator "WLS", missing="pairwise" (missing="ml" and the
+two-stage options are a ValueError, as lavaan stops) and non-linear
+constraints.
 
 Sample statistics follow lavaan's two-step approach (Muthen, 1984): each
 variable's thresholds from its marginal proportions (probit), each pair's
@@ -18,6 +21,7 @@ polychoric correlation by maximum likelihood with the thresholds fixed
 matrix Gamma of thresholds and correlations from the case-wise scores of
 the univariate and bivariate likelihoods (lavaan's muthen1984).
 """
+import inspect
 import re
 import warnings
 
@@ -28,9 +32,9 @@ import scipy.special
 import scipy.stats
 
 try:
-    from ._rcompat import r_optim_bfgs
+    from ._rcompat import r_levels, r_optim_bfgs
 except ImportError:
-    from _rcompat import r_optim_bfgs
+    from _rcompat import r_levels, r_optim_bfgs
 
 # the order of lavaan's fitMeasures() of a categorical fit
 _FIT_ORDER = ['npar', 'fmin', 'chisq', 'df', 'pvalue', 'chisq.scaled', 'df.scaled', 'pvalue.scaled', 'chisq.scaling.factor', 'baseline.chisq', 'baseline.df', 'baseline.pvalue', 'baseline.chisq.scaled', 'baseline.df.scaled', 'baseline.pvalue.scaled', 'baseline.chisq.scaling.factor', 'cfi', 'tli', 'cfi.scaled', 'tli.scaled', 'cfi.robust', 'tli.robust', 'nnfi', 'rfi', 'nfi', 'pnfi', 'ifi', 'rni', 'nnfi.scaled', 'rfi.scaled', 'nfi.scaled', 'pnfi.scaled', 'ifi.scaled', 'rni.scaled', 'nnfi.robust', 'rni.robust', 'rmsea', 'rmsea.ci.lower', 'rmsea.ci.upper', 'rmsea.ci.level', 'rmsea.pvalue', 'rmsea.close.h0', 'rmsea.notclose.pvalue', 'rmsea.notclose.h0', 'rmsea.scaled', 'rmsea.ci.lower.scaled', 'rmsea.ci.upper.scaled', 'rmsea.pvalue.scaled', 'rmsea.notclose.pvalue.scaled', 'rmsea.robust', 'rmsea.ci.lower.robust', 'rmsea.ci.upper.robust', 'rmsea.pvalue.robust', 'rmsea.notclose.pvalue.robust', 'rmr', 'rmr_nomean', 'srmr', 'srmr_bentler', 'srmr_bentler_nomean', 'crmr', 'crmr_nomean', 'srmr_mplus', 'srmr_mplus_nomean', 'gfi', 'gfi.ci.lower', 'gfi.ci.upper', 'gfi.ci.level', 'gfi.robust', 'gfi.ci.lower.robust', 'gfi.ci.upper.robust', 'cn_05', 'cn_01', 'gfi_lisrel', 'agfi_lisrel', 'pgfi', 'mfi', 'wrmr']
@@ -166,8 +170,8 @@ class _Variable:
             present = set(series.dropna().unique())
             levels = [level for level in series.cat.categories if level in present]
             series = series.astype(object)
-        else:
-            levels = sorted(series.dropna().unique())
+        else:  # R's factor(): numbers in order, text in the locale's order (a < A < b < B)
+            levels = r_levels(series)
         self.name, self.levels = name, levels
         codes = series.map({level: k for k, level in enumerate(levels)})
         self.codes = codes.to_numpy(dtype=float)
@@ -408,14 +412,38 @@ def parse_lavaan(model):
 
     Statements are dicts lhs, op ("=~", "~~", "~", "|"), rhs, fixed, label,
     start and free; a variable named twice on one left-hand side ("start(1)
-    * x + a * x") is one parameter with all the modifiers. Constraints
-    "lhs == rhs" are linear: ({label: coefficient}, constant) meaning
-    sum(coefficient * label) == constant.
+    * x + a * x") is one parameter with all the modifiers. A defined
+    parameter "name := expression" is a statement with op ":=", the name in
+    lhs and the expression (without spaces, as lavaan's rhs) in rhs.
+    Constraints "lhs == rhs" are linear: ({label: coefficient}, constant)
+    meaning sum(coefficient * label) == constant. lavaan's modifiers
+    c(...) are read as in a fit without groups: c(0.7) is the value 0.7 and
+    c(a) the label a, and two or more values stop with lavaan's error.
+
+    Parameters:
+    model (str): lavaan model syntax.
+
+    Returns:
+    tuple: The statements (list of dict) and the constraints (list of tuples).
+
+    Examples:
+    >>> parse_lavaan("F =~ x1 + a*x2 + a*x3; G =~ x4 + x5 + x6; G ~ b*F; twice := 2*b")
+    >>> parse_lavaan("F =~ x1 + c(0.7)*x2 + c(a)*x3 + c(a)*x4; x1 | c(-0.6)*t1")
     """
+    if re.search(r"(?<![\w.])c\(", model):  # one group's syntax, as lavaan's parameter table of one group
+        from ._sem import _group_syntax
+        model = _group_syntax(model, 1)[0]
     statements, constraints, index = [], [], {}
     for raw in re.split(r"[;\n]", model):
         line = raw.split("#")[0].strip()
         if not line:
+            continue
+        if ":=" in line:
+            name, expression = (part.strip() for part in line.split(":=", 1))
+            if not re.fullmatch(_NAME, name):
+                raise ValueError(f"invalid name of a defined parameter {name!r}")
+            statements.append({"lhs": name, "op": ":=", "rhs": expression.replace(" ", ""),
+                               "fixed": None, "label": "", "start": None, "free": False})
             continue
         if "==" in line:
             left, right = line.split("==", 1)
@@ -459,14 +487,29 @@ class OrdinalSEM:
     Estimators "DWLS" and "ULS" give the same fit with lavaan's standard test
     only, "WLSM" and "ULSM" with the mean-adjusted (satorra.bentler) test.
 
-    The model is lavaan syntax with factor loadings (=~), variances and
-    covariances (~~), fixed values (1*x), free values (NA*x), labels (a*x,
-    equal when shared), start values (start(1)*x) and linear equality
-    constraints (a == b + c, a == -b, a == 1). auto=True adds lavaan::cfa()'s
-    defaults (first loading fixed to 1, or factor variances fixed with
-    std_lv; residual and factor variances; factor covariances); auto=False
-    is lavaan::lavaan(): only the thresholds, scales and fixed intercepts
-    are added.
+    The model is lavaan syntax with factor loadings (=~), regressions among
+    the factors (~), variances and covariances (~~), fixed values (1*x), free
+    values (NA*x), labels (a*x, equal when shared), start values
+    (start(1)*x), linear equality constraints (a == b + c, a == -b, a == 1)
+    and defined parameters (ind := a*b, with delta-method standard errors).
+    auto=True adds lavaan::cfa()'s and sem()'s defaults (first loading fixed
+    to 1, or factor (residual) variances fixed with std_lv; residual and
+    factor variances; covariances among the exogenous factors and among the
+    predicted factors that predict no other); auto=False is
+    lavaan::lavaan(): only the thresholds, scales and fixed intercepts are
+    added. With regressions the factors' covariance matrix is
+    (I - B)^-1 Psi (I - B)^-T, and the standardized values, R squared
+    (of the predicted factors too), factor scores and modification
+    indices (with every regression and covariance among the factors that
+    the model leaves out) follow lavaan's.
+
+    lavaan's checks warn as lavaan's: before the fit, a covariance whose
+    starting value implies a correlation above 1; after it, a model whose
+    information matrix is singular (not identified: a factor with one or
+    two indicators) has no standard errors (nor, with df above 0, scaled
+    test statistics and the measures built on them), and negative residual
+    variances or a latent covariance matrix that is not positive definite
+    give lavaan's post-fit warnings.
 
     parameterization "delta" fixes the scale of every latent response at 1
     (residual variances are 1 minus the common variance); "theta" uses the
@@ -483,9 +526,18 @@ class OrdinalSEM:
         if estimator.upper() not in _ORDINAL_ESTIMATORS:
             raise ValueError('estimator must be "WLSMV", "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM"')
         statements, constraints = parse_lavaan(model)
-        if any(s["op"] == "~" for s in statements):
-            raise NotImplementedError("regressions are not supported with ordered indicators")
+        # defined parameters (:=): functions of the labels, listed after the model's parameters
+        self.definitions = [(s["lhs"], s["rhs"]) for s in statements if s["op"] == ":="]
+        statements = [s for s in statements if s["op"] != ":="]
         latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
+        covariates = [n for s in statements if s["op"] == "~" for n in (s["lhs"], s["rhs"])
+                      if n not in latent]
+        if covariates:
+            # lavaan fits them with conditional.x (probit regressions as sample statistics):
+            # not ported
+            raise NotImplementedError("regressions with observed variables are not supported with "
+                                      "ordered indicators (only regressions among latent "
+                                      "variables): " + " ".join(dict.fromkeys(covariates)))
         indicators = [s["rhs"] for s in statements if s["op"] == "=~"]
         names = list(dict.fromkeys(n for s in statements for n in (s["lhs"], s["rhs"]) if s["op"] != "|"))
         observed = list(dict.fromkeys(indicators + [n for n in names if n not in latent]))
@@ -499,9 +551,87 @@ class OrdinalSEM:
         self._ov = {v: i for i, v in enumerate(observed)}
         self._lv = {v: i for i, v in enumerate(latent)}
         self.table = self._table(statements, auto)
+        self._start_check()
+        self._check_definitions()
         self._constraints(constraints)
         self._start()
         self._estimate()
+        self._post_check()
+
+    def _start_check(self):
+        """
+        lavaan's lav_start_check_cov before the fit: a warning for each covariance whose starting
+        value, over the square root of the product of the starting values of its two variances, is
+        above 1 in absolute value. lavaan's starting values here: the values the model fixes or
+        gives with start(), else 0 for a covariance, 0.05 for the variance of a latent variable and
+        1 for that of a latent response. lavaan's other warnings there (variances fixed at 0) are
+        not ported.
+
+        Returns:
+        list: The pairs of variables of the warnings.
+        """
+        def start(row):
+            if row["value"] is not None:
+                return row["value"]
+            if row["lhs"] != row["rhs"]:
+                return 0.0
+            return 0.05 if row["lhs"] in self._lv else 1.0
+
+        rows = [row for row in self.table if row["op"] == "~~"]
+        variances = {row["lhs"]: start(row) for row in rows if row["lhs"] == row["rhs"]}
+        pairs = []
+        for row in rows:
+            value = start(row)
+            if row["lhs"] == row["rhs"] or value == 0:
+                continue
+            first, second = variances.get(row["lhs"]), variances.get(row["rhs"])
+            if first is None or second is None or first == 0 or second == 0:
+                continue
+            with np.errstate(invalid="ignore"):
+                correlation = abs(value / np.sqrt(first * second))
+            if np.isfinite(correlation) and correlation > 1:
+                warnings.warn("starting values imply a correlation larger than 1; variables "
+                              f"involved are: {row['lhs']} {row['rhs']}")
+                pairs.append((row["lhs"], row["rhs"]))
+        return pairs
+
+    def _post_check(self):
+        """
+        lavaan's lav_object_post_check after a fit: warnings for negative residual variances of the
+        latent responses ("ov variances") and of the factors, then for a latent covariance matrix
+        (VETA) or Psi that is not positive semidefinite (an eigenvalue below -eps^(3/4) times the
+        largest).
+
+        Returns:
+        bool: True when no check warned.
+        """
+        self._derived_values()
+        mats = self._model_matrices()
+
+        def semidefinite(matrix):
+            eigen = np.linalg.eigvalsh(matrix)[::-1]
+            return not np.any(eigen < -np.finfo(float).eps ** 0.75 * max(1.0, abs(eigen[0])))
+
+        variances = [(row["lhs"] in self._lv, row["value"]) for row in self.table
+                     if row["op"] == "~~" and row["lhs"] == row["rhs"]]
+        ov_ok = not any(value < 0 for is_lv, value in variances if not is_lv)
+        lv_ok = not any(value < 0 for is_lv, value in variances if is_lv)
+        if not ov_ok:
+            warnings.warn("some estimated ov variances are negative")
+        if not lv_ok:
+            warnings.warn("some estimated lv variances are negative")
+        ok = ov_ok and lv_ok
+        if lv_ok and self.m > 0:
+            if not semidefinite(mats["phi"]):
+                warnings.warn('covariance matrix of latent variables is not positive definite; use '
+                              'lavInspect(fit, "cov.lv") to investigate.')
+                ok = False
+            elif ov_ok and not semidefinite(mats["psi"]):
+                warnings.warn("the covariance matrix of the residuals in the structural part of "
+                              "the model (psi) is not positive definite; use "
+                              'lavInspect(fit, "est")$psi to investigate.')
+                ok = False
+        return ok
 
     # ------------------------------------------------------------------ parameter table
     def _table(self, statements, auto):
@@ -535,11 +665,20 @@ class OrdinalSEM:
                 if (name, "~~", name) not in existing:
                     auto_rows.append({"lhs": name, "op": "~~", "rhs": name, "label": "", "free": not self.std_lv,
                                       "value": 1.0 if self.std_lv else None, "start": None, "user": False})
-            for k, a in enumerate(self.latent):
-                for b in self.latent[k + 1:]:
-                    if (a, "~~", b) not in existing:
-                        auto_rows.append({"lhs": a, "op": "~~", "rhs": b, "label": "", "free": True, "value": None,
-                                          "start": None, "user": False})
+            # lavaan's auto.cov.lv.x and auto.cov.y: covariances among the exogenous latent
+            # variables (never on the left of ~), then among the endogenous ones that predict no
+            # other (lv.y)
+            eqs_y = {s["lhs"] for s in statements if s["op"] == "~"}
+            eqs_x = {s["rhs"] for s in statements if s["op"] == "~"}
+            lv_x = [v for v in self.latent if v not in eqs_y]
+            lv_y = [v for v in self.latent if v in eqs_y and v not in eqs_x]
+            for names in (lv_x, lv_y):
+                for k, a in enumerate(names):
+                    for b in names[k + 1:]:
+                        if (a, "~~", b) not in existing:
+                            auto_rows.append({"lhs": a, "op": "~~", "rhs": b, "label": "",
+                                              "free": True, "value": None, "start": None,
+                                              "user": False})
             table = table + thresholds + auto_rows
         else:
             table = table + thresholds
@@ -596,11 +735,39 @@ class OrdinalSEM:
         return values
 
     # ------------------------------------------------------------------ model
-    def _matrices(self, theta=None):
+    @staticmethod
+    def _latent_covariance(psi, beta=None):
+        """
+        The covariance matrix of the latent variables, lavaan's VETA: (I - B)^-1 Psi (I - B)^-T with
+        the regressions among them in B (rows: the outcomes); Psi itself without regressions.
+
+        Parameters:
+        psi (numpy.ndarray): (residual) variances and covariances of the latent variables.
+        beta (numpy.ndarray, optional): regression coefficients, B[i, j] of latent i on latent j.
+
+        Returns:
+        numpy.ndarray: The latent covariance matrix.
+
+        Examples:
+        >>> OrdinalSEM._latent_covariance(np.diag([1.0, 0.5]), np.array([[0.0, 0.0], [0.5, 0.0]]))
+        """
+        if beta is None or not beta.any():
+            return psi
+        inverse = np.linalg.inv(np.eye(len(psi)) - beta)
+        return inverse @ psi @ inverse.T
+
+    def _model_matrices(self, theta=None):
+        """
+        The model matrices at theta (or at the current values): lam (loadings), psi (latent
+        (residual) covariances), beta (regressions among the latent variables), phi (the latent
+        covariance matrix), resid (residual covariances of the latent responses), tau (thresholds)
+        and scale.
+        """
         if theta is not None:
             self._set(theta)
         lam = np.zeros((self.p, self.m))
         psi = np.zeros((self.m, self.m))
+        beta = np.zeros((self.m, self.m))
         resid = np.zeros((self.p, self.p))
         tau = {}
         for row in self.table:
@@ -609,23 +776,34 @@ class OrdinalSEM:
                 lam[self._ov[rhs], self._lv[lhs]] = value
             elif op == "|":
                 tau[(lhs, rhs)] = value
+            elif op == "~":
+                beta[self._lv[lhs], self._lv[rhs]] = value
             elif op == "~~" and lhs in self._lv:
                 psi[self._lv[lhs], self._lv[rhs]] = psi[self._lv[rhs], self._lv[lhs]] = value
             elif op == "~~":
                 resid[self._ov[lhs], self._ov[rhs]] = resid[self._ov[rhs], self._ov[lhs]] = value
-        common = lam @ psi @ lam.T
+        phi = self._latent_covariance(psi, beta)
+        common = lam @ phi @ lam.T
         if self.parameterization == "delta":
             np.fill_diagonal(resid, 1 - np.diag(common))
             scale = np.ones(self.p)
         else:
             with np.errstate(invalid="ignore", divide="ignore"):
                 scale = 1 / np.sqrt(np.diag(common + resid))
-        return lam, psi, resid, tau, scale
+        return {"lam": lam, "psi": psi, "beta": beta, "phi": phi, "resid": resid, "tau": tau,
+                "scale": scale}
+
+    def _matrices(self, theta=None):
+        """lam, psi, resid, tau and scale of _model_matrices (psi: the parameters, not phi)."""
+        mats = self._model_matrices(theta)
+        return mats["lam"], mats["psi"], mats["resid"], mats["tau"], mats["scale"]
 
     def implied(self, theta=None):
         """Model thresholds and correlations of the latent responses, in the order of the sample statistics."""
-        lam, psi, resid, tau, scale = self._matrices(theta)
-        correlations = np.outer(scale, scale) * (lam @ psi @ lam.T + resid)
+        mats = self._model_matrices(theta)
+        lam, phi, resid = mats["lam"], mats["phi"], mats["resid"]
+        tau, scale = mats["tau"], mats["scale"]
+        correlations = np.outer(scale, scale) * (lam @ phi @ lam.T + resid)
         thresholds = np.array([tau[(v.name, f"t{k + 1}")] * scale[i]
                                for i, v in enumerate(self.stats.variables) for k in range(v.n_thresholds)])
         return np.concatenate([thresholds, [correlations[i, j] for i, j in self.stats.pairs]])
@@ -727,6 +905,23 @@ class OrdinalSEM:
         meat = weighted.T @ self.stats.nacov @ weighted
         vcov_theta = bread @ meat @ bread / (n - 1)
         self.vcov = self._k @ vcov_theta @ self._k.T
+        # a model that is not identified (a factor with one or two indicators): the information
+        # matrix is singular (up to the noise of the numerical derivatives, 1e-18 of its largest
+        # eigenvalue)
+        eigen = np.linalg.eigvalsh(self.information_expected) if len(theta) else np.ones(1)
+        self.identified = bool(eigen.min() > 1e-9 * abs(eigen.max()))
+        if not self.identified:
+            # lavaan's warning when it cannot invert the information matrix; its standard errors
+            # are NA. Where lavaan's numerical inverse goes through it warns that the vcov is not
+            # positive definite
+            warnings.warn("Could not compute standard errors! The information matrix could not be "
+                          "inverted. This may be a symptom that the model is not identified.")
+            self.vcov = np.full_like(self.vcov, np.nan)
+            # with df > 0 lavaan's scaled tests (lav_test_sb) need the inverse too: they are NA
+            # (fit_measures), with this warning; DWLS and ULS have the standard test only
+            if len(self.stats.vector) > self.npar and self.estimator not in ("DWLS", "ULS"):
+                warnings.warn("could not invert information matrix needed for robust test "
+                              "statistic")
 
     def _second_derivative_term(self, theta, weights):
         """sum_k weights_k d2 implied_k / d theta d theta' by central differences."""
@@ -782,9 +977,12 @@ class OrdinalSEM:
 
     def _standardized(self):
         """std.lv and std.all of every row of the parameter table."""
-        lam, psi, resid, tau, scale = self._matrices()
-        sd_lv = np.sqrt(np.diag(psi))
-        sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+        mats = self._model_matrices()
+        lam, phi, resid = mats["lam"], mats["phi"], mats["resid"]
+        # the standard deviations of the latent variables and responses implied by the model
+        # (lavaan's VETA and Sigma); a variance of a latent variable is divided by them
+        sd_lv = np.sqrt(np.diag(phi))
+        sd_ov = np.sqrt(np.diag(lam @ phi @ lam.T + resid))
         std_lv, std_all = [], []
         for row in self.table:
             op, lhs, rhs, value = row["op"], row["lhs"], row["rhs"], row["value"]
@@ -792,13 +990,25 @@ class OrdinalSEM:
                 lv_value = value * sd_lv[self._lv[lhs]]
                 std_lv.append(lv_value)
                 std_all.append(lv_value / sd_ov[self._ov[rhs]])
+            elif op == "~":  # a regression among latent variables: the same in std.lv and std.all
+                standardized = value * sd_lv[self._lv[rhs]] / sd_lv[self._lv[lhs]]
+                std_lv.append(standardized)
+                std_all.append(standardized)
             elif op == "|":
                 std_lv.append(value)
                 std_all.append(value / sd_ov[self._ov[lhs]])
             elif op == "~~" and lhs in self._lv:
                 i, j = self._lv[lhs], self._lv[rhs]
-                std_lv.append(value / (sd_lv[i] * sd_lv[j]))
-                std_all.append(value / (sd_lv[i] * sd_lv[j]))
+                # lavaan's cov.std: a (residual) covariance over the (residual) standard
+                # deviations, the square roots of Psi's diagonal (the same as VETA's without
+                # regressions), of its absolute values as lavaan's (a negative variance)
+                psi = mats["psi"]
+                if i == j:
+                    scaled = value / (sd_lv[i] * sd_lv[j])
+                else:
+                    scaled = value / np.sqrt(abs(psi[i, i]) * abs(psi[j, j]))
+                std_lv.append(scaled)
+                std_all.append(scaled)
             elif op == "~~":
                 i, j = self._ov[lhs], self._ov[rhs]
                 std_lv.append(value)
@@ -834,11 +1044,16 @@ class OrdinalSEM:
             rows.append({"lhs": row["lhs"], "op": row["op"], "rhs": row["rhs"], "label": row["label"], "est": value,
                          "se": error, "z": z, "pvalue": 2 * scipy.stats.norm.sf(abs(z)) if error > 0 else np.nan,
                          "ci.lower": value - z_crit * error, "ci.upper": value + z_crit * error})
-        table = pd.DataFrame(rows)
+        defined = self._defined_rows(z_crit)
+        table = pd.DataFrame(rows + defined)
         if not table["label"].astype(bool).any():
             table = table.drop(columns="label")
         if standardized:
-            table["std.lv"], table["std.all"] = self._standardized()
+            std_lv, std_all = self._standardized()
+            if defined:  # lavaan: the definitions at the standardized values of the labels
+                std_lv = std_lv + self._defined_values(self._label_values(std_lv))
+                std_all = std_all + self._defined_values(self._label_values(std_all))
+            table["std.lv"], table["std.all"] = std_lv, std_all
         if rsquare:
             r2 = self.rsquare()
             extra = pd.DataFrame({"lhs": list(r2), "op": "r2", "rhs": list(r2), "est": list(r2.values())})
@@ -849,11 +1064,153 @@ class OrdinalSEM:
             table.insert(table.columns.get_loc(after) + 1, "exo", 0)
         return table
 
+    def _label_values(self, per_row=None):
+        """
+        The value of each label: of the first row of the parameter table that has it, from per_row
+        (a value for every row of the table, such as std.lv) or from the estimates.
+
+        Parameters:
+        per_row (list, optional): one value per row of the table. Defaults to the estimates.
+
+        Returns:
+        dict: {label: value}.
+        """
+        result = {}
+        for k, row in enumerate(self.table):
+            if row["label"] and row["label"] not in result:
+                result[row["label"]] = row["value"] if per_row is None else per_row[k]
+        return result
+
+    def _check_definitions(self):
+        """
+        lavaan's checks of the defined parameters (lav_pt_con_def) before the fit, which stop
+        (ValueError) for definitions that use one another in a circle, for names that are no label
+        of the model and for labels of fixed parameters; sets the order in which the definitions
+        are computed: each after the ones it uses, wherever the model gives it (lavaan sorts
+        them).
+
+        Returns:
+        list: The definitions (name, expression) in the order they are computed.
+        """
+        defined = [name for name, _ in self.definitions]
+        # the names an expression uses (R's all.vars): not the functions (a name before "("), nor
+        # numbers such as .5 or the e of 1e5
+        token = r"(?<![A-Za-z0-9_.])(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9_.]*(?![A-Za-z0-9_.(])"
+        uses = {name: list(dict.fromkeys(re.findall(token, expression)))
+                for name, expression in self.definitions}
+        order, done = [], set()
+        while len(order) < len(self.definitions):
+            ready = [(name, expression) for name, expression in self.definitions
+                     if name not in done and all(n in done for n in uses[name] if n in defined)]
+            if not ready:
+                name, expression = next((n, e) for n, e in self.definitions if n not in done)
+                waiting = " ".join(f'"{n}"' for n in uses[name] if n in defined and n not in done)
+                raise ValueError(f"defined parameter `{name}' in `{name} := {expression}' refers "
+                                 f"to parameter(s) that are not (yet) defined: {waiting}")
+            order.append(ready[0])
+            done.add(ready[0][0])
+        first = {}  # the first row of each label, as lavaan's match()
+        for row in self.table:
+            if row["label"] and row["label"] not in first:
+                first[row["label"]] = row
+        labels = list(dict.fromkeys(n for name in defined for n in uses[name] if n not in defined))
+        unknown = [n for n in labels if n not in first]
+        if unknown:
+            raise ValueError("unknown label(s) in variable definition(s): "
+                             + " ".join(f'"{n}"' for n in unknown))
+        fixed = [n for n in labels if not first[n]["free"]]
+        if fixed:
+            raise ValueError("non-free parameter(s) in variable definition(s): "
+                             + " ".join(f'"{n}"' for n in fixed))
+        self._definition_order = order
+        return order
+
+    def _defined_values(self, labels):
+        """
+        The values of the defined parameters (:=) for the given values of the labels, in the order
+        of the model; a definition may use the others, wherever the model gives them (they are
+        computed in the order of _check_definitions). The expressions are R arithmetic (^ is a
+        power).
+
+        Parameters:
+        labels (dict): {label: value}.
+
+        Returns:
+        list: One value per definition.
+        """
+        namespace = {"__builtins__": {}, "exp": np.exp, "log": np.log, "sqrt": np.sqrt,
+                     "abs": np.abs}
+        namespace.update(labels)
+        values = {}
+        for name, expression in self._definition_order:
+            # the user's model syntax, without builtins
+            value = float(eval(expression.replace("^", "**"), namespace))  # noqa: S307
+            namespace[name] = values[name] = value
+        return [values[name] for name, _ in self.definitions]
+
+    def _defined_rows(self, z_crit):
+        """
+        The := rows of parameter_estimates, as lavaan's: est from the estimates of the labels, se
+        by the delta method (the Jacobian of the definitions by central differences over the free
+        parameters times their covariance matrix), z, pvalue and the confidence interval with the
+        critical value z_crit.
+
+        Parameters:
+        z_crit (float): the normal quantile of the confidence intervals.
+
+        Returns:
+        list: One dict per definition (lhs, op, rhs, label, est, se, z, pvalue, ci.lower, ci.upper).
+        """
+        if not self.definitions:
+            return []
+        slots = self._slots_from_theta(self.theta)
+
+        def at(slot_values):
+            labels = {}
+            for row in self.table:
+                if row["label"] and row["label"] not in labels:
+                    free = row["slot"] is not None
+                    labels[row["label"]] = slot_values[row["slot"]] if free else row["value"]
+            return np.array(self._defined_values(labels))
+
+        estimates = at(slots)
+        jacobian = np.zeros((len(estimates), len(slots)))
+        for k in range(len(slots)):
+            step = 1e-6 * max(1.0, abs(slots[k]))
+            up, down = slots.copy(), slots.copy()
+            up[k] += step
+            down[k] -= step
+            jacobian[:, k] = (at(up) - at(down)) / (2 * step)
+        errors = np.sqrt(np.clip(np.diag(jacobian @ self.vcov @ jacobian.T), 0, None))
+        rows = []
+        for (name, expression), value, error in zip(self.definitions, estimates, errors):
+            z = value / error if error > 0 else np.nan
+            rows.append({"lhs": name, "op": ":=", "rhs": expression, "label": name, "est": value,
+                         "se": error, "z": z,
+                         "pvalue": 2 * scipy.stats.norm.sf(abs(z)) if error > 0 else np.nan,
+                         "ci.lower": value - z_crit * error, "ci.upper": value + z_crit * error})
+        return rows
+
     def rsquare(self):
-        """lavaan's inspect(fit, "rsquare"): 1 minus the completely standardized residual variance of each indicator."""
-        lam, psi, resid, tau, scale = self._matrices()
-        sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
-        return {name: float(1 - resid[i, i] / sd_ov[i] ** 2) for i, name in enumerate(self.observed)}
+        """
+        lavaan's inspect(fit, "rsquare"): 1 minus the completely standardized residual variance of
+        each indicator and of each latent variable a regression predicts, in the order of their
+        variance rows in the parameter table (a variance the model gives comes first), as lavaan's;
+        NaN where it is above 1 (a negative residual variance), as lavaan's.
+        """
+        mats = self._model_matrices()
+        lam, psi, phi, resid = mats["lam"], mats["psi"], mats["phi"], mats["resid"]
+        sd_ov = np.sqrt(np.diag(lam @ phi @ lam.T + resid))
+        result = {name: float(1 - resid[i, i] / sd_ov[i] ** 2)
+                  for i, name in enumerate(self.observed)}
+        outcomes = {row["lhs"] for row in self.table if row["op"] == "~"}
+        for k, name in enumerate(self.latent):
+            if name in outcomes:
+                result[name] = float(1 - psi[k, k] / phi[k, k])
+        order = [row["lhs"] for row in self.table
+                 if row["op"] == "~~" and row["lhs"] == row["rhs"] and row["lhs"] in result]
+        order = list(dict.fromkeys(order + list(result)))
+        return {name: np.nan if result[name] > 1 else result[name] for name in order}
 
     @property
     def ordered_data(self):
@@ -873,7 +1230,8 @@ class OrdinalSEM:
         free). state: lam, psi, toff (residual covariances, zero diagonal), tdiag (residual variances, theta
         parameterization), scale (delta parameterization) and tau (thresholds in the order of the statistics).
         """
-        common = state["lam"] @ state["psi"] @ state["lam"].T
+        phi = self._latent_covariance(state["psi"], state.get("beta"))
+        common = state["lam"] @ phi @ state["lam"].T
         if self.parameterization == "delta":
             scale = state["scale"]
             diag = 1 / scale ** 2 - np.diag(common)
@@ -912,8 +1270,13 @@ class OrdinalSEM:
         Returns:
         pandas.DataFrame: lhs, op, rhs, mi, mi.scaled, epc, sepc.all, delta, ncp, power and decision.
         """
+        if not self.identified:  # lavaan stops the same way
+            raise ValueError("could not compute modification indices; information matrix is "
+                             "singular")
         self._derived_values()
-        lam, psi, resid, tau, scale = self._matrices()
+        mats = self._model_matrices()
+        lam, psi, beta, phi = mats["lam"], mats["psi"], mats["beta"], mats["phi"]
+        resid, tau, scale = mats["resid"], mats["tau"], mats["scale"]
         n, p, nth = self.n, self.p, len(self.stats.th)
         weights, gamma = self.weights, self.stats.nacov
         sigma = self.implied()
@@ -921,10 +1284,16 @@ class OrdinalSEM:
         jac = self._jac
         i22 = jac.T @ (weights[:, None] * jac)
         delta_param = self.parameterization == "delta"
-        state = {"lam": lam, "psi": psi, "toff": resid - np.diag(np.diag(resid)), "tdiag": np.diag(resid).copy(),
-                 "scale": scale.copy(), "dscale": np.zeros(p), "tau": np.array([tau[tuple(name.split("|"))] for name in self.stats.th_names])}
-        sd_lv = np.sqrt(np.diag(psi))
-        sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+        state = {"lam": lam, "psi": psi, "beta": beta.copy(),
+                 "toff": resid - np.diag(np.diag(resid)),
+                 "tdiag": np.diag(resid).copy(), "scale": scale.copy(), "dscale": np.zeros(p),
+                 "tau": np.array([tau[tuple(name.split("|"))] for name in self.stats.th_names])}
+        # sd_lv: the latent standard deviations the model implies (VETA); sd_psi: the residual
+        # ones of Psi's diagonal, which lavaan's cov.std divides a latent covariance by (of their
+        # absolute values, as lavaan's)
+        sd_lv = np.sqrt(np.diag(phi))
+        sd_psi = np.sqrt(np.abs(np.diag(psi)))
+        sd_ov = np.sqrt(np.diag(lam @ phi @ lam.T + resid))
         free = {(r["lhs"], r["op"], r["rhs"]): r["free"] for r in self.table}
         free.update({(r["rhs"], r["op"], r["lhs"]): r["free"] for r in self.table if r["op"] == "~~"})
         ov, lv = self._ov, self._lv
@@ -935,6 +1304,11 @@ class OrdinalSEM:
             if r["op"] == "=~":
                 k, i = lv[r["lhs"]], ov[r["rhs"]]
                 entries.append((0, r["lhs"], "=~", r["rhs"], r["free"], "lam", (i, k), sd_lv[k] / sd_ov[i], False))
+        for r in self.table:
+            if r["op"] == "~":
+                i, j = lv[r["lhs"]], lv[r["rhs"]]
+                entries.append((0.5, r["lhs"], "~", r["rhs"], r["free"], "beta", (i, j),
+                                sd_lv[j] / sd_lv[i], False))
         for t, name in enumerate(self.stats.th_names):
             a, b = name.split("|")
             entries.append((1, a, "|", b, True, "tau", t, 1 / sd_ov[ov[a]], False))
@@ -945,11 +1319,14 @@ class OrdinalSEM:
         for k, name in enumerate(self.latent):
             entries.append((2, name, "~~", name, free.get((name, "~~", name), False), "psi", (k, k), 1 / sd_lv[k] ** 2,
                             True))
-        for k in range(self.m):
-            for l in range(k + 1, self.m):
-                a, b = self.latent[k], self.latent[l]
-                entries.append((2, a, "~~", b, free.get((a, "~~", b), False), "psi", (k, l),
-                                1 / (sd_lv[k] * sd_lv[l]), False))
+        # the latent covariances of the model here; the others (left out next to regressions) come
+        # after the residual covariances, as in lavaan's extended model
+        latent_pairs = [(k, l) for k in range(self.m) for l in range(k + 1, self.m)]
+        for k, l in latent_pairs:
+            a, b = self.latent[k], self.latent[l]
+            if (a, "~~", b) in free:
+                entries.append((2, a, "~~", b, free[(a, "~~", b)], "psi", (k, l),
+                                1 / (sd_psi[k] * sd_psi[l]), False))
         for r in self.table:
             if r["op"] == "~~" and r["lhs"] in ov and r["lhs"] != r["rhs"]:
                 i, j = ov[r["lhs"]], ov[r["rhs"]]
@@ -970,16 +1347,31 @@ class OrdinalSEM:
                 if (a, "~~", b) not in listed and (b, "~~", a) not in listed:
                     entries.append((5, a, "~~", b, False, "toff", (i, j), 1 / np.sqrt(resid[i, i] * resid[j, j]),
                                     False))
+        for k, l in latent_pairs:
+            a, b = self.latent[k], self.latent[l]
+            if (a, "~~", b) not in free:
+                entries.append((6, a, "~~", b, False, "psi", (k, l), 1 / (sd_psi[k] * sd_psi[l]),
+                                False))
+        # lavaan's lav_pt_full: a regression of every variable of the regressions (outcomes, then
+        # predictors, in the order they appear) on every other
+        regressions = [r for r in self.table if r["op"] == "~"]
+        eqs = list(dict.fromkeys([r["lhs"] for r in regressions] + [r["rhs"] for r in regressions]))
+        for a in eqs:
+            for b in eqs:
+                if a != b and (a, "~", b) not in free:
+                    i, j = lv[a], lv[b]
+                    entries.append((7, a, "~", b, False, "beta", (i, j), sd_lv[j] / sd_lv[i],
+                                    False))
 
         def derivative(key, index):
             h = 1e-6
             values = []
             for step in (h, -h):
                 changed = {name: value.copy() for name, value in state.items()}
-                if key in ("lam", "psi", "toff"):
+                if key in ("lam", "psi", "toff", "beta"):
                     i, j = index
                     changed[key][i, j] += step
-                    if key != "lam":
+                    if key not in ("lam", "beta"):
                         changed[key][j, i] = changed[key][i, j]
                 else:
                     changed[key][index] += step
@@ -1049,7 +1441,9 @@ class OrdinalSEM:
             warnings.warn("negative residual variance (improper solution): the factor scores are NaN, as lavaan's")
             return pd.DataFrame(np.full((self.n, self.m), np.nan), columns=self.latent)
         theta_sd = np.sqrt(np.diag(resid))
-        psi_inv = np.linalg.inv(psi)
+        # the prior of the factors is their implied covariance (lavaan's VETA: Psi without
+        # regressions)
+        psi_inv = np.linalg.inv(self._model_matrices()["phi"])
         cuts = []
         for v in self.stats.variables:
             values = [tau[(v.name, f"t{k + 1}")] for k in range(v.n_thresholds)]
@@ -1127,24 +1521,36 @@ class OrdinalSEM:
         if what not in ("est", "std"):
             raise ValueError('what must be "est" or "std"')
         self._derived_values()
-        lam, psi, resid, tau, scale = self._matrices()
+        mats = self._model_matrices()
+        lam, psi, beta, phi = mats["lam"], mats["psi"], mats["beta"], mats["phi"]
+        resid, tau, scale = mats["resid"], mats["tau"], mats["scale"]
         names = self.stats.th_names
         thresholds = np.array([tau[tuple(name.split("|"))] for name in names])
         if what == "std":
             # lavaan's inspect(fit, "std"): latent responses and factors scaled to unit variance
-            sd_lv = np.sqrt(np.diag(psi))
-            sd_ov = np.sqrt(np.diag(lam @ psi @ lam.T + resid))
+            sd_lv = np.sqrt(np.diag(phi))
+            sd_ov = np.sqrt(np.diag(lam @ phi @ lam.T + resid))
             lam = lam * sd_lv[None, :] / sd_ov[:, None]
             sd_resid = np.sqrt(np.diag(resid))
             resid = resid / np.outer(sd_resid, sd_resid)
             np.fill_diagonal(resid, np.diag(self._matrices()[2]) / sd_ov ** 2)
-            psi = psi / np.outer(sd_lv, sd_lv)
+            # (residual) variances over the implied variances, covariances over Psi's standard
+            # deviations (of its absolute values, as lavaan's cov.std)
+            sd_psi = np.sqrt(np.abs(np.diag(psi)))
+            variances = np.diag(psi) / sd_lv ** 2
+            psi = psi / np.outer(sd_psi, sd_psi)
+            np.fill_diagonal(psi, variances)
+            beta = beta * sd_lv[None, :] / sd_lv[:, None]
             owner = np.array([self._ov[name.split("|")[0]] for name in names])
             thresholds = thresholds / sd_ov[owner]
             scale = np.ones(self.p)  # lavaan: the standardized scales are all 1, in both parameterizations
-        return {"lambda": pd.DataFrame(lam, index=self.observed, columns=self.latent),
-                "theta": pd.DataFrame(resid, index=self.observed, columns=self.observed),
-                "psi": pd.DataFrame(psi, index=self.latent, columns=self.latent),
+        result = {"lambda": pd.DataFrame(lam, index=self.observed, columns=self.latent),
+                  "theta": pd.DataFrame(resid, index=self.observed, columns=self.observed),
+                  "psi": pd.DataFrame(psi, index=self.latent, columns=self.latent)}
+        # lavaan has a beta matrix only with regressions
+        if any(row["op"] == "~" for row in self.table):
+            result["beta"] = pd.DataFrame(beta, index=self.latent, columns=self.latent)
+        return {**result,
                 "nu": pd.DataFrame({"intercept": np.zeros(self.p)}, index=self.observed),
                 "alpha": pd.DataFrame({"intercept": np.zeros(self.m)}, index=self.latent),
                 "tau": pd.DataFrame({"threshold": thresholds}, index=names),
@@ -1167,6 +1573,8 @@ class OrdinalSEM:
         nstat = len(self.stats.vector)
         npar = self.npar
         df = nstat - npar
+        if df < 0:
+            return self._fit_measures_negative_df(df, nstat)
         chisq = (n - 1) * self.fdwls
         mean_adjusted = self.estimator in ("WLSM", "ULSM")  # lavaan's satorra.bentler test
         if df > 0 and mean_adjusted:
@@ -1209,23 +1617,73 @@ class OrdinalSEM:
         else:
             out.update(_rmsea(chisq_scaled, df, n - 1, ".scaled"))
         out.update(self._robust(df, base_df))
-        residual = self.stats.cor - self._model_correlation()
-        squared = np.sum(residual[np.tril_indices(self.p, -1)] ** 2)
-        squared_th = np.sum((self.stats.th - self.implied()[:nth]) ** 2)
-        with_diagonal, without_diagonal = self.p * (self.p + 1) / 2, self.p * (self.p - 1) / 2
-        out["rmr"] = out["srmr_bentler"] = np.sqrt((squared + squared_th) / (with_diagonal + nth))
-        out["rmr_nomean"] = out["srmr"] = out["srmr_bentler_nomean"] = np.sqrt(squared / with_diagonal)
-        out["crmr"] = np.sqrt((squared + squared_th) / (without_diagonal + nth))
-        out["crmr_nomean"] = np.sqrt(squared / without_diagonal)
-        out["srmr_mplus"] = out["srmr_mplus_nomean"] = np.nan
+        out.update(self._residual_measures())
         out.update(self._gfi(chisq, df, nstat))
         out["mfi"] = np.exp(-0.5 * (chisq - df) / (n - 1))
         out["wrmr"] = np.sqrt((n - 1) * self.fdwls / nstat)
+        if not self.identified and df > 0:
+            # lavaan could not invert the information for its scaled test: the scaled statistic
+            # and every scaled or robust measure are NA; df.scaled and the baseline model's stay
+            for k in out:
+                if ((".scaled" in k or ".robust" in k or k == "chisq.scaling.factor")
+                        and k != "df.scaled" and not k.startswith("baseline.")):
+                    out[k] = np.nan
         if self.estimator in ("DWLS", "ULS"):  # standard test only: no scaled or robust measures
             out = {k: v for k, v in out.items()
                    if not (".scaled" in k or ".robust" in k or "scaling" in k)}
         order = [k for k in _FIT_ORDER if k in out] + [k for k in out if k not in _FIT_ORDER]
         return pd.Series({k: out[k] for k in order})
+
+    def _residual_measures(self):
+        """
+        lavaan's RMR, SRMR and CRMR of a categorical fit: the residual correlations, with (rmr,
+        srmr_bentler, crmr) and without (the _nomean ones) the residual thresholds; 0 for a CRMR
+        without correlations (one indicator), as lavaan's.
+
+        Returns:
+        dict: rmr, rmr_nomean, srmr, srmr_bentler, srmr_bentler_nomean, crmr, crmr_nomean,
+        srmr_mplus and srmr_mplus_nomean (NaN, as lavaan's).
+        """
+        nth = len(self.stats.th)
+        residual = self.stats.cor - self._model_correlation()
+        squared = np.sum(residual[np.tril_indices(self.p, -1)] ** 2)
+        squared_th = np.sum((self.stats.th - self.implied()[:nth]) ** 2)
+        with_diagonal, without_diagonal = self.p * (self.p + 1) / 2, self.p * (self.p - 1) / 2
+        out = {}
+        out["rmr"] = out["srmr_bentler"] = np.sqrt((squared + squared_th) / (with_diagonal + nth))
+        out["rmr_nomean"] = out["srmr"] = out["srmr_bentler_nomean"] = np.sqrt(squared / with_diagonal)
+        out["crmr"] = np.sqrt((squared + squared_th) / (without_diagonal + nth))
+        out["crmr_nomean"] = np.sqrt(squared / without_diagonal) if without_diagonal > 0 else 0.0
+        out["srmr_mplus"] = out["srmr_mplus_nomean"] = np.nan
+        return out
+
+    def _fit_measures_negative_df(self, df, nstat):
+        """
+        lavaan's fitMeasures() of a model with more free parameters than sample statistics (df
+        below 0, a factor with one or two indicators): no test statistic, so the statistic, the
+        baseline model and every index built from them are NA (and chisq.scaling.factor is left
+        out); RMSEA is 0 (the scaled one too, but NA with the mean-adjusted test of WLSM and
+        ULSM), the residual measures and gfi_lisrel, agfi_lisrel and pgfi are computed as usual.
+
+        Parameters:
+        df (int): the degrees of freedom (below 0).
+        nstat (int): the number of sample statistics.
+
+        Returns:
+        pandas.Series: The fit measures in lavaan's order.
+        """
+        mean_adjusted = self.estimator in ("WLSM", "ULSM")  # lavaan's satorra.bentler test
+        known = {"npar": self.npar, "fmin": self.fmin, "df": df, "df.scaled": df, "rmsea": 0.0,
+                 "rmsea.ci.level": 0.90, "rmsea.close.h0": 0.05, "rmsea.notclose.h0": 0.08,
+                 "rmsea.scaled": np.nan if mean_adjusted else 0.0, "gfi.ci.level": 0.90}
+        known.update(self._residual_measures())
+        gfi_lisrel = 1 - self.fdwls / np.sum(self.weights * self.stats.vector ** 2)
+        known.update({"gfi_lisrel": gfi_lisrel, "agfi_lisrel": 1 - (nstat / df) * (1 - gfi_lisrel),
+                      "pgfi": (df / nstat) * gfi_lisrel})
+        names = [k for k in _FIT_ORDER if k != "chisq.scaling.factor"]
+        if self.estimator in ("DWLS", "ULS"):  # standard test only: no scaled or robust measures
+            names = [k for k in names if not (".scaled" in k or ".robust" in k or "scaling" in k)]
+        return pd.Series({k: known.get(k, np.nan) for k in names})
 
     def _robust(self, df, base_df):
         """
@@ -1309,9 +1767,9 @@ class OrdinalSEM:
                 "pgfi": (df / nstat) * gfi_lisrel}
 
     def _model_correlation(self):
-        lam, psi, resid, tau, scale = self._matrices()
-        sigma = lam @ psi @ lam.T + resid
-        return np.outer(scale, scale) * sigma
+        mats = self._model_matrices()
+        sigma = mats["lam"] @ mats["phi"] @ mats["lam"].T + mats["resid"]
+        return np.outer(mats["scale"], mats["scale"]) * sigma
 
 
 # estimators of OrdinalSEM: lavaan's DWLS estimates (WLSMV, DWLS, WLSM) and ULS estimates (ULSMV,
@@ -1489,13 +1947,17 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     """
     The categorical branch of cfa() and sem(): lavaan's ordered = TRUE (or the names of the ordered variables)
     with estimator WLSMV (default), ULSMV, DWLS, ULS, WLSM or ULSM, fitted by OrdinalSEM;
-    fit.r_call holds lavaan's fit@call lines as rwf's report_cfa writes them. Every indicator must
-    be ordered: models mixing ordered and continuous indicators raise NotImplementedError. A
-    category left empty by the listwise deletion is a ValueError, as lavaan's.
+    fit.r_call holds lavaan's fit@call lines as rwf's report_cfa writes them (the arguments
+    given, in the order given, also at their default values; read from the caller's bytecode, or
+    the ones that differ from their defaults when the call cannot be read, as with **kwargs).
+    Every indicator must be ordered: models mixing ordered and continuous indicators raise
+    NotImplementedError. A category left empty by the listwise deletion is a ValueError, as
+    lavaan's.
     """
     check_missing(missing, categorical=True)  # raises for ml, fiml, direct and the like; "pairwise" is not ported
-    # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem without regressions (checked:
-    # same estimates and rows), so they need no check here
+    # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem, with or without
+    # regressions among the factors (checked: same rows, estimates and standard errors), so they
+    # need no check here
     if not isinstance(data, pd.DataFrame):
         raise TypeError("data must be a pandas DataFrame with named columns")
     given_estimator, given_parameterization = estimator, parameterization  # the call shows them
@@ -1543,8 +2005,8 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
         if isinstance(column.dtype, pd.CategoricalDtype):
             present = set(column.dropna().unique())
             levels = [v for v in column.cat.categories if detected or v in present]
-        else:
-            levels = sorted(column.dropna().unique())
+        else:  # R's factor(): text in the locale's order
+            levels = r_levels(column)
         counts = complete[name].value_counts(sort=False).reindex(levels, fill_value=0)
         if (counts == 0).any():
             raise ValueError(f"some categories of variable `{name}' are empty in group 1; "
@@ -1572,15 +2034,98 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
         ordered_text = name_of(ordered, "c(" + ", ".join(f'"{n}"' for n in ordered) + ")")
     arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data"))]
     arguments += [] if detected else [("ordered", ordered_text)]  # ordered factors: lavaan's call has no ordered
-    arguments += [("std.lv", "TRUE")] if std_lv else []
-    arguments += [("estimator", f'"{given_estimator}"')] if given_estimator is not None else []
-    if given_parameterization != "delta":
-        arguments += [("parameterization", f'"{given_parameterization}"')]
-    arguments += [("model.type", f'"{kind}"'), ("cmd", f'"{kind}"'), ("int.ov.free", "TRUE"), ("int.lv.free", "FALSE")]
-    arguments += [(name, "TRUE") for name in ["auto.fix.first", "auto.fix.single", "auto.var", "auto.cov.lv.x",
-                                              "auto.cov.y", "auto.cov.rv", "auto.th", "auto.delta", "auto.efa"]]
-    fit.r_call = [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
+    # the other arguments as lavaan's call shows them: the ones given, in the order given, even at
+    # their default value; when the call cannot be read, the ones that differ from their defaults
+    function = inspect.currentframe().f_back  # cfa() or sem(): meanstructure and fixed_x are theirs
+    called = function is not None and function.f_code.co_name in ("cfa", "sem")
+    own = function.f_locals if called else {}
+    # the parameters of cfa() or sem() in the order of their signature
+    code = function.f_code if called else None
+    signature = list(code.co_varnames[:code.co_argcount]) if called else None
+    meanstructure, fixed_x = own.get("meanstructure", False), own.get("fixed_x", True)
+    estimator_text = "NULL" if given_estimator is None else f'"{given_estimator}"'
+    texts = {"std_lv": ("std.lv", _r_logical(std_lv)), "missing": ("missing", f'"{missing}"'),
+             "meanstructure": ("meanstructure", _r_logical(meanstructure)),
+             "fixed_x": ("fixed.x", _r_logical(fixed_x)),
+             "estimator": ("estimator", estimator_text),
+             "parameterization": ("parameterization", f'"{given_parameterization}"')}
+    given = _given_arguments(frame, signature)
+    if given is None:
+        defaults = {"std_lv": False, "missing": "listwise", "meanstructure": False, "fixed_x": True,
+                    "estimator": None, "parameterization": "delta"}
+        values = {"std_lv": bool(std_lv), "missing": missing, "meanstructure": bool(meanstructure),
+                  "fixed_x": bool(fixed_x), "estimator": given_estimator,
+                  "parameterization": given_parameterization}
+        given = [name for name in defaults if values[name] != defaults[name]]
+    arguments += [texts[name] for name in given if name in texts]
+    arguments += [("model.type", f'"{kind}"'), ("cmd", f'"{kind}"'), ("int.ov.free", "TRUE"),
+                  ("int.lv.free", "FALSE")]
+    arguments += [(name, "TRUE") for name in ["auto.fix.first", "auto.fix.single", "auto.var",
+                                              "auto.cov.lv.x", "auto.cov.y", "auto.cov.rv",
+                                              "auto.th", "auto.delta", "auto.efa"]]
+    lines = r_deparse_call("lavaan::lavaan", arguments, vectors=True)
+    fit.r_call = [line.replace(" ", "") for line in lines]
     return fit
+
+
+def _r_logical(value):
+    """R's text of a logical value: TRUE or FALSE."""
+    return "TRUE" if value else "FALSE"
+
+
+# the arguments of cfa() and sem() in the order of their signature (positional arguments are
+# taken in it)
+_FIT_ARGUMENTS = ["model", "data", "std_lv", "missing", "meanstructure", "fixed_x", "ordered",
+                  "estimator", "parameterization"]
+
+
+def _given_arguments(frame, signature=None):
+    """
+    The arguments a call of cfa() or sem() gives, in the order given (the positional ones first,
+    in the order of the signature), read from the bytecode of the frame that runs the call: the
+    keyword names are the constant before CALL_KW (Python 3.13 and later) or of KW_NAMES before
+    CALL (3.11 and 3.12).
+
+    Parameters:
+    frame (frame): the frame of the caller of cfa() or sem().
+    signature (list, optional): the names of the parameters of the function called, in order.
+    Defaults to the parameters of cfa() and sem().
+
+    Returns:
+    list or None: The names of the arguments given; None when the call cannot be read (no frame,
+    or a call with *args or **kwargs).
+
+    Examples:
+    >>> import inspect
+    >>> def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixed_x=True,
+    ...         ordered=None, estimator=None, parameterization="delta"):
+    ...     return _given_arguments(inspect.currentframe().f_back)
+    >>> cfa("F =~ x1 + x2 + x3", None, ordered=True, std_lv=False)
+    """
+    import dis
+    if frame is None:
+        return None
+    try:
+        instructions = list(dis.get_instructions(frame.f_code))
+    except (TypeError, ValueError):
+        return None
+    index = next((k for k, ins in enumerate(instructions) if ins.offset == frame.f_lasti), None)
+    if index is None or instructions[index].opname not in ("CALL", "CALL_KW"):
+        return None
+    call, keywords = instructions[index], []
+    if call.opname == "CALL_KW":
+        previous = instructions[index - 1]
+        if previous.opname != "LOAD_CONST" or not isinstance(previous.argval, tuple):
+            return None
+        keywords = list(previous.argval)
+    else:
+        names = [ins for ins in instructions[max(index - 2, 0):index] if ins.opname == "KW_NAMES"]
+        keywords = list(names[-1].argval) if names else []
+    signature = _FIT_ARGUMENTS if signature is None else signature
+    positional = call.arg - len(keywords)
+    if positional < 0 or positional > len(signature):
+        return None
+    return list(signature[:positional]) + keywords
 
 
 def _parameterization(parameterization):
