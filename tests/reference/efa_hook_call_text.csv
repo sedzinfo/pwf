@@ -1,0 +1,6 @@
+"case","call"
+1,"psych::fa(r=df,nfactors=3,rotate=""varimin"",n.rotations=1)"
+2,"psych::fa(r=df,nfactors=3,rotate=""targetT"",n.rotations=1,,Target=tg)"
+3,"psych::fa(r=df,nfactors=3,rotate=""TargetQ"",Target=list(tg))"
+4,"psych::fa(r=df,nfactors=2,scores=""Bartlett"",missing=TRUE,,impute=""mean"",Grice=TRUE)"
+5,"psych::fa(r=df,nfactors=3,rotate=""bifactor"",scores=""tenBerge"",,oblique.scores=TRUE,n.rotations=1)"

@@ -8,6 +8,11 @@ Python port of R rwf::FUNCTIONS_STATISTICAL.R.
 import numpy as np
 import pandas as pd
 import scipy.stats
+
+try:
+    from ._rcompat import r_recycle_arrays
+except ImportError:
+    from _rcompat import r_recycle_arrays
 ##########################################################################################
 # ADJUST
 ##########################################################################################
@@ -17,8 +22,10 @@ def compute_adjustment(a, ntests):
     comparisons.
 
     Parameters:
-    a (float): Desired family-wise alpha level (e.g. 0.05).
-    ntests (int): Number of tests/comparisons being performed.
+    a (float or array-like): Desired family-wise alpha level (e.g. 0.05).
+    ntests (int or array-like): Number of tests/comparisons being performed.
+        Both are vectorised and recycled as in R; ntests = 0 gives sidak 1 and
+        bonferroni inf.
 
     Returns:
     dict: {'sidak': 1 - (1-a)**(1/ntests), 'bonferroni': a/ntests}.
@@ -26,8 +33,13 @@ def compute_adjustment(a, ntests):
     Examples:
     >>> compute_adjustment(0.05, 100)
     """
-    sidak = 1 - ((1 - a) ** (1 / ntests))
-    bonferroni = a / ntests
+    # vectorised and recycled as in R, where a zero divisor gives Inf instead of an error
+    (alpha, n_tests), scalar = r_recycle_arrays(a, ntests)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sidak = 1 - ((1 - alpha) ** (1 / n_tests))
+        bonferroni = alpha / n_tests
+    if scalar:
+        return {'sidak': float(sidak[0]), 'bonferroni': float(bonferroni[0])}
     return {'sidak': sidak, 'bonferroni': bonferroni}
 ##########################################################################################
 # STANDARDIZE
@@ -63,7 +75,8 @@ def compute_standard(vector, mean=0, sd=1, type="z", input="non_standard"):
         Defaults to "z".
     input (str, optional): "non_standard" (vector holds raw scores) or
         "standard" (vector already holds z-scores). Defaults to
-        "non_standard".
+        "non_standard". As in rwf, any other input fails for the types
+        that use z-scores (z, sten, t, stanine, percentile, all).
 
     Returns:
     numpy.ndarray of transformed scores, or a pandas.DataFrame when type="all".
@@ -78,8 +91,11 @@ def compute_standard(vector, mean=0, sd=1, type="z", input="non_standard"):
     vector = np.asarray(vector, dtype=float)
     if input == "non_standard":
         z = (vector - np.nanmean(vector)) / np.nanstd(vector, ddof=1)
-    else:
+    elif input == "standard":
         z = vector
+    elif type in ("z", "sten", "t", "stanine", "percentile", "all"):
+        # rwf leaves z unset for any other input: only the types that use it fail
+        raise ValueError("object 'z' not found")
 
     if type == "z":
         result = z
@@ -138,6 +154,10 @@ def compute_scaling(x, min_input=None, max_input=None, min_output=1, max_output=
     >>> compute_scaling([1, 100, 564], min_input=1, max_input=564, min_output=1, max_output=10)
     >>> compute_scaling([1, 2, 3, 4, 5], min_input=1, max_input=5, min_output=1, max_output=10)
     """
+    # R: is.numeric() is FALSE for a logical vector (also with NA) and for a factor
+    kind = pd.api.types.infer_dtype(np.atleast_1d(np.asarray(x, dtype=object)), skipna=True)
+    if kind == "boolean" or isinstance(getattr(x, "dtype", None), pd.CategoricalDtype):
+        raise ValueError("x must be numeric")
     try:
         values = np.atleast_1d(np.asarray(x, dtype=float))
     except (TypeError, ValueError):
@@ -206,6 +226,8 @@ def compute_skewness(vector):
     """
     vector = pd.Series(vector).dropna().to_numpy()
     n = len(vector)
+    if n == 0:  # R gives NaN for an empty vector
+        return float("nan")
     x = vector - vector.mean()
     with np.errstate(invalid="ignore", divide="ignore"):  # a constant vector gives NaN, as in R
         y = np.sqrt(n) * np.sum(x ** 3) / (np.sum(x ** 2) ** 1.5)
@@ -233,6 +255,8 @@ def compute_kurtosis(vector):
     """
     vector = pd.Series(vector).dropna().to_numpy()
     n = len(vector)
+    if n == 0:  # R gives NaN for an empty vector
+        return float("nan")
     x = vector - vector.mean()
     with np.errstate(invalid="ignore", divide="ignore"):  # a constant vector gives NaN, as in R
         r = n * np.sum(x ** 4) / (np.sum(x ** 2) ** 2)
@@ -256,7 +280,10 @@ def compute_standard_error(vector):
     >>> compute_standard_error(np.random.normal(size=1000))
     """
     x = pd.Series(vector).dropna().to_numpy()
-    return np.sqrt(np.var(x, ddof=1) / len(x))
+    if len(x) < 2:  # R gives NA, without a warning
+        return np.nan
+    with np.errstate(invalid="ignore"):  # R gives NaN for an infinite value, without a warning
+        return np.sqrt(np.var(x, ddof=1) / len(x))
 ##########################################################################################
 # COMPUTE CONFIDENCE INTERVAL
 ##########################################################################################
@@ -279,7 +306,10 @@ def compute_confidence_interval(vector):
     """
     x = pd.Series(vector).dropna().to_numpy()
     n = len(x)
-    s = np.std(x, ddof=1)
+    if n < 2:  # R gives NA, without a warning
+        return np.nan
+    with np.errstate(invalid="ignore"):  # R gives NaN for an infinite value, without a warning
+        s = np.std(x, ddof=1)
     return scipy.stats.norm.ppf(0.975) * s / np.sqrt(n)
 ##########################################################################################
 # EXAMPLES

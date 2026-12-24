@@ -89,3 +89,28 @@ def test_empty_row_name_and_date_column_match_rwf(tmp_path):
     with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
         fe.excel_generic_format(df, workbook, sheet="m")
     assert raw_cells(path) == raw_cells(REFERENCE_DIR / "excel_rowname_date.xlsx")
+
+
+def test_column_widths_and_blank_cells_match_rwf(tmp_path):
+    """
+    openxlsx's auto widths (text bytes, numbers up to 11 characters, x 1 / 0.8575 on the first
+    sheet only) and its empty cells with the column's style, against rwf's excel_widths.xlsx:
+    assert_workbook_matches compares the widths in pixels and the stored cells.
+    """
+    from conftest import assert_workbook_matches
+    dates = ["2020-01-01", None, "2021-06-30", "2020-01-01", "2020-01-01", "2020-01-01"]
+    df = pd.DataFrame({"num": [1.5, np.inf, -np.inf, np.nan, 1 / 3, 2],
+                       "whole": [1, 2, np.nan, 4, 123456, 6],
+                       "txt": ["a", None, "", "\u03b1\u03b2\u03b3", "=~", "a long text value"],
+                       "lg": pd.array([True, None, False, True, None, False], dtype="boolean"),
+                       "dt": pd.to_datetime(dates),
+                       "fac": pd.Categorical(["x", "y", None, "x", "yy", "x"]),
+                       "int": pd.array([1, None, 3, 4, 5, 6], dtype="Int64"),
+                       "big": [np.pi * 1e6, 1e-10, 12345678901, 0.000015, -2 / 3, 1e20]},
+                      index=["r1", "r2", "", "r4", "r5", "a_long_row_name"])
+    path = tmp_path / "widths.xlsx"
+    with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+        fe.excel_matrix(df, workbook, sheet="m")
+        fe.excel_critical_value(df, workbook, sheet="c", critical={"num": "<2"})
+        fe.excel_generic_format(df, workbook, sheet="g", title="A title")
+    assert_workbook_matches(path, REFERENCE_DIR / "excel_widths.xlsx")

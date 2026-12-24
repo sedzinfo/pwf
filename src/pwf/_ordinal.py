@@ -72,6 +72,79 @@ def _cdf_grid(row_cuts, column_cuts, rho):
 def _cell_probabilities(row_cuts, column_cuts, rho):
     _, _, cdf = _cdf_grid(row_cuts, column_cuts, rho)
     return cdf[1:, 1:] - cdf[:-1, 1:] - cdf[1:, :-1] + cdf[:-1, :-1]
+
+
+def _ghk_points(ndim, npoints=2000):
+    """lavaan's lav_predict_ghk_points: a Richtmyer lattice, (r * sqrt(prime)) mod 1."""
+    primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79,
+              83, 89, 97, 101, 103, 107, 109, 113]
+    if ndim > len(primes):
+        primes = [n for n in range(2, ndim * 20 + 2)
+                  if n < 4 or all(n % d for d in range(2, int(n ** 0.5) + 1))]
+    r = np.arange(1, npoints + 1, dtype=float)
+    return np.column_stack([np.mod(r * np.sqrt(a), 1) for a in primes[:ndim]])
+
+
+def _ghk_probability(lower, upper, l_chol, u):
+    """
+    lavaan's lav_predict_ghk_prob: P(lower < X < upper) of X ~ N(0, L L') by the GHK simulator
+    on the fixed points u (no random numbers): the mean of the sequential conditional
+    probabilities.
+    """
+    ndim, npoints = len(lower), u.shape[0]
+    z = np.zeros((npoints, ndim - 1))
+    prob = np.ones(npoints)
+    for k in range(ndim):
+        shift = z[:, :k] @ l_chol[k, :k] if k > 0 else 0.0
+        pa = scipy.special.ndtr((lower[k] - shift) / l_chol[k, k])
+        pb = scipy.special.ndtr((upper[k] - shift) / l_chol[k, k])
+        pk = pb - pa
+        prob = prob * pk
+        if k < ndim - 1:
+            z[:, k] = scipy.special.ndtri(np.clip(pa + u[:, k] * pk, 1e-15, 1 - 1e-15))
+    return np.mean(prob)
+
+
+def _theta_blocks(resid):
+    """
+    lavaan's lav_predict_theta_blocks: the groups of indicators joined by residual covariances
+    (connected components, in the order of their first indicator), each with two or more indicators.
+    A group whose residual covariance matrix is not positive definite is left out with lavaan's
+    warning (its indicators are then taken one by one).
+    """
+    p = resid.shape[0]
+    adjacent = resid != 0
+    np.fill_diagonal(adjacent, False)
+    if not adjacent.any():
+        return []
+    component = np.zeros(p, dtype=int)
+    count = 0
+    for i in range(p):
+        if component[i] > 0:
+            continue
+        count += 1
+        todo = [i]
+        while todo:
+            j = todo.pop(0)
+            if component[j] == 0:
+                component[j] = count
+                todo += list(np.flatnonzero(adjacent[j] & (component == 0)))
+    blocks, dropped = [], False
+    for k in range(1, count + 1):
+        members = np.flatnonzero(component == k)
+        if len(members) < 2:
+            continue
+        try:
+            np.linalg.cholesky(resid[np.ix_(members, members)])
+        except np.linalg.LinAlgError:
+            dropped = True
+            continue
+        blocks.append(members)
+    if dropped:
+        warnings.warn("The (residual) variance matrix THETA is not positive definite; for the "
+                      "indicators involved, the factor scores ignore the residual covariances (and "
+                      "assume conditional independence).")
+    return blocks
 ##########################################################################################
 # UNIVARIATE: THRESHOLDS AND THEIR SCORES
 ##########################################################################################
@@ -376,6 +449,8 @@ class OrdinalSEM:
     least squares on the thresholds and polychoric correlations, robust
     standard errors with lavaan's observed-information bread, and the
     mean- and variance-adjusted (scaled and shifted) test statistic.
+    Estimators "DWLS" and "ULS" give the same fit with lavaan's standard test
+    only, "WLSM" and "ULSM" with the mean-adjusted (satorra.bentler) test.
 
     The model is lavaan syntax with factor loadings (=~), variances and
     covariances (~~), fixed values (1*x), free values (NA*x), labels (a*x,
@@ -398,8 +473,8 @@ class OrdinalSEM:
     def __init__(self, model, data, estimator="WLSMV", parameterization="delta", std_lv=False, auto=True):
         if parameterization not in ("delta", "theta"):
             raise ValueError('parameterization must be "delta" or "theta"')
-        if estimator.upper() not in ("WLSMV", "ULSMV"):
-            raise ValueError('estimator must be "WLSMV" or "ULSMV"')
+        if estimator.upper() not in _ORDINAL_ESTIMATORS:
+            raise ValueError('estimator must be "WLSMV", "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM"')
         statements, constraints = parse_lavaan(model)
         if any(s["op"] == "~" for s in statements):
             raise NotImplementedError("regressions are not supported with ordered indicators")
@@ -563,8 +638,10 @@ class OrdinalSEM:
 
     @property
     def weights(self):
-        """DWLS weights 1 / diag(Gamma) for WLSMV, ones for ULSMV."""
-        return self.stats.wls_v if self.estimator == "WLSMV" else np.ones(len(self.stats.vector))
+        """DWLS weights 1 / diag(Gamma) for WLSMV (DWLS, WLSM), ones for ULSMV (ULS, ULSM)."""
+        if self.estimator.startswith("U"):
+            return np.ones(len(self.stats.vector))
+        return self.stats.wls_v
 
     def _objective(self, theta):
         residual = self.stats.vector - self.implied(theta)
@@ -676,6 +753,15 @@ class OrdinalSEM:
         trace1, trace2 = np.trace(ug), np.sum(ug * ug.T)
         a = np.sqrt(df / trace2)
         return a, df - a * trace1
+
+    @staticmethod
+    def _satorra_bentler(jac, w, gamma, df):
+        """lavaan's satorra.bentler scaling factor tr(U Gamma) / df (WLSM, ULSM)."""
+        u = np.diag(w)
+        if jac is not None and jac.size:
+            weighted = w[:, None] * jac
+            u = u - weighted @ np.linalg.pinv(jac.T @ weighted) @ weighted.T
+        return np.trace(u @ gamma) / df
 
     def _derived_values(self):
         """Fill in the residual variances (delta) and scales (theta) lavaan reports but does not estimate."""
@@ -810,7 +896,11 @@ class OrdinalSEM:
 
         Differences from lavaan: the derivatives of the implied statistics are numerical; the rows of
         equality-labelled parameters are computed one parameter at a time, and intercept rows (always NA in
-        lavaan) are not listed.
+        lavaan) are not listed. Rows whose mi is zero in theory (the model's own free
+        parameters, the thresholds in theta) are lavaan's numerical noise (mi about 1e-10, epc
+        about 1e-8, and from them an arbitrary ncp, power and sign of sepc.all); here they are
+        exact zeros with ncp and power NaN. Their order among ties and R's row names (lavaan's
+        parameter-table ids; here 0 to n - 1) differ too.
 
         Returns:
         pandas.DataFrame: lhs, op, rhs, mi, mi.scaled, epc, sepc.all, delta, ncp, power and decision.
@@ -940,6 +1030,9 @@ class OrdinalSEM:
         categories given eta (lav_predict_eta_ebm_ml: BFGS with reltol 1e-8 and numerical gradient from zero,
         ported as R's optim, so the scores stop where lavaan's do). Cases without any answer give NaN, which only happens when
         OrdinalSEM is built directly: cfa()/sem() delete such cases (missing = "listwise") before the fit.
+        Indicators joined by residual covariances enter with their joint probability, as
+        lavaan's (lav_predict_theta_blocks): a bivariate normal probability for two, lavaan's GHK
+        integration on its fixed lattice of 2000 points (no random numbers) for three or more.
         One column per factor.
         """
         self._derived_values()
@@ -955,12 +1048,7 @@ class OrdinalSEM:
             values = [tau[(v.name, f"t{k + 1}")] for k in range(v.n_thresholds)]
             cuts.append(np.concatenate([[-np.inf], values, [np.inf]]))
         codes = np.column_stack([v.codes for v in self.stats.variables])
-        off = np.argwhere(np.triu(resid != 0, 1))
-        blocks = [(int(a), int(b)) for a, b in off]
-        touched = [v for pair in blocks for v in pair]
-        if len(touched) != len(set(touched)):
-            raise NotImplementedError("factor scores with a residual covariance among three or more indicators "
-                                      "(lavaan's GHK integration) are not ported")
+        blocks = _theta_blocks(resid)
         scores = np.full((self.n, self.m), np.nan)
         cache = {}
         for i in range(self.n):
@@ -975,14 +1063,25 @@ class OrdinalSEM:
                 upper = np.array([cuts[j][kk + 1] for j, kk in zip(variables, k)])
                 lower = np.array([cuts[j][kk] for j, kk in zip(variables, k)])
                 load, sd = lam[variables], theta_sd[variables]
-                # residual covariances: lavaan (lav_predict_theta_blocks) takes the joint probability of the
-                # observed categories of two correlated indicators, and the others one by one
+                # residual covariances: lavaan (lav_predict_theta_blocks) takes the joint
+                # probability of the observed categories of each group of correlated indicators,
+                # and the others one by one
                 position = {int(v): a for a, v in enumerate(variables)}
-                pairs_here = [(position[a], position[b]) for a, b in blocks if a in position and b in position]
+                pairs_here, rhos, chains = [], [], []
                 single = np.ones(len(variables), dtype=bool)
-                for a, b in pairs_here:
-                    single[[a, b]] = False
-                rhos = [resid[variables[a], variables[b]] / (sd[a] * sd[b]) for a, b in pairs_here]
+                for members in blocks:
+                    here = [position[int(v)] for v in members if int(v) in position]
+                    if len(here) < 2:  # lavaan: a block with one answer is taken one by one
+                        continue
+                    single[here] = False
+                    if len(here) == 2:
+                        a, b = here
+                        pairs_here.append((a, b))
+                        rhos.append(resid[variables[a], variables[b]] / (sd[a] * sd[b]))
+                    else:  # three or more: lavaan's GHK integration on its fixed lattice points
+                        block = resid[np.ix_(variables[here], variables[here])]
+                        chains.append((np.array(here), np.linalg.cholesky(block),
+                                       _ghk_points(len(here) - 1)))
 
                 def objective(eta):
                     mean = load @ eta
@@ -994,6 +1093,12 @@ class OrdinalSEM:
                                 - _bvn_cdf(zu[a], zl[b], rho) + _bvn_cdf(zl[a], zl[b], rho))
                         total += np.log(both) if np.isfinite(both) and both >= np.finfo(float).eps \
                             else np.log(np.finfo(float).eps)
+                    for here, l_chol, points in chains:
+                        joint = _ghk_probability(lower[here] - mean[here], upper[here] - mean[here],
+                                                 l_chol, points)
+                        if not (np.isfinite(joint) and joint >= np.finfo(float).eps):
+                            joint = np.finfo(float).eps
+                        total += np.log(joint)
                     return 0.5 * eta @ psi_inv @ eta - total
 
                 # R's optim(method = "BFGS", control = list(reltol = 1e-8, fnscale = 1.1)) with its numerical
@@ -1043,8 +1148,11 @@ class OrdinalSEM:
         """
         lavaan's fitMeasures() of a WLSMV fit: the DWLS test, its scaled
         and shifted version, the baseline (independence) model and the
-        indices built from them. The robust indices (cfi.robust, ...), the
-        GFI family and the CN/MFI are not ported (NaN).
+        indices built from them, the robust indices (cfi.robust, ...), the
+        GFI family and the CN/MFI. WLSM and ULSM scale the statistics as
+        lavaan's satorra.bentler test (the statistic divided by
+        tr(U Gamma) / df); DWLS and ULS have lavaan's standard test only, so
+        their measures leave out the scaled and robust ones, as lavaan's.
         """
         n = self.n
         w = self.weights
@@ -1053,7 +1161,11 @@ class OrdinalSEM:
         npar = self.npar
         df = nstat - npar
         chisq = (n - 1) * self.fdwls
-        if df > 0:
+        mean_adjusted = self.estimator in ("WLSM", "ULSM")  # lavaan's satorra.bentler test
+        if df > 0 and mean_adjusted:
+            a, b = 1 / self._satorra_bentler(self._jac, w, gamma, df), 0.0
+            chisq_scaled = a * chisq
+        elif df > 0:
             a, b = self._scaled_shifted(self._jac, w, gamma, df)
             chisq_scaled = a * chisq + b
         else:  # lavaan: just identified, the scaled statistic is the statistic and the factor is NA
@@ -1066,7 +1178,10 @@ class OrdinalSEM:
         base_df = len(cor_index)
         base_jac = np.zeros((nstat, nth))
         base_jac[np.arange(nth), np.arange(nth)] = 1.0
-        base_a, base_b = self._scaled_shifted(base_jac, w, gamma, base_df)
+        if mean_adjusted:
+            base_a, base_b = 1 / self._satorra_bentler(base_jac, w, gamma, base_df), 0.0
+        else:
+            base_a, base_b = self._scaled_shifted(base_jac, w, gamma, base_df)
         base_chisq_scaled = base_a * base_chisq + base_b
 
         # lavaan reports no p value for the unscaled DWLS statistic
@@ -1082,7 +1197,10 @@ class OrdinalSEM:
             out.update({f"{k}{suffix}": v for k, v in _incremental(t, df, tb, base_df).items()})
         # lavaan's WLS family uses N - 1 where ML uses N
         out.update(_rmsea(chisq, df, n - 1, ""))
-        out.update(_rmsea(chisq_scaled, df, n - 1, ".scaled"))
+        if mean_adjusted and df > 0:  # satorra.bentler RMSEA: the statistic on df tr(U Gamma)
+            out.update(_rmsea(chisq, df / a, n - 1, ".scaled"))
+        else:
+            out.update(_rmsea(chisq_scaled, df, n - 1, ".scaled"))
         out.update(self._robust(df, base_df))
         residual = self.stats.cor - self._model_correlation()
         squared = np.sum(residual[np.tril_indices(self.p, -1)] ** 2)
@@ -1096,6 +1214,9 @@ class OrdinalSEM:
         out.update(self._gfi(chisq, df, nstat))
         out["mfi"] = np.exp(-0.5 * (chisq - df) / (n - 1))
         out["wrmr"] = np.sqrt((n - 1) * self.fdwls / nstat)
+        if self.estimator in ("DWLS", "ULS"):  # standard test only: no scaled or robust measures
+            out = {k: v for k, v in out.items()
+                   if not (".scaled" in k or ".robust" in k or "scaling" in k)}
         order = [k for k in _FIT_ORDER if k in out] + [k for k in out if k not in _FIT_ORDER]
         return pd.Series({k: out[k] for k in order})
 
@@ -1186,6 +1307,12 @@ class OrdinalSEM:
         return np.outer(scale, scale) * sigma
 
 
+# estimators of OrdinalSEM: lavaan's DWLS estimates (WLSMV, DWLS, WLSM) and ULS estimates (ULSMV,
+# ULS, ULSM), with lavaan's robust standard errors; they differ in the test (scaled and shifted,
+# standard, satorra.bentler)
+_ORDINAL_ESTIMATORS = ("WLSMV", "ULSMV", "DWLS", "ULS", "WLSM", "ULSM")
+
+
 def OrdinalCFA(model, data, parameterization="delta", std_lv=False, estimator="WLSMV"):
     """lavaan::cfa(model, data, ordered = TRUE, estimator = estimator): OrdinalSEM with cfa()'s defaults."""
     return OrdinalSEM(model, data, estimator=estimator, parameterization=parameterization, std_lv=std_lv, auto=True)
@@ -1218,23 +1345,25 @@ def check_continuous_estimator(estimator, ordered):
         raise ValueError(f'estimator "{name}" is typically used with categorical data only: give ordered = True '
                          "(or the names of the ordered indicators), as lavaan asks")
     raise NotImplementedError(f'estimator "{estimator}" on continuous data is not ported: only "ML" '
-                              "(WLSMV and ULSMV are ported with ordered)")
+                              "(WLSMV, ULSMV, DWLS, ULS, WLSM and ULSM are ported with ordered)")
 
 
 def check_ordinal_estimator(estimator):
     """
-    The estimator of a categorical cfa()/sem(): upper-case "WLSMV" (the default) or "ULSMV". lavaan also fits
-    WLSM, DWLS, WLS, ULS and ULSM there (NotImplementedError: not ported) and stops for ML, MLR, GLS and the
-    like (ValueError); a name it does not know is a ValueError.
+    The estimator of a categorical cfa()/sem(), upper case: "WLSMV" (the default), "ULSMV", "DWLS",
+    "ULS", "WLSM" or "ULSM" (lavaan's DWLS or ULS estimates with robust standard errors; the test is
+    scaled and shifted, standard or satorra.bentler). lavaan also fits WLS there (full weight
+    matrix: NotImplementedError, not ported) and stops for ML, MLR, GLS and the like (ValueError);
+    a name it does not know is a ValueError.
     """
     name = _estimator_name(estimator)
     if name == "DEFAULT":
         return "WLSMV"
-    if name in ("WLSMV", "ULSMV"):
+    if name in _ORDINAL_ESTIMATORS:
         return name
-    if name in ("WLSM", "DWLS", "WLS", "ULS", "ULSM"):
-        raise NotImplementedError(f'estimator "{estimator}" with ordered variables is not ported: only "WLSMV" '
-                                  'and "ULSMV"')
+    if name == "WLS":
+        raise NotImplementedError(f'estimator "{estimator}" with ordered variables is not ported: '
+                                  'only "WLSMV", "ULSMV", "DWLS", "ULS", "WLSM" and "ULSM"')
     raise ValueError(f'estimator "{estimator}" is not supported for ordered data (lavaan stops; use WLSMV)')
 
 
@@ -1261,7 +1390,11 @@ def check_missing(missing, categorical):
         raise ValueError('missing = "doubly.robust" is only available for estimator PML (lavaan stops)')
     if categorical and value in ("ml.x", "fiml.x", "direct.x", "two.stage", "twostage", "robust.two.stage",
                                  "robust.twostage"):
-        raise ValueError(f'missing = "{missing}" is not available in the categorical setting (lavaan stops the same way)')
+        # lavaan's message names the option, not the alias given
+        canonical = {"fiml.x": "ml.x", "direct.x": "ml.x", "twostage": "two.stage",
+                     "robust.twostage": "robust.two.stage"}.get(value, value)
+        raise ValueError(f'missing = "{canonical}" is not available in the categorical setting '
+                         '(lavaan stops the same way)')
     raise NotImplementedError(f'missing = "{missing}" is not ported: only "listwise" and "ml" (ml only for '
                               "continuous data)")
 
@@ -1348,15 +1481,17 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
                     frame=None, detected=False):
     """
     The categorical branch of cfa() and sem(): lavaan's ordered = TRUE (or the names of the ordered variables)
-    with estimator WLSMV (default) or ULSMV, fitted by OrdinalSEM; fit.r_call holds lavaan's fit@call lines as
-    rwf's report_cfa writes them. Every indicator must be ordered: models mixing ordered and continuous
-    indicators raise NotImplementedError.
+    with estimator WLSMV (default), ULSMV, DWLS, ULS, WLSM or ULSM, fitted by OrdinalSEM;
+    fit.r_call holds lavaan's fit@call lines as rwf's report_cfa writes them. Every indicator must
+    be ordered: models mixing ordered and continuous indicators raise NotImplementedError. A
+    category left empty by the listwise deletion is a ValueError, as lavaan's.
     """
     check_missing(missing, categorical=True)  # raises for ml, fiml, direct and the like; "pairwise" is not ported
     # meanstructure and fixed_x change nothing in lavaan's categorical cfa/sem without regressions (checked:
     # same estimates and rows), so they need no check here
     if not isinstance(data, pd.DataFrame):
         raise TypeError("data must be a pandas DataFrame with named columns")
+    given_estimator, given_parameterization = estimator, parameterization  # the call shows them
     estimator = check_ordinal_estimator(estimator)
     parameterization = _parameterization(parameterization)
     statements, _ = parse_lavaan(model)
@@ -1392,7 +1527,22 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     if many:
         warnings.warn("some ordered categorical variable(s) have more than 12 levels: "
                       + ", ".join(f'"{n}"' for n in many))
-    data_used = data_used.dropna(subset=indicators)  # lavaan's missing = "listwise"
+    complete = data_used.dropna(subset=indicators)  # lavaan's missing = "listwise"
+    # an ordered factor lavaan finds by itself keeps its levels; ordered = TRUE refactors the whole
+    # column before the listwise deletion (its levels are the values that occur there). A level
+    # that is empty after the deletion stops lavaan's lav_samp_step1.
+    for name in indicators:
+        column = data_used[name]
+        if isinstance(column.dtype, pd.CategoricalDtype):
+            present = set(column.dropna().unique())
+            levels = [v for v in column.cat.categories if detected or v in present]
+        else:
+            levels = sorted(column.dropna().unique())
+        counts = complete[name].value_counts(sort=False).reindex(levels, fill_value=0)
+        if (counts == 0).any():
+            raise ValueError(f"some categories of variable `{name}' are empty in group 1; "
+                             "frequencies are [" + ", ".join(str(int(c)) for c in counts) + "]")
+    data_used = complete
     fit = OrdinalSEM(model, data_used, estimator=estimator, parameterization=parameterization, std_lv=std_lv,
                      auto=True)
     from ._rcompat import r_deparse_call
@@ -1416,8 +1566,9 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     arguments = [("model", name_of(model, "model")), ("data", name_of(data, "data"))]
     arguments += [] if detected else [("ordered", ordered_text)]  # ordered factors: lavaan's call has no ordered
     arguments += [("std.lv", "TRUE")] if std_lv else []
-    arguments += [("estimator", f'"{str(estimator).upper()}"')] if str(estimator).upper() != "WLSMV" else []
-    arguments += [("parameterization", '"theta"')] if parameterization == "theta" else []
+    arguments += [("estimator", f'"{given_estimator}"')] if given_estimator is not None else []
+    if given_parameterization != "delta":
+        arguments += [("parameterization", f'"{given_parameterization}"')]
     arguments += [("model.type", f'"{kind}"'), ("cmd", f'"{kind}"'), ("int.ov.free", "TRUE"), ("int.lv.free", "FALSE")]
     arguments += [(name, "TRUE") for name in ["auto.fix.first", "auto.fix.single", "auto.var", "auto.cov.lv.x",
                                               "auto.cov.y", "auto.cov.rv", "auto.th", "auto.delta", "auto.efa"]]
@@ -1436,16 +1587,22 @@ def _parameterization(parameterization):
 def _incremental(t, df, tb, dfb):
     """lavaan's incremental fit indices from a model and a baseline test statistic."""
     cfi_den = max(tb - dfb, t - df, 0)
-    if df == 0:  # lavaan: TLI, NNFI and RFI are 1 for a just identified model
+    # lavaan's lav_fit_ifi: 1 when the baseline statistic is below df, NA when equal
+    ifi = 1.0 if tb - df < 0 else np.nan if abs(tb - df) < 1.5e-8 else (tb - t) / (tb - df)
+    if df == 0:  # lavaan: TLI, NNFI, RFI and NFI are 1 for a just identified model
         return {"cfi": 1 - max(t - df, 0) / cfi_den if cfi_den > 0 else 1.0, "tli": 1.0, "nnfi": 1.0, "rfi": 1.0,
-                "nfi": (tb - t) / tb, "pnfi": 0.0, "ifi": (tb - t) / (tb - df), "rni": 1 - (t - df) / (tb - dfb)}
+                "nfi": 1.0, "pnfi": 0.0, "ifi": ifi, "rni": 1 - (t - df) / (tb - dfb)}
+    # lavaan's lav_fit_rfi and lav_fit_nfi: NA when df exceeds the baseline df; RFI is 1 when the
+    # model's statistic per df is above the baseline's
+    rfi_num = (tb / dfb) - (t / df)
+    rfi = np.nan if df > dfb else 1.0 if rfi_num < 0 or tb / dfb < 0 else rfi_num / (tb / dfb)
     return {"cfi": 1 - max(t - df, 0) / cfi_den if cfi_den > 0 else 1.0,
             "tli": ((tb / dfb) - (t / df)) / ((tb / dfb) - 1),
             "nnfi": ((tb / dfb) - (t / df)) / ((tb / dfb) - 1),
-            "rfi": ((tb / dfb) - (t / df)) / (tb / dfb),
-            "nfi": (tb - t) / tb,
+            "rfi": rfi,
+            "nfi": np.nan if df > dfb else (tb - t) / tb,
             "pnfi": (df / dfb) * (tb - t) / tb,
-            "ifi": (tb - t) / (tb - df),
+            "ifi": ifi,
             "rni": 1 - (t - df) / (tb - dfb)}
 
 

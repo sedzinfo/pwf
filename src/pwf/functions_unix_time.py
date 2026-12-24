@@ -19,9 +19,11 @@ Differences from R that cannot be avoided:
     the format. R's strptime with format "" returns today's date for every
     value.
   - When some values are at midnight and others are not, or only some have
-    fractional seconds, or values are missing, R's text pieces do not line
-    up and rwf returns shifted columns (or fails). The port gives each value
-    its own components (missing values give missing cells).
+    fractional seconds, R's text pieces do not line up and rwf returns
+    shifted columns (or fails). The port gives each value its own
+    components. A missing value gives rwf's pieces: YEAR "", the other
+    components "  ", FULL_DATE "-  -  " and FULL_TIME "  :  "; with no
+    date at all rwf fails, and so does the port.
   - "%e" (day without zero padding) in `format` is read as "%d".
   - rwf's `...` (passed on to as.POSIXct) has no Python equivalent.
   - Month and weekday names are English, as in R under an English locale.
@@ -54,6 +56,8 @@ def convert_excel_unix_timestamp(timestamp):
     >>> convert_excel_unix_timestamp(1)
     >>> convert_excel_unix_timestamp([1, 45000])
     """
+    if timestamp is None:  # R's NULL gives numeric(0)
+        timestamp = np.array([], dtype=float)
     if np.ndim(timestamp) > 0:
         timestamp = np.asarray(timestamp, dtype=float)
     unix_timestamp = (timestamp - 25569) * 86400
@@ -62,6 +66,17 @@ def convert_excel_unix_timestamp(timestamp):
 ##########################################################################################
 # DECOMPOSE DATE TIME
 ##########################################################################################
+def _strptime_text(value, format):
+    """The part of the text R's strptime() reads with `format`: it ignores trailing characters."""
+    prefix = "unconverted data remains: "
+    try:
+        datetime.datetime.strptime(value, format)
+    except (TypeError, ValueError) as error:
+        if str(error).startswith(prefix):
+            return value[:len(value) - len(str(error)) + len(prefix)]
+    return value
+
+
 def _to_datetime(x, format, origin, tz):
     """as.POSIXct(x, format, origin, tz): tz-aware timestamps, wall-clock input read in `tz`."""
     is_scalar = isinstance(x, (str, bytes)) or not hasattr(x, "__iter__")
@@ -73,9 +88,15 @@ def _to_datetime(x, format, origin, tz):
         return pd.to_datetime(seconds, unit="s", origin=pd.Timestamp(origin)).dt.tz_localize("UTC").dt.tz_convert(tz)
     if len(non_missing) and all(isinstance(v, str) for v in non_missing):
         fmt = format.replace("%e", "%d") if format else None
-        dt = pd.to_datetime(series, format=fmt)
+        # strptime() ignores trailing characters; text that does not match the format gives NA
+        if fmt:
+            series = series.map(lambda v: _strptime_text(v, fmt) if isinstance(v, str) else v)
+        dt = pd.to_datetime(series, format=fmt, errors="coerce" if fmt else "raise")
     else:
-        values = [pd.NaT if pd.isna(v) else pd.Timestamp(v) for v in series]
+        # as.POSIXct() reads a Date as midnight UTC, shown in tz; naive datetimes: wall-clock in tz
+        values = [pd.NaT if pd.isna(v) else pd.Timestamp(v).tz_localize("UTC")
+                  if isinstance(v, datetime.date) and not isinstance(v, datetime.datetime)
+                  else pd.Timestamp(v) for v in series]
         aware = [v for v in values if v is not pd.NaT and v.tzinfo is not None]
         if aware:
             values = [v if v is pd.NaT or v.tzinfo is not None else v.tz_localize(tz) for v in values]
@@ -96,9 +117,9 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
 
     Parameters:
     x: A date-time scalar or sequence: numbers (seconds since `origin`),
-        text, or date/datetime/pandas Timestamp objects. Dates and naive
-        datetimes are read as wall-clock times in `tz` (R's as.POSIXct);
-        timezone-aware values are converted to `tz`.
+        text, or date/datetime/pandas Timestamp objects. Dates are read as
+        midnight UTC and naive datetimes as wall-clock times in `tz` (R's
+        as.POSIXct); timezone-aware values are converted to `tz`.
     format (str, optional): strptime format for text input. "" (default)
         lets pandas infer it (see the module notes for how R differs).
     origin (str, optional): Origin of numeric input. Defaults to
@@ -133,6 +154,8 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
     """
     dt = _to_datetime(x, format, origin, tz)
     valid = dt.notna()
+    if not valid.any():
+        raise ValueError("invalid 'times' argument")  # rwf's rep(";", max(...) + 1) with no date
     has_time = bool(((dt.dt.hour != 0) | (dt.dt.minute != 0) | (dt.dt.second != 0)
                      | (dt.dt.microsecond != 0))[valid].any())
     has_fraction = bool((dt.dt.microsecond != 0)[valid].any())
@@ -155,9 +178,14 @@ def decompose_datetime(x, format="", origin="1970-01-01", tz="GMT", extended=Fal
         if has_fraction:
             result["MILLISECOND"] = dt.dt.microsecond.map(
                 lambda v: (f"{int(v):06d}".rstrip("0") or "0") if pd.notna(v) else np.nan)
-    result["FULL_DATE"] = (result["YEAR"] + "-" + result["MONTH_NUMERIC"] + "-" + result["DAY_NUMERIC"]).where(valid)
+    # rwf writes a missing value as ";  ;  ;" (toString() of semicolons, commas made spaces), so its
+    # pieces are "" and then "  ", and FULL_DATE and FULL_TIME paste those
+    result.loc[~valid, "YEAR"] = ""
+    result.loc[~valid, result.columns[1:]] = "  "
+    result["FULL_DATE"] = (result["YEAR"] + "-" + result["MONTH_NUMERIC"] + "-"
+                           + result["DAY_NUMERIC"])
     if has_time:
-        result["FULL_TIME"] = (result["HOUR"] + ":" + result["MINUTE"]).where(valid)
+        result["FULL_TIME"] = result["HOUR"] + ":" + result["MINUTE"]
 
     if extended:
         day_of_year = dt.dt.day_of_year.map(lambda v: f"{int(v):03d}" if pd.notna(v) else np.nan)

@@ -19,9 +19,9 @@ import numpy as np
 import pandas as pd
 
 try:
-    from ._rcompat import r_label, r_levels, resolve_columns
+    from ._rcompat import r_collate_key, r_label, r_levels, resolve_columns
 except ImportError:
-    from _rcompat import r_label, r_levels, resolve_columns
+    from _rcompat import r_collate_key, r_label, r_levels, resolve_columns
 ##########################################################################################
 # FLATTEN LIST
 ##########################################################################################
@@ -86,10 +86,14 @@ def flatten_list(mydata):
     items = mydata.items() if named else enumerate(mydata)
     frames = []
     for name, x in items:
+        if x is None or (isinstance(x, (list, tuple, dict)) and not x):
+            continue  # plyr::ldply drops NULL and data.frame() of an empty list has no rows
         d = _as_data_frame(x)
         if named:
             d.insert(0, ".id", str(name))
         frames.append(d)
+    if not frames:  # plyr::ldply keeps the .id column of a named list with no rows
+        return pd.DataFrame({".id": pd.Series(dtype=object)} if named and mydata else {})
     return pd.concat(frames, ignore_index=True)
 ##########################################################################################
 # SWAP
@@ -129,8 +133,7 @@ def swap(vector):
 ##########################################################################################
 # DUMMY ARRANGE
 ##########################################################################################
-def _r_sort_key(value):
-    return (value.casefold(), value.swapcase())
+_r_sort_key = r_collate_key  # R's sort() of the column names (ICU collation)
 
 
 def dummy_arrange(vector):
@@ -141,8 +144,9 @@ def dummy_arrange(vector):
     are also accepted.
 
     As in rwf, pieces are not trimmed of spaces ("A, B" gives a column " B"),
-    only of tabs and newlines; empty pieces, missing values and "Inf"/"-Inf"
-    are not responses.
+    only of tabs and newlines; empty pieces, missing values and "Inf", "-Inf"
+    and "NaN" are not responses. An empty vector fails, as in rwf, and so
+    does a piece of only tabs and newlines.
 
     Parameters:
     vector (array-like): Elements holding one or more comma-separated
@@ -165,11 +169,16 @@ def dummy_arrange(vector):
         if v is None or (not isinstance(v, str) and pd.isna(v)):
             rows.append([])
             continue
-        pieces = [p.strip("\t\r\n") for p in r_label(v).split(",")]
-        rows.append([p for p in pieces if p not in ("", "Inf", "-Inf")])
+        pieces = [p.strip("\t\r\n") for p in r_label(v).split(",") if p != ""]
+        if "" in pieces:
+            # rwf trims tabs and newlines after its remove_nc(), then mydata[r, ""] fails
+            raise ValueError('column name "" cannot match any column')
+        rows.append([p for p in pieces if p not in ("Inf", "-Inf", "NaN")])
+    if not rows:
+        raise ValueError("argument is of length zero")  # rwf's loop over 1:nrow(result) = 1:0
     values = sorted({p for row in rows for p in row}, key=_r_sort_key)
     result = pd.DataFrame({value: ["1" if value in row else "0" for row in rows] for value in values},
-                          columns=values)
+                          index=range(len(rows)), columns=values)
     if result.shape[1] == 1:
         return result.iloc[:, 0].to_numpy(dtype=object)
     return result

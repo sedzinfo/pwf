@@ -4,6 +4,7 @@ import pytest
 
 from conftest import assert_matches_reference
 from pwf import functions
+from pwf import _rcompat as pwf_rcompat
 
 TEXT = {"dtype": str, "keep_default_na": False, "na_values": ["NA"]}
 
@@ -136,3 +137,46 @@ def test_sort_labels_reads_numbers_as_r_does():
     assert functions.sort_labels(["b", "A", "a", "B"]) == ["a", "A", "b", "B"]
     assert functions.sort_labels(["1e+05", "99999"]) == ["99999", "1e+05"]
     assert functions.sort_labels([True, False, None]) == ["FALSE", "TRUE"]
+
+
+def test_factor_levels_follow_r_collation():
+    # levels(factor(x)) and sort(x) in R 4.6.2 (ICU): accents after the plain letter, Greek too
+    x = ["Åsa", "Ñandú", "nube", "straße", "Αλέξης", "Άννα", "έλενα", "ένα", "ενα", "ωραία",
+         "Ωραία"]
+    expected = ["Åsa", "Ñandú", "nube", "straße", "Αλέξης", "Άννα", "έλενα", "ενα", "ένα", "ωραία",
+                "Ωραία"]
+    assert pwf_rcompat.r_levels(x) == expected
+    df = pd.DataFrame({"g": ["Ένας", "Δύο", "Ένας"]})
+    assert list(functions.change_data_type(df, "factor")["g"].cat.categories) == ["Δύο", "Ένας"]
+    columns = ["b", "A", "a", "é", "Z", "_x"]
+    result = functions.comparison_combinations(pd.DataFrame([[1] * 6], columns=columns))
+    assert list(pd.unique(result["X1"])) == ["_x", "a", "A", "b", "é", "Z"]
+
+
+def test_matrices_and_named_vectors_as_rwf():
+    # R: rbind_all(matrix(1:4, 2), data.frame(V2 = 5)) has columns V1 V2
+    bound = functions.rbind_all(np.array([[1, 3], [2, 4]]), pd.DataFrame({"V2": [5]}))
+    assert list(bound.columns) == ["V1", "V2"]
+    assert bound["V2"].tolist() == [3, 4, 5]
+    # R: c_bind(a = matrix(0:3, 2), b = 0:2) has columns a_1 a_2 b
+    bound = functions.c_bind(a=np.array([[0, 2], [1, 3]]), b=[0, 1, 2])
+    assert list(bound.columns) == ["a_1", "a_2", "b"]
+    # R: min_max_index(c(a = 1, b = 3, c = 3)) keeps the names
+    result = functions.min_max_index(pd.Series([1, 3, 3], index=list("abc")))
+    assert result["max_index"].to_dict() == {"b": 2, "c": 3}
+    assert result["min_index"].to_dict() == {"a": 1}
+    with pytest.raises(ValueError, match="n < m"):  # R's combn on one name
+        functions.comparison_combinations(pd.DataFrame(columns=["a"]))
+
+
+def test_collation_of_letters_unicode_does_not_decompose_as_r():
+    # R 4.6.2 (ICU 74): sort(x) with Danish, French, German, Polish, Turkish and polytonic Greek
+    # letters, the cedilla before the ogonek, and the final sigma after the capital
+    x = ["oz", "øre", "ore", "oe", "œuf", "Œ", "ae", "æble", "Æ", "áe", "strasse", "straße",
+         "STRASSE", "dz", "đak", "ðe", "lz", "łza", "iz", "ıra", "j", "zz", "þorn", "σ", "ς", "Σ",
+         "façade", "facąde", "fącade", "α", "ἀ", "ά", "ᾳ", "ᾶ", "αι"]
+    expected = ["ae", "áe", "Æ", "æble", "đak", "ðe", "dz", "facąde", "façade", "fącade", "iz",
+                "ıra", "j", "lz", "łza", "oe", "Œ", "œuf", "ore", "øre", "oz", "strasse",
+                "STRASSE", "straße", "zz", "þorn", "α", "ἀ", "ά", "ᾶ", "ᾳ", "αι", "σ", "Σ", "ς"]
+    assert pwf_rcompat.r_levels(x) == expected
+    assert sorted(x, key=pwf_rcompat.r_collate_key) == expected

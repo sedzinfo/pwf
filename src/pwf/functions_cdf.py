@@ -21,10 +21,12 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import numpy as np
 try:
-    from ._rcompat import r_mixedsort_key as _r_mixedsort_key, r_number as _r_number, r_round
+    from ._rcompat import (r_collate_key, r_mixedsort_key as _r_mixedsort_key,
+                           r_number as _r_number, r_round)
     from .functions_excel import excel_critical_value
 except ImportError:
-    from _rcompat import r_mixedsort_key as _r_mixedsort_key, r_number as _r_number, r_round
+    from _rcompat import (r_collate_key, r_mixedsort_key as _r_mixedsort_key,
+                          r_number as _r_number, r_round)
     from functions_excel import excel_critical_value
 ##########################################################################################
 # OBSERVED
@@ -161,9 +163,7 @@ _R_TYPES = {  # kind -> (MODE, TYPE, CLASS)
 }
 
 
-def _r_text_sort_key(text):
-    """Approximates R's locale collation: case-insensitive, lower case first."""
-    return (text.casefold(), text.swapcase())
+_r_text_sort_key = r_collate_key  # R's sort() of text (ICU collation)
 
 
 def _r_value_text(value, kind):

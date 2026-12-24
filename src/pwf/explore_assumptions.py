@@ -16,6 +16,7 @@ import contextlib
 import io
 import math
 import os
+import warnings
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -26,9 +27,9 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import GG_LONGDASH, gg_linewidth, gg_point, gg_point_size, r_levels, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import GG_LONGDASH, gg_linewidth, gg_point, gg_point_size, r_levels, theme_bw
 try:
     from ._rcompat import gg_text_size, r_boxplot_stats, r_color, r_density, r_hist, r_number, r_ppoints, r_round
     from .functions_environment import write_txt
@@ -104,7 +105,8 @@ def plot_histogram(df, bins=30, title="", base_size=10, xlims=None, fill="gray25
     for name, column in zip(names, numeric.columns):
         values = numeric[column]
         plot = (ggplot(pd.DataFrame({"data": values}), aes(x="data"))
-                + geom_histogram(bins=bins, fill=r_color(fill), color=r_color(color), na_rm=True)
+                + geom_histogram(bins=bins, fill=r_color(fill), color=r_color(color), na_rm=True,
+                                 size=gg_linewidth(base_size / 22))  # ggplot2 4: from the theme
                 + theme_bw(base_size=base_size)
                 + labs(title=title, x=name, y=ylab, caption=_summary_caption(values.dropna())))
         if xlims is not None:
@@ -141,8 +143,11 @@ def plot_qq(df, title="", base_size=10, pb=False):
         y, x = np.quantile(values, [0.25, 0.75]), stats.norm.ppf([0.25, 0.75])
         slope = (y[1] - y[0]) / (x[1] - x[0])
         plots[str(column)] = (ggplot(pd.DataFrame({"resids": values}), aes(sample="resids"))
-                              + stat_qq(alpha=.1, quantiles=r_ppoints(len(values)))  # ggplot2's ppoints(n)
-                              + geom_abline(slope=slope, intercept=y[0] - slope * x[0])
+                              # ggplot2's ppoints(n); ggplot2 4's sizes from the theme
+                              + stat_qq(alpha=.1, quantiles=r_ppoints(len(values)),
+                                        **gg_point(base_size))
+                              + geom_abline(slope=slope, intercept=y[0] - slope * x[0],
+                                            size=gg_linewidth(base_size / 22))
                               + theme_bw(base_size=base_size)
                               + labs(title=title, caption=_summary_caption(values, variable=column)))
     return plots
@@ -169,7 +174,9 @@ def plot_boxplot(df, title="", base_size=10):
     long = long[np.isfinite(long["value"].to_numpy(dtype=float))]
     long["variable"] = pd.Categorical(long["variable"].astype(str), categories=[str(c) for c in numeric.columns])
     return (ggplot(long, aes(x="variable", y="value"))
-            + geom_boxplot()
+            # ggplot2 4: line width and outlier size from the theme, outlier.stroke 0.5
+            + geom_boxplot(size=gg_linewidth(base_size / 22), outlier_stroke=0.5,
+                           outlier_size=gg_point_size(1.5 * base_size / 11, 0.5))
             + labs(title=title, y="", x="", caption=f"Observations= {len(numeric)}")
             + theme_bw(base_size=base_size)
             + coord_flip())
@@ -264,8 +271,11 @@ def outlier_summary(vector):
     zvariable = (vector - np.nanmean(vector)) / np.nanstd(vector, ddof=1)  # R: mean, sd with na.rm = TRUE
     ncases = int(np.sum(~np.isnan(zvariable)))
     # R's paste(round(100 * share, 2), "%"): R's rounding and number text, and a space before "%"
-    percents = {f"abs_z_{cut}": f"{r_number(r_round(100 * np.sum(np.abs(zvariable) >= cut) / ncases, 2))} %"
-                for cut in (1.96, 2.58, 3.29)}
+    # (NaN, from no cases or no variation, pastes as "NaN")
+    percents = {}
+    for cut in (1.96, 2.58, 3.29):
+        share = 100 * np.sum(np.abs(zvariable) >= cut) / ncases if ncases else np.nan
+        percents[f"abs_z_{cut}"] = f"{'NaN' if np.isnan(share) else r_number(r_round(share, 2))} %"
     return pd.DataFrame({name: [value] for name, value in percents.items()})
 ##########################################################################################
 # REMOVE OUTLIERS
@@ -374,22 +384,26 @@ def plot_outlier(df, method="mean", title="", base_size=10, pb=False):
             else:
                 raise ValueError('method must be "mean", "median" or "boxplot"')
         keep = ~np.isnan(vector)
-        data = pd.DataFrame({"id": np.array(ids)[keep], "obs": vector[keep], "Outlier": outlier[keep]})
+        present = list(np.array(ids)[keep])
+        id_levels = r_levels(pd.Series(present))  # ggplot2's factor(id): text sorted as R's locale
+        data = pd.DataFrame({"id": pd.Categorical(present, categories=id_levels),
+                             "obs": vector[keep], "Outlier": outlier[keep]})
         n_outliers = int(data["Outlier"].sum())
         caption = (f"\nMethod={method}\nObservations={len(data)}"
                    f"\nMean={r_number(r_round(float(data['obs'].mean()), 2))}"
                    f"\nSD={r_number(r_round(float(data['obs'].std(ddof=1)), 2))}"
                    f"\nMedian={r_number(r_round(float(data['obs'].median()), 2))}")
+        line = gg_linewidth(base_size / 22)  # ggplot2 4: the default linewidth from the theme
         plots[column] = (
             ggplot(data, aes(x="id", y="obs", label="id"))
-            + geom_point(aes(colour="Outlier"))
+            + geom_point(aes(colour="Outlier"), **gg_point(base_size))
             + geom_text(data=data[data["Outlier"]], size=gg_text_size(2.7), nudge_x=0.6, color="black")
             + labs(x=f"Observation ID \n Outliers: {n_outliers}", y=str(column), title=str(title), caption=caption)
             + theme_bw(base_size=base_size)
             + theme(legend_position="none")
-            + geom_hline(yintercept=midp, colour="black", linetype="dashed")
-            + geom_hline(yintercept=lower, colour="black", linetype="dashed")
-            + geom_hline(yintercept=upper, colour="black", linetype="dashed")
+            + geom_hline(yintercept=midp, colour="black", linetype=GG_LONGDASH, size=line)
+            + geom_hline(yintercept=lower, colour="black", linetype=GG_LONGDASH, size=line)
+            + geom_hline(yintercept=upper, colour="black", linetype=GG_LONGDASH, size=line)
             + coord_flip())
     return plots
 ##########################################################################################
@@ -433,6 +447,7 @@ def _cramer_von_mises(x):
         p = np.exp(1.111 - 34.242 * ww + 12.832 * ww ** 2)
     else:
         p = 7.37e-10
+        warnings.warn("p-value is smaller than 7.37e-10, cannot be computed more accurately")
     return {"statistic": w, "p": p, "method": "Cramer-von Mises normality test"}
 
 
@@ -707,7 +722,9 @@ def report_normality_tests(df, file=None):
             add(_lilliefors(z), variable, n, _NORMALITY_INSTRUCTIONS["lilliefors"])
             add(_pearson_chi_square(z, int(np.ceil(2 * n ** (2 / 5)))), variable, n, _NORMALITY_INSTRUCTIONS["pearson"])
         else:
-            print("NORMALITY INDICES NOT CALCULATED DUE TO OUT OF BOUNDS SAMPLE SIZE FOR", variable)
+            # R: cat(..., i, "\n"), so a space before the newline
+            print("NORMALITY INDICES NOT CALCULATED DUE TO OUT OF BOUNDS SAMPLE SIZE FOR", variable,
+                  "")
     result = pd.DataFrame(rows, columns=["variable", "n", "statistic", "df", "p", "method", "alternative",
                                          "n.classes", "instruction"])
     buffer = io.StringIO()

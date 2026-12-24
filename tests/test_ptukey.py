@@ -9,7 +9,7 @@ from pwf._ptukey import ptukey
 @pytest.fixture(scope="module")
 def grid():
     """R's ptukey on a grid (tests/reference/make_reference.R, "FACTORIAL ANOVA DIFF, ...")."""
-    d = _load_reference("ptukey_grid")
+    d = _load_reference("ptukey_grid", float_precision="round_trip")  # default: not exact
     d["df"] = d["df"].astype(float)  # "Inf" -> inf
     return d
 

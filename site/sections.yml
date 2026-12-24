@@ -214,9 +214,11 @@ sections:
       - ts_smoothing
       - write_txt
   # rwf's datasets (df_admission, ...) are data, not functions; pwf reads them with load_dataset.
+  # build.py adds a page per dataset (from pwf.datasets.DATASET_DOCS) after these functions.
   - title: "Datasets"
     functions:
       - load_dataset
+      - describe_dataset
       - list_datasets
       - data_path
   # What stands in for an R package (lavaan, set.seed). Written as module.function because the

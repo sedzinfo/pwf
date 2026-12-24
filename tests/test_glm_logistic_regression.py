@@ -9,7 +9,7 @@ import statsmodels.api as sm  # noqa: E402
 import statsmodels.formula.api as smf  # noqa: E402
 
 from conftest import _load_reference, assert_autoplot_matches, assert_matches_reference  # noqa: E402
-from pwf import glm_logistic_regression  # noqa: E402
+from pwf import datasets, glm_logistic_regression  # noqa: E402
 
 # a cut search over few distinct predictions draws one-point lines; R's ggplot warns the same way
 pytestmark = pytest.mark.filterwarnings("ignore:geom_path. Each group consist of only one observation")
@@ -152,3 +152,250 @@ def test_report_logistic_diagnostics_match_rwf(reference, monkeypatch, capsys):
     glm_logistic_regression.report_logistic(model, title="T")
     assert_autoplot_matches(drawn[0], reference("report_logistic_diagnostics_layers", dtype={"label": str}),
                             reference("report_logistic_diagnostics_labels"), rtol=1e-7, atol=1e-9)
+
+
+# R: glm(..., data = infert) with weights = rep(c(1, 2, 3, 1), 62), quasibinomial, quasipoisson
+# and function terms; coef(summary(m)), deviance, null.deviance, AIC and the first three
+# rstandard, rstudent and dffits
+GLM_MORE = {
+    "freq_weights": ("case ~ age + parity", "binomial", "freq", "z", [
+        [-0.034799214, -0.017335680, -0.048178212], [0.626036668, 0.019591974, 0.083658216],
+        [553.0605, 554.3243, 559.0605], [[1.4955191, 1.4955191, 0.26253085],
+                                         [2.1519969, 2.1519969, 0.36635438],
+                                         [2.9718452, 2.9718452, 0.85651169]]]),
+    "var_weights": ("case ~ education + spontaneous", "binomial", "var", "z", [
+        [-1.07426674, -0.21985226, -0.33469010, 1.03209395],
+        [0.49202686, 0.51485310, 0.51755488, 0.14716771],
+        [500.2364, 554.3243, 508.2364], [[0.62829234, 0.62829234, 0.15680563],
+                                         [2.53933943, 2.53933943, 0.80782178],
+                                         [3.19183887, 3.19183887, 1.27630938]]]),
+    "quasibinomial": ("case ~ age + parity", "binomial", "X2", "t", [
+        [-0.7536827430, 0.0011373418, 0.0146617423], [0.840939125, 0.025932846, 0.108337853],
+        [316.1495, 316.1711, np.nan], [[1.4022359, 1.4050207, 0.32514152],
+                                       [1.4218768, 1.4248632, 0.22613502],
+                                       [1.3910039, 1.3936764, 0.31837071]]]),
+    "quasipoisson": ("spontaneous ~ age + parity", "poisson", "X2", "t", [
+        [-0.240498547, -0.030135682, 0.271108634], [0.486703469, 0.015586657, 0.051641032],
+        [234.6762, 257.2803, np.nan], [[0.14585720, 0.14556555, 0.048640743],
+                                       [-0.58721783, -0.58643109, -0.074429894],
+                                       [-1.24232573, -1.24371148, -0.331713891]]]),
+    "functions": ("case ~ np.log(age) + parity + I(age**2)", "binomial", None, "z", [
+        [-3.0768332e-01, -1.4652737e-01, 1.5375971e-02, 9.0030061e-05],
+        [13.0066115802, 4.4347707053, 0.1093508551, 0.0021923044],
+        [316.1482, 316.1711, 324.1482], [[1.4098932, 1.4098932, 0.33543750],
+                                         [1.4356579, 1.4356579, 0.29763217],
+                                         [1.3998242, 1.3998242, 0.34021255]]]),
+}
+
+
+@pytest.mark.parametrize("case", list(GLM_MORE))
+def test_r_glm_weights_quasi_and_function_terms_match_r(case):
+    formula, family, option, test, (estimate, se, deviances, residuals) = GLM_MORE[case]
+    infert_data = datasets.load_dataset("infert")
+    weights = np.tile([1, 2, 3, 1], 62)
+    arguments = {"freq": {"freq_weights": weights}, "var": {"var_weights": weights}}.get(option, {})
+    model = smf.glm(formula, data=infert_data, family=FAMILIES[family], **arguments)
+    model = model.fit(scale="X2") if option == "X2" else model.fit()
+    fit = glm_logistic_regression._r_glm(model)
+    np.testing.assert_allclose(fit["coefficients"], estimate, rtol=1e-7)
+    np.testing.assert_allclose(fit["se"], se, rtol=1e-7)
+    np.testing.assert_allclose([fit["deviance"], fit["null_deviance"], fit["aic"]], deviances,
+                               rtol=1e-6)
+    influence = np.c_[fit["rstandard"], fit["rstudent"], fit["dffits"]][:3]
+    np.testing.assert_allclose(influence, residuals, rtol=1e-6)
+    assert fit["labels_test"][0] == f"{test} value"
+    if option == "X2":
+        assert fit["family"] == "quasi" + family
+    if option in ("freq", "var"):
+        np.testing.assert_array_equal(fit["prior_weights"], weights)
+
+
+# Same cases as influence_cases in tests/reference/make_reference.R: R 4.6.2's rstandard, rstudent,
+# dffits, hatvalues, cooks.distance and dfbeta (Pearson residuals; no leave-one-out dispersion for
+# binomial and poisson)
+INFLUENCE_TOY = pd.DataFrame({"x": list(range(1, 20)) + [30],
+                              "y": [1] + [0] * 9 + [1, 1, 1, 0, 1, 1, 1, 1, 1, 0]})
+INFLUENCE_CASES = {
+    "toy": ("y ~ x", "binomial", False, None),
+    "binomial_weighted": ("case ~ education + spontaneous", "binomial", True, None),
+    "poisson_weighted": ("spontaneous ~ age + parity", "poisson", True, None),
+    "quasibinomial_weighted": ("case ~ age + parity", "binomial", True, "X2"),
+    "gaussian_weighted": ("age ~ parity + spontaneous", "gaussian", True, None),
+}
+
+
+@pytest.mark.parametrize("case", list(INFLUENCE_CASES))
+def test_r_glm_influence_matches_r(reference, case):
+    formula, family, weighted, scale = INFLUENCE_CASES[case]
+    data = INFLUENCE_TOY if case == "toy" else _load_reference("infert")
+    weights = {"var_weights": np.tile([1, 2, 3, 1], 62)} if weighted else {}
+    model = smf.glm(formula, data=data, family=FAMILIES[family], **weights)
+    fit = glm_logistic_regression._r_glm(model.fit(scale=scale) if scale else model.fit())
+    expected = reference(f"glm_influence_{case}")
+    got = pd.DataFrame(np.c_[fit["rstandard"], fit["rstudent"], fit["dffits"], fit["hat"],
+                             fit["cooks"], fit["dfbeta"]], columns=expected.columns)
+    assert_frame_matches(got, expected, case, rtol=1e-12, atol=1e-15)
+
+
+def test_report_logistic_function_terms(capsys):
+    # R: report_logistic(glm(case ~ factor(education) + log(age), family = binomial, data = infert))
+    model = smf.glm("case ~ C(education) + np.log(age)", data=datasets.load_dataset("infert"),
+                    family=sm.families.Binomial()).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert list(result["scores"].columns[:3]) == ["variable.case", "variable.C(education)",
+                                                  "variable.log(age)"]
+    np.testing.assert_allclose(result["coefficients"]["Estimate"],
+                               [-0.911131, 0.004191, 0.023064, 0.061460], atol=1e-6)
+    np.testing.assert_allclose(result["logistic_output"]["AIC"], [324.1636], rtol=1e-6)
+
+
+def test_output_compare_model_logistic_equal_df_matches_rwf():
+    # R: output_compare_model_logistic(glm(case ~ age, binomial, infert), glm(case ~ parity, ...)):
+    # X^2 = 0.01654759, df = 0, p = 0 (pchisq(x, 0) is 1)
+    infert_data = datasets.load_dataset("infert")
+    models = [smf.glm(f"case ~ {x}", data=infert_data, family=sm.families.Binomial()).fit()
+              for x in ("age", "parity")]
+    result = glm_logistic_regression.output_compare_model_logistic(*models)
+    np.testing.assert_allclose(result["X^2"], [0.01654759], rtol=1e-6)
+    assert result["df"].tolist() == [0] and result["p"].tolist() == [0.0]
+
+
+def test_report_logistic_call_keeps_the_link(capsys):
+    # R: report_logistic(glm(case ~ age + parity, family = binomial(link = "probit"), data = d0))
+    d0 = datasets.load_dataset("infert")
+    model = smf.glm("case ~ age + parity", data=d0,
+                    family=sm.families.Binomial(link=sm.families.links.Probit())).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert result["model_call"].iloc[0, 0] == (
+        'glm(formula=case~age+parity,family=binomial(link="probit"),,data=d0)')
+
+
+def test_report_logistic_separation_matches_rwf(capsys):
+    # R: set.seed(1); x <- 1:20; z <- rnorm(20); y <- as.numeric(x > 10);
+    # report_logistic(glm(y ~ x + z, binomial)): the clamped logit link gives working weights of
+    # 2.22e-16
+    z = [-0.6264538107, 0.1836433242, -0.8356286124, 1.5952808021, 0.3295077718, -0.8204683841,
+         0.4874290524, 0.7383247051, 0.5757813517, -0.3053883872, 1.5117811812, 0.3898432364,
+         -0.6212405999, -2.2146998871, 1.1249309181, -0.0449336090, -0.0161902630, 0.9438362342,
+         0.8212211700, 0.5939013212]
+    sep = pd.DataFrame({"x": np.arange(1, 21), "z": z, "y": (np.arange(1, 21) > 10).astype(float)})
+    model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial()).fit()
+    with np.errstate(all="ignore"):
+        result = glm_logistic_regression.report_logistic(model, fast=True)
+    scores = result["scores"].head(3)
+    np.testing.assert_allclose(scores["weights"], 2.220446049250313e-16, rtol=1e-12)
+    np.testing.assert_allclose(scores["hatvalues"],
+                               [9.854462835e-06, 6.998899391e-06, 6.773336769e-06], rtol=1e-6)
+    np.testing.assert_allclose(scores["dffits"],
+                               [-4.677791608e-11, -3.942194318e-11, -3.878148090e-11], rtol=1e-6)
+
+
+@pytest.mark.filterwarnings("ignore:The InversePower link function does not respect")
+def test_r_glm_weighted_gaussian_and_gamma_aic_match_r():
+    # R: glm(age ~ parity + induced, gaussian / Gamma, infert,
+    #        weights = rep(c(1, 2, 3, 1), 62))$aic;
+    # gaussian()$aic subtracts sum(log(wt)), Gamma()$aic takes n = sum(wt)
+    infert_data = datasets.load_dataset("infert")
+    weights = np.tile([1.0, 2.0, 3.0, 1.0], 62)
+    for family, aic in ((sm.families.Gaussian(), 1550.34742737697),
+                        (sm.families.Gamma(), 2652.03036033938)):
+        model = smf.glm("age ~ parity + induced", data=infert_data, family=family,
+                        var_weights=weights).fit()
+        np.testing.assert_allclose(glm_logistic_regression._r_glm(model)["aic"], aic, rtol=1e-12)
+
+
+def test_r_glm_fixed_scale_is_not_quasi():
+    # R: summary(glm(case ~ age + parity, binomial, infert)): fit(scale = 1) is the binomial,
+    # Std. Error 0.835836262293882, 0.0257754840268024, 0.10768045285892, AIC 322.14952601269
+    model = smf.glm("case ~ age + parity", data=datasets.load_dataset("infert"),
+                    family=sm.families.Binomial())
+    fit = glm_logistic_regression._r_glm(model.fit(scale=1.0))
+    assert fit["family"] == "binomial" and fit["labels_test"][0] == "z value"
+    np.testing.assert_allclose(fit["se"], [0.835836262293882, 0.0257754840268024, 0.10768045285892],
+                               rtol=1e-9)
+    np.testing.assert_allclose(fit["aic"], 322.14952601269, rtol=1e-12)
+    with pytest.raises(ValueError, match="fixed scale"):
+        glm_logistic_regression._r_glm(model.fit(scale=2.0))
+
+
+def test_output_compare_model_logistic_equal_df_not_better_matches_rwf():
+    # R: output_compare_model_logistic(glm(case ~ parity, ...), glm(case ~ age, ...)) and a model
+    # with itself: df = 0 and X^2 <= 0 give p = 1 (pchisq(x, 0) is 0 for x <= 0)
+    infert_data = datasets.load_dataset("infert")
+    age, parity = [smf.glm(f"case ~ {x}", data=infert_data, family=sm.families.Binomial()).fit()
+                   for x in ("age", "parity")]
+    result = glm_logistic_regression.output_compare_model_logistic(parity, age)
+    np.testing.assert_allclose(result["X^2"], [-0.0165475925086298], rtol=1e-9)
+    assert result["p"].tolist() == [1.0]
+    assert glm_logistic_regression.output_compare_model_logistic(age, age)["p"].tolist() == [1.0]
+
+
+# R: set.seed(1); x <- 1:20; z <- rnorm(20); y <- as.numeric(x > 10);
+# report_logistic(glm(y ~ x + z, binomial(link = ...))): coefficients and the first three hatvalues
+# and dffits; R's probit, cloglog and cauchit links clamp at the extremes as the logit does
+SEPARATION = {
+    "probit": ([-55.97419709318196, 5.10204098439526, 4.11390522140937],
+               [3.14146631457854e-07, 2.21630459437685e-07, 2.15753255644224e-07],
+               [-8.35192244318234e-12, -7.01511722060939e-12, -6.92147867748895e-12]),
+    "cloglog": ([-118.99399704080244, 9.99906586543668, 8.04466614539301],
+                [3.63923842884866e-06, 2.68486397665716e-06, 2.58916358237615e-06],
+                [-2.84267328537121e-11, -2.44164445036913e-11, -2.39773389227748e-11]),
+    "cauchit": ([-96398699.33700757, 8948862.01405528, 5540800.15236360],
+                [0.0305544243596069, 0.0192147678176986, 0.0177437191548711],
+                [-7.57834620461426e-06, -6.43474598400637e-06, -6.45619788450625e-06]),
+}
+
+
+@pytest.mark.parametrize("link", list(SEPARATION))
+def test_report_logistic_separation_other_links_match_rwf(link, capsys):
+    estimate, hat, dffits = SEPARATION[link]
+    z = [-0.6264538107, 0.1836433242, -0.8356286124, 1.5952808021, 0.3295077718, -0.8204683841,
+         0.4874290524, 0.7383247051, 0.5757813517, -0.3053883872, 1.5117811812, 0.3898432364,
+         -0.6212405999, -2.2146998871, 1.1249309181, -0.0449336090, -0.0161902630, 0.9438362342,
+         0.8212211700, 0.5939013212]
+    sep = pd.DataFrame({"x": np.arange(1, 21), "z": z, "y": (np.arange(1, 21) > 10).astype(float)})
+    links = {"probit": sm.families.links.Probit(), "cloglog": sm.families.links.CLogLog(),
+             "cauchit": sm.families.links.Cauchy()}
+    model = smf.glm("y ~ x + z", data=sep, family=sm.families.Binomial(link=links[link])).fit()
+    with np.errstate(all="ignore"):
+        result = glm_logistic_regression.report_logistic(model, fast=True)
+    np.testing.assert_allclose(result["coefficients"]["Estimate"], estimate, rtol=1e-6)
+    scores = result["scores"].head(3)
+    np.testing.assert_allclose(scores["weights"], 2.220446049250313e-16 if link != "cauchit"
+                               else [7.10606574544111e-24, 6.05582814982603e-24,
+                                     6.06928928753540e-24], rtol=1e-6)
+    np.testing.assert_allclose(scores["hatvalues"], hat, rtol=1e-6)
+    np.testing.assert_allclose(scores["dffits"], dffits, rtol=1e-6)
+
+
+def test_report_logistic_contrast_and_external_terms_match_rwf(capsys):
+    # R: infert with age NA in rows 3 and 10;
+    # report_logistic(glm(case ~ exp(age/10) + relevel(education, ref = "12+ yrs"), binomial)) and
+    # ext <- infert$parity; report_logistic(glm(case ~ age + ext, binomial, infert))
+    infert_data = datasets.load_dataset("infert")
+    with_na = infert_data.assign(age=infert_data["age"].where(~infert_data.index.isin([2, 9])))
+    model = smf.glm('case ~ np.exp(age / 10) + C(education, Treatment(reference="12+ yrs"))',
+                    data=with_na, family=sm.families.Binomial()).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    np.testing.assert_allclose(result["coefficients"]["Estimate"],
+                               [-0.701249261554851, 0.000974537518396927, -0.317692540706193,
+                                -0.0472988380948894], rtol=1e-9)
+    assert len(result["scores"]) == 246
+    ext = infert_data["parity"].to_numpy(float)  # noqa: F841 (read by the formula)
+    model = smf.glm("case ~ age + ext", data=infert_data, family=sm.families.Binomial()).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert list(result["scores"].columns[:3]) == ["variable.case", "variable.age", "variable.ext"]
+    np.testing.assert_allclose(result["coefficients"]["Estimate"],
+                               [-0.75368274303532345, 0.00113734178344451, 0.01466174225078348],
+                               rtol=1e-9)
+
+
+def test_report_logistic_intercept_only_names_match_rwf(capsys):
+    # R: names(report_logistic(glm(case ~ 1, binomial, infert))$scores): a one-column model$model
+    # keeps its name in data.frame(variable = model$model), as dfbeta's one column does
+    model = smf.glm("case ~ 1", data=datasets.load_dataset("infert"),
+                    family=sm.families.Binomial()).fit()
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    assert list(result["scores"].columns) == [
+        "case", "weights", "prior_weights", "linear_predictors", "effects", "fitted", "residuals",
+        "standardized_residuals", "student_residuals", "(Intercept)", "dffits", "hatvalues"]

@@ -1,8 +1,14 @@
 """
 OpenNLP 1.5.3 port (pwf/_opennlp.py) against rwf's openNLP output: tag_pos on
 varied texts must give the same string, and the tokenizer the same offsets.
-References: tests/reference/tag_pos_*.csv, written by the TAG_POS section of make_reference.R.
+References: tests/reference/tag_pos_*.csv, written by the TAG_POS sections of make_reference.R.
 """
+import os
+import shutil
+import subprocess
+import zipfile
+
+import pandas as pd
 import pytest
 
 from conftest import _load_reference
@@ -62,10 +68,25 @@ def test_tag_pos_without_words_fails_as_rwf_does():
         ml_nlp.tag_pos("  ")
 
 
-def test_tag_pos_refuses_characters_above_u_ffff():
-    # rwf: "arguments cannot be recycled to the same length" or shifted words, because Java counts an emoji as two
-    with pytest.raises(ValueError, match="U\\+FFFF"):
+def test_tag_pos_copies_rwf_above_u_ffff():
+    # rwf: Java counts an emoji as two units and R as one, so words shift, words past the end get no
+    # tag, and sprintf() recycles the tags or stops (values from rwf::tag_pos)
+    assert ml_nlp.tag_pos("\U0001F600") == {"POStagged": "\U0001F600/NN /NN", "POStags": ["NN"]}
+    assert ml_nlp.tag_pos("Wow\U0001F389")["POStagged"] == "Wow\U0001F389/UH /UH"
+    # Java's four words are R's "\U0001F600", " ", "" and "": two end inside the text, tags recycled
+    assert ml_nlp.tag_pos("\U0001F600 \U0001F600") == {"POStagged": "\U0001F600/NN  /NN /NN /NN",
+                                                     "POStags": ["NN", "NN"]}
+    with pytest.raises(ValueError, match="^arguments cannot be recycled to the same length$"):
         ml_nlp.tag_pos("I like \U0001F600 emoji.")
+
+
+def test_tag_pos_equals_rwf_on_emoji_and_more_texts():
+    # 39 texts with emoji, 90 sentences with 1-3 characters above U+FFFF, 104 more new texts
+    cases = _load_reference("tag_pos_more", keep_default_na=False)
+    assert len(cases) == 233 and cases["POStagged"].str.startswith("ERROR").sum() == 113
+    wrong = [(text, expected, got) for text, expected, tags in cases.itertuples(index=False)
+             for got in [_run(text)] if got != (expected, tags)]
+    assert not wrong, f"{len(wrong)} of {len(cases)} differ, first: {wrong[0]}"
 
 
 def test_model_probabilities_sum_to_one():
@@ -82,7 +103,7 @@ def test_java_string_round_trip():
 
 def test_find_model_uses_the_environment_folder_and_explains_a_failure(tmp_path, monkeypatch):
     real = _opennlp.find_model(_opennlp.TOKEN_MODEL)
-    (tmp_path / "en-token.bin").write_bytes(open(real, "rb").read())
+    shutil.copyfile(real, tmp_path / "en-token.bin")  # copyfile closes both files
     monkeypatch.setenv("PWF_OPENNLP_MODELS", str(tmp_path))
     _opennlp.find_model.cache_clear()
     try:
@@ -105,7 +126,84 @@ def test_tag_pos_scalar_number_or_na(value, expected):
     assert ml_nlp.tag_pos(value)["POStagged"] == expected
 
 
+@pytest.mark.parametrize("value, expected", [
+    (5.0, "5/CD"), (True, "TRUE/NN"), (False, "FALSE/NN"), (1e6, "1e+06/CD"), (0.1 + 0.2, "0.3/CD"),
+    (1 / 3, "0.333333333333333/CD"), (-0.0, "0/CD"), (1e5, "1e+05/CD"), (1e5 + 0.1, "100000.1/CD"),
+    (2.0 ** 31, "2147483648/CD"), (float("inf"), "Inf/NN"), (-float("inf"), "-Inf/."),
+    ([1.5, None], "1.5/CD NA/NNP"), ([True, None], "TRUE/JJ NA/NNP"),
+    (pd.Categorical(["level one"]), "level/NN one/CD"), (pd.NA, "NA/NNP")])
+def test_tag_pos_writes_numbers_as_r(value, expected):
+    # rwf: as.String() pastes as.character(): tag_pos(5) gives "5/CD", tag_pos(1e6) "1e+06/CD"
+    assert ml_nlp.tag_pos(value)["POStagged"] == expected
+
+
+@pytest.mark.parametrize("value", [[], ""])
+def test_tag_pos_of_nothing_fails_as_rwf(value):
+    # rwf: tag_pos(character(0)) and tag_pos(NULL) paste to "" and stop
+    with pytest.raises(ValueError, match="no word token annotations found"):
+        ml_nlp.tag_pos(value)
+
+
 def test_damaged_model_file_gives_clear_error(tmp_path):
     (tmp_path / "en-token.bin").write_bytes(b"junk")
     with pytest.raises(RuntimeError, match="not a valid zip"):
         _opennlp._read_zip(str(tmp_path / "en-token.bin"))
+
+
+def test_damaged_model_zip_names_the_file(tmp_path):
+    # a zip with a bad checksum, or without the model entry, also gets the path and the advice
+    real = _opennlp.find_model(_opennlp.TOKEN_MODEL)
+    with open(real, "rb") as handle:
+        data = bytearray(handle.read())
+    data[len(data) // 2] ^= 0xFF
+    flipped = tmp_path / "flipped.bin"
+    flipped.write_bytes(bytes(data))
+    with pytest.raises(RuntimeError, match="flipped.bin is damaged .*delete it"):
+        _opennlp.TokenizerME(str(flipped))
+    other = tmp_path / "other.bin"
+    with zipfile.ZipFile(other, "w") as archive:
+        archive.writestr("x.txt", "hello")
+    with pytest.raises(RuntimeError, match="other.bin has no readable pos.model"):
+        _opennlp.POSTaggerME(str(other))
+
+
+def test_r_models_dir_reads_its_marked_line_and_falls_back_to_r_home(monkeypatch):
+    # text an .Rprofile prints must not be taken as the folder; without Rscript on PATH, R_HOME/bin
+    found = []
+
+    def which(name, path=None):
+        found.append(path)
+        return None if path is None else str(path) + "/Rscript"
+
+    def run(args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, stdout="Welcome to R\npwf_models:/r/models\n")
+
+    monkeypatch.setenv("R_HOME", "/opt/R")
+    monkeypatch.setattr(_opennlp.shutil, "which", which)
+    monkeypatch.setattr(_opennlp.subprocess, "run", run)
+    _opennlp._r_models_dir.cache_clear()
+    try:
+        assert _opennlp._r_models_dir() == "/r/models"
+        assert found == [None, os.path.join("/opt/R", "bin")]
+    finally:
+        _opennlp._r_models_dir.cache_clear()
+
+
+def test_r_models_dir_reads_a_folder_with_non_ascii_letters(tmp_path, monkeypatch):
+    # R itself names the folder: openNLPdata in a library whose path has Greek letters
+    _opennlp._r_models_dir.cache_clear()
+    real = _opennlp._r_models_dir()
+    if real is None:
+        pytest.skip("needs Rscript and R's openNLPdata")
+    lib = tmp_path / "\u0392\u03b9\u03b2\u03bb\u03b9\u03bf\u03b8\u03ae\u03ba\u03b7"
+    lib.mkdir()
+    try:
+        os.symlink(os.path.dirname(real), lib / "openNLPdata", target_is_directory=True)
+    except OSError:
+        pytest.skip("cannot make a symbolic link here")
+    monkeypatch.setenv("R_LIBS", str(lib))
+    _opennlp._r_models_dir.cache_clear()
+    try:
+        assert _opennlp._r_models_dir() == os.path.join(str(lib), "openNLPdata", "models")
+    finally:
+        _opennlp._r_models_dir.cache_clear()

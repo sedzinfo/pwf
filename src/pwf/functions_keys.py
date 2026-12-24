@@ -46,8 +46,9 @@ def questions_by_keys(key):
 def questions_dimensions_dataframe(key, dimensions, elaborate_dimensions, questions):
     """
     Build a question-to-dimension mapping table: one row per question,
-    with its order within its dimension, the dimension's short name and
-    full description, and the question's own label.
+    with its position in the key vector (1-based index of the question),
+    the dimension's short name and full description, and the question's
+    own label.
 
     Parameters:
     key (array-like of int): Each element indicates which dimension the
@@ -57,7 +58,7 @@ def questions_dimensions_dataframe(key, dimensions, elaborate_dimensions, questi
     elaborate_dimensions (list of str): Full dimension descriptions, one
         per dimension; length must equal max(key).
     questions (list of str): Question labels in the same order as key;
-        length must equal len(key).
+        length must equal len(key); missing ones give None, as R's NA.
 
     Returns:
     pandas.DataFrame: One row per question, columns "ORDER" (the
@@ -80,9 +81,12 @@ def questions_dimensions_dataframe(key, dimensions, elaborate_dimensions, questi
             'ORDER': order,
             'DIMENSION': [dimensions[i - 1]] * n,
             'ELABORATE DIMENSION': [elaborate_dimensions[i - 1]] * n,
-            'QUESTION': [questions[j - 1] for j in order],
+            'QUESTION': [questions[j - 1] if j <= len(questions) else None for j in order],
         }))
-    return pd.concat(blocks, ignore_index=True)
+    result = pd.concat(blocks, ignore_index=True)
+    # a dimension without questions gives an empty block; keep R's int and character columns
+    return result.astype({'ORDER': int, 'DIMENSION': object, 'ELABORATE DIMENSION': object,
+                          'QUESTION': object})
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################

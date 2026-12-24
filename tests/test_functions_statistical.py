@@ -49,3 +49,73 @@ def test_statistical_helpers_match_rwf(reference):
            "sidak": adjustment["sidak"], "bonferroni": adjustment["bonferroni"]}
     for name, value in got.items():
         assert value == pytest.approx(expected[name], rel=1e-12), name
+
+
+def test_skewness_kurtosis_empty():
+    # e1071-style formulas in rwf give NaN for a vector with no values
+    assert np.isnan(stats.compute_skewness(np.array([])))
+    assert np.isnan(stats.compute_kurtosis([np.nan, np.nan]))
+
+
+def test_compute_adjustment_is_vectorised_as_rwf():
+    """R: compute_adjustment(0.05, 0) gives sidak 1, bonferroni Inf; vectors give vectors."""
+    assert stats.compute_adjustment(0.05, 0) == {"sidak": 1.0, "bonferroni": np.inf}
+    result = stats.compute_adjustment([0.05, 0.01], [2, 4])
+    np.testing.assert_allclose(result["sidak"], [0.02532057, 0.00250943], rtol=1e-6)
+    np.testing.assert_allclose(result["bonferroni"], [0.025, 0.0025])
+
+
+def test_compute_standard_with_an_unknown_input_as_rwf():
+    """R: compute_standard(c(1, 2, 3, 4, 6), type = "center", input = "raw") is
+    -2.2 -1.2 -0.2 0.8 2.8 and type = "percent" 16.66667 ... 100 (z is not used); type = "z" or
+    "all" fail: "object 'z' not found"."""
+    vector = [1, 2, 3, 4, 6]
+    np.testing.assert_allclose(stats.compute_standard(vector, type="center", input="raw"),
+                               [-2.2, -1.2, -0.2, 0.8, 2.8])
+    np.testing.assert_allclose(stats.compute_standard(vector, type="percent", input="raw"),
+                               [100 / 6, 200 / 6, 50, 400 / 6, 100])
+    for score_type in ["z", "all"]:
+        with pytest.raises(ValueError, match="object 'z' not found"):
+            stats.compute_standard(vector, type=score_type, input="raw")
+
+
+def test_compute_scaling_rejects_logical_input_as_rwf():
+    with pytest.raises(ValueError, match="x must be numeric"):
+        stats.compute_scaling([True, False])
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("vector", [[], [np.nan], [5]])
+def test_standard_error_of_fewer_than_two_values_is_na_as_rwf(vector):
+    """R: compute_standard_error(numeric(0)) and (5) are NA, without warnings."""
+    assert np.isnan(stats.compute_standard_error(vector))
+    assert np.isnan(stats.compute_confidence_interval(vector))
+
+
+def test_compute_adjustment_recycles_as_rwf():
+    """R: compute_adjustment(c(.05, .01, .1, .2), c(2, 4)); lengths 3 and 2 give R's warning."""
+    result = stats.compute_adjustment([0.05, 0.01, 0.1, 0.2], [2, 4])
+    np.testing.assert_allclose(result["sidak"], [0.02532056551910367, 0.00250943006631887,
+                                                 0.05131670194948623, 0.05425839099682417],
+                               rtol=1e-14)
+    np.testing.assert_allclose(result["bonferroni"], [0.025, 0.0025, 0.05, 0.05], rtol=1e-14)
+    with pytest.warns(UserWarning, match="longer object length is not a multiple"):
+        result = stats.compute_adjustment([0.05, 0.01, 0.1], [2, 4])
+    np.testing.assert_allclose(result["sidak"], [0.02532056551910367, 0.00250943006631887,
+                                                 0.05131670194948623], rtol=1e-14)
+
+
+@pytest.mark.parametrize("x", [[True, None], pd.array([True, None], dtype="boolean"),
+                               pd.Categorical([1, 2])])
+def test_compute_scaling_rejects_logical_with_na_and_factors_as_rwf(x):
+    """R: compute_scaling(c(TRUE, NA)) and compute_scaling(factor(c(1, 2))) stop with
+    'x must be numeric'."""
+    with pytest.raises(ValueError, match="x must be numeric"):
+        stats.compute_scaling(x)
+
+
+@pytest.mark.filterwarnings("error")
+def test_standard_error_with_an_infinite_value_is_nan_as_rwf():
+    """R: compute_standard_error(c(1, Inf)) and compute_confidence_interval(c(1, Inf)) are NaN."""
+    assert np.isnan(stats.compute_standard_error([1, np.inf]))
+    assert np.isnan(stats.compute_confidence_interval([1, np.inf]))

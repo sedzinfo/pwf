@@ -31,6 +31,24 @@ def test_excel_helpers_match_rwf(tmp_path):
     assert_workbook_matches(path, REFERENCE_DIR / "excel_helpers.xlsx")
 
 
+
+def test_excel_confusion_matrix_styles_margins_by_position(tmp_path):
+    """
+    R: rwf::excel_confusion_matrix(confusion_matrix_percent(o, p)) with the classes "p" and "q"
+    styles the last two rows and columns (Y: yellow, 0: "#0", 2: "#0.00"), not every "p" label.
+    """
+    from conftest import xlsx_summary
+    frame = pd.DataFrame([[2, 1, 3, .67], [1, 3, 4, .75], [3, 4, 7, 1], [.67, .75, 1, .71]],
+                         index=["p", "q", "sum", "p.1"], columns=["p", "q", "sum", "p"])
+    path = tmp_path / "cm.xlsx"
+    with pd.ExcelWriter(path, engine="xlsxwriter") as workbook:
+        fe.excel_confusion_matrix(frame, workbook)
+    cells = xlsx_summary(path)["Confusion Matrix"]["cells"]
+    def code(cell):
+        return ("Y" if cell["fill"] else ".") + ("2" if cell["format"] == "#0.00" else "0")
+    got = [" ".join(code(cells[c + r]) for c in "BCDE") for r in "2345"]
+    assert got == [".0 .0 Y0 Y2", ".0 .0 Y0 Y2", "Y0 Y0 Y0 Y2", "Y2 Y2 Y2 Y2"]
+
 def test_report_dataframe_matches_rwf(tmp_path, reference):
     file = tmp_path / "report_dataframe"
     assert fe.report_dataframe(EXCEL_DF.iloc[:3, :4], file=str(file), type="matrix", sheet="data",

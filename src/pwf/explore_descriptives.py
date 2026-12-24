@@ -21,9 +21,9 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point_size, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point_size, theme_bw
 try:
     from ._rcompat import r_label, r_levels, r_make_names, r_recycle, resolve_columns
     from .functions_excel import report_dataframe
@@ -113,11 +113,11 @@ _DESCRIPTIVES_COMMENT = {
     "kurtosis": "excess kurtosis (0 for a normal distribution)\n\npositive values indicate heavier tails than normal\n\nnegative values indicate lighter tails",
     "se": "standard error of the mean, sd / sqrt(n)\n\nhow precisely the sample mean estimates the population mean\n\nit gets smaller as n grows",
     "IQR": "measure of dispersion\n\ninterquartile range, Q0.75 - Q0.25\n\nwidth of the interval that holds the middle 50% of observations",
-    "Q0.1": "percentile\n\n10% of observations fall bellow this value",
-    "Q0.25": "percentile\n\n25% of observations fall bellow this value",
-    "Q0.5": "percentile\n\n50% of observations fall bellow this value",
-    "Q0.75": "percentile\n\n75% of observations fall bellow this value",
-    "Q0.9": "percentile\n\n90% of observations fall bellow this value",
+    "Q0.1": "percentile\n\n10% of observations fall below this value",
+    "Q0.25": "percentile\n\n25% of observations fall below this value",
+    "Q0.5": "percentile\n\n50% of observations fall below this value",
+    "Q0.75": "percentile\n\n75% of observations fall below this value",
+    "Q0.9": "percentile\n\n90% of observations fall below this value",
 }
 
 
@@ -247,7 +247,16 @@ def compute_aggregate(df, iv, file=None):
         ("IQR", lambda x: np.subtract(*np.quantile(x, [0.75, 0.25])) if len(x) else np.nan),
         ("SE", compute_standard_error),
     ]
-    groups = list(df.groupby(factornames, dropna=False, sort=True))
+    # plyr::ddply drops empty combinations (.drop = TRUE): observed=True. A comprehension, not
+    # list(): pandas 2.3's len() of a groupby with dropna=False and a NaN key raises
+    # "Categorical categories cannot be null"
+    groups = [group for group in df.groupby(factornames, dropna=False, sort=True, observed=True)]
+    # plyr orders the groups as factor() and sort() do: text in R's locale (a b B), not code points
+    levels = [r_levels(df[factor]) for factor in factornames]
+    ranks = [tuple(len(level) if pd.isna(key) else level.index(key)
+                   for key, level in zip(keys if isinstance(keys, tuple) else (keys,), levels))
+             for keys, _ in groups]
+    groups = [groups[i] for i in sorted(range(len(groups)), key=ranks.__getitem__)]
     blocks = []
     for name, stat in statistics:
         rows = []
@@ -283,13 +292,14 @@ def compute_frequencies(df, file=None):
     blocks = []
     for variable in df.columns:
         values = df[variable].dropna()
-        levels = r_levels(df[variable])
+        levels = _table_levels(df[variable])
         if not levels:
             continue
         counts = [int((values == level).sum()) for level in levels]
         total = sum(counts)
         block = pd.DataFrame({"variable": variable, "Observation": [r_label(level) for level in levels],
-                              "Frequency": counts, "Proportion": [c / total for c in counts]})
+                              "Frequency": counts,
+                              "Proportion": [c / total if total else np.nan for c in counts]})
         blocks.append(block.sort_values("Frequency", ascending=False, kind="mergesort"))
     frequency = (pd.concat(blocks, ignore_index=True) if blocks
                  else pd.DataFrame(columns=["variable", "Observation", "Frequency", "Proportion"]))
@@ -332,6 +342,9 @@ def response_frequency(df, max=10, uniqueitems=None, type="percent", file=None):
     first_levels = df.iloc[:, 0].dropna().nunique()
     if max_item - min_item > max or first_levels > max or len(uniqueitems) > max:
         return None
+    # rwf stops here with "object 'result' not found"
+    if type not in ("frequency", "proportion", "percent", "all"):
+        raise ValueError("type must be 'frequency', 'proportion', 'percent' or 'all'")
     n_cases = len(df)
     frequency = pd.DataFrame([[int((df[c] == item).sum()) for item in items] for c in df.columns],
                              columns=[r_label(item) for item in items])
@@ -358,6 +371,13 @@ def response_frequency(df, max=10, uniqueitems=None, type="percent", file=None):
 ##########################################################################################
 # CROSSTABLE
 ##########################################################################################
+def _table_levels(values):
+    """Levels R's table() uses: every level of a factor, even unused ones, else r_levels()."""
+    if isinstance(values.dtype, pd.CategoricalDtype):
+        return list(values.cat.categories)
+    return r_levels(values)
+
+
 def _pairwise_combinations(df, factor_index, combinations):
     """Variable pairs: given combinations (first two columns), or every unordered pair in factor_index."""
     if combinations is not None:
@@ -376,9 +396,9 @@ def _pairwise_combinations(df, factor_index, combinations):
 
 def _table(df, f1, f2):
     """R's table(df[, f1], df[, f2]) as a long frame (first variable fastest)."""
-    levels1, levels2 = r_levels(df[f1]), r_levels(df[f2])
+    levels1, levels2 = _table_levels(df[f1]), _table_levels(df[f2])
     complete = df[[f1, f2]].dropna()
-    counts = complete.groupby([f1, f2]).size()
+    counts = complete.groupby([f1, f2], observed=True).size()
     rows = [(l1, l2, int(counts.get((l1, l2), 0))) for l2 in levels2 for l1 in levels1]
     return pd.DataFrame(rows, columns=["l1", "l2", "Frequency"])
 
@@ -452,21 +472,25 @@ def plot_crosstable(df, factor_index=None, combinations=None, shape=16, angle=0,
         total = int(table["Frequency"].sum())
         if total == 0:
             continue
-        levels1 = [r_label(v) for v in r_levels(df[f1])]
-        levels2 = [r_label(v) for v in r_levels(df[f2])]
+        levels1 = [r_label(v) for v in _table_levels(df[f1])]
+        levels2 = [r_label(v) for v in _table_levels(df[f2])]
         data = pd.DataFrame({
             "variable1": pd.Categorical(table["l1"].map(r_label), categories=levels1),
             "variable2": pd.Categorical(table["l2"].map(r_label), categories=levels2),
             "Frequency": table["Frequency"],
         })
+        # ggplot2 4: the stroke comes from the theme; shapes 15 to 18 have no border
+        stroke, border = base_size / 22, shape not in (15, 16, 17, 18)
+        sizes = (gg_point_size(1, stroke, border), gg_point_size(30, stroke, border))
         plots[f"{f1}_{f2}"] = (
             ggplot(data, aes(x="variable1", y="variable2"))
-            + geom_point(aes(size="Frequency", color="variable1"), shape=_R_SHAPES.get(shape, shape))
-            + scale_size_continuous(range=(1, 30))
+            + geom_point(aes(size="Frequency", color="variable1"),
+                         shape=_R_SHAPES.get(shape, shape), stroke=stroke)
+            + scale_size_continuous(range=sizes)
             + labs(x=str_aes(f1), y=str_aes(f2))
-            + geom_text(aes(label="Frequency"))
+            + geom_text(aes(label="Frequency"), size=base_size)  # ggplot2 4: the theme's font size
             + theme_bw(base_size=base_size)
-            + theme(axis_text_x=element_text(rotation=angle, ha="right" if angle else "center"),
+            + theme(axis_text_x=element_text(rotation=angle, ha="right"),
                     legend_position="none")
             + labs(title=title, caption=f"Observations: {total}"))
     return plots
@@ -538,8 +562,9 @@ def plot_mosaic(df, factor_index=None, base_size=10, title="", pb=False):
             plots[f"{first} {second}"] = (
                 ggplot(data)
                 + geom_rect(rects, aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="v2"),
-                            color="white")
-                + geom_text(labels, aes(x="var1Center", y=0.5, label="v1"), angle=90)
+                            color="white", size=gg_linewidth(base_size / 22))  # ggplot2 4: theme's
+                + geom_text(labels, aes(x="var1Center", y=0.5, label="v1"), angle=90,
+                            size=base_size)
                 + labs(x=str_aes(first), y=str_aes(second),
                        title=(f"{title}\n" if title else "") + f"{str_aes(first)} By {str_aes(second)}",
                        fill=str_aes(second), caption=f"Observations: {n}")
@@ -577,7 +602,7 @@ def plot_response_frequencies(df, factor_index=None, base_size=10, title="", wid
     plots = {}
     for variable in resolve_columns(df, factor_index):
         values = df[variable].dropna()
-        levels = r_levels(df[variable].dropna())
+        levels = _table_levels(df[variable].dropna())
         if not levels:
             continue
         labels = [r_label(level) for level in levels]

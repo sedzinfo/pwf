@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from conftest import assert_matches_reference
 from pwf import glm_hlr
@@ -29,3 +30,11 @@ def test_report_hlr_zero_variances_match_rwf(reference):
     noise = (expected["L.Ratio"] < 1e-6).to_numpy()
     np.testing.assert_allclose(result["p.value"][~noise], expected["p.value"][~noise], rtol=1e-7)
     assert (result["p.value"][noise] > 0.999).all() and (expected["p.value"][noise] > 0.999).all()
+
+
+def test_report_hlr_predictor_is_the_outcome(reference):
+    # R: nlme stops when the response is also the predictor
+    sleepstudy = reference("sleepstudy")
+    with pytest.raises(ValueError, match="outcome"):
+        glm_hlr.report_hlr(df=sleepstudy, corlist=2, factorlist=3, predictor="Days",
+                           random_effect="Subject")

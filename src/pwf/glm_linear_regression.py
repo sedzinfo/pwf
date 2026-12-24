@@ -13,8 +13,9 @@ Deviations from the R original, by design:
     (with a real matplotlib Figure at .figure), not a plotnine ggplot
     like the rest of this project's plotting functions.
   - `method` and `formula`, which R forwards to geom_smooth, take the
-    choices rwf's examples use: method "lm" or "loess" (seaborn's
-    lowess) and formula "y ~ x" or "y ~ poly(x, k)". As in rwf, the full
+    choices rwf's examples use: method "lm", "glm" (the same line) or
+    "loess" (seaborn's lowess; "gam" and functions are not supported)
+    and formula "y ~ x" or "y ~ poly(x, k)". As in rwf, the full
     r/slope/angle caption is shown only for "y ~ x"; otherwise only n.
   - The future/future.apply parallel-plotting branch is not replicated,
     for the same reason as in glm_anova_plot.py and functions_plot.py:
@@ -56,7 +57,7 @@ from scipy.stats import t as _tdist
 from ._r_random import get_rng
 
 try:
-    from ._rcompat import r_number, r_round
+    from ._rcompat import r_lm_influence, r_number, r_qt, r_round
     from .functions import comparison_combinations
     from .functions_strings import output_separator
     from .functions_strings import str_aes as _str_aes  # plot_scatterplot's str_aes argument hides the function
@@ -65,7 +66,7 @@ try:
     from .functions_plot import report_pdf
     from .glm_anova_plot import _autoplot_lm, lm_diagnostics, model_factors, r_row_names
 except ImportError:
-    from _rcompat import r_number, r_round
+    from _rcompat import r_lm_influence, r_number, r_qt, r_round
     from functions import comparison_combinations
     from functions_strings import output_separator
     from functions_strings import str_aes as _str_aes
@@ -88,7 +89,8 @@ def plot_scatterplot(df, method="lm", formula="y ~ x", base_size=10, coord_equal
     df (pandas.DataFrame): Numeric variables. When df has exactly 2
         columns and combinations=None, only that one (x, y) pair is used.
     method (str, optional): The smoother, as geom_smooth's: "lm"
-        (default) or "loess" (drawn with seaborn's lowess).
+        (default), "glm" (gaussian, the lm line) or "loess" (drawn with
+        seaborn's lowess).
     formula (str, optional): "y ~ x" (default) or "y ~ poly(x, k)".
     base_size (int, optional): Base font size / figure height driver. Defaults to 10.
     coord_equal (bool, optional): If True, both axes share the same
@@ -111,8 +113,11 @@ def plot_scatterplot(df, method="lm", formula="y ~ x", base_size=10, coord_equal
     >>> plot_scatterplot(df=df_insurance[["age", "bmi", "charges"]], coord_equal=True)
     """
     clean_labels = str_aes
+    if method == "glm":  # geom_smooth's gaussian glm draws the same line as lm
+        method = "lm"
     if method not in ("lm", "loess", "lowess"):
-        raise ValueError(f"method must be 'lm' or 'loess', not {method!r}")
+        raise ValueError(f"method must be 'lm', 'glm' or 'loess' ('gam' and functions are not "
+                         f"supported), not {method!r}")
     terms = re.fullmatch(r"y~(?:x|poly\(x,(\d+)\))", re.sub(r"\s", "", formula))
     if terms is None:
         raise ValueError(f"formula must be 'y ~ x' or 'y ~ poly(x, k)', not {formula!r}")
@@ -187,6 +192,17 @@ def _r_column_name(name):
     return re.sub(r"\[(?:T\.)?([^\]]*)\]", r"\1", _r_spelling(name))
 
 
+def _dfbeta_names(names, prefix="dfbeta"):
+    """
+    Column names R's data.frame(..., <prefix> = m) gives the columns of a matrix or data frame m,
+    as dfbeta = dfbeta(model) or variable = model$model: "<prefix>.<name>", or the bare name when
+    m has one column (a one-column matrix or data frame keeps its name).
+    """
+    if len(names) == 1:
+        return list(names)
+    return [f"{prefix}.{name}" for name in names]
+
+
 def _factor_variables(code, columns):
     """The data columns a patsy factor reads, as R's all.vars(): "I(age ** 2)" -> ["age"]."""
     try:
@@ -204,8 +220,9 @@ def _factor_variables(code, columns):
 
 
 def _design_info(model):
-    """patsy DesignInfo of a statsmodels formula model (data.model_spec from statsmodels 0.15, design_info before)."""
-    data = model.model.data
+    """patsy DesignInfo of a statsmodels formula fit or model, such as MANOVA (data.model_spec from
+    statsmodels 0.15, design_info before)."""
+    data = getattr(model, "model", model).data
     return getattr(data, "model_spec", None) or data.design_info
 
 
@@ -249,7 +266,14 @@ def _r_lm(model):
     model-matrix columns in R's term order with R's coefficient names (refit,
     so every statsmodels result comes out in R's order), lm's assign vector
     and its QR effects (Householder QR, as LINPACK's dqrdc2 used by lm).
+    A weighted model (smf.wls, or smf.gls with sigma) is refused, as rwf
+    stops on lm(weights = ).
     """
+    weights = getattr(model.model, "weights", None)
+    whitened = getattr(model.model, "wexog", None)  # the design a GLS sigma has transformed
+    if ((weights is not None and not np.all(np.asarray(weights) == 1))
+            or (whitened is not None and not np.array_equal(whitened, model.model.exog))):
+        raise ValueError("weighted models are not supported")
     design_info = _design_info(model)
     terms = _r_terms(model.model.formula)
     columns, assign, labels = [], [], []
@@ -298,9 +322,10 @@ def _outlier_test(model, cutoff=0.05, n_max=10):
     ``rstudent`` is 0 or NaN by the last bit of ``lm.influence`` (0/0 against x/0 in its ``sigma``), so
     R returns, by the data, either that empty table or rows of NA; pwf gives the empty table always.
     """
-    influence = model.get_influence()
-    with np.errstate(all="ignore"):  # statsmodels divides by the zero residual df of these fits
-        rstudent = pd.Series(influence.resid_studentized_external, index=model.model.data.row_labels).dropna()
+    rstudent = pd.Series(np.nan, index=model.model.data.row_labels)
+    if model.df_resid > 1:  # R's rstudent, NaN for a hat value of 1, as car drops it
+        rstudent[:] = r_lm_influence(model.model.exog, model.resid)["rstudent"]
+    rstudent = rstudent.dropna()
     n = len(rstudent)
     if n == 0:
         return pd.DataFrame({"rstudent": pd.Series(dtype=float), "p": pd.Series(dtype=float),
@@ -670,7 +695,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
         "Null hypothesis: the term explains no variance beyond the terms before it",
     ]
     instruction_durbin = [
-        "Test the assumption of independent errors.\nTest values may vary between 0 and 4.\nValues above 3 and bellow 1 are problematic.\nValues of 2 are ideal indicating uncorrelated residuals.\n                        "
+        "Test the assumption of independent errors.\nTest values may vary between 0 and 4.\nValues above 3 and below 1 are problematic.\nValues of 2 are ideal indicating uncorrelated residuals.\n                        "
         "\nA value greater than 2 indicates a negative correlation between adjacent residuals.\nA value less than 2 indicates a positive correlation between adjacent residuals.",
         "Autocorrelation",
         "Durbin-Watson Statistic",
@@ -707,20 +732,21 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
     except Exception:
         pass
 
-    influence = fit.get_influence()
+    # R's rstandard, rstudent, cooks.distance, dffits, hatvalues, covratio and dfbeta
+    influence = r_lm_influence(fit.model.exog, fit.resid)
     names = list(fit.params.index)
     rows = fit.model.data.row_labels
     diagnostics = pd.DataFrame({
         "simple_residuals": fit.resid.to_numpy(),
-        "standard_residuals": influence.resid_studentized_internal,
-        "student_residuals": influence.resid_studentized_external,
+        "standard_residuals": influence["rstandard"],
+        "student_residuals": influence["rstudent"],
         "fitted": fit.fittedvalues.to_numpy(),
-        "cooks_distance": influence.cooks_distance[0],
-        "dffits": influence.dffits[0],
-        "hatvalues": influence.hat_matrix_diag,
-        "covariance_ratio": influence.cov_ratio,
+        "cooks_distance": influence["cooks"],
+        "dffits": influence["dffits"],
+        "hatvalues": influence["hat"],
+        "covariance_ratio": influence["covratio"],
     }, index=rows)
-    dfbeta = pd.DataFrame(influence.dfbeta, index=rows, columns=[f"dfbeta.{name}" for name in names])
+    dfbeta = pd.DataFrame(influence["dfbeta"], index=rows, columns=_dfbeta_names(names))
     diagnostics = pd.concat([diagnostics, dfbeta], axis=1)
     diagnostics["effects"] = lm["effects"]
 
@@ -731,8 +757,11 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
                               for k, name in enumerate(names) if name != "(Intercept)"}, dtype=float)
     summary_table = pd.DataFrame({"Estimate": fit.params, "Std. Error": fit.bse, "t value": fit.tvalues,
                                   "Pr(>|t|)": fit.pvalues})
-    ci = fit.conf_int()
-    ci.columns = ["2.5 %", "97.5 %"]
+    # R's confint.lm(): coefficient + se * qt(c(0.025, 0.975), df.residual)
+    lower = (1 - 0.95) / 2
+    factor = r_qt(np.array([lower, 1 - lower]), fit.df_resid)
+    ci = pd.DataFrame(fit.params.to_numpy()[:, None] + np.outer(fit.bse.to_numpy(), factor),
+                      index=fit.params.index, columns=["2.5 %", "97.5 %"])
     summary_table = summary_table.join(ci)
     order = list(standardized.index) + [name for name in names if name not in standardized.index]
     model_coefficients = pd.concat([standardized.rename("standardized"), summary_table], axis=1).loc[order]
@@ -804,7 +833,7 @@ def report_regression(model, base_size=10, title="", file=None, w=10, h=10, plot
             excel_critical_value(
                 result["diagnostics"], writer, sheet="Diagnostics",
                 comment={"standard_residuals": "Standardized residuals are z scores: in a correct model about 5% of cases lie beyond +-1.96, 1% beyond +-2.58 and 0.1% beyond +-3.29. Values beyond +-1.96 are highlighted, but they are a concern only when many more than 5% of cases lie there; values beyond +-3.29 are outliers (Field et al., 2012)",
-                          "student_residuals": "Studentized residuals indicate the the ability of the model to "
+                          "student_residuals": "Studentized residuals indicate the ability of the model to "
                                                "predict that case. They follow a t distribution",
                           "cooks_distance": "Cook's distance measures the influence of a case on the model as a whole: its residual and leverage combined. Values > 1 are a concern (Cook and Weisberg, 1982).",
                           "hatvalues": "Hat values indicate leverage. The average leverage is p/n, with p the number of coefficients (the intercept included) and n the number of cases; with an intercept, values lie between 1/n and 1. Hoaglin and Welsch (1978) recommend investigating cases with values greater than twice the average (2p/n), Stevens (2002) greater than three times the average (3p/n)",

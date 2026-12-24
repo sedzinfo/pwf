@@ -589,6 +589,8 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         loadings (np.ndarray): unrotated loadings (p x k, k >= 2).
         rotate (str): one of ROTATE_VALUES.
         target (np.ndarray or list, optional): the Target for the target rotations (NaN cells are free).
+            Needed, except for "targetQ" with n_rotations > 1, which falls back on Promax
+            without one.
         n_rotations (int, optional): psych's n.rotations; 1 means one start from the identity.
         maxit (int, optional): override of the maximum number of iterations (psych's: 1000 for bifactor,
             biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ).
@@ -609,7 +611,9 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
                          'orthogonal (specialT) or oblique (specialQ) call. You will need to supply it")')
     if rotate not in ROTATE_VALUES:
         raise ValueError(f"rotate = {rotate!r} is not one of {ROTATE_VALUES}")
-    if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None:
+    # psych's faRotations catches the failed targetQ (no Target) and falls back on Promax, as below
+    falls_back = rotate == "targetQ" and n_rotations > 1
+    if rotate in ("targetT", "TargetT", "targetQ", "TargetQ") and target is None and not falls_back:
         raise _unusable_target(rotate)
     if target is not None and rotate not in ("targetT", "TargetT", "targetQ", "TargetQ"):
         # psych passes Target through ... and these four functions have no such argument.

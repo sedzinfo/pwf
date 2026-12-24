@@ -415,3 +415,30 @@ def test_principal_messages_and_limits(inputs):
         _efa.fa(inputs["complete"].assign(E1=np.nan), nfactors=1)
     # nfactors = 0 means every component
     assert _efa.principal(inputs["complete"], nfactors=0).factors == 10
+
+
+PRINCIPAL_HOOK = {"test_varimax": ("test", 2, "varimax"), "test_promax": ("test", 3, "promax"),
+                  "test_oblimin": ("test", 2, "oblimin"), "test_none": ("test", 2, "none"),
+                  "test_one": ("test", 1, "varimax"),
+                  "mtcars_quartimax": ("mtcars", 3, "quartimax"),
+                  "harman_geominQ": ("harman", 3, "geominQ"), "bfi_Promax": ("bfi", 4, "Promax"),
+                  "harman_Varimax": ("harman", 2, "Varimax")}
+
+
+@pytest.mark.parametrize("case", list(PRINCIPAL_HOOK))
+def test_principal_rot_mat_and_r_scores_match_psych(case, inputs):
+    """psych::principal keeps rot.mat (before its ordering and sign flip; NULL without a
+    rotation) and factor.stats' r.scores (make_reference.R, "EFA FA HOOK 2026-12-24")."""
+    name, nfactors, rotate = PRINCIPAL_HOOK[case]
+    data = inputs["complete"] if name == "test" else _load_reference(f"efa_hook_data_{name}")
+    kwargs = {"n_obs": 145} if name == "harman" else {}
+    model = _quiet(_efa.principal, data, nfactors=nfactors, rotate=rotate, **kwargs)
+    expected = _load_reference("efa_hook_principal").query("case == @case")
+    columns = ["V1", "V2", "V3", "V4"][:nfactors]
+    blocks = {b: part.sort_values("row")[columns].to_numpy(dtype=float)
+              for b, part in expected.groupby("block")}
+    if "rot_mat" in blocks:
+        np.testing.assert_allclose(model.rot_mat, blocks["rot_mat"], atol=ATOL)
+    else:
+        assert model.rot_mat is None
+    np.testing.assert_allclose(model.r_scores.to_numpy(), blocks["r_scores"], atol=ATOL)

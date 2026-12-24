@@ -27,11 +27,13 @@ import pandas as pd
 import patsy
 
 try:
-    from ._rcompat import r_deparse_call as _r_deparse_call, r_levels, r_label, r_make_names
+    from ._rcompat import (r_deparse_call as _r_deparse_call, r_levels, r_label, r_make_names,
+                           r_number)
     from .functions_train_test import _confusion_counts, _percent_table
     from .glm_linear_regression import _data_name, _deparse_formula, _r_column_name
 except ImportError:
-    from _rcompat import r_deparse_call as _r_deparse_call, r_levels, r_label, r_make_names
+    from _rcompat import (r_deparse_call as _r_deparse_call, r_levels, r_label, r_make_names,
+                          r_number)
     from functions_train_test import _confusion_counts, _percent_table
     from glm_linear_regression import _data_name, _deparse_formula, _r_column_name
 ##########################################################################################
@@ -106,7 +108,7 @@ def _model_matrix(formula, data):
     return response, x
 
 
-def lda(formula, data, prior=None, tol=1e-4):
+def lda(formula, data, prior=None, tol=None):
     """
     Linear discriminant analysis, as MASS::lda(formula, data) with
     method = "moment".
@@ -125,6 +127,8 @@ def lda(formula, data, prior=None, tol=1e-4):
     >>> model = lda("Species ~ .", data=iris)
     >>> model.scaling
     """
+    prior_given, tol_given = prior, tol is not None  # in the call text only when given, as R
+    tol = 1e-4 if tol is None else tol
     expanded = _expand_dot(formula, data)
     response = expanded.split("~", 1)[0].strip()
     used = data.dropna(subset=[c for c in data.columns if re.search(rf"(?<![\w.]){re.escape(c)}(?![\w.])",
@@ -132,7 +136,7 @@ def lda(formula, data, prior=None, tol=1e-4):
     _, x_frame = _model_matrix(expanded, used)
     x = x_frame.to_numpy(dtype=float)
     grouping = used[response].to_numpy()
-    lev = [r_label(v) for v in r_levels(pd.Series(grouping))]
+    lev = [r_label(v) for v in r_levels(used[response])]
     labels = np.array([r_label(v) for v in grouping])
     n, p = x.shape
     counts = np.array([np.sum(labels == level) for level in lev])
@@ -171,7 +175,13 @@ def lda(formula, data, prior=None, tol=1e-4):
     model.terms = expanded
     model.x = x
     model.grouping = grouping
-    model.call = _r_deparse_call("lda", [("formula", _deparse_formula(formula)), ("data", _data_name(data))])
+    arguments = [("formula", _deparse_formula(formula)), ("data", _data_name(data))]
+    if prior_given is not None:
+        values = [r_number(v) for v in np.ravel(prior_given)]
+        arguments.append(("prior", values[0] if len(values) == 1 else f"c({', '.join(values)})"))
+    if tol_given:
+        arguments.append(("tol", r_number(tol)))
+    model.call = _r_deparse_call("lda", arguments)
     return model
 ##########################################################################################
 # REPORT LDA

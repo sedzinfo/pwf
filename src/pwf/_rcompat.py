@@ -2,11 +2,14 @@
 """
 Private helpers that reproduce R behavior the rwf ports depend on: column
 selection by name or 1-based position, R's as.character() for numbers and
-labels, make.names(), factor levels, and grDevices color ramps.
+labels, make.names(), factor levels, grDevices color ramps, R's t and F
+quantiles and lm.influence().
 """
 import collections
+import math
 import re
 import unicodedata
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -56,6 +59,51 @@ def r_label(value):
     return str(value)
 
 
+def r_is_na(value):
+    """R's NA among texts: None, pandas' NA or a float NaN."""
+    return (value is None or value is pd.NA
+            or (isinstance(value, (float, np.floating)) and value != value))
+
+
+def r_strings(x):
+    """
+    x as R's character vector: whether it is a single value, and its elements, numbers written as
+    R's as.character() does and missing values kept (None, NaN, pandas' NA). A single number or
+    missing value is one element.
+    """
+    is_scalar = isinstance(x, str) or r_is_na(x) or np.isscalar(x)
+    items = [x] if is_scalar else list(x)
+    return is_scalar, [v if r_is_na(v) or isinstance(v, str) else r_label(v) for v in items]
+
+
+# R's \s in gsub() (TRE, glibc's iswspace); Python's \s also takes U+001C-001F, U+0085, NBSP,
+# U+2007 and U+202F
+_R_SPACES = re.compile("[\t\n\v\f\r \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+")
+
+
+def r_squish(text):
+    """R's trimws(gsub("\\s+", " ", text)) for one text: R's white space runs become a space."""
+    return _R_SPACES.sub(" ", text).strip(" ")
+
+
+def r_tolower(text):
+    """
+    R's tolower() on Linux: one character to one (glibc's towlower), so a capital sigma is always
+    "σ" (Python writes "ς" at the end of a word) and "İ" is "i" (Python gives two characters).
+    """
+    return "".join("i" if char == "İ" else char.lower() if len(char.lower()) == 1 else char
+                   for char in text)
+
+
+def r_toupper(text):
+    """
+    R's toupper() on Linux: one character to one (glibc's towupper, Unicode's simple mapping), so
+    "ß" and "ﬁ" stay as they are and "ᾳ" is "ᾼ", where Python's upper() gives two characters.
+    """
+    return "".join(char.upper() if len(char.upper()) == 1
+                   else char.title() if len(char.title()) == 1 else char for char in text)
+
+
 def r_row_names(labels):
     """
     R's row names of the rows a model used: a data frame read by R is numbered from 1, so pandas' integer
@@ -77,9 +125,36 @@ def r_levels(values):
 
 
 def _sort_key(value):
+    """Sort key of r_levels(): numbers first, then text in R's (ICU's) order, as r_collate_key()."""
     if isinstance(value, str):
-        return (1, value.casefold(), value.swapcase())
-    return (0, value, "")
+        return (1, r_collate_key(value))
+    return (0, value, ())
+
+
+def r_match_arg(arg, choices):
+    """
+    R's match.arg(arg, choices): an exact match, else a unique prefix ("g" is "greater"); None or
+    all the choices give the first one, as R's default; anything else raises R's error.
+    """
+    choices = list(choices)
+    if arg is None or (isinstance(arg, (list, tuple)) and list(arg) == choices):
+        return choices[0]
+    if isinstance(arg, (list, tuple)):
+        if len(arg) != 1:
+            raise ValueError("'arg' must be of length 1")
+        arg = arg[0]
+    hits = []
+    if isinstance(arg, str) and arg:
+        hits = [c for c in choices if c.startswith(arg)]
+        hits = [arg] if arg in choices else hits
+    if len(hits) != 1:
+        raise ValueError("'arg' should be one of " + ", ".join(f"“{c}”" for c in choices))
+    return hits[0]
+
+
+def r_match_alternative(alternative):
+    """R's match.arg(alternative) on "two.sided", "less" and "greater" (see r_match_arg())."""
+    return r_match_arg(alternative, ["two.sided", "less", "greater"])
 
 
 def r_make_names(names):
@@ -231,6 +306,32 @@ def r_recycle(values, length):
     if not values:
         return [np.nan] * length
     return [values[i % len(values)] for i in range(length)]
+
+
+def r_recycle_arrays(*args):
+    """
+    R's recycling of the arguments of vectorized arithmetic to the longest length, with R's warning
+    when a length is not a multiple of the shorter ones. As in R, a matrix argument of the longest
+    length keeps its shape and shorter vectors run down its columns. Returns the float arrays and
+    whether all arguments were single numbers.
+    """
+    scalars = all(np.ndim(v) == 0 for v in args)
+    arrays = [np.ravel(np.asarray(v, dtype=float), order="F") for v in args]
+    n = max(len(v) for v in arrays) if all(len(v) for v in arrays) else 0
+    if any(n % len(v) for v in arrays if len(v)):
+        warnings.warn("longer object length is not a multiple of shorter object length")
+    shape = next((np.shape(v) for v in args if np.ndim(v) > 1 and np.size(v) == n), (n,))
+    return [np.resize(v, n).reshape(shape, order="F") for v in arrays], scalars
+
+
+def r_sqrt(x):
+    """R's sqrt(): NaN for a negative number, with the warning "NaNs produced" once per call."""
+    x = np.asarray(x, dtype=float)
+    with np.errstate(invalid="ignore"):
+        out = np.sqrt(x)
+    if np.any(np.isnan(out) & ~np.isnan(x)):
+        warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
+    return out
 
 
 def r_colon(from_, to):
@@ -407,12 +508,48 @@ def r_abbreviate(names, minlength=4):
 _PUNCTUATION_RANK = {ord(c): i + 1 for i, c in enumerate(" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$")}
 
 
+# ICU's second-level order of the accents U+0300 to U+036F, as sort() in R 4.6.2 orders "a" followed
+# by each (á à ă â ǎ å ä ő ã ȧ ç ą ā ...); accents not listed follow by code point. E000 stands for
+# the mark ICU gives æ, œ, ß and ð after all accents (ae < áe < æ, ss < ß)
+_ICU_ACCENTS = ("034F 0332 0313 0343 0314 0301 0341 0300 0340 0306 0302 030C 030A 0342 0308 0344 "
+                "030B 0303 0307 0338 0327 0328 0304 0352 033D 030D 030E 035D 0312 034A 034B 034C "
+                "033F 0346 031A 0315 035B 033E 035E 0350 0351 0357 0356 0317 0319 033B 033C 035C "
+                "031F 0348 0349 031C 031D 031E 034D 0318 0320 032A 033A 032C 0353 0354 032F 034E "
+                "0347 0359 032B 0362 0316 0355 0329 035F 0333 035A 0337 0336 0335 0305 0309 030F "
+                "0310 0311 031B 0321 0322 0323 0324 0325 0326 032D 032E 0330 0331 0334 0339 0345 "
+                "0358 0360 0361 E000 0363 0368 0369 0364 036A 0365 036B 0366 036C 036D 0367 036E "
+                "036F").split()
+_ICU_ACCENT_RANK = {chr(int(code, 16)): i + 1 for i, code in enumerate(_ICU_ACCENTS)}
+# letters ICU sorts as a base letter with an accent (ø after ȯ, đ ł ħ after ḑ, ð after all accents)
+# or as two letters (æ œ ß); Unicode does not decompose them
+_ICU_LETTERS = str.maketrans({"ø": "o\u0338", "Ø": "O\u0338", "đ": "d\u0335", "Đ": "D\u0335",
+                              "ł": "l\u0335", "Ł": "L\u0335", "ħ": "h\u0335", "Ħ": "H\u0335",
+                              "ð": "d\ue000", "Ð": "D\ue000", "æ": "a\ue000e", "Æ": "A\ue000E",
+                              "œ": "o\ue000e", "Œ": "O\ue000E", "ß": "s\ue000s", "ẞ": "S\ue000S"})
+# letters of their own that ICU puts after all words of a base letter (iz < ı < j, z < þ)
+_ICU_OWN_LETTERS = str.maketrans({c: base + "\U0010ffff" for c, base in
+                                  zip("ɐƒıŋĸŧþ", "afinqtz")})
+
+
 def r_collate_key(text):
-    """Sort key of R's sort() on text in an English UTF-8 locale: letters ignoring case and accents first
-    (a < A < b, e < é < f), then the accents, then lower case before upper case."""
-    plain = "".join(c for c in unicodedata.normalize("NFD", str(text)) if not unicodedata.combining(c))
-    plain = plain.translate(_PUNCTUATION_RANK)
-    return (plain.casefold(), str(text).casefold(), str(text).swapcase())
+    """
+    Sort key of R's sort() on text in an English UTF-8 locale (ICU): letters ignoring case and
+    accents first (a < A < b, e < é < f), then the accents, then lower case before upper case.
+    """
+    decomposed = unicodedata.normalize("NFD", str(text)).translate(_ICU_LETTERS)
+    marks = [c in _ICU_ACCENT_RANK or unicodedata.combining(c) > 0 for c in decomposed]
+    plain = "".join(c for c, mark in zip(decomposed, marks) if not mark)
+    plain = plain.translate(_PUNCTUATION_RANK).casefold().translate(_ICU_OWN_LETTERS)
+    # ICU's second level: the accents of each letter in turn, no accent first (ενα < ένα)
+    accents = []
+    for c, mark in zip(decomposed, marks):
+        if mark and accents:
+            accents[-1] += chr(_ICU_ACCENT_RANK.get(c, ord(c)))
+        else:
+            accents.extend([""] * len(c.casefold()))  # a slot per letter of plain ("ß" is "ss")
+    # third level: lower case before upper case, the final sigma last (σ < Σ < ς)
+    return (plain, tuple(accents), str(text).casefold(),
+            str(text).replace("ς", "\U0010ffff").swapcase())
 
 
 # gtools 3.9.5's mixedorder() (numeric.type = "decimal", scientific = TRUE) cuts text at this pattern: a number
@@ -723,19 +860,289 @@ def r_optimize(f, lower, upper, tol=np.finfo(float).eps ** 0.25):
     return x
 
 
-def _r_dnorm(x, sd):
-    """R's dnorm(x, sd = sd) (dnorm4 in nmath/dnorm.c, with its accurate tail for |x / sd| >= 5)."""
+def _r_dnorm(x, sd=1, mean=0):
+    """
+    R's dnorm(x, mean, sd) (dnorm4 in nmath/dnorm.c): its accurate tail for |x - mean| / sd >= 5,
+    Inf at the mean and 0 elsewhere when sd = 0, 0 for an infinite sd, and NaN with the warning
+    "NaNs produced" for a negative sd.
+    """
     one_over_sqrt_2pi = 0.398942280401432677939946059934
-    z = np.abs(np.asarray(x, dtype=float) / sd)
-    result = one_over_sqrt_2pi * np.exp(-0.5 * z * z) / sd
-    tail = z >= 5
-    if tail.any():
-        zt = z[tail]
-        x1 = np.ldexp(np.rint(np.ldexp(zt, 16)), -16)
-        x2 = zt - x1
-        values = one_over_sqrt_2pi / sd * (np.exp(-0.5 * x1 * x1) * np.exp((-0.5 * x2 - x1) * x2))
-        values[zt > np.sqrt(-2 * 0.693147180559945309417232121458 * (-1021 + 1 - 53))] = 0.0
-        result[tail] = values
+    x, mean, sd = np.broadcast_arrays(*(np.asarray(v, dtype=float) for v in (x, mean, sd)))
+    with np.errstate(all="ignore"):
+        z = np.abs((x - mean) / sd)
+        result = one_over_sqrt_2pi * np.exp(-0.5 * z * z) / sd
+        tail = z >= 5
+        if tail.any():
+            zt, sdt = z[tail], sd[tail]
+            x1 = np.ldexp(np.rint(np.ldexp(zt, 16)), -16)
+            x2 = zt - x1
+            values = one_over_sqrt_2pi / sdt * (np.exp(-0.5 * x1 * x1)
+                                                * np.exp((-0.5 * x2 - x1) * x2))
+            values[zt > np.sqrt(-2 * 0.693147180559945309417232121458 * (-1021 + 1 - 53))] = 0.0
+            result[tail] = values
+    result = np.where(sd == 0, np.where(x == mean, np.inf, 0.0), result)
+    result = np.where(np.isinf(sd) & (sd > 0) & ~np.isnan(x + mean), 0.0, result)
+    negative = (sd < 0) & ~np.isnan(x + mean)
+    if negative.any():
+        warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
+    return np.where(negative, np.nan, result)
+
+
+# R's t and F quantiles: scipy's t.ppf is up to 4e-11 (relative) from R's qt in scipy 1.15 and up
+# to 80 ulp in 1.18, f.isf up to 6000 ulp in 1.15; these follow R's algorithms (nmath/qt.c, qf.c)
+_DBL_EPSILON = np.finfo(float).eps
+_DBL_MIN = np.finfo(float).tiny
+_DBL_MAX = np.finfo(float).max
+
+
+def _r_qnorm(p):
+    """R's qnorm(p) for 0 < p < 1 (Wichura's AS 241, nmath/qnorm.c); scipy's ndtri is an ulp off."""
+    q = p - 0.5
+    if abs(q) <= 0.425:
+        r = 0.180625 - q * q
+        return (q * (((((((r * 2509.0809287301226727 + 33430.575583588128105) * r
+                          + 67265.770927008700853) * r + 45921.953931549871457) * r
+                        + 13731.693765509461125) * r + 1971.5909503065514427) * r
+                      + 133.14166789178437745) * r + 3.387132872796366608)
+                / (((((((r * 5226.495278852854561 + 28729.085735721942674) * r
+                        + 39307.89580009271061) * r + 21213.794301586595867) * r
+                      + 5394.1960214247511077) * r + 687.1870074920579083) * r
+                    + 42.313330701600911252) * r + 1.0))
+    r = math.sqrt(-math.log(0.5 - p + 0.5 if q > 0 else p))
+    if r <= 5:
+        r -= 1.6
+        value = ((((((((r * 7.7454501427834140764e-4 + 0.0227238449892691845833) * r
+                       + 0.24178072517745061177) * r + 1.27045825245236838258) * r
+                     + 3.64784832476320460504) * r + 5.7694972214606914055) * r
+                   + 4.6303378461565452959) * r + 1.42343711074968357734)
+                 / (((((((r * 1.05075007164441684324e-9 + 5.475938084995344946e-4) * r
+                         + 0.0151986665636164571966) * r + 0.14810397642748007459) * r
+                       + 0.68976733498510000455) * r + 1.6763848301838038494) * r
+                     + 2.05319162663775882187) * r + 1.0))
+    else:
+        r -= 5
+        value = ((((((((r * 2.01033439929228813265e-7 + 2.71155556874348757815e-5) * r
+                       + 0.0012426609473880784386) * r + 0.026532189526576123093) * r
+                     + 0.29656057182850489123) * r + 1.7848265399172913358) * r
+                   + 5.4637849111641143699) * r + 6.6579046435011037772)
+                 / (((((((r * 2.04426310338993978564e-15 + 1.4215117583164458887e-7) * r
+                         + 1.8463183175100546818e-5) * r + 7.868691311456132591e-4) * r
+                       + 0.0148753612908506148525) * r + 0.13692988092273580531) * r
+                     + 0.59983220655588793769) * r + 1.0))
+    return -value if q < 0 else value
+
+
+def _r_pt_upper(q, df):
+    """R's pt(q, df, lower.tail = FALSE) for q >= 0, through the incomplete beta as nmath/pt.c."""
+    from scipy import special
+    nx = 1 + (q / df) * q
+    if nx > 1e100:
+        value = math.exp(-0.5 * df * (2 * math.log(abs(q)) - math.log(df))
+                         - special.betaln(0.5 * df, 0.5) - math.log(0.5 * df))
+    elif df > q * q:
+        value = special.betaincc(0.5, df / 2, q * q / (df + q * q))
+    else:
+        value = special.betainc(df / 2, 0.5, 1 / nx)
+    return float(value) / 2
+
+
+def _r_pt(q, df):
+    """R's pt(q, df) for df > 0."""
+    return 0.5 - _r_pt_upper(q, df) + 0.5 if q > 0 else _r_pt_upper(-q, df)
+
+
+def _r_dt(q, df):
+    """The density of Student's t, for the Taylor steps of _r_qt_one()."""
+    from scipy import special
+    return math.exp(special.gammaln((df + 1) / 2) - special.gammaln(df / 2)
+                    - 0.5 * math.log(df * math.pi) - (df + 1) / 2 * math.log1p(q * q / df))
+
+
+def _r_tanpi(x):
+    """R's tanpi(x): tan(pi x), exact at multiples of 1/4."""
+    x = math.fmod(x, 1.0)
+    x = x + 1 if x <= -0.5 else x - 1 if x > 0.5 else x
+    if x in (0.0, 0.5):
+        return 0.0 if x == 0 else math.nan
+    return 1.0 if x == 0.25 else -1.0 if x == -0.25 else math.tan(math.pi * x)
+
+
+def _r_qt_df_below_one(p, df):
+    """R's qt(p, df) for 0 < df < 1, p the lower tail: bisection on pt()."""
+    if p > 1 - _DBL_EPSILON:
+        return math.inf
+    target = min(1 - _DBL_EPSILON, p * (1 + 1e-11))
+    upper = 1.0
+    while upper < _DBL_MAX and _r_pt(upper, df) < target:
+        upper *= 2
+    target = p * (1 - 1e-11)
+    lower = -1.0
+    while lower > -_DBL_MAX and _r_pt(lower, df) > target:
+        lower *= 2
+    for _ in range(1000):
+        middle = 0.5 * (lower + upper)
+        if _r_pt(middle, df) > p:
+            upper = middle
+        else:
+            lower = middle
+        if not upper - lower > 1e-13 * abs(middle):
+            break
+    return 0.5 * (lower + upper)
+
+
+def _r_qt_one(p, df, lower_tail):
+    """R's qt(p, df, lower.tail) for one p and df (nmath/qt.c without log.p)."""
+    if math.isnan(p) or math.isnan(df):
+        return p + df
+    if p < 0 or p > 1 or df <= 0:
+        return math.nan
+    if p in (0.0, 1.0):
+        return -math.inf if (p == 0) == lower_tail else math.inf
+    if df < 1:
+        return _r_qt_df_below_one(p if lower_tail else 0.5 - p + 0.5, df)
+    if df > 1e20:
+        return _r_qnorm(p if lower_tail else 0.5 - p + 0.5)
+    negative = (not lower_tail or p < 0.5) and (lower_tail or p > 0.5)
+    tails = 2 * (p if negative == lower_tail else 0.5 - p + 0.5)  # both tails beyond |q|
+    if abs(df - 2) < 1e-12:
+        if tails <= _DBL_MIN:
+            q = math.inf
+        elif 3 * tails < _DBL_EPSILON:
+            q = 1 / math.sqrt(tails)
+        elif tails > 0.9:
+            q = (1 - tails) * math.sqrt(2 / (tails * (2 - tails)))
+        else:
+            q = math.sqrt(2 / (tails * (2 - tails)) - 2)
+        return -q if negative else q
+    if df < 1 + 1e-12:  # Cauchy
+        q = 0.0 if tails == 1 else 1 / _r_tanpi(tails / 2)
+        return -q if negative else q
+    # Hill's (1970) algorithm 396
+    a = 1 / (df - 0.5)
+    b = 48 / (a * a)
+    c = ((20700 * a / b - 98) * a - 16) * a + 96.36
+    d = ((94.5 / (b + c) - 3) / b + 1) * math.sqrt(a * math.pi / 2) * df
+    y = (d * tails) ** (2.0 / df)
+    x = 0.0
+    small = y < _DBL_EPSILON
+    if small:
+        x = (math.log(d) + math.log(2) + math.log(tails / 2)) / df
+        y = math.exp(2 * x)
+    if (df < 2.1 and tails > 0.5) or y > 0.05 + a:  # asymptotic inverse expansion about the normal
+        x = _r_qnorm(0.5 * tails)
+        y = x * x
+        if df < 5:
+            c += 0.3 * (df - 4.5) * (x + 0.6)
+        c = (((0.05 * d * x - 5) * x - 7) * x - 2) * x + b + c
+        y = (((((0.4 * y + 6.3) * y + 36) * y + 94.5) / c - y - 3) / b + 1) * x
+        q = math.sqrt(df * math.expm1(a * y * y))
+    elif small and x < -math.log(2) * 53:
+        q = math.sqrt(df) * math.exp(-x)
+    else:
+        y = (((1 / (((df + 6) / (df * y) - 0.089 * d - 0.822) * (df + 2) * 3) + 0.5 / (df + 4)) * y
+              - 1) * (df + 1) / (df + 2) + 1 / y)
+        q = math.sqrt(df * y)
+    # Hill's (1981) two-term Taylor steps
+    big = abs(math.sqrt(_DBL_MAX / 2) - df)
+    for _ in range(10):
+        density = _r_dt(q, df)
+        if not density > 0:
+            break
+        x = (_r_pt_upper(q, df) - tails / 2) / density
+        if not (math.isfinite(x) and abs(x) > 1e-14 * abs(q)):
+            break
+        f = q * (df + 1) / (2 * (q * q + df)) if abs(q) < big else (df + 1) / (2 * (q + df / q))
+        step = x * (1 + x * f)
+        if math.isfinite(step) and math.isfinite(q + step):
+            q += step
+        elif math.isfinite(q + x):
+            q += x
+        else:
+            break
+    return -q if negative else q
+
+
+def r_qt(p, df, lower_tail=True):
+    """
+    R's qt(p, df, lower.tail): a port of nmath/qt.c (Hill's algorithm and its Taylor steps on pt()),
+    within a few ulp of R where scipy's t.ppf is up to 4e-11 (relative) away. A float for scalar
+    arguments, else an array.
+    """
+    result = np.vectorize(_r_qt_one, otypes=[float])(p, df, bool(lower_tail))
+    return float(result) if result.ndim == 0 else result
+
+
+def _r_qf_one(p, df1, df2, lower_tail):
+    """R's qf(p, df1, df2, lower.tail) for one set of arguments (nmath/qf.c)."""
+    from scipy import special, stats
+    if math.isnan(p) or math.isnan(df1) or math.isnan(df2):
+        return p + df1 + df2
+    if df1 <= 0 or df2 <= 0 or p < 0 or p > 1:
+        return math.nan
+    if p in (0.0, 1.0):
+        return 0.0 if (p == 0) == lower_tail else math.inf
+    if df1 <= df2 and df2 > 4e5:
+        if math.isinf(df1):
+            return 1.0
+        chisq = stats.chi2.ppf(p, df1) if lower_tail else stats.chi2.isf(p, df1)
+        return float(chisq) / df1
+    if df1 > 4e5:
+        return df2 / float(stats.chi2.isf(p, df2) if lower_tail else stats.chi2.ppf(p, df2))
+    # qbeta(p, df2 / 2, df1 / 2, !lower.tail)
+    inverse = special.betainccinv if lower_tail else special.betaincinv
+    x = inverse(df2 / 2, df1 / 2, p)
+    return (1 / float(x) - 1) * (df2 / df1)
+
+
+def r_qf(p, df1, df2, lower_tail=True):
+    """
+    R's qf(p, df1, df2, lower.tail): (1 / qbeta(p, df2 / 2, df1 / 2, !lower.tail) - 1) * df2 / df1,
+    as nmath/qf.c, with scipy's inverse incomplete beta for qbeta. A float for scalar arguments,
+    else an array.
+    """
+    result = np.vectorize(_r_qf_one, otypes=[float])(p, df1, df2, bool(lower_tail))
+    return float(result) if result.ndim == 0 else result
+
+
+def _r_inf_to_nan(values):
+    """R's res[is.infinite(res)] <- NaN."""
+    return np.where(np.isinf(values), np.nan, values)
+
+
+def r_lm_influence(x, residuals):
+    """
+    R's lm.influence() of an unweighted, full-rank least squares fit with model matrix x, and the
+    measures stats computes from it: hat values (1 from 1 - 10 eps up), the leave-one-out sigma
+    (lminfl.f: sqrt(RSS / (n - p - 1)) for a hat value of 1), dfbeta, rstandard, rstudent,
+    cooks.distance, dffits and covratio, with R's NaN for a hat value of 1. As lm.influence,
+    residuals below 100 eps times their median absolute value count as 0 in sigma, dfbeta,
+    rstandard and rstudent.
+    """
+    eps = np.finfo(float).eps
+    x = np.asarray(x, dtype=float)
+    res = np.asarray(residuals, dtype=float)
+    n = x.shape[0]
+    q, r = np.linalg.qr(x)
+    rank = int(np.linalg.matrix_rank(x))
+    e = np.where(np.abs(res) < 100 * eps * np.median(np.abs(res)), 0.0, res)
+    hat = np.sum(q ** 2, axis=1)
+    hat = np.where(hat >= 1 - 10 * eps, 1.0, hat)
+    omh = 1 - hat
+    total = np.sum(e ** 2)
+    sd = np.sqrt(np.sum(res ** 2) / (n - rank))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sigma = np.where(hat < 1, np.sqrt((total - e ** 2 / omh) / (n - rank - 1)),
+                         np.sqrt(total / (n - rank - 1)))
+        dfbeta = (q @ np.linalg.inv(r).T) * np.where(hat == 1, 0.0, e / omh)[:, None]
+        e_star = _r_inf_to_nan(res / (sigma * np.sqrt(omh)))
+        result = {
+            "hat": hat, "sigma": sigma, "dfbeta": dfbeta,
+            "rstandard": _r_inf_to_nan(e / (sd * np.sqrt(omh))),
+            "rstudent": _r_inf_to_nan(e / (sigma * np.sqrt(omh))),
+            "cooks": _r_inf_to_nan((res / (omh * sd)) ** 2 * hat / rank),
+            "dffits": _r_inf_to_nan(res * np.sqrt(hat) / (sigma * omh)),
+            "covratio": 1 / (omh * (((n - rank - 1) + e_star ** 2) / (n - rank)) ** rank),
+        }
     return result
 
 
@@ -1075,6 +1482,23 @@ def gg_point_size(size=1.5, stroke=0.5, border=True):
     return max(width / np.sqrt(np.pi) - 2 * stroke, 0.0)
 
 
+def gg_point(base_size=11, size=None, border=True):
+    """
+    plotnine geom_point keywords (size and stroke) for ggplot2 4's point under theme_*(base_size):
+    ggplot2 takes the default size (1.5 * base_size / 11) and the stroke (base_size / 22) from the
+    theme, so both grow with base_size (ggplot_build: size 1.364 and stroke 0.4545 at base_size 10).
+    An explicit size (geom_point(size = 5)) still takes its stroke from the theme. border as in
+    gg_point_size. Lines likewise: ggplot2 4's default linewidth is gg_linewidth(base_size / 22).
+
+    Examples:
+    >>> {k: round(v, 3) for k, v in gg_point(10).items()}
+    {'size': 1.46, 'stroke': 0.455}
+    """
+    stroke = base_size / 22
+    size = 1.5 * base_size / 11 if size is None else size
+    return {"size": float(gg_point_size(size, stroke, border)), "stroke": stroke}
+
+
 def gg_theme_linewidth(linewidth):
     """
     plotnine theme line size (points) for a ggplot2 theme linewidth: theme sizes are points, not multiplied by
@@ -1090,17 +1514,23 @@ def gg_theme_lines(base_size=11):
     (#EBEBEB); plotnine's theme_bw draws it darker (229). plotnine fixes them at 1 (0.5 minor)
     whatever the base_size; add this after the theme_*(). The panel border gets half of it, because ggplot2
     clips the border at the panel and shows only its inner half (measured: 0.534 pt of 1.067 pt at base_size 11).
+    The strip border is clipped the same way (measured: 1.067 pt of 2.134 pt at base_size 22).
+    plotnine drops the blank axis_line_x, axis_line_y and legend_frame when line is set, which
+    would draw axis lines that ggplot2's themes don't have, so they are blanked again.
 
     Examples:
     >>> t = gg_theme_lines(11)
     """
-    from plotnine import element_line, element_rect, theme
+    from plotnine import element_blank, element_line, element_rect, theme
     width = gg_theme_linewidth(base_size / 22)
     return theme(line=element_line(size=width), rect=element_rect(size=width),
                  axis_ticks=element_line(size=width), axis_ticks_minor=element_line(size=width / 2),
                  panel_grid_major=element_line(size=width, color="#EBEBEB"),
                  panel_grid_minor=element_line(size=width / 2, color="#EBEBEB"),
-                 panel_border=element_rect(size=width / 2))
+                 panel_border=element_rect(size=width / 2),
+                 strip_background=element_rect(size=width / 2),
+                 axis_line_x=element_blank(), axis_line_y=element_blank(),
+                 legend_frame=element_blank())
 
 
 def gg_ggplot_with_margin(margin_pt=20):
@@ -1113,16 +1543,28 @@ def gg_ggplot_with_margin(margin_pt=20):
     Examples:
     >>> p = gg_ggplot_with_margin(20)
     """
-    from plotnine import ggplot, theme
+    from plotnine import element_text, ggplot, theme
 
     class MarginPlot(ggplot):
         def draw(self, *args, **kwargs):
             # all four margins are fractions of the figure WIDTH (measured: 0.1 on an 8 x 4 inch figure is
             # 0.8 inch at the top as well as at the left)
-            width = self.theme.getp("figure_size")[0]
+            width, height = self.theme.getp("figure_size")
             fraction = margin_pt / 72.27 / width
             self.theme = self.theme + theme(plot_margin_left=fraction, plot_margin_right=fraction,
                                             plot_margin_top=fraction, plot_margin_bottom=fraction)
+            # plotnine converts a title's top and bottom margins in points to fractions of the
+            # height and then multiplies them by width / height, so a 10 x 4 inch figure got 2.5
+            # times ggplot2's margin(b = 8) under the title, a shorter panel and, with coord_fixed,
+            # wider sides; scaled by height / width first, the title margins are ggplot2's
+            if not hasattr(self, "_unscaled_margins"):  # kept: a second draw scales them only once
+                names = ("plot_title", "plot_subtitle", "plot_caption")
+                self._unscaled_margins = {name: self.theme.get_margin(name) for name in names}
+            for name, m in self._unscaled_margins.items():
+                if m is not None and m.unit != "fig":
+                    scaled = {"t": m.t * height / width, "b": m.b * height / width, "l": m.l,
+                              "r": m.r, "units": m.unit}
+                    self.theme = self.theme + theme(**{name: element_text(margin=scaled)})
             return super().draw(*args, **kwargs)
 
     return MarginPlot()
@@ -1640,7 +2082,189 @@ def r_merge_rows(x_keys, y_keys):
     return [xi[k] for k in order], [yi[k] for k in order]
 
 
+# ggplot2's linetype "longdash": the dash pattern "73" (7 on, 3 off, in line widths; matplotlib
+# scales by the width too)
+GG_LONGDASH = (0, (7, 3))
+
+
 def theme_bw(base_size=11, base_family=None):
-    """plotnine's theme_bw with ggplot2's left-aligned plot title (plotnine centers titles by default)."""
-    from plotnine import element_text, theme, theme_bw as plotnine_theme_bw
-    return plotnine_theme_bw(base_size=base_size, base_family=base_family) + theme(plot_title=element_text(ha="left"))
+    """
+    plotnine's theme_bw with ggplot2's left-aligned plot title (plotnine centers titles by
+    default), ggplot2's line widths and grid color (gg_theme_lines), and ggplot2's grey20
+    (#333333) panel and strip borders and grey85 (#D9D9D9) strip, where plotnine has grey50 and
+    grey80.
+    """
+    from plotnine import element_rect, element_text, theme, theme_bw as plotnine_theme_bw
+    return (plotnine_theme_bw(base_size=base_size, base_family=base_family)
+            + theme(plot_title=element_text(ha="left")) + gg_theme_lines(base_size)
+            + theme(panel_border=element_rect(color="#333333"),
+                    strip_background=element_rect(fill="#D9D9D9", color="#333333")))
+
+
+def _r_seq_sum(values):
+    """sum += values[k] in order, in long double: np.sum adds pairwise, np.cumsum in order."""
+    values = np.asarray(values, dtype=np.longdouble)
+    return np.cumsum(values)[-1] if values.size else np.longdouble(0)
+
+
+def _r_cov_mean(values):
+    """cov.c's MEAN: the long double mean, refined by a second pass when finite, as a double."""
+    values = np.asarray(values, dtype=np.longdouble)
+    mean = _r_seq_sum(values) / values.size
+    if np.isfinite(float(mean)):
+        mean = mean + _r_seq_sum(values - mean) / values.size
+    return float(mean)
+
+
+def _r_clamp(value):
+    """cov.c's CLAMP: a correlation kept within [-1, 1]."""
+    return 1.0 if value >= 1 else (-1.0 if value <= -1 else value)
+
+
+def _r_kendall_sum(a, b):
+    """sum(sign(a[k] - a[l]) * sign(b[k] - b[l])) over all k and l, as an exact integer."""
+    sa = np.sign(a[:, None] - a[None, :]).astype(np.int8)
+    sb = np.sign(b[:, None] - b[None, :]).astype(np.int8)
+    return float(np.sum(sa * sb, dtype=np.int64))
+
+
+def _r_cov_sd(values, means, missing, n1):
+    """
+    cov.c's COV_SDEV, the standard deviations when y is given: sqrtl(sum of squares / (n - 1)),
+    or for Kendall (means None) sqrtl of the number of unequal pairs; as doubles.
+    """
+    sd = np.full(values.shape[1], np.nan)
+    for k in range(values.shape[1]):
+        if missing[k]:
+            continue
+        if means is None:
+            total = np.longdouble(_r_kendall_sum(values[:, k], values[:, k]))
+        else:
+            centered = values[:, k].astype(np.longdouble) - means[k]  # in long double (gcc)
+            total = _r_seq_sum(centered * centered) / n1
+        sd[k] = float(np.sqrt(total))
+    return sd
+
+
+def _r_cov_pairwise_cell(a, b, cor):
+    """One cell of cov.c's COV_PAIRWISE_BODY (Pearson): the rows where both are present."""
+    keep = ~(np.isnan(a) | np.isnan(b))
+    nobs = int(keep.sum())
+    if nobs < 2:
+        return np.nan
+    a = a[keep].astype(np.longdouble)
+    b = b[keep].astype(np.longdouble)
+    xm = a - _r_seq_sum(a) / nobs
+    ym = b - _r_seq_sum(b) / nobs
+    n1 = nobs - 1
+    total = _r_seq_sum(xm * ym)
+    if not cor:
+        return float(total / n1)
+    xsd = _r_seq_sum(xm * xm)
+    ysd = _r_seq_sum(ym * ym)
+    if xsd == 0 or ysd == 0:
+        return np.nan
+    total = total / n1 / (np.sqrt(xsd / n1) * np.sqrt(ysd / n1))
+    return float(_r_clamp(total))
+
+
+def r_cov(x, y=None, use="everything", cor=False, kendall=False):
+    """
+    R's cov(x, y, use) and cor(x, y, use) with method "pearson" (cor = True), or the C part of
+    method "kendall" (kendall = True), ported from R 4.6.2's src/library/stats/src/cov.c to the
+    last bit. use is "everything" (a column with an NA gives NA), "complete" (complete.obs: the
+    rows complete in x and y) or "pairwise" (pairwise.complete.obs, Pearson only).
+
+    In order:
+    - "pairwise": for each pair, the means over the rows where both are present, then
+      sum((x - mx) * (y - my)) / (n - 1), all in long double; cor divides by
+      sqrtl(sxx / (n - 1)) * sqrtl(syy / (n - 1)) in long double.
+    - "complete" and "everything": each mean is the long double sum / n plus a second pass,
+      sum(x - mean) / n, and is stored as a double; the products (x - mean) * (y - mean) are
+      added in long double and divided by n - 1. cor without y divides by
+      sqrt(var x) * sqrt(var y) in double; with y, by sqrtl(sum of squares / (n - 1)) of each.
+      cov.c writes (LDOUBLE)(xx[k] - xxm) * (yy[k] - yym), but gcc (-fexcess-precision=fast,
+      its default) takes the differences in long double too, and R's results show it: the
+      differences here are long double, as R built with gcc on x86-64 computes them.
+    - kendall: the sums of sign(x[k] - x[l]) * sign(y[k] - y[l]) over all k and l (integers,
+      exact), cor divided as above.
+    Correlations are clamped to [-1, 1] and NA for a constant column. Sums run in R's order
+    (np.cumsum, not the pairwise np.sum).
+
+    Long double is R's LDOUBLE, the 80-bit x87 type on x86-64 Linux (numpy.longdouble there).
+    On Windows numpy (built with MSVC) makes numpy.longdouble a 64-bit double, while R for
+    Windows (built with gcc) keeps the 80-bit type: there this function adds in double, and its
+    last bits can differ from R's by an ulp or so. Differences that small matter only where a
+    later step depends on the last bit, such as the signs of eigenvectors in MASS::mvrnorm.
+
+    Parameters:
+    x (array-like): Numeric matrix (rows are observations).
+    y (array-like, optional): Second matrix with the same rows. Defaults to None (x with itself).
+    use (str, optional): "everything" (default), "complete" or "pairwise".
+    cor (bool, optional): Correlations instead of covariances. Defaults to False.
+    kendall (bool, optional): Kendall's sums of signs instead of Pearson's products. Defaults to
+        False.
+
+    Returns:
+    numpy.ndarray: ncol(x) x ncol(y) matrix, NaN where R gives NA.
+
+    Examples:
+    >>> r_cov(np.array([[1.0, 2.0], [2.0, 5.0], [4.0, np.nan]]), use="pairwise")
+    """
+    x = np.atleast_2d(np.asarray(x, dtype=float).T).T
+    other = x if y is None else np.atleast_2d(np.asarray(y, dtype=float).T).T
+    p, q = x.shape[1], other.shape[1]
+    out = np.full((p, q), np.nan)
+    if use == "pairwise":
+        if kendall:
+            raise ValueError("r_cov: kendall with use = 'pairwise' is not ported")
+        for i in range(p):
+            for j in range(i + 1 if y is None else q):
+                out[i, j] = _r_cov_pairwise_cell(x[:, i], other[:, j], cor)
+                if y is None:
+                    out[j, i] = out[i, j]
+        return out
+    if use == "complete":
+        rows = ~(np.isnan(x).any(axis=1) | np.isnan(other).any(axis=1))
+        x, other = x[rows], other[rows]
+        missing_x, missing_y = np.zeros(p, dtype=bool), np.zeros(q, dtype=bool)
+    else:
+        missing_x, missing_y = np.isnan(x).any(axis=0), np.isnan(other).any(axis=0)
+    n = x.shape[0]
+    if n <= 1:
+        return out
+    n1 = n - 1
+    if not kendall:
+        mean_x = [_r_cov_mean(x[:, i]) for i in range(p)]
+        mean_y = mean_x if y is None else [_r_cov_mean(other[:, j]) for j in range(q)]
+    for i in range(p):
+        for j in range(i + 1 if y is None else q):
+            if missing_x[i] or missing_y[j]:
+                continue
+            if kendall:
+                out[i, j] = _r_kendall_sum(x[:, i], other[:, j])
+            else:
+                # (LDOUBLE)(xx[k] - xxm) * (yy[k] - yym), the differences in long double (gcc)
+                products = ((x[:, i].astype(np.longdouble) - mean_x[i])
+                            * (other[:, j].astype(np.longdouble) - mean_y[j]))
+                out[i, j] = float(_r_seq_sum(products) / n1)
+            if y is None:
+                out[j, i] = out[i, j]
+    if not cor:
+        return out
+    if y is None:
+        sd_x = sd_y = np.sqrt(np.diag(out))  # xm[i] = sqrt(ANS(i,i)), in double
+    else:
+        sd_x = _r_cov_sd(x, None if kendall else mean_x, missing_x, n1)
+        sd_y = _r_cov_sd(other, None if kendall else mean_y, missing_y, n1)
+    for i in range(p):
+        for j in range(q):
+            if missing_x[i] or missing_y[j] or (y is None and i == j):
+                continue
+            if sd_x[i] == 0 or sd_y[j] == 0:
+                out[i, j] = np.nan
+            else:
+                out[i, j] = _r_clamp(out[i, j] / (sd_x[i] * sd_y[j]))  # in double
+    if y is None:
+        np.fill_diagonal(out, 1.0)  # ANS(i,i) = 1.0, also for a column with an NA
+    return out

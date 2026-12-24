@@ -1,0 +1,26 @@
+"Matrix","variable","MR1","MR2","MR3","type","row.names.model.Vaccounted."
+"Pattern","E3",0.73,0.15,0.21,NA,NA
+"Pattern","E5",0.73,0.29,0.06,NA,NA
+"Pattern","E4",-0.68,-0.23,0.19,NA,NA
+"Pattern","E1",0.64,0.23,0.13,NA,NA
+"Pattern","E2",-0.64,-0.38,0.2,NA,NA
+"Pattern","N1",-0.53,0.71,-0.03,NA,NA
+"Pattern","N3",-0.44,0.54,0.04,NA,NA
+"Pattern","N5",-0.28,0.4,0.18,NA,NA
+"Pattern","N2",0.38,-0.39,0.24,NA,NA
+"Pattern","N4",0.28,-0.21,0.41,NA,NA
+"Structure","E3",0.73,0.15,0.21,NA,NA
+"Structure","E5",0.73,0.29,0.06,NA,NA
+"Structure","E4",-0.68,-0.23,0.19,NA,NA
+"Structure","E1",0.64,0.23,0.13,NA,NA
+"Structure","E2",-0.64,-0.38,0.2,NA,NA
+"Structure","N1",-0.53,0.71,-0.03,NA,NA
+"Structure","N3",-0.44,0.54,0.04,NA,NA
+"Structure","N5",-0.28,0.4,0.18,NA,NA
+"Structure","N2",0.38,-0.39,0.24,NA,NA
+"Structure","N4",0.28,-0.21,0.41,NA,NA
+NA,NA,3.13204191582996,1.51574187686594,0.401388067918105,"variance accounted","SS loadings"
+NA,NA,0.313204191582996,0.151574187686594,0.0401388067918105,"variance accounted","Proportion Var"
+NA,NA,0.313204191582996,0.46477837926959,0.5049171860614,"variance accounted","Cumulative Var"
+NA,NA,0.620308043039971,0.30019613487302,0.0794958220870094,"variance accounted","Proportion Explained"
+NA,NA,0.620308043039971,0.920504177912991,1,"variance accounted","Cumulative Proportion"

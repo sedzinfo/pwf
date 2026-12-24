@@ -97,10 +97,11 @@ def display_upper_lower_triangle(m_upper, m_lower, diagonal=np.nan):
         supplying the upper triangle.
     m_lower (array-like or pandas.DataFrame): Square numeric matrix of the
         same size supplying the lower triangle.
-    diagonal (optional): What to place on the diagonal: NaN/None (default)
-        for missing, "upper" for the diagonal of m_upper, "lower" for the
+    diagonal (optional): What to place on the diagonal: NaN (default) for
+        missing, "upper" for the diagonal of m_upper, "lower" for the
         diagonal of m_lower, or any other value(s), a single value or one
-        per diagonal element.
+        per diagonal element. As rwf, None or an empty vector raises
+        ValueError, and so does a vector only partly NA, "upper" or "lower".
 
     Returns:
     numpy.ndarray or pandas.DataFrame: The combined matrix, with the labels
@@ -124,11 +125,24 @@ def display_upper_lower_triangle(m_upper, m_lower, diagonal=np.nan):
     upper_mask = np.triu(np.ones(combined.shape, dtype=bool), k=1)
     combined[upper_mask] = upper[upper_mask]
 
-    if isinstance(diagonal, str) and diagonal == "upper":
+    # rwf's if (unique(is.na(diagonal))), then unique(diagonal == "upper") and "lower": NULL or an
+    # empty vector fails, and so does a vector that is only partly NA, "upper" or "lower"
+    values = np.atleast_1d(np.asarray([] if diagonal is None else diagonal, dtype=object))
+    if values.size == 0:
+        raise ValueError("argument is of length zero")
+    checks = [("na", pd.isna(values)), ("upper", values == "upper"), ("lower", values == "lower")]
+    choice = "values"
+    for name, hits in checks:
+        if hits.all():
+            choice = name
+            break
+        if hits.any():
+            raise ValueError("the condition has length > 1")
+    if choice == "upper":
         diag_values = np.diag(_as_matrix(m_upper)[0])
-    elif isinstance(diagonal, str) and diagonal == "lower":
+    elif choice == "lower":
         diag_values = np.diag(_as_matrix(m_lower)[0])
-    elif diagonal is None or (np.ndim(diagonal) == 0 and pd.isna(diagonal)):
+    elif choice == "na":
         diag_values = np.nan
     else:
         diag_values = diagonal

@@ -29,6 +29,7 @@ jumps between two states, up to about 1e-3).
 import numpy as np
 import pandas as pd
 import scipy.stats
+import matplotlib.colors
 import matplotlib.pyplot as plt
 from statsmodels.tsa.stattools import acf, acovf
 from plotnine import (
@@ -37,9 +38,9 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import GG_LONGDASH, gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import GG_LONGDASH, gg_linewidth, gg_point, theme_bw
 
 try:
     from ._rcompat import r_lowess
@@ -89,11 +90,11 @@ def plot_ts(df, base_size=10, ylab="Count", title=""):
     """
     data = pd.DataFrame({"date": _time(df), "value": np.asarray(df, dtype=float)})
     return (ggplot(data, aes(x="date", y="value"))
-            + geom_line(alpha=.5)
-            + geom_point(alpha=.1, size=1)
+            + geom_line(alpha=.5, size=gg_linewidth(base_size / 22))  # ggplot2 4: from the theme
+            + geom_point(alpha=.1, **gg_point(base_size, size=1))
             + theme_bw(base_size=base_size)
             + labs(title=title, x="Time index", y=ylab, caption=f"Observations {len(data)}")
-            + geom_smooth(method="lm"))
+            + geom_smooth(method="lm", size=gg_linewidth(base_size / 11)))
 ##########################################################################################
 # PLOT ACF
 ##########################################################################################
@@ -122,10 +123,6 @@ def _acf_values(series, lag_max):
     correlation = acf(series, nlags=lag_max, fft=False)
     return {"Correlation": correlation, "Covariance": acovf(series, nlag=lag_max),
             "Partial.Correlation": _durbin_levinson(correlation)}
-
-
-# ggplot2's linetype "longdash": the dash pattern "73" (7 on, 3 off, in line widths; matplotlib scales by the width too)
-_LONGDASH = (0, (7, 3))
 
 
 def _acf_bounds(series):
@@ -174,13 +171,14 @@ def plot_acf(df, lag_max=None, base_size=10, title=""):
     autocorrelation = pd.concat(frames, ignore_index=True)
     autocorrelation["type"] = pd.Categorical(autocorrelation["type"], categories=_ACF_TYPES)
     bounds = _acf_bounds(series)
-    bounds["linetype"] = [_LONGDASH] * len(bounds)  # one dash tuple per row: plotnine spreads a single tuple over rows
+    bounds["linetype"] = [GG_LONGDASH] * len(bounds)  # one dash tuple per row: plotnine spreads a single tuple over rows
     return (ggplot(autocorrelation, aes(x="index", y="value", color="type", fill="type"))
-            + geom_line()
-            + geom_hline(yintercept=0, alpha=.5, colour="black")
-            + geom_hline(bounds, aes(yintercept="yintercept", linetype="linetype"), alpha=.5, colour="blue")
+            + geom_line(size=gg_linewidth(base_size / 22))  # ggplot2 4: sizes from the theme
+            + geom_hline(yintercept=0, alpha=.5, colour="black", size=gg_linewidth(base_size / 22))
+            + geom_hline(bounds, aes(yintercept="yintercept", linetype="linetype"), alpha=.5,
+                         colour="blue", size=gg_linewidth(base_size / 22))
             + scale_linetype_identity()
-            + geom_point(alpha=.1)
+            + geom_point(alpha=.1, **gg_point(base_size))
             + labs(title=title, x="Lag", y="")
             + facet_grid("type ~ .", scales="free")
             + theme_bw(base_size=base_size)
@@ -247,10 +245,11 @@ def ts_smoothing(df, start=.01, stop=2, step=.001, title="", type="kernel", freq
     if type in ("default", "kernel", "lowess", "friedman", "splines"):
         sweep = _r_seq(start, stop, step)
         n = len(sweep)
-        colors = plt.cm.hsv(np.linspace(0, max(1, n - 1) / n, n + 1))
+        # rwf: rainbow(n, end = max(1, n - 1) / n)[z], z from 2: curve i has hue (i + 1) / n, and
+        # the last curve gets colour NA: it is fitted but invisible
         spline_cache = {}  # the penalty matrix and X'WX are the same for every spar
         for i, value in enumerate(sweep):
-            color = colors[i + 1]
+            color = matplotlib.colors.hsv_to_rgb(((i + 1) / n, 1, 1)) if i < n - 1 else "none"
             if type == "default" and round(value) >= 1:
                 ax.plot(t, _r_filter(series, int(round(value))), color=color, linewidth=1)
             elif type == "kernel" and value > 0:

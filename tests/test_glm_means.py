@@ -1,4 +1,7 @@
+import warnings
+
 import numpy as np
+import pandas as pd
 import pytest
 
 from conftest import assert_matches_reference
@@ -117,3 +120,72 @@ def test_report_wtests_options_match_rwf(df_blood_pressure, reference):
     small = df_blood_pressure.iloc[list(range(12)) + list(range(60, 72))]
     result = glm_means.report_wtests(df=small, dv=[4, 5], iv=2, exact=True)
     assert_matches_reference(result, reference("report_wtests_exact"), column_tol=WTEST_TOL)
+
+
+# Greek group labels: R orders the levels in its ICU collation (Δύο before Ένας); expected values
+# printed by rwf::report_ttests and rwf::report_wtests in R 4.6.2
+GREEK = pd.DataFrame({"y": [.1, .5, -.3, .9, .2, -.4, .3, 0, -.1, 0],
+                      "g": ["Ένας"] * 5 + ["Δύο"] * 5})
+
+
+def test_report_ttests_orders_greek_levels_as_r():
+    result = glm_means.report_ttests(df=GREEK, dv="y", iv="g")
+    assert list(result[["level1", "level2"]].iloc[0]) == ["Δύο", "Ένας"]
+    expected = {"t": -1.38999117684182, "CI_l": -0.877413983867735, "CI_u": 0.237413983867735,
+                "mean1": -0.04, "mean2": 0.28}
+    for column, value in expected.items():
+        assert result[column].iloc[0] == pytest.approx(value, abs=1e-12)
+
+
+def test_report_wtests_orders_greek_levels_as_r():
+    result = glm_means.report_wtests(df=GREEK, dv="y", iv="g")
+    assert list(result[["level1", "level2"]].iloc[0]) == ["Δύο", "Ένας"]
+    assert result["W"].iloc[0] == 6
+    assert result["p"].iloc[0] == pytest.approx(0.206349206349206, abs=1e-12)
+
+
+def test_report_ttests_matches_alternative_as_r(df_blood_pressure):
+    # R: report_ttests(df_blood_pressure, 4, 2, alternative = "g") runs the "greater" test
+    result = glm_means.report_ttests(df=df_blood_pressure, dv="bp_before", iv="sex",
+                                     alternative="g")
+    assert result["alternative"].iloc[0] == "greater"
+    assert result["p"].iloc[0] == pytest.approx(0.996877936562997, abs=1e-12)
+    assert result["CI_l"].iloc[0] == pytest.approx(-8.98708430379036, abs=1e-10)
+    for test in (glm_means.report_ttests, glm_means.report_wtests):
+        for alternative in ("bogus", "Less", ""):
+            with pytest.raises(ValueError, match="'arg' should be one of"):
+                test(df=df_blood_pressure, dv="bp_before", iv="sex", alternative=alternative)
+
+
+def test_cohens_d_comment_matches_rwf():
+    assert glm_means._COHENS_D_COMMENT.endswith("Very large\t1.20\t\tSawilowsky (2009)\n"
+                                                "Huge\t\t2.0\t\tSawilowsky (2009)")
+
+
+@pytest.mark.parametrize("function, y, g, message", [
+    (glm_means.report_ttests, [1, 2, 3, 4, 5], list("aaaab"), "not enough 'y' observations"),
+    (glm_means.report_wtests, [1, 2, 3, 4, 5], list("aaaab"),
+     "there must be at least 2 observations in each group"),
+    (glm_means.report_ttests, [1, 1, 1, 2, 2, 2], list("aaabbb"), "data are essentially constant"),
+    (glm_means.report_ttests, [1, 2, 3, 4], list("aaaa"), "n < m"),
+    (glm_means.report_wtests, [1, 2, 3, 4], list("aaaa"), "n < m"),
+])
+def test_degenerate_groups_stop_as_r(function, y, g, message):
+    # R's errors from t.test, bartlett.test and combn (rwf report_ttests / report_wtests)
+    data = pd.DataFrame({"y": np.array(y, dtype=float), "g": g})
+    with pytest.raises(ValueError, match=f"^{message}$"), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        function(data, "y", "g")
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({}, (-3.6974999774456005, 1.3674999774456005)),
+    ({"alternative": "less", "var_equal": True, "conf_level": 0.9}, (-np.inf, 0.33401586411160683)),
+    ({"alternative": "greater", "mu": 0.5}, (-3.1876591926253464, np.inf)),
+])
+def test_report_ttests_ci_uses_r_qt(options, expected):
+    # R: t.test(y ~ g, data = d, ...)$conf.int; with 7 df, scipy's t.ppf is 5e-12 away
+    data = pd.DataFrame({"y": [1.2, 3.4, 2.2, 5.1, 4.4, 2.5, 3.9, 6.1, 5.2],
+                         "g": ["a"] * 5 + ["b"] * 4})
+    result = glm_means.report_ttests(df=data, dv="y", iv="g", **options)
+    np.testing.assert_allclose(result[["CI_l", "CI_u"]].iloc[0], expected, rtol=1e-13)

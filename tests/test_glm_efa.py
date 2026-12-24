@@ -8,6 +8,8 @@ import pytest  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 from pwf import glm_efa  # noqa: E402
+from pwf import _fa_parallel  # noqa: E402
+from pwf._r_random import get_rng, set_seed  # noqa: E402
 
 ITEMS = [f"E{i}" for i in range(1, 6)] + [f"N{i}" for i in range(1, 6)]
 # The oblimin rotation stops at a tolerance of 1e-5 (psych/GPArotation), so values agree to about 1e-4;
@@ -345,43 +347,154 @@ def test_item_checks_need_the_number_of_cases_or_a_cut(check_models):
         model.n_obs = 500
 
 
-@pytest.mark.parametrize("case", list(CHECK_MODELS))
-def test_compute_parallel_analysis_matches_rwf(reference, check_models, case):
-    """The eigenvalues of the data agree with psych's; the random ones (95th percentile of 2000 data sets in
-    rwf, here 2000 of numpy's) agree up to the simulation error, and so do the suggested numbers."""
-    model = check_models[case]
-    np.random.seed(1)
-    result = glm_efa.compute_parallel_analysis(model=model, n_iter=2000)
-    assert list(result) == ["eigenvalues", "factors", "components", "fm"]
-    expected = reference(f"efa_parallel_{case}", **NA_VALUES)
-    summary = reference(f"efa_parallel_{case}_summary", **NA_VALUES).iloc[0]
+# psych's fa(): optim's L-BFGS-B stops where R's own BLAS noise moves it (R on OpenBLAS against the
+# reference BLAS: uls 4e-11, ml 7e-10, ols 3e-8); the other methods agree to 1e-11 or better
+PARALLEL_ATOL = {"uls": 1e-9, "ml": 1e-8, "ols": 1e-6}
+
+
+@pytest.fixture
+def session_rng(monkeypatch):
+    """Lets the test change R's mc.cores (_fa_parallel.MC_CORES), and puts the session generator
+    back afterwards (kind and state), so that set_seed(s) in other tests is Mersenne-Twister."""
+    monkeypatch.setattr(_fa_parallel, "MC_CORES", 1)
+    saved = get_rng().random_seed
+    yield get_rng()
+    get_rng().random_seed = saved
+
+
+def assert_parallel_matches(result, expected, fm):
     eigenvalues = result["eigenvalues"]
     assert list(eigenvalues.columns) == list(expected.columns)
     assert eigenvalues["number"].tolist() == expected["number"].tolist()
-    for column in ["fa_observed", "pc_observed"]:
-        np.testing.assert_allclose(eigenvalues[column].to_numpy(), expected[column].to_numpy(), atol=ATOL,
+    fa_atol = PARALLEL_ATOL.get(fm, 1e-10)
+    for column, atol in [("fa_observed", fa_atol), ("pc_observed", 1e-12), ("pc_random", 1e-12),
+                         ("fa_random", fa_atol)]:
+        np.testing.assert_allclose(eigenvalues[column].to_numpy(),
+                                   expected[column].to_numpy(dtype=float), rtol=0, atol=atol,
                                    err_msg=column)
-    for column in ["fa_random", "pc_random"]:
-        np.testing.assert_allclose(eigenvalues[column].to_numpy(), expected[column].to_numpy(), atol=0.05,
-                                   err_msg=column)
+
+
+@pytest.mark.parametrize("case", list(CHECK_MODELS))
+def test_compute_parallel_analysis_matches_rwf(reference, check_models, session_rng, case):
+    """rwf's references: set.seed(1) under L'Ecuyer-CMRG, 2000 data sets on R's default
+    mc.cores = 2, so psych's mclapply spreads them over two nextRNGStream streams; pwf repeats
+    them to the digit."""
+    model = check_models[case]
+    _fa_parallel.MC_CORES = 2
+    set_seed(1, kind="L'Ecuyer-CMRG")
+    before = get_rng().random_seed
+    result = glm_efa.compute_parallel_analysis(model=model, n_iter=2000)
+    assert get_rng().random_seed == before  # the workers draw, the caller's state stays
+    assert list(result) == ["eigenvalues", "factors", "components", "fm"]
+    expected = reference(f"efa_parallel_{case}", **NA_VALUES)
+    summary = reference(f"efa_parallel_{case}_summary", **NA_VALUES).iloc[0]
+    assert_parallel_matches(result, expected, CHECK_MODELS[case]["fm"])
     assert result["fm"] == summary["fm"] == CHECK_MODELS[case]["fm"]
     assert result["factors"] == summary["factors"]
     assert result["components"] == summary["components"]
 
 
-def test_compute_parallel_analysis_is_repeatable_with_a_seed(check_models):
+EXACT_SUMMARY = _load_reference("efa_parallel_exact_summary")
+
+
+@pytest.mark.parametrize("case", EXACT_SUMMARY["case"].tolist())
+def test_compute_parallel_analysis_equals_rwf_after_the_same_seed(reference, check_data,
+                                                                  session_rng, case):
+    """rwf after RNGkind(kind), options(mc.cores = cores) and set.seed(seed): serial runs
+    (mc.cores = 1), three and four L'Ecuyer-CMRG streams (four cores and three data sets use
+    three), one data set (serial on two cores), and the models of each extraction method (alpha
+    uses minres); runif(3) afterwards is R's next draw."""
+    k = EXACT_SUMMARY.set_index("case").loc[case]
+    model = glm_efa.fa(check_data[k["data"]], nfactors=int(k["nfactors"]), fm=k["model_fm"],
+                       warnings=False)
+    _fa_parallel.MC_CORES = int(k["cores"])
+    set_seed(int(k["seed"]), kind=k["kind"])
+    result = glm_efa.compute_parallel_analysis(model=model, n_iter=int(k["n_iter"]))
+    expected = reference("efa_parallel_exact", **NA_VALUES)
+    expected = expected[expected["case"] == case].drop(columns="case").reset_index(drop=True)
+    assert_parallel_matches(result, expected, k["fm"])
+    assert result["fm"] == k["fm"]
+    assert (result["factors"], result["components"]) == (k["factors"], k["components"])
+    after = k[["after_1", "after_2", "after_3"]].to_numpy(dtype=float)
+    np.testing.assert_allclose(get_rng().runif(3), after, rtol=0, atol=1e-15)
+
+
+def test_parallel_values_follow_the_streams_of_mclapply(reference, session_rng):
+    """psych::fa.parallel's values as rwf calls it, under L'Ecuyer-CMRG, set.seed(6) and
+    mc.cores = 3: worker c draws data sets c, c + 3, ... from nextRNGStream applied c times to
+    the seed."""
+    expected = reference("efa_parallel_exact_values").to_numpy(dtype=float)
+    set_seed(6, kind="L'Ecuyer-CMRG")
+    values = _fa_parallel.parallel_values(n_obs=500, n_variables=10, fm="minres", n_iter=7,
+                                          mc_cores=3)
+    assert values.shape == expected.shape == (7, 20)
+    np.testing.assert_allclose(values[:, :10], expected[:, :10], rtol=0, atol=1e-12)
+    np.testing.assert_allclose(values[:, 10:], expected[:, 10:], rtol=0, atol=1e-10)
+
+
+def test_parallel_values_with_mersenne_twister_on_several_cores_leave_the_state(session_rng):
+    """With Mersenne-Twister and mc.cores = 2, R's forked workers seed themselves (not
+    reproducible) and the caller's state does not move: runif(2) after set.seed(1) and
+    fa.parallel is R's 0.2655087 0.3721239."""
+    set_seed(1, kind="Mersenne-Twister")
+    values = _fa_parallel.parallel_values(n_obs=50, n_variables=4, n_iter=4, mc_cores=2)
+    assert values.shape == (4, 8) and np.isfinite(values).all()
+    np.testing.assert_allclose(get_rng().runif(2), [0.2655086631421, 0.37212389963679], rtol=0,
+                               atol=1e-13)
+    with pytest.raises(ValueError, match="'mc.cores' must be >= 1"):
+        _fa_parallel.parallel_values(n_obs=50, n_variables=4, n_iter=4, mc_cores=0)
+
+
+def test_compute_parallel_analysis_n_iter_as_r(check_models, session_rng):
+    """R runs 1:n_iter data sets: n_iter = 2.7 is two (rwf after set.seed(1), mc.cores = 1, on the
+    E items' one-factor model), 0, 0.5 and -0.5 stop in matrix(), -1 in vector()."""
+    model = check_models["one"]
+    set_seed(1)
+    result = glm_efa.compute_parallel_analysis(model=model, n_iter=2.7)
+    np.testing.assert_allclose(result["eigenvalues"]["pc_random"],
+                               [1.189588132529895, 1.113118621138537, 0.986147248593188,
+                                0.968512761663914, 0.872140253525979], rtol=0, atol=1e-13)
+    np.testing.assert_allclose(get_rng().runif(1), [0.0647124934475869], rtol=0, atol=1e-15)
+    for n_iter in [0, 0.5, -0.5]:  # R's messages (rwf 24/12)
+        with pytest.raises(ValueError, match="data is too long"):
+            glm_efa.compute_parallel_analysis(model=model, n_iter=n_iter)
+    with pytest.raises(ValueError, match="invalid 'length' argument"):
+        glm_efa.compute_parallel_analysis(model=model, n_iter=-1)
+
+
+def test_compute_parallel_analysis_refuses_minrank(check_models):
+    """fm = "minrank" works in psych but is not ported: compute_parallel_analysis stops."""
     model = check_models["complete"]
-    np.random.seed(7)
+    model.fm = "minrank"
+    try:
+        with pytest.raises(NotImplementedError, match="minrank"):
+            glm_efa.compute_parallel_analysis(model=model, n_iter=2)
+    finally:
+        model.fm = "minres"
+
+
+def test_alpha_factoring_of_one_factor_stops_before_the_parallel_analysis(check_data):
+    """psych::fa(fm = "alpha", nfactors = 1) stops with "non-conformable arguments" on these data
+    (first eigenvalues 3.1 and 3.6), so rwf never reaches compute_parallel_analysis; two factors:
+    see the fm_alpha case."""
+    for data in ["one", "complete"]:
+        with pytest.raises(ValueError, match="non-conformable arguments"):
+            glm_efa.fa(check_data[data], nfactors=1, fm="alpha", warnings=False)
+
+
+def test_compute_parallel_analysis_is_repeatable_with_a_seed(check_models, session_rng):
+    model = check_models["complete"]
+    set_seed(7)
     first = glm_efa.compute_parallel_analysis(model=model, n_iter=5)
-    np.random.seed(7)
+    set_seed(7)
     second = glm_efa.compute_parallel_analysis(model=model, n_iter=5, n_obs=model.n_obs)
     pd.testing.assert_frame_equal(first["eigenvalues"], second["eigenvalues"])
     # random eigenvalues sum to the number of items, and the 95th percentile is above their mean
     assert (first["eigenvalues"]["pc_random"].iloc[0] > 1) and first["eigenvalues"]["fa_random"].iloc[0] > 0.5
 
 
-def test_plot_parallel_analysis_draws_both_solutions(check_models):
-    np.random.seed(1)
+def test_plot_parallel_analysis_draws_both_solutions(check_models, session_rng):
+    set_seed(1)
     parallel = glm_efa.compute_parallel_analysis(model=check_models["complete"], n_iter=5)
     p = glm_efa.plot_parallel_analysis(parallel_analysis=parallel, base_size=12, title="T")
     assert p.labels.get("title", None) == "Parallel analysis T"
@@ -394,3 +507,97 @@ def test_plot_parallel_analysis_draws_both_solutions(check_models):
     mine = long[(long["solution"] == "factors") & (long["series"] == "data")]["eigenvalue"].to_numpy()
     np.testing.assert_allclose(mine, parallel["eigenvalues"]["fa_observed"].to_numpy())
     p.draw()
+
+
+# ------------------------------------------------------------------------------------------------
+# report_efa on models with the rotations and score methods hooked into fa() on 24/12
+# (make_reference.R, "EFA FA HOOK 2026-12-24"): the call sheet's scores column and the weights title
+# are psych's model$method, the score adequacy is model$R2 (Grice's with grice=True), and
+# scores = "none" leaves no weights key, as in rwf
+# ------------------------------------------------------------------------------------------------
+def _hook_report_model(case):
+    import contextlib
+    import io
+    import warnings
+    from pwf import _efa
+    df = _load_reference("lavaan_data")[ITEMS]
+    tg = _load_reference("efa_hook_long").query("case == 'target_test_3'").sort_values("row")
+    tg = tg[["V1", "V2", "V3"]].to_numpy(dtype=float)
+    harman = _load_reference("efa_hook_data_harman")
+    with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
+        warnings.simplefilter("ignore")
+        if case == "bifactor_tenberge":
+            return _efa.fa(df, 3, rotate="bifactor", n_rotations=1, scores="tenBerge"), df
+        if case == "targetq_bartlett_grice":
+            return _efa.fa(df, 3, rotate="targetQ", target=tg, n_rotations=1, scores="Bartlett",
+                           grice=True), df
+        if case == "cluster_anderson":
+            return _efa.fa(harman, 3, rotate="cluster", n_obs=145, scores="Anderson"), harman
+        return _efa.fa(df, 2, scores="none", n_rotations=1), df
+
+
+def _quiet_report(model, df, **kwargs):
+    import contextlib
+    import io
+    import warnings
+    with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
+        warnings.simplefilter("ignore")
+        return glm_efa.report_efa(model, df, **kwargs)
+
+
+HOOK_REPORTS = ["bifactor_tenberge", "targetq_bartlett_grice", "cluster_anderson", "none"]
+
+
+@pytest.mark.parametrize("case", HOOK_REPORTS)
+def test_report_efa_hook_models_match_rwf(case):
+    na = {"keep_default_na": False, "na_values": ["NA"]}
+    model, df = _hook_report_model(case)
+    report = _quiet_report(model, df)
+    keys = _load_reference(f"efa_hook_report_{case}_keys", **na)
+    assert list(report) == keys["key"].tolist()
+    assert [report[k] is None for k in report] == keys["is_null"].tolist()
+    call = _load_reference(f"efa_hook_report_{case}_call", **na)
+    if case == "cluster_anderson":  # R's data is hk_data$harman
+        call, got_call = call.drop(columns="call"), report["call"].drop(columns="call")
+    else:
+        got_call = report["call"]
+    assert_matches_reference(got_call, call)
+    adequacy = _load_reference(f"efa_hook_report_{case}_score_adequacy", **na)
+    assert_matches_reference(report["score_adequacy"], adequacy, atol=1e-8)
+    for part in ("loadings", "item_checks", "reliability", "residual_stats"):
+        assert_matches_reference(report[part].reset_index(drop=True),
+                                 _load_reference(f"efa_hook_report_{case}_{part}", **na), atol=1e-8)
+    if case == "none":
+        assert "weights" not in report and model.weights is None
+    else:
+        np.testing.assert_allclose(by_position(report["weights"]),
+                                   by_position(_load_reference(f"efa_hook_report_{case}_weights")),
+                                   atol=1e-8)
+
+
+@pytest.mark.parametrize("case", ["targetq_bartlett_grice", "none"])
+def test_report_efa_hook_workbooks_match_rwf(case, tmp_path):
+    """The weights sheet's title names psych's score method (an empty weights sheet for
+    scores = "none"); the parallel analysis sheet holds random numbers and is left out."""
+    from conftest import REFERENCE_DIR, xlsx_summary
+    model, df = _hook_report_model(case)
+    file = tmp_path / case
+    _quiet_report(model, df, file=str(file))
+    mine = xlsx_summary(f"{file}.xlsx")
+    expected = xlsx_summary(REFERENCE_DIR / f"efa_hook_report_{case}.xlsx")
+    assert list(mine) == list(expected)
+    for name in expected:
+        if name == "parallel analysis":
+            continue
+        got, want = mine[name], expected[name]
+        assert got["comments"] == want["comments"], name
+        for ref in set(got["cells"]) | set(want["cells"]):
+            a = got["cells"].get(ref, {"value": None})
+            b = want["cells"].get(ref, {"value": None})
+            if a["value"] in (None, "") and b["value"] in (None, ""):
+                continue
+            if isinstance(a["value"], float) and isinstance(b["value"], float):
+                assert np.isclose(a["value"], b["value"], rtol=1e-7, atol=1e-9), \
+                    (name, ref, a["value"], b["value"])
+            else:
+                assert a["value"] == b["value"], (name, ref, a["value"], b["value"])

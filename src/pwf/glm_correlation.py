@@ -30,20 +30,20 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
-    from ._rcompat import (gg_text_size, r_abbreviate, r_label, r_make_names, r_optimize, r_p_adjust, r_round,
-                           r_scale_fill_gradient2)
+    from ._rcompat import (gg_text_size, r_abbreviate, r_cov, r_label, r_make_names, r_optimize,
+                           r_p_adjust, r_round, r_match_alternative, r_qt, r_scale_fill_gradient2)
     from .functions import change_data_type
     from .functions_matrix import matrix_triangle
     from .functions_plot import plot_multiplot, report_pdf
     from .glm_linear_regression import plot_scatterplot
 except ImportError:
-    from _rcompat import (gg_text_size, r_abbreviate, r_label, r_make_names, r_optimize, r_p_adjust, r_round,
-                          r_scale_fill_gradient2)
+    from _rcompat import (gg_text_size, r_abbreviate, r_cov, r_label, r_make_names, r_optimize,
+                          r_p_adjust, r_round, r_match_alternative, r_qt, r_scale_fill_gradient2)
     from functions import change_data_type
     from functions_matrix import matrix_triangle
     from functions_plot import plot_multiplot, report_pdf
@@ -72,7 +72,10 @@ def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
     >>> plot_corrplot(df_insurance.select_dtypes("number").corr(), title="Correlation")
     """
     # R's round(): -0.235 -> -0.23 (pandas' round gives -0.24)
-    mydata = pd.DataFrame(mydata).apply(lambda column: column.map(lambda v: r_round(v, 2)))
+    if not isinstance(mydata, pd.DataFrame):  # R's melt() numbers unnamed rows and columns from 1
+        mydata = pd.DataFrame(mydata)
+        mydata.index, mydata.columns = mydata.index + 1, mydata.columns + 1
+    mydata = mydata.apply(lambda column: column.map(lambda v: r_round(v, 2)))
     cells = mydata.to_numpy(dtype=float)
     # a symmetric matrix holds each correlation twice; a table of x by y variables holds each once
     # (R's isSymmetric(): square, the same row and column names, the same values)
@@ -91,7 +94,7 @@ def plot_corrplot(mydata, title="", base_size=10, fill_limits=(-1, 0, 1)):
     melted['label'] = melted['value'].map(r_label)  # ggplot2 writes numeric labels with as.character(): 1, not 1.0
 
     p = (ggplot(melted, aes(x='var2', y='var1', fill='value'))
-         + geom_tile(color='white')
+         + geom_tile(color='white', size=gg_linewidth(0.4 * base_size / 22))  # ggplot2 4: theme's
          # ggplot2's colors (interpolated in Lab), not plotnine's
          + r_scale_fill_gradient2(midpoint=fill_limits[1], limits=(fill_limits[0], fill_limits[2]))
          + geom_text(aes(x='var2', y='var1', label='label'), color='black', size=gg_text_size(base_size / 4))
@@ -115,9 +118,7 @@ _PWR_METHOD = "approximate correlation power calculation (arctangh transformatio
 def _pwr_alternative(alternative):
     """R's alternative names; "two-sided" (scipy's spelling) is accepted for "two.sided"."""
     alternative = {"two-sided": "two.sided"}.get(alternative, alternative)
-    if alternative not in ("two.sided", "less", "greater"):
-        raise ValueError(f"alternative must be 'two.sided', 'less' or 'greater', not {alternative!r}")
-    return alternative
+    return r_match_alternative(alternative)
 
 
 def _pwr_r_test(n, r, sig_level=0.05, alternative="two.sided"):
@@ -128,7 +129,8 @@ def _pwr_r_test(n, r, sig_level=0.05, alternative="two.sided"):
     """
     alternative = _pwr_alternative(alternative)
     r = abs(r) if alternative == "two.sided" else -r if alternative == "less" else r
-    t = scipy.stats.t.isf(sig_level / 2 if alternative == "two.sided" else sig_level, n - 2)
+    tail = sig_level / 2 if alternative == "two.sided" else sig_level
+    t = r_qt(tail, n - 2, lower_tail=False)
     zr, zrc = np.arctanh(r) + r / (2 * (n - 1)), np.arctanh(np.sqrt(t ** 2 / (t ** 2 + n - 2)))
     power = scipy.stats.norm.cdf((zr - zrc) * np.sqrt(n - 3))
     if alternative == "two.sided":
@@ -142,7 +144,8 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
     across sample sizes 10..n.
 
     Parameters:
-    n (int, optional): Maximum sample size. Defaults to 100.
+    n (int, optional): Maximum sample size, at least 4; the sizes are R's 10:n, which counts
+        down when n < 10. Defaults to 100.
     r (float): Correlation coefficient to power against.
     sig_level (float, optional): Alpha (Type I error rate). Defaults to 0.05.
     alternative (str, optional): "two.sided" (default), "less" or "greater", as R's.
@@ -159,16 +162,20 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
     >>> compute_power_r(n=100, r=.5, sig_level=.05, alternative="two.sided")
     """
     alternative = _pwr_alternative(alternative)
+    if np.ceil(n) < 4:  # pwr::pwr.r.test stops at the first n of 10:n below 4
+        raise ValueError("number of observations must be at least 4")
+    # R's 10:n: whole numbers from 10 towards n, counting down when n < 10 (10:8.5 is 10, 9)
+    sizes = range(10, int(np.floor(n)) + 1) if n >= 10 else range(10, int(np.ceil(n)) - 1, -1)
     rows = []
-    for i in range(10, n + 1):
+    for i in sizes:
         power, reported_r = _pwr_r_test(i, r, sig_level, alternative)
         rows.append({'n': i, 'r': reported_r, 'p': sig_level, 'power': power, 'alternative': alternative,
                      'method': _PWR_METHOD})
     df_power = pd.DataFrame(rows)
 
     plot = (ggplot(df_power, aes(x='n', y='power'))
-            + geom_point(alpha=1)
-            + geom_line()
+            + geom_point(alpha=1, **gg_point(base_size))  # ggplot2 4: sizes from the theme
+            + geom_line(size=gg_linewidth(base_size / 22))
             + labs(x="Observations", y="Power", title=title,
                    caption=f"r power curve: r = {r_label(r_round(r, 2))}, alpha = {r_label(sig_level)}, "
                            f"alternative = {df_power['alternative'].iloc[0]}")
@@ -177,14 +184,15 @@ def compute_power_r(n=100, r=None, sig_level=0.05, alternative="two.sided", titl
     return {'plot': plot, 'power_table': df_power}
 
 
-def compute_power_r_matrix(m, **kwargs):
+def compute_power_r_matrix(m, *args, **kwargs):
     """
     Compute power curves for the min/max/mean/median absolute
     correlation in a correlation matrix.
 
     Parameters:
     m (array-like): Correlation matrix (diagonal is ignored).
-    **kwargs: Forwarded to compute_power_r (e.g. n, sig_level, alternative).
+    *args, **kwargs: Forwarded to compute_power_r (e.g. n, sig_level, alternative); as in R,
+    the first positional one is n.
 
     Returns:
     dict: {'plot': list of 4 matplotlib Figures (via plot_multiplot),
@@ -197,10 +205,12 @@ def compute_power_r_matrix(m, **kwargs):
     np.fill_diagonal(m, np.nan)
     abs_m = np.abs(m)
 
-    minimum = compute_power_r(r=np.nanmin(abs_m), title="Min absolute r in Correlation Matrix", **kwargs)
-    maximum = compute_power_r(r=np.nanmax(abs_m), title="Max absolute r in Correlation Matrix", **kwargs)
-    mean_ = compute_power_r(r=np.nanmean(abs_m), title="Mean absolute r in Correlation Matrix", **kwargs)
-    median_ = compute_power_r(r=np.nanmedian(abs_m), title="Median absolute r in Correlation Matrix", **kwargs)
+    tables = {}
+    for name, summary in [("Min", np.nanmin), ("Max", np.nanmax), ("Mean", np.nanmean),
+                          ("Median", np.nanmedian)]:
+        tables[name] = compute_power_r(*args, r=summary(abs_m),
+                                       title=f"{name} absolute r in Correlation Matrix", **kwargs)
+    minimum, maximum, mean_, median_ = tables.values()
 
     df_power = pd.concat([minimum['power_table'], maximum['power_table'],
                            mean_['power_table'], median_['power_table']], ignore_index=True)
@@ -210,27 +220,35 @@ def compute_power_r_matrix(m, **kwargs):
 # CORRELATION MATRIX
 ##########################################################################################
 def _r_cor(x, y, use, method):
-    """R's cor(x, y, use, method): pairwise or complete cases; spearman ranks each pair's complete cases."""
-    x_values, y_values = x.to_numpy(dtype=float), y.to_numpy(dtype=float)
+    """
+    R's cor(x, y, use, method), or cor(x, use, method) when y is None, to the last bit: Pearson
+    is cov.c (r_cov); spearman and kendall with use "complete" rank the complete rows and call
+    cov.c, and with use "pairwise" rank each pair's complete cases and call cov.c on the two
+    vectors (use "all.obs"), as stats::cor does.
+    """
+    x_values = x.to_numpy(dtype=float)
+    y_values = None if y is None else y.to_numpy(dtype=float)
+    kendall = method == "kendall"
+    if method == "pearson":
+        return r_cov(x_values, y_values, use=use, cor=True)
     if use == "complete":
-        rows = ~(np.isnan(x_values).any(axis=1) | np.isnan(y_values).any(axis=1))
-        x_values, y_values = x_values[rows], y_values[rows]
-    r = np.full((x_values.shape[1], y_values.shape[1]), np.nan)
+        rows = ~np.isnan(x_values).any(axis=1)
+        if y_values is not None:
+            rows &= ~np.isnan(y_values).any(axis=1)
+            y_values = scipy.stats.rankdata(y_values[rows], axis=0)
+        x_values = scipy.stats.rankdata(x_values[rows], axis=0)
+        return r_cov(x_values, y_values, use="complete", cor=True, kendall=kendall)
+    other = x_values if y_values is None else y_values
+    r = np.full((x_values.shape[1], other.shape[1]), np.nan)
     for i in range(x_values.shape[1]):
-        for j in range(y_values.shape[1]):
-            a, b = x_values[:, i], y_values[:, j]
+        for j in range(i + 1 if y_values is None else other.shape[1]):
+            a, b = x_values[:, i], other[:, j]
             keep = ~(np.isnan(a) | np.isnan(b))
-            a, b = a[keep], b[keep]
-            if len(a) < 2:
-                continue
-            if method == "kendall":
-                r[i, j] = scipy.stats.kendalltau(a, b).statistic
-                continue
-            if method == "spearman":
-                a, b = scipy.stats.rankdata(a), scipy.stats.rankdata(b)
-            a, b = a - a.mean(), b - b.mean()
-            denominator = np.sqrt(np.sum(a * a) * np.sum(b * b))
-            r[i, j] = np.sum(a * b) / denominator if denominator > 0 else np.nan
+            if keep.any():
+                a, b = scipy.stats.rankdata(a[keep]), scipy.stats.rankdata(b[keep])
+                r[i, j] = r_cov(a, b, use="complete", cor=True, kendall=kendall)[0, 0]
+            if y_values is None:
+                r[j, i] = r[i, j]
     return r
 
 
@@ -288,7 +306,7 @@ def corr_test(x, y=None, use="pairwise", method="pearson", adjust="holm", alpha=
     x = pd.DataFrame(x).apply(pd.to_numeric, errors="coerce")
     sym = y is None
     y = x if sym else pd.DataFrame(y).apply(pd.to_numeric, errors="coerce")
-    r = _r_cor(x, y, use, method)
+    r = _r_cor(x, None if sym else y, use, method)
     n = (x.notna().to_numpy(int).T @ y.notna().to_numpy(int)).astype(float)
     if use == "complete" or n.min() == n.max():
         n = float(n.min())
@@ -430,13 +448,16 @@ def report_correlation(x, y=None, use="pairwise", method="pearson", adjust="holm
     # rwf: symmetric_matrix(matrix_triangle(p, type = "upper"), duplicate = "upper") mirrors the adjusted upper
     # triangle into the lower one
     p_adjusted = p.T
+    p_adjusted_lower = frame(_rwf_lower(p_adjusted))
+    if y is not None:  # symmetric_matrix() names the rows after the columns (y)
+        p_adjusted_lower.index = list(result["p"].columns)
     r = result["r"].to_numpy(dtype=float)
     ci_table = pd.concat([result["ci"], result["ci_adj"]], axis=1) if ci else pd.DataFrame()
     if ci:
         ci_table.columns = r_make_names(ci_table.columns)
     correlation_result = {
         "r_lower": frame(_rwf_lower(r)), "r_squared_lower": frame(_rwf_lower(r * r)), "p_lower": frame(_rwf_lower(p)),
-        "p_lower_adjusted": frame(_rwf_lower(p_adjusted)), "t_lower": frame(_rwf_lower(result["t"])),
+        "p_lower_adjusted": p_adjusted_lower, "t_lower": frame(_rwf_lower(result["t"])),
         "n_lower": n_lower, "se_lower": frame(_rwf_lower(result["se"])), "ci": ci_table,
         "call": pd.DataFrame({"function_arguments": ["Use", "Method", "Adjustment for Probability values", "Alpha",
                                                      "Confidence Interval"],
@@ -590,6 +611,53 @@ def _drop_constant_items(data):
     return data.drop(columns=bad)
 
 
+def _tetrachoric_table(x):
+    """
+    psych::tetrachoric's table forms of x as a 2 x 2 array, or None for item data. psych reads any
+    x with as many rows as columns as a table: a data frame with fewer than 4 columns, or a matrix
+    with fewer than 4 cells, gives NA (length(tab) < 4); a larger square matrix stops in R.
+    """
+    if isinstance(x, pd.DataFrame) or np.ndim(x) == 2:
+        rows, columns = np.shape(x)
+        if rows != columns:
+            return None
+        if (isinstance(x, pd.DataFrame) and columns < 4) or rows * columns < 4:
+            return np.full((2, 2), np.nan)  # psych: rho NA, with its warning
+        if isinstance(x, pd.DataFrame):
+            raise NotImplementedError("tetrachoric: psych reads a data frame with as many rows as "
+                                      "columns as a table; give a 2 x 2 array or more rows")
+        if (rows, columns) != (2, 2):
+            raise ValueError("non-conformable arrays")
+        return np.asarray(x, dtype=float)
+    values = np.asarray(x, dtype=float).ravel()
+    if len(values) == 4:
+        return values.reshape(2, 2, order="F")
+    if len(values) == 3:
+        q1, q2, p = values  # psych's pqr(): the two marginals and their joint proportion
+        return np.array([[p, q2 - p], [q1 - p, 1 - q1 - q2 + p]])
+    raise ValueError("Data must be either a 1 x 4 vector, a 2 x 2 matrix, a comorbidity table, "
+                     "or a data.frame/matrix of data")
+
+
+def _tetrachoric_from_table(table, correct=0.5):
+    """psych's tetrac() on a 2 x 2 table (global = FALSE): thresholds from the table's margins."""
+    table = table.astype(float)
+    if np.isnan(table.sum()):
+        warnings.warn("For i = 1 j = 1  No variance for either i or j   rho set to NA")
+        return {"rho": np.nan, "tau": np.array([np.nan, np.nan]), "objective": np.nan}
+    if table.sum() > 1 and table.min() == 0 and correct > 0:
+        table[table == 0] = correct
+    if not table.sum() > 0:
+        return {"rho": np.nan, "tau": np.array([np.nan, np.nan]), "objective": np.nan}
+    table = table / table.sum()
+    row_cut = scipy.stats.norm.ppf(table.sum(axis=1)[0])
+    column_cut = scipy.stats.norm.ppf(table.sum(axis=0)[0])
+    rho = _ml_correlation(table, [row_cut], [column_cut])
+    p = _cell_probabilities(rho, [row_cut], [column_cut])
+    objective = float(-np.sum(table * np.log(p)))
+    return {"rho": rho, "tau": np.array([row_cut, column_cut]), "objective": objective}
+
+
 def tetrachoric(x, correct=0.5, smooth=True):
     """
     Tetrachoric correlations of dichotomous items, as psych::tetrachoric(x).
@@ -605,11 +673,21 @@ def tetrachoric(x, correct=0.5, smooth=True):
     definite and has no missing correlations.
 
     rho is found by a port of R's optimize(), as psych does, so values
-    agree with psych to about 1e-11. Not ported: the x/y form, weights and
-    the 2 x 2 table input.
+    agree with psych to about 1e-11. Not ported: the x/y form and weights.
+
+    x can also be a 2 x 2 table of counts or proportions (a 2 x 2 numpy
+    array, R's matrix), the four cells as a vector (filled by column, as
+    R's matrix(x, 2, 2)), or the two marginal proportions and their joint
+    proportion (psych's comorbidity form). The thresholds then come from
+    the margins of the table, and the result holds rho (a float), tau (the
+    row and column thresholds) and objective, without n_obs, as in psych.
+    As psych, any x with as many rows as columns is read as a table: a
+    data frame of fewer than 4 columns gives NaN with psych's warning (a
+    2 x 2 table must be an array), a larger square array raises R's error
+    and a larger square data frame raises NotImplementedError.
 
     Parameters:
-    x (pandas.DataFrame): Dichotomous items (two values each).
+    x (pandas.DataFrame): Dichotomous items (two values each), or a table as above.
     correct (float, optional): Value put in empty cells; 0 for none. Defaults to 0.5.
     smooth (bool, optional): Smooth a non positive definite matrix. Defaults to True.
 
@@ -621,6 +699,9 @@ def tetrachoric(x, correct=0.5, smooth=True):
     >>> result = tetrachoric(df_ocean[["E1", "E2", "E3"]].gt(3).astype(int))
     >>> result["rho"]
     """
+    table = _tetrachoric_table(x)
+    if table is not None:
+        return _tetrachoric_from_table(table, correct)
     data = _drop_constant_items(pd.DataFrame(x).apply(pd.to_numeric, errors="coerce"))
     names = list(data.columns)
     values = (data - data.min()).to_numpy(dtype=float)
@@ -689,7 +770,9 @@ def polychoric(x, smooth=True, global_=True, correct=0.5, max_cat=8):
     data = pd.DataFrame(x).apply(pd.to_numeric, errors="coerce")
     n_values = int(np.nanmax(data.to_numpy(dtype=float)) - np.nanmin(data.to_numpy(dtype=float)) + 1)
     if n_values > max_cat:
-        raise ValueError(f"You have more than {max_cat} categories for your items, polychoric is probably not needed")
+        # psych's text, without a space after "than"
+        raise ValueError(f"You have more than{max_cat} categories for your items, "
+                         "polychoric is probably not needed")
     data = _drop_constant_items(data)
     names = list(data.columns)
     values = data.to_numpy(dtype=float)
@@ -833,7 +916,8 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
     file.pdf, and file.xlsx gets one sheet named after the type.
 
     Parameters:
-    x (pandas.DataFrame): Items (tetrachoric, polychoric) or continuous variables (polyserial, biserial).
+    x (pandas.DataFrame): Items (tetrachoric, polychoric) or continuous variables (polyserial,
+        biserial); for tetrachoric also a 2 x 2 table, its four cells or the comorbidity form.
     y (pandas.DataFrame, optional): Ordinal (polyserial) or dichotomous (biserial) variables. Defaults to None.
     file (str, optional): Output filename without extension. Defaults to None.
     w, h (float, optional): PDF page size in inches. Defaults to 10.
@@ -871,22 +955,33 @@ def report_choric_serial(x, y=None, file=None, w=10, h=10, type="tetrachoric", *
     if type in ("tetrachoric", "polychoric"):
         # rwf's toString(result$Call): psych's call as R prints its parts, the arguments' values after x
         result["call"] = ", ".join([f"psych::{type}", "x"] + [r_label(value) for value in kwargs.values()])
-        report_pdf(plot_corrplot(result["rho"], title=type), w=w, h=h, file=file, title=type,
-                   print_plot=(file is None))
+        rho = result["rho"]
+        one = not isinstance(rho, pd.DataFrame)  # a 2 x 2 table gives one correlation
+        report_pdf(plot_corrplot(np.array([[rho]]) if one else rho, title=type), w=w, h=h,
+                   file=file, title=type, print_plot=(file is None))
         if file is not None:
             filename = f"{file}.xlsx"
             if os.path.exists(filename):
                 os.remove(filename)
             with pd.ExcelWriter(filename, engine="xlsxwriter") as writer:
                 # rwf writes data.frame(...) of each table: R's make.names on the column names
-                rho = result["rho"].set_axis(r_make_names(result["rho"].columns), axis=1)
+                if one:  # data.frame(result$rho) of a number, and of NULL n.obs: no columns
+                    r_sheet = pd.DataFrame({"result.rho": [rho]})
+                    r_squared = pd.DataFrame({"result.rho...result.rho": [rho * rho]})
+                    observations = pd.DataFrame()
+                else:
+                    r_sheet = rho.set_axis(r_make_names(rho.columns), axis=1)
+                    r_squared = r_sheet * r_sheet
+                    observations = pd.DataFrame({"Observations": [result["n_obs"]]})
                 tau = result["tau"]
+                if isinstance(tau, np.ndarray):
+                    tau = pd.Series(tau)
                 tau = (tau.to_frame("result.tau") if isinstance(tau, pd.Series)
                        else tau.set_axis(r_make_names(tau.columns), axis=1))
-                excel_matrix(rho, writer, "R", conditional_formatting=True)
-                excel_matrix(rho * rho, writer, "R Squared", conditional_formatting=True)
+                excel_matrix(r_sheet, writer, "R", conditional_formatting=True)
+                excel_matrix(r_squared, writer, "R Squared", conditional_formatting=True)
                 excel_matrix(tau, writer, "Tau")
-                excel_matrix(pd.DataFrame({"Observations": [result["n_obs"]]}), writer, "Observations")
+                excel_matrix(observations, writer, "Observations")
                 excel_matrix(pd.DataFrame({"call": [result["call"]]}), writer, "Call")
     return result
 ##########################################################################################

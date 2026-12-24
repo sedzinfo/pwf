@@ -1,0 +1,16 @@
+"case","data","kind","cores","seed","n_iter","model_fm","nfactors","factors","components","fm","after_1","after_2","after_3"
+"complete_mt","complete","Mersenne-Twister",1,1,20,"minres",2,3,2,"minres",0.785656815394759,0.525427201529965,0.652532929787412
+"missing_mt","missing","Mersenne-Twister",1,2,10,"ml",2,2,2,"ml",0.963823923841119,0.97003625286743,0.131092748371884
+"five_mt","five","Mersenne-Twister",1,3,10,"minres",5,6,6,"minres",0.563579031033441,0.983326748711988,0.697970452252775
+"small_mt","small","Mersenne-Twister",1,4,20,"pa",2,2,2,"pa",0.148301399080083,0.35512113198638,0.84303238033317
+"one_lecuyer","one","L'Ecuyer-CMRG",1,5,10,"ml",1,1,1,"ml",0.872794985897224,0.155019298485484,0.642370303537004
+"complete_lecuyer_3","complete","L'Ecuyer-CMRG",3,6,7,"minres",2,3,2,"minres",0.586877479467195,0.727254637113997,0.546520924120292
+"complete_lecuyer_4","complete","L'Ecuyer-CMRG",4,7,3,"minres",2,3,2,"minres",0.124107410389544,0.847557399955564,0.383622261414637
+"complete_lecuyer_one","complete","L'Ecuyer-CMRG",2,8,1,"minres",2,3,2,"minres",0.22597692511119,0.971324957682656,0.975173928969581
+"fm_uls","complete","Mersenne-Twister",1,9,5,"uls",2,3,2,"uls",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_ols","complete","Mersenne-Twister",1,9,5,"ols",2,3,2,"ols",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_wls","complete","Mersenne-Twister",1,9,5,"wls",2,2,2,"wls",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_gls","complete","Mersenne-Twister",1,9,5,"gls",2,2,2,"gls",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_minchi","complete","Mersenne-Twister",1,9,5,"minchi",2,3,2,"minchi",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_old.min","complete","Mersenne-Twister",1,9,5,"old.min",2,2,2,"old.min",0.515847724629566,0.769179187715054,0.95402609044686
+"fm_alpha","complete","Mersenne-Twister",1,9,5,"alpha",2,3,2,"minres",0.515847724629566,0.769179187715054,0.95402609044686

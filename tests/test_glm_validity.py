@@ -1,3 +1,6 @@
+import warnings
+import zipfile
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -126,3 +129,74 @@ def test_model_4_that_fails_leaves_out_the_whole_cfa(result, tmp_path, monkeypat
     assert got.loc[e, MODEL_4_COLUMNS + MODEL_5_COLUMNS].isna().all().all()
     assert list(run["cfa_scores"].columns) == ["N"]
     pd.testing.assert_frame_equal(got.loc[~e], reference.loc[~e])
+
+
+def test_three_item_dimension_has_no_rmsea_as_rwf(tmp_path, capsys):
+    # a one-factor EFA of 3 items has 0 degrees of freedom: psych gives no RMSEA, rwf writes NA
+    # for it, its limits and confidence level, and still reports RMS and CFI (values from
+    # rwf::compute_efa_cfa)
+    dimensions = pd.DataFrame({"dimension": [i[0] for i in ITEMS], "subquestion_text": ITEMS,
+                               "key": [1 if i in REVERSE else -1 for i in ITEMS]})
+    dimensions.loc[dimensions["subquestion_text"].isin(["N1", "N2", "N3"]), "dimension"] = "A"
+    data = _load_reference("efa_cfa_data").iloc[:150].reset_index(drop=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        out = glm_validity.compute_efa_cfa(dimensions, data, filename=str(tmp_path / "three.xlsx"))
+    models = out["efa_cfa_models"]
+    fit = models.loc[models["dimension"] == "A"].drop_duplicates("index", keep="last")
+    fit = fit.set_index("index")["f1_v"]
+    assert fit[["RMSEA", "RMSEA.CI.LOWER", "RMSEA.CI.UPPER", "RMSEA_CONF", "TLI"]].isna().all()
+    np.testing.assert_allclose(fit[["RMS", "CFI"]].to_numpy(float), [2.248944e-10, 1], atol=1e-6)
+
+
+def test_dimensions_in_r_collation_order(tmp_path, capsys):
+    # R's order() collates text by the locale (A, b big, c, Zed), not by code point
+    # (A, Zed, b big, c)
+    dimensions = pd.DataFrame({"dimension": ["b big"] * 5 + ["A"] * 5 + ["c"] * 5 + ["Zed"] * 5,
+                               "subquestion_text": ITEMS,
+                               "key": [1 if i in REVERSE else -1 for i in ITEMS]})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        out = glm_validity.compute_efa_cfa(dimensions, _load_reference("efa_cfa_data"),
+                                           filename=str(tmp_path / "order.xlsx"))
+    assert out["efa_cfa_models"]["dimension"].unique().tolist() == ["A", "b big", "c", "Zed"]
+    assert list(out["cfa_scores"].columns) == ["A", "b big", "c", "Zed"]
+
+
+def test_factor_dimensions_in_the_order_of_their_levels_as_rwf(tmp_path, capsys):
+    # R's order() sorts a factor by its levels: factor(dimension, levels = c("N", "E")) gives N, E
+    # (rwf::compute_efa_cfa on rows 1-200)
+    dimensions = pd.DataFrame({"dimension": pd.Categorical([i[0] for i in ITEMS],
+                                                           categories=["N", "E"]),
+                               "subquestion_text": ITEMS,
+                               "key": [1 if i in REVERSE else -1 for i in ITEMS]})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        out = glm_validity.compute_efa_cfa(dimensions, _load_reference("efa_cfa_data").iloc[:200],
+                                           filename=str(tmp_path / "levels.xlsx"))
+    assert out["efa_cfa_models"]["dimension"].unique().tolist() == ["N", "E"]
+    assert list(out["cfa_scores"].columns) == ["N", "E"]
+    assert out["cfa_coefficients"]["dimension"].unique().tolist() == ["N", "E"]
+
+
+def test_correlation_sheets_have_conditional_formatting_as_rwf(result):
+    # rwf writes used_items, used_items_mean_score and used_items_cfa_score with
+    # conditional_formatting = TRUE
+    with zipfile.ZipFile(result["file"]) as archive:
+        for n in [6, 8, 9]:
+            sheet = archive.read(f"xl/worksheets/sheet{n}.xml")
+            assert sheet.count(b"<conditionalFormatting") == 1, n
+
+
+def test_warnings_of_a_cfa_are_shown_as_rwf(result, tmp_path, monkeypatch, capsys):
+    """rwf shows each lavaan warning of a CFA as 'Warning in the CFA of <dimension>: ...', its
+    spaces collapsed: with lavaan::cfa traced to warn for E, R prints it twice (Models 4 and 5)."""
+    def warn(model, fit):
+        warnings.warn("some estimated lv   variances\n are negative")
+        return fit()
+
+    _change_cfa_of_e(monkeypatch, warn)
+    _compute(tmp_path)
+    out = capsys.readouterr().out
+    assert out.count("Warning in the CFA of E: some estimated lv variances are negative") == 2
+    assert "Warning in the CFA of N" not in out

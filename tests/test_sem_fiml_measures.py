@@ -23,10 +23,32 @@ ROBUST = ["cfi.robust", "tli.robust", "nnfi.robust", "rni.robust", "rmsea.robust
           "gfi.ci.lower.robust", "gfi.ci.upper.robust"]
 
 
+# lavaan's warning (lav_data_full) when fixed predictors are missing: the number of cases it deletes
+DELETED_X = {"label_x": 20, ("mimic", True): 25, ("path", True): 43}
+# and its warning about cases with every variable missing: their row numbers (with fixed_x = TRUE
+# they are among the deleted ones); row 7 of lavaan_fiml_data is empty
+EMPTY = {"label": "7", "equality": "7", "nonlinear": "7", "inequality": "7",
+         ("path", False): "166 247"}
+
+
+def _fit_warning_as_lavaan(key, *args, **kwargs):
+    """sem(), expecting lavaan's warning about the deleted or empty cases where lavaan gives it."""
+    if key in EMPTY:
+        with pytest.warns(UserWarning, match=rf"^some cases are empty and will be ignored: "
+                                             rf"{EMPTY[key]}\.$"):
+            return _sem.sem(*args, **kwargs)
+    if key not in DELETED_X:
+        return _sem.sem(*args, **kwargs)
+    message = rf"^{DELETED_X[key]} cases were deleted due to missing values in exogenous "
+    message += r"variable\(s\), while fixed_x = TRUE\.$"
+    with pytest.warns(UserWarning, match=message):
+        return _sem.sem(*args, **kwargs)
+
+
 @pytest.fixture(scope="module")
 def fits():
     data = {"x": _load_reference("lavaan_x_missing_data"), "fiml": _load_reference("lavaan_fiml_data")}
-    return {case: _sem.sem(model, data[source], missing="ml", fixed_x=fixed_x)
+    return {case: _fit_warning_as_lavaan(case, model, data[source], missing="ml", fixed_x=fixed_x)
             for case, (model, source, fixed_x) in MODELS.items()}
 
 
@@ -61,7 +83,8 @@ DF0 = {"one": "visual =~ x1 + x2 + x3", "mimic": "visual =~ x1 + x2 + x3; visual
 @pytest.mark.parametrize("case", DF0)
 def test_saturated_fiml_model_robust_measures(case, fixed_x):
     """With df = 0 lavaan still reports the robust measures (cfi 1, rmsea 0, gfi 1, ...)."""
-    fit = _sem.sem(DF0[case], _load_reference("sem_fiml_df0_data"), missing="ml", fixed_x=fixed_x)
+    fit = _fit_warning_as_lavaan((case, fixed_x), DF0[case], _load_reference("sem_fiml_df0_data"),
+                                 missing="ml", fixed_x=fixed_x)
     expected = _load_reference(f"sem_fiml_df0_{case}_{str(fixed_x).upper()}_fit").set_index("measure")["value"]
     got = fit.fit_measures()
     assert list(got) == list(expected.index)

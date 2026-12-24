@@ -208,6 +208,40 @@ def test_compute_aov_es(load_data, reference, case, ss):
     assert_matches_reference(result, reference(f"compute_aov_es_{case}_{ss}"))
 
 
+def test_compute_aov_es_keeps_the_order_of_the_formula(load_data):
+    # R: compute_aov_es(aov(charges ~ age + smoker * region, insurance), ss = "I");
+    # patsy puts age last
+    import statsmodels.formula.api as smf
+    formula = "charges ~ age + C(smoker, Sum) * C(region, Sum)"
+    model = smf.ols(formula, data=load_data("insurance")).fit()
+    result = anova.compute_aov_es(model, ss="I")
+    assert list(result["comparisons"]) == ["age", "smoker", "region", "smoker:region", "Residuals"]
+    np.testing.assert_allclose(result["Sum Sq"], [17530192183.15, 123917913224.89, 138426747.7,
+                                                  1313057314.4, 53174632098.2], rtol=1e-9)
+    # R, with options(contrasts = c("contr.sum", "contr.poly")): ss = "III"
+    result = anova.compute_aov_es(model, ss="III")
+    assert list(result["comparisons"]) == ["age", "smoker", "region", "smoker:region",
+                                           "(Intercept)", "Residuals"]
+    np.testing.assert_allclose(result["Sum Sq"][:3], [19855870932.52, 117890636793.35, 658632120.6],
+                               rtol=1e-9)
+
+
+def test_report_manova_keeps_the_order_of_the_formula(load_data, capsys):
+    # R: report_manova(manova(cbind(bp_before, bp_after) ~ patient + sex * agegrp, blood_pressure))
+    from statsmodels.multivariate.manova import MANOVA
+    model = MANOVA.from_formula("bp_before + bp_after ~ patient + C(sex, Sum) * C(agegrp, Sum)",
+                                data=load_data("blood_pressure"))
+    result = anova.report_manova(model)
+    pillai = result["multivariate"].query("type == 'Pillai'")
+    terms = ["(Intercept)", "patient", "sex", "agegrp", "sex:agegrp"]
+    assert list(pillai["Group"]) == terms + ["Residuals"]
+    np.testing.assert_allclose(pillai["Statistic"][:5], [0.9978678413, 0.003729100485, 0.4238722289,
+                                                         0.03208571079, 0.03341241425], rtol=1e-8)
+    assert list(result["type_three"].index) == terms
+    np.testing.assert_allclose(result["type_three"]["test stat"][1:3], [0.01084649, 0.03566871],
+                               rtol=1e-6)
+
+
 def test_report_factorial_anova_accepts_single_names(df_factorial, reference):
     # rwf's reference itself passes within = "W1", between = "B1": a string is one name, not its letters
     result = anova.report_factorial_anova(df=df_factorial, wid="id", dv=["DV1", "DV2"], within="W1", between="B1")
@@ -228,3 +262,94 @@ def test_report_factorial_anova_observed_single_name(df_factorial, reference):
     result = anova.report_factorial_anova(df=df_factorial, wid="id", dv=["DV1", "DV2"], within="W1", between="B1",
                                           white_adjust=False, observed="B1")
     assert_matches_reference(result["omnibus"], reference("report_factorial_anova_mixed_observed_omnibus"))
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_compute_one_way_test_group_of_one_and_one_group(df_blood_pressure):
+    # R: the NA variance of a group of one makes ss_error and all that follows NA; one group gives
+    # df_effect 0 and NaN
+    data = df_blood_pressure.copy()
+    data["agegrp"] = data["agegrp"].astype(str)
+    data.loc[0:2, "agegrp"], data.loc[3, "agegrp"] = "zz", "yy"
+    fisher = anova.compute_one_way_test("bp_before ~ agegrp", data, var_equal=True).iloc[0]
+    np.testing.assert_allclose([fisher["ss_effect"], fisher["ms_effect"]],
+                               [2493.35277777777, 623.338194444444], rtol=1e-12)
+    assert np.isnan(fisher[["ss_error", "ms_error", "etasq", "statistic", "p"]].astype(float)).all()
+    assert (fisher["df_effect"], fisher["df_error"]) == (4, 115)
+    welch = anova.compute_one_way_test("bp_before ~ agegrp", data, var_equal=False).iloc[0]
+    assert welch["df_effect"] == 4
+    assert np.isnan(welch.drop(["formula", "method", "df_effect"]).astype(float)).all()
+    male = df_blood_pressure[df_blood_pressure["sex"] == "Male"]
+    one = anova.compute_one_way_test("bp_before ~ sex", male, var_equal=True).iloc[0]
+    assert (one["df_effect"], one["df_error"]) == (0, 59)
+    np.testing.assert_allclose([one["ss_error"], one["ms_error"]],
+                               [7685.733333333334, 130.266666666667], rtol=1e-12)
+    missing = ["ms_effect", "partial.omegasq", "power", "statistic", "p"]
+    assert np.isnan(one[missing].astype(float)).all()
+
+
+def test_report_oneway_significant_is_missing_where_p_is_nan():
+    # R: Games-Howell a:b has p NaN (ptukey warns "NaNs produced") and significant NA
+    data = pd.DataFrame({"y": [1, 2, 3, 4, 3, 10, 12, 11], "g": list("aabbbccc")})
+    with pytest.warns(RuntimeWarning, match="NaNs produced"):
+        result = anova.report_oneway(data, dv=["y"], iv=["g"])
+    significant = result["games_howell"]["significant"]
+    assert pd.isna(significant.iloc[0]) and significant.iloc[1:].tolist() == ["TRUE", "TRUE"]
+
+
+def test_compute_aov_es_call_spacing(df_blood_pressure):
+    # R deparses the formula with spaces: "bp_before ~ sex * agegrp"
+    import statsmodels.formula.api as smf
+    model = smf.ols("bp_before~sex*C(agegrp, Sum)", data=df_blood_pressure).fit()
+    assert anova.compute_aov_es(model)["call"].iloc[0] == "bp_before ~ sex * agegrp"
+
+
+def test_compute_aov_es_puts_main_effects_before_interactions(load_data):
+    # R: compute_aov_es(aov(bp_before ~ sex:agegrp + agegrp + sex, blood_pressure)): terms by degree
+    import statsmodels.formula.api as smf
+    model = smf.ols("bp_before ~ sex:agegrp + agegrp + sex", data=load_data("blood_pressure")).fit()
+    result = anova.compute_aov_es(model, ss="I")
+    assert list(result["comparisons"]) == ["agegrp", "sex", "sex:agegrp", "Residuals"]
+    np.testing.assert_allclose(result["Sum Sq"], [2485.55000000001, 952.03333333333,
+                                                  95.116666666668, 11905.0000000000], rtol=1e-9)
+
+
+def test_compute_aov_es_power_term_as_r_writes_it(load_data):
+    # R: compute_aov_es(aov(uptake ~ conc * Treatment + I(conc^2), CO2))
+    import statsmodels.formula.api as smf
+    model = smf.ols("uptake ~ conc * Treatment + I(conc**2)", data=load_data("co2")).fit()
+    result = anova.compute_aov_es(model, ss="I")
+    assert result["call"].iloc[0] == "uptake ~ conc * Treatment + I(conc^2)"
+    assert list(result["comparisons"]) == ["conc", "Treatment", "I(conc^2)", "conc:Treatment",
+                                           "Residuals"]
+    np.testing.assert_allclose(result["Sum Sq"][:4], [2284.99396414617, 988.114404761905,
+                                                      1067.91466401718, 31.8706180177205],
+                               rtol=1e-9)
+
+
+def test_report_manova_puts_main_effects_before_interactions(load_data, capsys):
+    # R, with options(contrasts = c("contr.sum", "contr.poly")):
+    # report_manova(manova(cbind(bp_before, bp_after) ~ sex:agegrp + patient + sex, blood_pressure))
+    from statsmodels.multivariate.manova import MANOVA
+    formula = "bp_before + bp_after ~ C(sex, Sum):C(agegrp, Sum) + patient + C(sex, Sum)"
+    model = MANOVA.from_formula(formula, data=load_data("blood_pressure"))
+    result = anova.report_manova(model)
+    pillai = result["multivariate"].query("type == 'Pillai'")
+    assert list(pillai["Group"]) == ["(Intercept)", "patient", "sex", "sex:agegrp", "Residuals"]
+    assert list(pillai["Df"]) == [1, 1, 1, 4, 113]
+    np.testing.assert_allclose(pillai["Statistic"][:4], [0.997867841296732, 0.00372910048513269,
+                                                         0.423872228867454, 0.0638183801149963],
+                               rtol=1e-9)
+    np.testing.assert_allclose(result["type_three"]["test stat"], [0.7930834997968, 0.0108464859421,
+                                                                   0.0356687065705, 0.063818380115],
+                               rtol=1e-9)
+
+
+def test_report_manova_stops_on_residuals_of_low_rank(load_data):
+    # R: summary.manova stops with "residuals have rank 2 < 3" when an outcome is the sum of others
+    from statsmodels.multivariate.manova import MANOVA
+    data = load_data("blood_pressure")
+    data["bp_sum"] = data["bp_before"] + data["bp_after"]
+    model = MANOVA.from_formula("bp_before + bp_after + bp_sum ~ C(sex, Sum)", data=data)
+    with pytest.raises(ValueError, match="residuals have rank 2 < 3"):
+        anova.report_manova(model)

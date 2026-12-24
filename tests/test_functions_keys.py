@@ -30,3 +30,17 @@ def test_questions_dimensions_dataframe_matches_rwf(reference):
         [3, 1, 1, 2, 3, 3], [f"Dimension{i}" for i in range(1, 4)],
         [f"Elaborated_Dimension{i}" for i in range(1, 4)], [f"Question{i}" for i in range(1, 7)])
     assert_matches_reference(result, reference("keys_questions_dimensions_dataframe"))
+
+
+def test_questions_dimensions_dataframe_edge_cases():
+    # R: fewer questions than key gives NA; an empty dimension gives zero rows of int and chr
+    # columns
+    result = fk.questions_dimensions_dataframe([1, 2, 1, 2], ["a", "b"], ["A", "B"],
+                                               ["q1", "q2", "q3"])
+    assert result["ORDER"].tolist() == [1, 3, 2, 4]
+    assert result["QUESTION"].iloc[:3].tolist() == ["q1", "q3", "q2"]
+    assert pd.isna(result["QUESTION"].iloc[3])
+    empty = fk.questions_dimensions_dataframe([2, 3, 2, 3], ["a", "b", "c"], ["A", "B", "C"],
+                                              ["q1", "q2", "q3", "q4"])
+    assert len(empty) == 0
+    assert empty.dtypes.astype(str).tolist() == ["int64", "object", "object", "object"]

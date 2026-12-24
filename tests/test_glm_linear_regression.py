@@ -135,3 +135,81 @@ def test_plot_scatterplot_matches_rwf(reference):
                 assert [t.get_text() for t in g.ax_joint.texts] == [row["caption"]], name
     labels = {name: (g.ax_joint.get_xlabel(), g.ax_joint.get_ylabel()) for name, g in plots["default"].items()}
     assert labels["age_bmi"] == ("Age", "Bmi") and plots["poly"]["age_bmi"].ax_joint.get_xlabel() == "age"
+
+
+def test_report_regression_refuses_weighted_models():
+    # rwf::report_regression stops on lm(weights = ); an OLS refit would be unweighted
+    df_insurance = _load_data("insurance")
+    weights = np.resize([1, 2], len(df_insurance))
+    model = smf.wls("charges ~ age + bmi", data=df_insurance, weights=weights).fit()
+    with pytest.raises(ValueError, match="weighted"):
+        glm_linear_regression.report_regression(model, plot_diagnostics=False)
+    sigma = smf.gls("charges ~ age + bmi", data=df_insurance, sigma=weights).fit()
+    with pytest.raises(ValueError, match="weighted"):
+        glm_linear_regression.report_regression(sigma, plot_diagnostics=False)
+    unweighted = smf.wls("charges ~ age + bmi", data=df_insurance).fit()
+    glm_linear_regression.report_regression(unweighted, plot_diagnostics=False)
+
+
+def test_report_regression_texts_and_intercept_only_match_rwf(monkeypatch, capsys):
+    # R: report_regression(lm(mpg ~ 1, mtcars)): dfbeta's single column is "(Intercept)"; the Durbin
+    # Watson instruction says "below 1"
+    monkeypatch.setattr(glm_linear_regression, "report_pdf", lambda *plots, **kwargs: None)
+    data = pd.DataFrame({"mpg": [21.0, 22.8, 21.4, 18.7, 18.1, 14.3, 24.4, 22.8, 19.2, 17.8]})
+    result = glm_linear_regression.report_regression(smf.ols("mpg ~ 1", data=data).fit())
+    assert "(Intercept)" in result["diagnostics"].columns
+    assert "Values above 3 and below 1 are problematic." in capsys.readouterr().out
+
+
+def test_plot_scatterplot_glm_draws_the_lm_line():
+    # R: plot_scatterplot(d, method = "glm") runs: geom_smooth's gaussian glm is the lm line
+    data = _load_data("insurance")[["age", "bmi"]]
+    assert list(glm_linear_regression.plot_scatterplot(data, method="glm")) == ["age_bmi"]
+    with pytest.raises(ValueError, match="'gam' and functions are not supported"):
+        glm_linear_regression.plot_scatterplot(data, method="gam")
+
+
+def test_report_regression_confidence_intervals_use_r_qt():
+    # R: confint(lm(y ~ x, d)), d = data.frame(x = c(1, 2, 4, 5), y = c(1.1, 1.9, 4.2, 4.6)); with
+    # 2 df, statsmodels' conf_int() (scipy's t.ppf) is 1e-11 away
+    data = pd.DataFrame({"x": [1, 2, 4, 5], "y": [1.1, 1.9, 4.2, 4.6]})
+    result = glm_linear_regression.report_regression(smf.ols("y ~ x", data=data).fit(),
+                                                     plot_diagnostics=False)
+    coefficients = result["coefficients"].set_index("Row.names").loc[["(Intercept)", "x"]]
+    np.testing.assert_allclose(coefficients["2.5 %"], [-1.1491311465908829, 0.5439582857666736],
+                               rtol=1e-13)
+    np.testing.assert_allclose(coefficients["97.5 %"], [1.4691311465908832, 1.3160417142333263],
+                               rtol=1e-13)
+
+
+def test_report_regression_diagnostics_of_a_hat_value_of_one_match_r():
+    # R 4.6.2, d = data.frame(y = c(1.2, 3.4, 2.2, 5.1, 4.4, 2.5, 3.9),
+    # g = c(rep("a", 3), rep("b", 3), "c")): rstandard, rstudent, dffits, cooks.distance and
+    # covratio of lm(y ~ g, d); the case alone in its group has a hat value of 1, so NaN, and a
+    # dfbeta of 0; car::outlierTest drops its NaN rstudent
+    data = pd.DataFrame({"y": [1.2, 3.4, 2.2, 5.1, 4.4, 2.5, 3.9], "g": list("aaabbbc")})
+    result = glm_linear_regression.report_regression(smf.ols("y ~ g", data=data).fit(),
+                                                     plot_diagnostics=False)
+    diagnostics = result["diagnostics"]
+    expected = {
+        "standard_residuals": [-1.0625425602734719, 1.1289514702905628, -0.0664089100170912,
+                               1.0957470152820163, 0.3984534601025518, -1.4942004753845681],
+        "student_residuals": [-1.0861507732834106, 1.1844461242957498, -0.0575435337648429,
+                              1.1343399216711050, 0.3521298163710329, -1.9467329510701463],
+        "dffits": [-0.7680245771797123, 0.8375298864396489, -0.0406894229385575, 0.8020994507842553,
+                   0.2489933810139310, -1.3765480708609998],
+        "cooks_distance": [0.188166115398750833, 0.212421903711870502, 0.000735023888276352,
+                           0.200110253583241221, 0.026460859977949319, 0.372105843439911543],
+        "covariance_ratio": [1.314705783408759, 1.124737131529957, 3.543808134820676,
+                             1.218691371665185, 3.148763719105054, 0.306694650416269],
+    }
+    for column, values in expected.items():
+        np.testing.assert_allclose(diagnostics[column].iloc[:6], values, rtol=1e-12, err_msg=column)
+        assert np.isnan(diagnostics[column].iloc[6]), column
+    np.testing.assert_allclose(diagnostics["hatvalues"], [1 / 3] * 6 + [1], rtol=1e-14)
+    dfbeta = diagnostics[["dfbeta.(Intercept)", "dfbeta.gb", "dfbeta.gc"]]
+    assert dfbeta.iloc[6].tolist() == [0, 0, 0]
+    np.testing.assert_allclose(dfbeta["dfbeta.gb"].iloc[3:6], [0.55, 0.2, -0.75], rtol=1e-12)
+    outlier = result["outlier_test"]
+    np.testing.assert_allclose(outlier[["rstudent", "bonf.p"]].iloc[0],
+                               [-1.9467329510701463, 0.88045], rtol=1e-5)

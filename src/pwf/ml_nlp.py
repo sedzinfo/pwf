@@ -7,8 +7,8 @@ word and character statistics with a spelling-error count.
 Differences from rwf:
   - tag_pos runs a Python port of Apache OpenNLP 1.5.3 (pwf/_opennlp.py)
     on the same model files as rwf (R's openNLPdata package, else a folder
-    in PWF_OPENNLP_MODELS, else a download into ~/.cache/pwf/opennlp). It
-    refuses text with characters above U+FFFF (emoji), where rwf fails.
+    in PWF_OPENNLP_MODELS, else a download into ~/.cache/pwf/opennlp). Like
+    rwf, it gives shifted words or an error after a character above U+FFFF.
   - stat_word_char checks spelling with spylls, a Python implementation of
     hunspell, against the same en_US hunspell dictionary rwf uses (through
     the R spelling package). The dictionary is not bundled: it is looked up
@@ -27,6 +27,11 @@ import warnings
 
 import numpy as np
 import pandas as pd
+
+try:
+    from ._rcompat import r_is_na, r_squish, r_strings, r_tolower
+except ImportError:
+    from _rcompat import r_is_na, r_squish, r_strings, r_tolower
 ##########################################################################################
 # STOPWORDS
 ##########################################################################################
@@ -129,17 +134,28 @@ EN_STATS = frozenset([
 # CLEAR TEXT
 ##########################################################################################
 _DIGITS = re.compile(r"[0-9]+")
-_PUNCTUATION = re.compile(r"(?:[^\w\s]|_)+")  # POSIX [[:punct:]]: graphic, not alphanumeric
-_SPACES = re.compile(r"\s+")
+
+
+def _punctuation():
+    """
+    R's [[:punct:]] on Linux (glibc): the code points rwf's clear_text replaces, as "start end"
+    lines in data/punct_ranges.txt, taken from R. Python's [^\\w\\s] differs: glibc counts the
+    combining marks and vowel signs of Indic, Thai and Arabic text as letters, and other numbers
+    (superscripts, fractions, circled digits) as punctuation.
+    """
+    path = os.path.join(os.path.dirname(__file__), "data", "punct_ranges.txt")
+    with open(path, encoding="ascii") as handle:
+        ranges = [tuple(int(n) for n in line.split()) for line in handle if line.strip()]
+    return re.compile("[" + "".join(f"{re.escape(chr(a))}-{re.escape(chr(b))}" for a, b in ranges)
+                      + "]+")
+
+
+_PUNCTUATION = _punctuation()
 
 
 def _as_list(text):
-    return [text] if isinstance(text, str) else list(text)
-
-
-def _is_na(value):
-    """R's NA among texts: None or a float NaN (pandas' missing value)."""
-    return value is None or (isinstance(value, float) and value != value)
+    """A list of the values: a single text, number or missing value becomes a list of one."""
+    return [text] if isinstance(text, str) or r_is_na(text) or np.isscalar(text) else list(text)
 
 
 def clear_text(text):
@@ -148,7 +164,7 @@ def clear_text(text):
     of white space collapsed (port of rwf::clear_text).
 
     Parameters:
-    text (str or list of str): Text.
+    text (str or list of str): Text. Numbers are read as their text, as in R.
 
     Returns:
     list of str: One cleaned string per input string; a missing value (None
@@ -159,14 +175,13 @@ def clear_text(text):
     ['word one word two', 'it uses a dictionary of over latin words']
     """
     result = []
-    for value in _as_list(text):
-        if _is_na(value):
+    for value in r_strings(text)[1]:
+        if r_is_na(value):
             result.append(value)
             continue
         value = _DIGITS.sub(" ", value)
         value = _PUNCTUATION.sub(" ", value)
-        value = _SPACES.sub(" ", value)
-        result.append(value.strip().lower())
+        result.append(r_tolower(r_squish(value)))
     return result
 ##########################################################################################
 # REMOVE STOPWORDS
@@ -179,7 +194,8 @@ def clear_stopwords(text, stopwords=None):
 
     Parameters:
     text (str or list of str): Text.
-    stopwords (list of str, optional): Words to remove. Defaults to the
+    stopwords (list of str, optional): Words to remove, read as regular
+        expressions as in rwf ("c.t" removes "cat"). Defaults to the
         English Snowball list, as stopwords::stopwords("english").
 
     Returns:
@@ -189,10 +205,12 @@ def clear_stopwords(text, stopwords=None):
     >>> clear_stopwords(["All the Lorem Ipsum generators on the Internet tend to repeat"])
     ['all lorem ipsum generators internet tend repeat']
     """
-    stopwords = STOPWORDS_ENGLISH if stopwords is None else list(stopwords)
-    pattern = re.compile("|".join(rf"\b{re.escape(word)}\b" for word in stopwords), flags=re.ASCII)
+    stopwords = STOPWORDS_ENGLISH if stopwords is None else _as_list(stopwords)
+    # unescaped, as in rwf: a stopword may be a regular expression
+    pattern = re.compile("|".join(rf"\b{word}\b" for word in stopwords), flags=re.ASCII)
     single_letter = re.compile(r" *\b[^\W\d_]\b *")
-    removed = [value if _is_na(value) else single_letter.sub(" ", pattern.sub("", value)) for value in _as_list(text)]
+    removed = [value if r_is_na(value) else single_letter.sub(" ", pattern.sub("", value))
+               for value in r_strings(text)[1]]
     return clear_text(removed)
 ##########################################################################################
 # PART OF SPEECH TAGGING
@@ -218,16 +236,22 @@ def tag_pos(text):
 
     Parameters:
     text (str or list of str): Text; several strings are joined with new lines.
-    A single number or None/NaN (R's NA) is read as the text "123.5" or "NA".
+    Numbers are written as R's as.character() does ("123.5", "1e+06",
+    "TRUE"), and None, NaN or pandas' NA (R's NA) as "NA".
 
     Returns:
     dict: POStagged (one string of "word/TAG" pairs) and POStags (list of tags).
 
     Raises:
     ValueError: If the text has no words (R: "no word token annotations
-    found"), or has a character above U+FFFF such as an emoji (R fails or
-    returns shifted words there, because Java counts such a character as
-    two and R as one).
+    found"), or, with characters above U+FFFF, as rwf does (see below).
+
+    Characters above U+FFFF (emoji): rwf's output there is a bug that pwf
+    copies. Java counts such a character as two units and R as one, so after
+    one the words R cuts out are shifted, words that end past the text get
+    no tag, and sprintf() recycles the shorter list of tags (an emoji e
+    alone gives "e/NN /NN") or, when the lengths do not divide, stops with
+    "arguments cannot be recycled to the same length".
 
     Examples:
     >>> tag_pos("The generated Lorem Ipsum is therefore always free from repetition.")["POStags"]
@@ -235,17 +259,21 @@ def tag_pos(text):
     """
     from . import _opennlp
     # NLP::as.String pastes the vector with new lines; NA becomes "NA" as in paste()
-    # rwf also accepts a single number or NA (not only text), so a scalar is wrapped like a string
-    values = [text] if isinstance(text, str) or text is None or np.isscalar(text) else _as_list(text)
-    s = "\n".join("NA" if _is_na(value) else str(value) for value in values)
-    if any(ord(char) > 0xFFFF for char in s):
-        raise ValueError("tag_pos: characters above U+FFFF (emoji) are not supported: rwf cannot handle them either")
-    # offsets are Java offsets; below U+FFFF they are also R's character positions
-    words = [s[start:end] for start, end in _opennlp.get_tokenizer().tokenize_pos(s)]
-    if not words:
+    s = "\n".join("NA" if r_is_na(value) else str(value) for value in r_strings(text)[1])
+    # Java offsets, used by R as character positions: they differ after a character above U+FFFF
+    spans = _opennlp.get_tokenizer().tokenize_pos(s)
+    words = [s[start:end] for start, end in spans]
+    # only words inside the sentence annotation 1..nchar(s) get a tag
+    tagged = [word for (start, end), word in zip(spans, words) if end <= len(s)]
+    if not tagged:
         raise ValueError("no word token annotations found")
-    tags = _opennlp.get_pos_tagger().tag(words)
-    return {"POStagged": " ".join(f"{word}/{tag}" for word, tag in zip(words, tags)), "POStags": tags}
+    tags = _opennlp.get_pos_tagger().tag(tagged)
+    # sprintf("%s/%s", words, POStags) recycles the shorter vector
+    n = len(words)
+    if n % len(tags):
+        raise ValueError("arguments cannot be recycled to the same length")
+    pairs = [f"{word}/{tags[i % len(tags)]}" for i, word in enumerate(words)]
+    return {"POStagged": " ".join(pairs), "POStags": tags}
 ##########################################################################################
 # TEXT SIMILARITY
 ##########################################################################################
@@ -308,7 +336,9 @@ def compute_text_similarity(text1, text2):
     return pd.DataFrame([{
         "tversky": compute_tversky_index(text1, text2),
         "intersect": len(shared),
-        "intersect_weight": int(sum(counts1[w] * counts2[w] for w in shared)),
+        # table() drops NA from the counts, while intersect() keeps it as a value
+        "intersect_weight": int(sum(counts1[w] * counts2[w] for w in shared
+                                    if w in counts1.index and w in counts2.index)),
         "setdiff1": len([w for w in _unique(text1) if w not in set2]),
         "setdiff2": len([w for w in _unique(text2) if w not in set1]),
         "lengtht1": len(text1),
@@ -359,7 +389,8 @@ def stat_word_char(text, dictionary=None):
     Returns:
     pandas.DataFrame: One row per text with words, mean_char, sd_char,
     max_char, min_char, spell_error. As in rwf, the statistics words of R's
-    hunspell::en_stats (EN_STATS) count as spelled correctly.
+    hunspell::en_stats (EN_STATS) count as spelled correctly. A missing text
+    gives words 1, the lengths missing and spell_error 0, as in rwf.
 
     Examples:
     >>> stat_word_char("There are many variations of passages of Lorem Ipsum available")
@@ -367,6 +398,10 @@ def stat_word_char(text, dictionary=None):
     checker = _hunspell_dictionary(dictionary)
     rows = []
     for value in clear_text(text):
+        if r_is_na(value):  # R splits NA into one missing word: no lengths, no spelling errors
+            rows.append({"words": 1, "mean_char": np.nan, "sd_char": np.nan, "max_char": np.nan,
+                         "min_char": np.nan, "spell_error": 0})
+            continue
         words = value.split(" ") if value else []
         lengths = np.array([len(w) for w in words if len(w) > 0], dtype=float)
         misspelled = {w for w in words if w and w not in EN_STATS and not checker.lookup(w)}

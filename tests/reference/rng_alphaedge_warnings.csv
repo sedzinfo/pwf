@@ -372,3 +372,68 @@ To do this, run the function again with the 'check.keys=TRUE' option"
 "s060",1,"Some items were negatively correlated with the first principal component and probably 
 should be reversed.  
 To do this, run the function again with the 'check.keys=TRUE' option"
+"ck3",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck5_cum",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck5na",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_false",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"ck_false",2,"NaNs produced"
+"ck_with_reverse",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_const",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"ck_const",2,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_const",3,"the standard deviation is zero"
+"ck2",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_two_scales",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_two_scales",2,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"ck_questions",1,"Some items were negatively correlated with the first principal component and were automatically reversed.
+ This is indicated by a negative sign for the variable name."
+"rev_mini_only",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"rev_maxi_only",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"rev_names",1,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"const_two_of_five",1,"Item = X1 had no variance and was deleted but still is counted in the score"
+"const_two_of_five",2,"Item = X5 had no variance and was deleted but still is counted in the score"
+"const_two_of_five",3,"the standard deviation is zero"
+"const_with_na",1,"Item = X3 had no variance and was deleted but still is counted in the score"
+"const_with_na",2,"the standard deviation is zero"
+"na_mostly",1,"Matrix was not positive definite, smoothing was done"
+"na_mostly",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"n2_rev",1,"Matrix was not positive definite, smoothing was done"
+"n2_rev",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"n2_rev",3,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"n2_rev",4,"NaNs produced"
+"n3_five_boot",1,"Matrix was not positive definite, smoothing was done"
+"n3_five_boot",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"n3_five_boot",3,"NaNs produced"
+"n3_five_boot",4,"diag(V) had non-positive or NA entries; the non-finite result may be dubious"
+"n3_five_boot",5,"Missing values (NAs) in the correlation matrix do not allow for SMC's to be found for all variables.  
+I will try to estimate SMCs for those variables by their non-NA  correlations."
+"identical_items",1,"Matrix was not positive definite, smoothing was done"
+"identical_items",2,"the model inverse times the r matrix is singular, replaced with Identity matrix which means fits are wrong"
+"boot_minus_inf_const",1,"Item = X2- had no variance and was deleted but still is counted in the score"
+"boot_minus_inf_const",2,"the standard deviation is zero"
+"boot_minus_inf_six",1,"Matrix was not positive definite, smoothing was done"
+"boot_minus_inf_six",2,"Some items were negatively correlated with the first principal component and probably 
+should be reversed.  
+To do this, run the function again with the 'check.keys=TRUE' option"
+"boot_minus_inf_six",3,"NaNs produced"

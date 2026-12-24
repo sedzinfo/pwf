@@ -28,7 +28,11 @@ Deviations from the R original, by design:
     matrix, a singular model and a negative determinant (the other ones,
     from its fit statistics, are not). The arithmetic follows R's (long
     double sums and means, cov.c's pairwise formulas, dsyevr, svd) so exact
-    zeros stay zeros; where psych divides by an exact-zero quantity that R's
+    zeros stay zeros. R's long double is the 80-bit x87 type on Linux and
+    Windows alike; where numpy's longdouble is not that type (Windows,
+    arm64) _ldouble emulates it, so the results do not depend on the
+    platform (with two respondents a correlation is exactly 1 there too,
+    and S/N Inf); where psych divides by an exact-zero quantity that R's
     BLAS leaves at +-1e-16 (a singular correlation matrix's SMC, an
     eigenvalue of exactly 1) the sign of that rounding noise differs and
     so can the result, as it does between R builds.
@@ -80,14 +84,18 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
-    from ._rcompat import _sort_key, r_call_text, r_label, r_make_names, r_round
+    from . import _ldouble as _ld  # R's long double on every platform
+    from ._rcompat import (_sort_key, r_call_text, r_label, r_make_names, r_quantile7, r_round,
+                           r_sqrt)
 except ImportError:
-    from _rcompat import _sort_key, r_call_text, r_label, r_make_names, r_round
+    import _ldouble as _ld
+    from _rcompat import (_sort_key, r_call_text, r_label, r_make_names, r_quantile7, r_round,
+                          r_sqrt)
 ##########################################################################################
 # ALPHA (raw Cronbach's alpha from a covariance matrix)
 ##########################################################################################
@@ -106,7 +114,7 @@ def compute_raw_alpha(df):
     >>> import numpy as np, pandas as pd
     >>> import pwf
     >>> pwf.set_seed(12345)   # generate_correlation_matrix draws R's numbers
-    >>> from functions_generate_data import generate_correlation_matrix
+    >>> from pwf.functions_generate_data import generate_correlation_matrix
     >>> corr = np.full((6, 6), .5)
     >>> np.fill_diagonal(corr, 1)
     >>> df = np.round(generate_correlation_matrix(corr, nrows=1000), 0) + 5
@@ -116,6 +124,8 @@ def compute_raw_alpha(df):
     k = df.shape[1]
     numerator = np.trace(cov.to_numpy())
     denominator = cov.to_numpy().sum()
+    if k == 1:  # R: Inf * 0
+        return float("nan")
     return k / (k - 1) * (1 - numerator / denominator)
 ##########################################################################################
 # ALPHA DIAGNOSTICS
@@ -208,7 +218,7 @@ def key_to_cfa_model(key):
     parts = []
     for name, items in key.items():
         parts.extend([name, "=~", "+".join(items), "\n"])
-    return " ".join(parts)
+    return " ".join(parts).replace(",", "")  # rwf removes every comma of the text
 ##########################################################################################
 # PLOT MTMM
 ##########################################################################################
@@ -217,7 +227,7 @@ def _format_corr_label(v):
     if pd.isna(v):
         return ""
     s = f"{r_round(v, 2):.2f}".rstrip("0").rstrip(".")  # R's round()
-    if s in ("", "-"):
+    if s in ("", "-", "-0"):  # R writes a rounded negative zero as 0
         s = "0"
     return s.replace("0.", ".", 1)
 
@@ -303,7 +313,8 @@ def plot_mtmm(df, key, method, subject, title=""):
 
     return (ggplot(corm)
             + geom_tile(aes(x="trait_x", y="trait_y", fill="type"), size=5)
-            + geom_text(aes(x="trait_x", y="trait_y", label="label"))
+            # ggplot2 4: the text size of theme_bw(base_size = 10), 10 pt (plotnine's default is 11)
+            + geom_text(aes(x="trait_x", y="trait_y", label="label"), size=10)
             + facet_grid("method_y~method_x")
             + labs(x="", y="", title=f"Multitrait Multimethod Matrix {title}")
             + theme_bw(base_size=10)
@@ -324,56 +335,69 @@ def _r_message(text):
     sys.stderr.write(text + "\n")
 
 
-def _r_sqrt(x):
-    """R's sqrt(): NaN for a negative number, with the warning "NaNs produced" once per call."""
-    x = np.asarray(x, dtype=float)
-    with np.errstate(invalid="ignore"):
-        out = np.sqrt(x)
-    if np.any(np.isnan(out) & ~np.isnan(x)):
-        _r_warn("NaNs produced")
-    return out
-
-
 def _r_cov2cor(V):
     """
-    stats::cov2cor: (Is * V) * Is with Is = 1 / sqrt(diag(V)) and the diagonal set to 1, also for a zero or NaN
-    variance (which makes its row and column NaN); warns when a variance is not positive.
+    stats::cov2cor (R 4.6.2): (Is * V) * Is with Is = sqrt(1 / diag(V)), NaN for a variance that is
+    not positive or NA (its row and column are then NaN, with R's warning), the diagonal set to 1.
+    R warns too when Is is Inf (a variance below 1 / .Machine$double.xmax).
     """
     V = np.asarray(V, dtype=float)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        inv_sd = 1 / np.sqrt(np.diag(V))
-        if not np.all(np.isfinite(inv_sd)):
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        d = np.diag(V)
+        positive = ~np.isnan(d) & (d > 0)
+        inv_sd = np.where(positive, np.sqrt(1 / np.where(positive, d, 1.0)), np.nan)
+        if not np.all(positive) or not np.all(np.isfinite(inv_sd)):
             _r_warn("diag(V) had non-positive or NA entries; the non-finite result may be dubious")
         r = (inv_sd[:, None] * V) * inv_sd[None, :]
     np.fill_diagonal(r, 1.0)
     return r
 
 
+def _r_pairwise_cells(x, y, cor=True):
+    """
+    Cells of R's cov(use = "pairwise") / cor(use = "pairwise") (stats/src/cov.c, COV_PAIRWISE_BODY),
+    column k of x with column k of y: the rows where both are present, the means and sums in long
+    double (_ldouble: R's 80-bit type on every platform), added in order as R does (np.sum adds
+    pairwise), the sums of squares divided by n - 1, the correlation clamped to [-1, 1] and NA for a
+    constant variable. All the pairs at once: the rows a pair leaves out add exact zeros, which
+    leave a long double sum as it is. Returns covariances, correlations and whether R's "the
+    standard deviation is zero" applies, one value per column.
+    """
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    both = ~np.isnan(x) & ~np.isnan(y)
+    nobs = both.sum(axis=0)
+    xl = _ld.array(np.where(both, x, 0.0))
+    yl = _ld.array(np.where(both, y, 0.0))
+    divisor = np.maximum(nobs, 1).astype(float)
+    xm = _ld.where(both, xl - _ld.seq_sum(xl) / divisor, 0.0)
+    ym = _ld.where(both, yl - _ld.seq_sum(yl) / divisor, 0.0)
+    n1 = np.maximum(nobs - 1, 1).astype(float)
+    few = nobs < 2
+    if not cor:
+        cov = _ld.to_double(_ld.seq_sum(xm * ym) / n1)
+        no_cor = np.full(x.shape[1], np.nan)
+        return np.where(few, np.nan, cov), no_cor, np.zeros(x.shape[1], dtype=bool)
+    # one sequential pass for the three sums: cross products, then the squares of x and of y
+    sums = _ld.seq_sum(_ld.concatenate([xm * ym, xm * xm, ym * ym], axis=1))
+    p = x.shape[1]
+    cross, xsd, ysd = sums[:p], sums[p:2 * p], sums[2 * p:]
+    cov = np.where(few, np.nan, _ld.to_double(cross / n1))
+    zero = ~few & ((xsd == 0) | (ysd == 0))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        value = _ld.to_double((cross / n1) / (_ld.sqrt(xsd / n1) * _ld.sqrt(ysd / n1)))
+    # cov.c clamps in long double; rounding to double can't cross 1, so clamping after is the same
+    value = np.where(few | zero, np.nan, np.clip(value, -1.0, 1.0))
+    return cov, value, zero
+
+
 def _r_pair(x, y, cor=True):
     """
-    One cell of R's cov(use = "pairwise") / cor(use = "pairwise") (stats/src/cov.c): the complete pairs only, the
-    means and sums in long double, the sums of squares divided by n - 1, the correlation clamped at 1 and NA for a
-    constant variable. Returns (covariance, correlation, a constant variable was met).
+    One cell of R's cov(use = "pairwise") / cor(use = "pairwise") (see _r_pairwise_cells). Returns
+    (covariance, correlation, a constant variable was met).
     """
-    both = ~np.isnan(x) & ~np.isnan(y)
-    nobs = int(both.sum())
-    if nobs < 2:
-        return np.nan, np.nan, False
-    xl = x[both].astype(np.longdouble)
-    yl = y[both].astype(np.longdouble)
-    xm = xl - xl.sum() / nobs
-    ym = yl - yl.sum() / nobs
-    n1 = nobs - 1
-    cross = (xm * ym).sum()
-    xsd = (xm * xm).sum()
-    ysd = (ym * ym).sum()
-    cov = float(cross / n1)
-    if not cor:
-        return cov, np.nan, False
-    if xsd == 0 or ysd == 0:
-        return cov, np.nan, True
-    cor = (cross / n1) / (np.sqrt(xsd / n1) * np.sqrt(ysd / n1))
-    return cov, float(min(cor, 1)), False
+    cov, value, zero = _r_pairwise_cells(np.reshape(x, (-1, 1)), np.reshape(y, (-1, 1)), cor)
+    return float(cov[0]), float(value[0]), bool(zero[0])
 
 
 def _r_cov_cor(a, cor=True):
@@ -383,15 +407,13 @@ def _r_cov_cor(a, cor=True):
     """
     a = np.asarray(a, dtype=float)
     p = a.shape[1]
+    rows, cols = np.tril_indices(p)
+    cov, value, zero = _r_pairwise_cells(a[:, rows], a[:, cols], cor)
     C = np.full((p, p), np.nan)
     R = np.full((p, p), np.nan)
-    sd_zero = False
-    for i in range(p):
-        for j in range(i + 1):
-            C[i, j], R[i, j], zero = _r_pair(a[:, i], a[:, j], cor)
-            C[j, i], R[j, i] = C[i, j], R[i, j]
-            sd_zero = sd_zero or zero
-    return C, R, sd_zero
+    C[rows, cols] = C[cols, rows] = cov
+    R[rows, cols] = R[cols, rows] = value
+    return C, R, bool(zero.any())
 
 
 def _r_pairwise(x):
@@ -400,71 +422,105 @@ def _r_pairwise(x):
 
 
 def _r_mean(v):
-    """R's mean(): the long double mean, refined by a second pass over the residuals (NaN removed first)."""
+    """
+    R's mean() (summary.c): the long double sum / n, refined by adding the long double sum of the
+    residuals / n when finite (NaN removed first).
+    """
     v = np.asarray(v, dtype=float)
     v = v[~np.isnan(v)]
     if v.size == 0:
         return np.nan
-    vl = v.astype(np.longdouble)
-    m = vl.sum() / v.size
-    return float(m + (vl - m).sum() / v.size)
+    vl = _ld.array(v)
+    m = _ld.seq_sum(vl) / v.size
+    if np.isfinite(_ld.to_double(m)):
+        m = m + _ld.seq_sum(vl - m) / v.size
+    return float(_ld.to_double(m))
 
 
 def _r_sd(v):
-    """R's sd(v, na.rm = TRUE): var() takes the refined long double mean, then the sum of squares / (n - 1)."""
+    """R's sd(v, na.rm = TRUE): the square root of var() (_r_var)."""
     return float(np.sqrt(_r_var(v)))
 
 
 def _r_sum(a):
     """R's sum(): long double accumulation in column-major order, rounded to double once."""
-    return np.float64(np.sum(np.asarray(a, dtype=np.longdouble).ravel(order="F")))  # numpy: x / 0 is Inf, not an error
+    values = np.asarray(a, dtype=float).ravel(order="F")
+    # np.float64: x / 0 is Inf, not an error
+    return np.float64(_ld.to_double(_ld.seq_sum(_ld.array(values))))
 
 
 def _r_col_sums(a):
     """colSums(a): the same long double accumulation per column."""
-    return np.sum(np.asarray(a, dtype=np.longdouble), axis=0).astype(float)
+    sums = _ld.seq_sum(_ld.array(np.asarray(a, dtype=float)), axis=0)
+    return np.asarray(_ld.to_double(sums), dtype=float)
 
 
 def _r_var(v):
-    """var(v, na.rm = TRUE): _r_sd squared before the root, so NaN for fewer than two values."""
+    """var(v, na.rm = TRUE) of one vector (see _r_col_vars); NaN for fewer than two values."""
     v = np.asarray(v, dtype=float)
-    v = v[~np.isnan(v)]
-    if v.size < 2:
-        return np.nan
-    vl = v.astype(np.longdouble)
-    m = vl.sum() / v.size
-    m = m + (vl - m).sum() / v.size
-    return np.float64(((vl - m) ** 2).sum() / (v.size - 1))
+    return np.float64(_r_col_vars(v[~np.isnan(v)].reshape(-1, 1))[0])
+
+
+def _r_col_vars(values):
+    """
+    var(x, na.rm = TRUE) of each column (cov.c's complete-case path): the mean as cov.c's MEAN gives
+    it (long double, refined, stored as a double), then the long double sum of the squared
+    differences / (n - 1); NaN for fewer than two values. All columns at once: the missing values
+    add exact zeros, which leave a long double sum as it is.
+    """
+    values = np.asarray(values, dtype=float)
+    answered = ~np.isnan(values)
+    n = answered.sum(axis=0)
+    divisor = np.maximum(n, 1).astype(float)
+    vl = _ld.array(np.where(answered, values, 0.0))
+    m = _ld.seq_sum(vl) / divisor
+    finite = np.isfinite(_ld.to_double(m))
+    m = _ld.where(finite, m + _ld.seq_sum(_ld.where(answered, vl - m, 0.0)) / divisor, m)
+    # (xx[k] - xxm) * (xx[k] - xxm) with the mean as a double, the differences in long double (gcc)
+    d = _ld.where(answered, vl - np.asarray(_ld.to_double(m), dtype=float), 0.0)
+    var = _ld.to_double(_ld.seq_sum(d * d) / np.maximum(n - 1, 1).astype(float))
+    return np.where(n < 2, np.nan, var)
 
 
 def _r_matmul(a, b):
-    """a %*% b: BLAS for finite numbers, as R; with NaN or Inf R's own long double loops."""
-    if np.all(np.isfinite(a)) and np.all(np.isfinite(b)):
-        return a @ b
-    al, bl = a.astype(np.longdouble), b.astype(np.longdouble)
-    out = np.zeros((a.shape[0], b.shape[1]), dtype=np.longdouble)
+    """
+    a %*% b: for finite numbers the reference BLAS's dgemm (_r_dgemm), with NaN or Inf R's own loop
+    (simple_matprod), which adds the products in the same order in double (not long double), so
+    _r_dgemm gives it too.
+    """
+    with np.errstate(invalid="ignore", over="ignore"):  # NaN and Inf as R's IEEE arithmetic
+        return _r_dgemm(a, b)
+
+
+def _r_dgemm(a, b):
+    """
+    a %*% b as the reference BLAS's dgemm adds it (the BLAS of R for Windows and of the references):
+    C[, j] += B[l, j] * A[, l] for l in order, in double. Optimized BLAS (numpy's OpenBLAS) add in
+    another order and with fma, so their last bits differ by build and CPU.
+    """
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    out = np.zeros((a.shape[0], b.shape[1]))
     for k in range(a.shape[1]):
-        out += al[:, [k]] * bl[[k], :]
-    return out.astype(float)
+        out = out + a[:, [k]] * b[[k], :]
+    return out
 
 
 def _r_row_scores(values, cumulative):
     """rowSums / rowMeans(x, na.rm = TRUE): long double sums, NaN (0/0) for a row without an answer in the mean."""
-    vl = values.astype(np.longdouble)
-    answered = ~np.isnan(vl)
-    sums = np.where(answered, vl, 0).sum(axis=1)
+    answered = ~np.isnan(values)
+    sums = _ld.seq_sum(_ld.array(np.where(answered, values, 0.0)), axis=1)
     if cumulative:
-        return sums.astype(float)
+        return np.asarray(_ld.to_double(sums), dtype=float)
     with np.errstate(invalid="ignore", divide="ignore"):
-        return (sums / answered.sum(axis=1)).astype(float)
+        return np.asarray(_ld.to_double(sums / answered.sum(axis=1).astype(float)), dtype=float)
 
 
 def _r_col_means(values):
     """colMeans(x, na.rm = TRUE): the long double sum over the answered values / their number."""
-    vl = values.astype(np.longdouble)
-    answered = ~np.isnan(vl)
+    answered = ~np.isnan(values)
+    sums = _ld.seq_sum(_ld.array(np.where(answered, values, 0.0)), axis=0)
     with np.errstate(invalid="ignore", divide="ignore"):
-        return (np.where(answered, vl, 0).sum(axis=0) / answered.sum(axis=0)).astype(float)
+        return np.asarray(_ld.to_double(sums / answered.sum(axis=0).astype(float)), dtype=float)
 ##########################################################################################
 # SMC (internal, mirrors psych::smc, also with NA in the correlations)
 ##########################################################################################
@@ -477,7 +533,7 @@ def _pinv(R):
     u, d, vt = np.linalg.svd(R, full_matrices=False)  # R: dgesdd with jobz = "S"
     keep = d > max(np.sqrt(np.finfo(float).eps) * d[0], 0)
     # psych: v %*% (1 / d * t(u)): the scaling goes on t(u) first, as R rounds it
-    return vt.T[:, keep] @ ((1 / d[keep])[:, None] * u[:, keep].T)
+    return _r_dgemm(vt.T[:, keep], (1 / d[keep])[:, None] * u[:, keep].T)
 
 
 def _na_removal_order(R):
@@ -583,7 +639,7 @@ def _principal_checks(r, names):
         _r_warn("Matrix was not positive definite, smoothing was done")
         floor = np.where(values < 1e-12, 100e-12, values)
         floor = floor * len(values) / floor.sum()
-        smoothed = _r_cov2cor((vectors * floor) @ vectors.T)
+        smoothed = _r_cov2cor(_r_dgemm(vectors * floor, vectors.T))  # R: two dgemm products
     model = np.outer(loadings, loadings)
     np.fill_diagonal(model, np.diag(r))
     lu, piv, info = scipy_lapack.dgetrf(model)
@@ -677,7 +733,14 @@ def _response_frequency(df, max_categories=10):
     if (ranges > max_categories).all() or items.iloc[:, 0].nunique() > max_categories or len(values) > max_categories:
         return None
     observed = sorted(v for v in values if not pd.isna(v))
-    counts = pd.DataFrame({r_label(v): (items == v).sum() for v in observed})
+    # psych counts table() of each item with one row of every value added, minus 1: table's levels
+    # are as.character()'s 15 digits, so values that differ further share a level and its count
+    # keeps one added row too many (psych's own quirk, kept)
+    label_of = {v: r_label(v) for v in observed}
+    labels = items.apply(lambda column: column.map(label_of))
+    added = pd.Series(list(label_of.values())).value_counts()
+    counts = pd.DataFrame({label: (labels == label).sum() + added[label] - 1
+                           for label in dict.fromkeys(r_label(v) for v in observed)})
     answered = counts.sum(axis=1)
     frequency = counts.div(answered, axis=0)
     frequency["miss"] = 1 - answered / len(items)
@@ -774,26 +837,72 @@ _ALPHA_COMMENT_BOOT = {
 }
 
 
-def _alpha_call(df, key, questions, reverse, mini, maxi, file, cumulative, n_iter):
+def _alpha_call(df, key, questions, reverse, mini, maxi, file, cumulative, n_iter,
+                check_keys=False):
     """The "call" sheet's text, as rwf's (its R call, quotes and spaces removed) from the given arguments."""
     return r_call_text("report_alpha", [
         ("df", df), ("key", key), ("questions", questions), ("reverse", reverse), ("mini", mini), ("maxi", maxi),
-        ("file", file), ("cumulative", cumulative or None), ("n_iter", n_iter if n_iter != 1 else None)],
+        ("file", file), ("cumulative", cumulative or None),
+        ("n_iter", n_iter if n_iter != 1 else None), ("check_keys", check_keys or None)],
         inspect.currentframe().f_back.f_back)
 ##########################################################################################
 # PSYCH ALPHA (internal, mirrors the bulk of psych::alpha)
 ##########################################################################################
-def _psych_alpha(df, cumulative=False, n_iter=1):
+def _r_all_equal(target, current, tolerance):
     """
-    psych::alpha(df, cumulative = cumulative, n.iter = n_iter) as rwf calls it, step by step in psych's order, so
-    that its warnings, messages and errors come in R's order: items without variance are dropped (a warning; the
-    deleted items still count in the score), the correlations must have no NA (principal's error), items that
-    correlate negatively with the first component warn, and the bootstrap stops with psych's own errors.
+    isTRUE(all.equal(target, current, tolerance)) of two numeric vectors: the same NA, then the
+    mean absolute difference of the unequal values, relative to their mean absolute target when
+    that is above the tolerance.
+    """
+    target, current = np.asarray(target, dtype=float), np.asarray(current, dtype=float)
+    missing = np.isnan(target)
+    if np.any(missing != np.isnan(current)):
+        return False
+    same = missing | (target == current)
+    if same.all():
+        return True
+    target, current = target[~same], current[~same]
+    with np.errstate(invalid="ignore", over="ignore"):
+        difference = np.sum(np.abs(target - current)) / target.size
+        scale = np.sum(np.abs(target)) / target.size
+        if np.isfinite(scale) and scale > tolerance:
+            difference = difference / scale
+    return not (np.isnan(difference) or difference > tolerance)
+
+
+def _is_covariance(x):
+    """
+    psych's isCovariance of a data frame: as many rows as columns and isSymmetric(tol = 10000 *
+    eps), whose pre-tests compare rows and columns 1, 2, n - 1 and n with tol1 = 8 * tol first.
+    """
+    values = x.to_numpy(dtype=float)
+    n = values.shape[0]
+    if n != values.shape[1]:
+        return False
+    tolerance = 10000 * np.finfo(float).eps
+    for i in dict.fromkeys([0, 1, n - 2, n - 1]):
+        if 0 <= i < n and not _r_all_equal(values[i, :], values[:, i], 8 * tolerance):
+            return False
+    return _r_all_equal(values.ravel(order="F"), values.T.ravel(order="F"), tolerance)
+
+
+def _psych_alpha(df, cumulative=False, n_iter=1, check_keys=False):
+    """
+    psych::alpha(df, cumulative = cumulative, n.iter = n_iter, check.keys = check_keys) as rwf
+    calls it, step by step in psych's order, so that its warnings, messages and errors come in R's
+    order: items without variance are dropped (a warning; the deleted items still count in the
+    score), the correlations must have no NA (principal's error), items that correlate negatively
+    with the first component warn, and the bootstrap stops with psych's own errors. With check_keys
+    those items are reversed instead (named "item-"), by the largest plus the smallest answer of
+    all the items, after the response frequencies and correlations were taken.
     """
     x = df
     nvar = x.shape[1]
     nsub = x.shape[0]
-    item_sd = np.array([_r_sd(x[col]) for col in x.columns])
+    # psych takes square symmetric data for a covariance matrix, and cov2cor refuses a data frame
+    if _is_covariance(x):
+        raise ValueError("'V' is not a square numeric matrix")
+    item_sd = np.sqrt(_r_col_vars(x.to_numpy(dtype=float)))  # apply(x, 2, sd, na.rm = TRUE)
     bad = (item_sd <= 0) | np.isnan(item_sd)
     n_bad = int(bad.sum())
     first_bad = None
@@ -819,7 +928,22 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
     if sd_zero:
         _r_warn("the standard deviation is zero")
     loadings = _principal_checks(R, list(x.columns))
-    if np.any(loadings < 0):
+    if np.any(loadings < 0) and check_keys:
+        _r_warn("Some items were negatively correlated with the first principal component and were "
+                "automatically reversed.\n This is indicated by a negative sign for the variable "
+                "name.")
+        # psych: keys <- 1 - 2 * (loadings < 0); R and C get the keys' signs, and x is reversed by
+        # the largest plus the smallest value of x
+        flip = loadings < 0
+        signs = np.where(flip, -1.0, 1.0)
+        R = R * np.outer(signs, signs)
+        C = C * np.outer(signs, signs)
+        values = x.to_numpy(dtype=float, copy=True)
+        adjust = np.nanmax(values) + np.nanmin(values)
+        values[:, flip] = adjust - values[:, flip]
+        x = pd.DataFrame(values, index=x.index,
+                         columns=[f"{c}-" if f else c for c, f in zip(x.columns, flip)])
+    elif np.any(loadings < 0):
         _r_warn("Some items were negatively correlated with the first principal component and probably \n"
                 "should be reversed.  \nTo do this, run the function again with the 'check.keys=TRUE' option")
         print("Some items (", *[str(c) for c in x.columns[loadings < 0]],
@@ -834,9 +958,10 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
     mean_total = _r_mean(total_scores)
     sd_total = _r_sd(total_scores)
     # cor(total, x, use = "pairwise")
-    pairs = [_r_pair(total_scores.to_numpy(), x[col].to_numpy(dtype=float)) for col in x.columns]
-    raw_r = np.array([pair[1] for pair in pairs])
-    if any(pair[2] for pair in pairs):
+    values = x.to_numpy(dtype=float)
+    totals = np.repeat(total_scores.to_numpy()[:, None], nvar, axis=1)
+    _, raw_r, zero = _r_pairwise_cells(totals, values)
+    if zero.any():
         _r_warn("the standard deviation is zero")
 
     stats = _alpha_stats(C, R)
@@ -853,7 +978,7 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
                     [C[0, 1] / C[0, 0], R[0, 1], _smc(R)[0], R[0, 1], R[0, 1] / (1 - R[0, 1]), np.nan, 0.0, R[0, 1]]]
     drop = np.array(drop, dtype=float)
     if nsub > nvar:
-        drop[:, 5] = _r_sqrt(drop[:, 5] / nsub)
+        drop[:, 5] = r_sqrt(drop[:, 5] / nsub)
         alpha_drop = pd.DataFrame(drop, index=x.columns, columns=[
             "raw_alpha", "std.alpha", "G6(smc)", "average_r", "S/N", "alpha se", "var.r", "med.r"])
     else:
@@ -861,23 +986,24 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
             "raw_alpha", "std.alpha", "G6(smc)", "average_r", "S/N", "var.r", "med.r"])
 
     with np.errstate(all="ignore"):
-        item_r = _r_col_sums(R) / _r_sqrt(_r_sum(R))
+        item_r = _r_col_sums(R) / r_sqrt(_r_sum(R))
         rc = R.copy()
         np.fill_diagonal(rc, _smc(R))
-        item_rc = _r_col_sums(rc) / _r_sqrt(_r_sum(rc))
+        item_rc = _r_col_sums(rc) / r_sqrt(_r_sum(rc))
         r_drop = np.zeros(nvar)
         for i in range(nvar):
             idx = [j for j in range(nvar) if j != i]
             v_drop = _r_sum(C[np.ix_(idx, idx)])
             c_drop = _r_sum(C[:, i]) - C[i, i]
-            r_drop[i] = c_drop / _r_sqrt(C[i, i] * v_drop)
+            r_drop[i] = c_drop / r_sqrt(C[i, i] * v_drop)
         item_stats = pd.DataFrame({
             "n": x.notna().sum().to_numpy(), "raw_r": raw_r, "std_r": item_r, "r_cor": item_rc, "r_drop": r_drop,
-            "mean": _r_col_means(x.to_numpy(dtype=float)), "sd": item_sd[~bad],
+            "mean": _r_col_means(values), "sd": np.sqrt(_r_col_vars(values)),
         }, index=x.columns)
-        ase = _r_sqrt(stats["Q"] / nsub)
+        ase = r_sqrt(stats["Q"] / nsub)
+    # by position: reversed items are renamed, the frequencies keep their names
     if frequency is not None:
-        item_stats = pd.concat([item_stats, frequency], axis=1)
+        item_stats = pd.concat([item_stats, frequency.set_axis(item_stats.index)], axis=1)
     total = pd.Series({
         "raw_alpha": stats["raw"], "std_alpha": stats["std"], "G6(smc)": stats["G6"],
         "average_r": stats["av_r"], "S/N": stats["sn"], "ase": float(ase),
@@ -898,8 +1024,8 @@ def _psych_alpha(df, cumulative=False, n_iter=1):
         boot = pd.DataFrame(boot_rows)
         if boot["raw_alpha"].isna().any():
             raise ValueError("missing values and NaN's not allowed if 'na.rm' is FALSE")  # quantile()
-        q = boot["raw_alpha"].quantile([.025, .5, .975])
-        boot_ci = {"2.5%": q.iloc[0], "50%": q.iloc[1], "97.5%": q.iloc[2]}
+        q = r_quantile7(boot["raw_alpha"].to_numpy(), [.025, .5, .975])  # R's type 7, with Inf
+        boot_ci = {"2.5%": q[0], "50%": q[1], "97.5%": q[2]}
 
     return {"nvar": nvar, "total": total, "item_stats": item_stats, "alpha_drop": alpha_drop,
             "boot": boot, "boot_ci": boot_ci, "has_frequency": frequency is not None}
@@ -945,7 +1071,7 @@ def _question_labels(names, labels, given, has_frequency):
 # ALPHA OUTPUT
 ##########################################################################################
 def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=None, file=None,
-                  cumulative=False, n_iter=1):
+                  cumulative=False, n_iter=1, check_keys=False):
     """
     Cronbach's alpha reliability report for one or more scales, with item-
     level diagnostics and optional Excel export. See module docstring for
@@ -981,6 +1107,11 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         session generator (pwf.set_seed), one sample.int(nsub, replace = TRUE)
         per iteration, scale after scale in the order of `key`: equal to rwf
         after set.seed() with options(mc.cores = 1).
+    check_keys (bool, optional): rwf: psych's check.keys. If True, items
+        that correlate negatively with the first principal component are
+        reversed (a warning), by the highest plus the lowest rating of all
+        the scale's items (those without variance left out), and named
+        "item-". Defaults to False (a warning that suggests it).
 
     Returns:
     dict: result_total (the statistics of each scale, with the 2.5th, 50th
@@ -992,7 +1123,8 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     Examples:
     >>> import numpy as np, pandas as pd
     >>> import pwf
-    >>> from functions_generate_data import generate_correlation_matrix
+    >>> from pwf.functions_generate_data import generate_correlation_matrix
+    >>> # the data and the bootstrap draws of rwf's example (set.seed, options(mc.cores = 1))
     >>> pwf.set_seed(12345)
     >>> corr = np.full((6, 6), .5)
     >>> np.fill_diagonal(corr, 1)
@@ -1000,9 +1132,9 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
     ...                   columns=["X1", "X2", "X3", "X4", "X5", "X6"])
     >>> key = {"f1": ["X1", "X2", "X3"], "f2": ["X4", "X5", "X6"]}
     >>> report_alpha(df=df, key=key, cumulative=True, n_iter=1)
-    >>> pwf.set_seed(12345)   # the bootstrap draws, as set.seed() before rwf's n.iter
-    >>> report_alpha(df=df, key=key, reverse={"f1": [1, 1, 1], "f2": [1, 1, 1]}, n_iter=2)
-    >>> report_alpha(df=df, key=key, n_iter=2, file="alpha")
+    >>> report_alpha(df=df, key=key, reverse={"f1": [1, 1, 1], "f2": [1, 1, 1]}, check_keys=False,
+    ...              n_iter=2)
+    >>> report_alpha(df=df, key=key, check_keys=False, n_iter=2, file="alpha")
     """
     if key is None:
         key = {"dimension": list(df.columns)}
@@ -1020,7 +1152,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
             # rwf reverses every scale when reverse is given: one without keys stays as it is (through psych)
             temp = _reverse_code(temp, reverse.get(sc), mini, maxi)
 
-        result = _psych_alpha(temp, cumulative=cumulative, n_iter=n_iter)
+        result = _psych_alpha(temp, cumulative=cumulative, n_iter=n_iter, check_keys=check_keys)
         kaiser_criterion = _kaiser_criterion(temp)
 
         total_row = {"dimension": sc, "items": result["nvar"], "kaiser_criterion": kaiser_criterion}
@@ -1078,7 +1210,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
         except ImportError:
             from functions_excel import excel_critical_value
         call = pd.DataFrame({"call": [_alpha_call(df, key, questions, reverse, mini, maxi, file, cumulative,
-                                                   n_iter)]})
+                                                   n_iter, check_keys)]})
         from xlsxwriter.utility import xl_rowcol_to_cell
         raw_alpha_critical_value = "<0.70"  # red: below Acceptable
         writer = pd.ExcelWriter(f"{file}.xlsx", engine="xlsxwriter")
@@ -1126,7 +1258,13 @@ def _random_terms(formula):
     response, right = (part.strip() for part in formula.split("~"))
     factors, groups = [], []
     for addend in right.split("+"):
-        names = [re.sub(r"^r\((.*)\)$", r"\1", part.strip()) for part in addend.split("*")]
+        parts = [part.strip() for part in addend.split("*")]
+        fixed = [part for part in parts if not re.match(r"^r\(.*\)$", part)]
+        if fixed:
+            # mixlm takes a factor without r() as fixed: its component is NA and the others change
+            raise NotImplementedError("random_anova: fixed effects are not supported "
+                                      f"({', '.join(fixed)}); write every factor as r(factor)")
+        names = [re.sub(r"^r\((.*)\)$", r"\1", part) for part in parts]
         groups.append(names)
         for name in names:
             if name not in factors:
@@ -1150,9 +1288,10 @@ def random_anova(formula, data):
 
     Parameters:
     formula (str): e.g. "response ~ r(time) * r(person) + r(item) * r(person)"; every factor is
-        random (r() may be left out).
+        random and written as r(factor): a factor without r() raises NotImplementedError, as
+        mixlm would take it as fixed.
     data (pandas.DataFrame): One row per observation; the design must be balanced (the same number
-        of observations in every cell of every term) and hierarchical.
+        of observations in every cell of every term, else ValueError) and hierarchical.
 
     Returns:
     RandomAnova: anova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value, Pr(>F); F
@@ -1160,7 +1299,24 @@ def random_anova(formula, data):
     var_comps (Series of variance components, Residuals last).
 
     Examples:
-    >>> model = random_anova("response ~ r(time) * r(person) + r(item) * r(person)", design)
+    >>> pwf.set_seed(1)  # as set.seed(1) in R: the data of compute_shrout's example
+    >>> rng = pwf.get_rng()
+    >>> design = pd.DataFrame([(t, i, p) for p in range(1, 11) for i in range(1, 3)
+    ...                        for t in range(1, 4)], columns=["time", "item", "person"])
+    >>> # stable differences between people
+    >>> person = rng.rnorm(n=10)
+    >>> # people change differently over time
+    >>> person_time = rng.rnorm(n=30, sd=0.7).reshape((10, 3), order="F")
+    >>> # people answer the items differently
+    >>> person_item = rng.rnorm(n=20, sd=0.4).reshape((10, 2), order="F")
+    >>> p, t, i = (design[name].to_numpy() - 1 for name in ["person", "time", "item"])
+    >>> design["response"] = (person[p] + 0.5 * design["time"] + person_time[p, t]
+    ...                       + person_item[p, i] + rng.rnorm(n=len(design), sd=0.5))
+    >>> # all six effects: every pair of time, person and item crossed
+    >>> model = random_anova(
+    ...     formula="response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)",
+    ...     data=design)
+    >>> model.anova
     >>> model.var_comps
     """
     response, factors, terms = _random_terms(formula)
@@ -1169,6 +1325,15 @@ def random_anova(formula, data):
     n = len(y)
     codes = {f: pd.factorize(data[f])[0] for f in factors}
     levels = {f: codes[f].max() + 1 for f in factors}
+
+    for term in terms:  # every cell of every term holds the same number of observations
+        key = np.zeros(n, dtype=np.int64)
+        for f in term:
+            key = key * levels[f] + codes[f]
+        counts = np.unique(key, return_counts=True)[1]
+        if np.unique(counts).size != 1 or counts.size != np.prod([levels[f] for f in term]):
+            raise ValueError("random_anova needs a balanced design: mixlm's components differ "
+                             f"otherwise (term {':'.join(term)})")
 
     def cell_means(subset):
         if not subset:
@@ -1238,8 +1403,24 @@ def extract_components(model, title=""):
     (plotnine.ggplot), as in rwf.
 
     Examples:
-    >>> model = random_anova("response ~ r(time) * r(person) + r(item) * r(person)", design)
-    >>> extract_components(model)["components"]
+    >>> pwf.set_seed(1)  # as set.seed(1) in R: the data of compute_shrout's example
+    >>> rng = pwf.get_rng()
+    >>> design = pd.DataFrame([(t, i, p) for p in range(1, 11) for i in range(1, 3)
+    ...                        for t in range(1, 4)], columns=["time", "item", "person"])
+    >>> # stable differences between people
+    >>> person = rng.rnorm(n=10)
+    >>> # people change differently over time
+    >>> person_time = rng.rnorm(n=30, sd=0.7).reshape((10, 3), order="F")
+    >>> # people answer the items differently
+    >>> person_item = rng.rnorm(n=20, sd=0.4).reshape((10, 2), order="F")
+    >>> p, t, i = (design[name].to_numpy() - 1 for name in ["person", "time", "item"])
+    >>> design["response"] = (person[p] + 0.5 * design["time"] + person_time[p, t]
+    ...                       + person_item[p, i] + rng.rnorm(n=len(design), sd=0.5))
+    >>> # all six effects: every pair of time, person and item crossed
+    >>> model = random_anova(
+    ...     formula="response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)",
+    ...     data=design)
+    >>> extract_components(model=model)["components"]
     """
     if not isinstance(model, RandomAnova):
         raise TypeError("model must come from random_anova() (rwf: mixlm::lm)")
@@ -1251,8 +1432,8 @@ def extract_components(model, title=""):
     from plotnine import geom_bar, geom_line, geom_point, coord_flip
     plot = (ggplot(plot_data, aes(x="component", y="vc_percent", group=1))
             + geom_bar(stat="identity")
-            + geom_line(color="#404040")
-            + geom_point(size=5, color="#404040")
+            + geom_line(color="#404040", size=gg_linewidth(0.5))  # ggplot2's sizes under theme_bw()
+            + geom_point(color="#404040", **gg_point(size=5))
             + labs(title=title, x="components", y="Explained variance (%)")
             + coord_flip()
             + theme_bw())

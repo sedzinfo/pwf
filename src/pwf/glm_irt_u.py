@@ -24,6 +24,11 @@ matches R's actual runtime output exactly in all three cases.
 # LOAD SYSTEM
 ##########################################################################################
 import numpy as np
+
+try:
+    from ._rcompat import r_recycle_arrays, r_sqrt
+except ImportError:
+    from _rcompat import r_recycle_arrays, r_sqrt
 ##########################################################################################
 # COMPUTE THETA
 ##########################################################################################
@@ -53,13 +58,14 @@ def compute_unidimensional_theta(a, b=0, g=0, i=1, d=1.702, theta=0):
     >>> compute_unidimensional_theta(a=10, b=0, g=.5, theta=x)
     >>> compute_unidimensional_theta(a=10, b=0, g=0, i=.9, theta=x)
     """
-    a, b, g, i, d, theta = (np.asarray(v, dtype=float) for v in (a, b, g, i, d, theta))
-    e = np.exp(-a * d * (theta - b))
-    denom = 1 + e
-    renum = i - g
-    denom = np.where(denom == 0, 1e-22, denom)
-    result = g + renum / denom
-    return result.item() if result.ndim == 0 else result
+    (a, b, g, i, d, theta), scalars = r_recycle_arrays(a, b, g, i, d, theta)
+    with np.errstate(all="ignore"):  # R's arithmetic does not warn (exp() overflow, Inf * 0)
+        e = np.exp(-a * d * (theta - b))
+        denom = 1 + e
+        renum = i - g
+        denom = np.where(denom == 0, 1e-22, denom)
+        result = g + renum / denom
+    return result.item() if scalars else result
 ##########################################################################################
 # ESTIMATE ABILITY
 ##########################################################################################
@@ -87,10 +93,16 @@ def compute_unidimensional_ability(a, b, g=None, d=1.702, u=None, lim_theta=(-6,
     >>> u = [1,1,1,1,0,0,1,0,1,0]
     >>> compute_unidimensional_ability(a=a, b=b, u=u, d=1.7, g=None)  # 0.484014962072778
     """
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-    u = np.asarray(u, dtype=float)
-    g = np.zeros(len(u)) if g is None else np.asarray(g, dtype=float)
+    if u is None:  # u is required, as in R; None keeps R's argument order
+        raise TypeError('argument "u" is missing, with no default')
+    # R: a number is a vector of length 1
+    a, b, u = (np.atleast_1d(np.asarray(v, dtype=float)) for v in (a, b, u))
+    g = np.zeros(len(u)) if g is None else np.atleast_1d(np.asarray(g, dtype=float))
+    # R's a[i] beyond the end, or a missing value, makes the first convergence test NA: an error
+    n = len(u)
+    values = np.concatenate([a[:n], b[:n], g[:n], u, np.atleast_1d(np.asarray(d, dtype=float))])
+    if min(len(a), len(b), len(g)) < n or np.isnan(values).any():
+        raise ValueError("missing value where TRUE/FALSE needed")
 
     def first_derivative(a, g, d, u, p):
         return (d * a * (u - p) * (p - g)) / (p * (1 - g))
@@ -141,11 +153,12 @@ def compute_info_1pl(b, theta):
     >>> import numpy as np
     >>> ti = compute_info_1pl(b=1, theta=np.arange(-6, 6.01, .01))
     """
-    b, theta = np.asarray(b, dtype=float), np.asarray(theta, dtype=float)
-    p_theta = 1 / (1 + np.exp(-(theta - b)))
-    q = 1 - p_theta
-    info = p_theta * q
-    return info.item() if info.ndim == 0 else info
+    (b, theta), scalars = r_recycle_arrays(b, theta)
+    with np.errstate(all="ignore"):  # R's arithmetic does not warn
+        p_theta = 1 / (1 + np.exp(-(theta - b)))
+        q = 1 - p_theta
+        info = p_theta * q
+    return info.item() if scalars else info
 ##########################################################################################
 # COMPUTE ITEM INFORMATION 2PL
 ##########################################################################################
@@ -166,11 +179,12 @@ def compute_info_2pl(a, b, theta):
     >>> import numpy as np
     >>> ti = compute_info_2pl(a=2, b=0, theta=np.arange(-6, 6.01, .01))
     """
-    a, b, theta = (np.asarray(v, dtype=float) for v in (a, b, theta))
-    p_theta = 1 / (1 + np.exp(-a * (theta - b)))
-    q = 1 - p_theta
-    info = (a ** 2) * p_theta * q
-    return info.item() if info.ndim == 0 else info
+    (a, b, theta), scalars = r_recycle_arrays(a, b, theta)
+    with np.errstate(all="ignore"):  # R's arithmetic does not warn
+        p_theta = 1 / (1 + np.exp(-a * (theta - b)))
+        q = 1 - p_theta
+        info = (a ** 2) * p_theta * q
+    return info.item() if scalars else info
 ##########################################################################################
 # COMPUTE ITEM INFORMATION 3PL
 ##########################################################################################
@@ -192,11 +206,12 @@ def compute_info_3pl(a, b, g, theta):
     >>> import numpy as np
     >>> ti = compute_info_3pl(a=1.5, b=1, g=.2, theta=np.arange(-6, 6.01, .01))
     """
-    a, b, g, theta = (np.asarray(v, dtype=float) for v in (a, b, g, theta))
-    p_theta = g + (1 - g) * (1 / (1 + np.exp(-a * (theta - b))))
-    q = 1 - p_theta
-    info = a ** 2 * q / p_theta * (p_theta - g) ** 2 / (1 - g) ** 2
-    return info.item() if info.ndim == 0 else info
+    (a, b, g, theta), scalars = r_recycle_arrays(a, b, g, theta)
+    with np.errstate(all="ignore"):  # R's arithmetic does not warn (0 / 0 when g = 1)
+        p_theta = g + (1 - g) * (1 / (1 + np.exp(-a * (theta - b))))
+        q = 1 - p_theta
+        info = a ** 2 * q / p_theta * (p_theta - g) ** 2 / (1 - g) ** 2
+    return info.item() if scalars else info
 ##########################################################################################
 # COMPUTE SE THETA
 ##########################################################################################
@@ -217,7 +232,9 @@ def compute_se_theta(info):
     >>> compute_se_theta(ti)
     """
     info = np.asarray(info, dtype=float)
-    result = 1 / np.sqrt(info)
+    # R: 1 / sqrt(0) is Inf silently; a negative info warns "NaNs produced"
+    with np.errstate(divide="ignore"):
+        result = 1 / r_sqrt(info)
     return result.item() if result.ndim == 0 else result
 ##########################################################################################
 # EXAMPLES

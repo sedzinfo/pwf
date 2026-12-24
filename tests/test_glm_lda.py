@@ -42,3 +42,27 @@ def test_report_lda_writes_file(tmp_path):
     glm_lda.report_lda(glm_lda.lda("Species ~ .", data=iris), file=str(tmp_path / "lda"))
     assert list(pd.read_excel(tmp_path / "lda.xlsx", sheet_name=None)) == [
         "Coefficients", "Confusion Matrix", "Priors and Counts", "Means", "Descriptives", "Call"]
+
+
+def test_lda_keeps_the_category_order_of_the_response():
+    # R: iris$Species <- factor(iris$Species, levels = c("virginica", "setosa", "versicolor"));
+    # MASS::lda(Species ~ ., iris)
+    iris = _load_reference("iris")
+    order = ["virginica", "setosa", "versicolor"]
+    iris["Species"] = pd.Categorical(iris["Species"], categories=order)
+    model = glm_lda.lda("Species ~ .", data=iris)
+    assert model.lev == order
+    np.testing.assert_allclose(model.scaling["LD1"],
+                               [-0.82937764, -1.53447307, 2.20121166, 2.81046031], rtol=1e-7)
+    np.testing.assert_allclose(model.svd, [48.6426438, 4.5799827], rtol=1e-7)
+
+
+def test_report_lda_call_has_prior_and_tol():
+    # R: report_lda(MASS::lda(Species ~ ., data = iris, prior = c(.2, .3, .5), tol = 1e-5))$call
+    iris = _load_reference("iris")
+    model = glm_lda.lda("Species ~ .", data=iris, prior=[.2, .3, .5], tol=1e-5)
+    assert glm_lda.report_lda(model)["call"]["call"].iloc[0] == (
+        "lda(formula=Species~.,data=iris,prior=c(0.2,0.3,0.5),,tol=1e-05)")
+    model = glm_lda.lda("Species ~ .", data=iris, prior=[.2, .3, .5])
+    assert glm_lda.report_lda(model)["call"]["call"].iloc[0] == (
+        "lda(formula=Species~.,data=iris,prior=c(0.2,0.3,0.5))")

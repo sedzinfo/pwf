@@ -206,6 +206,30 @@ def _same_rows(result, expected):
             == expected[["lhs", "op", "rhs"]].fillna("").to_numpy().tolist())
 
 
+def test_vmmin_is_r_optim_bfgs():
+    """_sem._vmmin wraps _rcompat.r_optim_bfgs (both are R's vmmin): ?optim's Rosenbrock example
+    with optim's defaults gives R's par and its 43 gradient evaluations (iterations), bit for bit
+    the same as the wrapped port, also with the SEM settings (reltol 1e-12)."""
+    from pwf._rcompat import r_optim_bfgs
+
+    def fr(x):
+        return 100 * (x[1] - x[0] * x[0]) ** 2 + (1 - x[0]) ** 2
+
+    def grr(x):
+        return np.array([-400 * x[0] * (x[1] - x[0] * x[0]) - 2 * (1 - x[0]),
+                         200 * (x[1] - x[0] * x[0])])
+
+    par, value, iterations = _sem._vmmin(fr, grr, [-1.2, 1], maxit=100,
+                                         reltol=1.490116119384765625e-08)
+    np.testing.assert_allclose(par, [0.99999999690491403, 0.999999993797419], rtol=1e-12)
+    assert iterations == 43
+    for reltol, maxit in ((1.490116119384765625e-08, 100), (1e-12, 10000)):
+        expected = r_optim_bfgs(fr, grr, [-1.2, 1], reltol=reltol, maxit=maxit)
+        par, value, iterations = _sem._vmmin(fr, grr, [-1.2, 1], maxit=maxit, reltol=reltol)
+        np.testing.assert_array_equal(par, expected["par"])
+        assert value == expected["value"] and iterations == expected["counts"][1]
+
+
 def test_positive_definite_is_a_cholesky_test():
     """A positive determinant is not enough (two negative eigenvalues), and numpy's Cholesky can return a NaN
     factor instead of an error, so a NaN or infinite Sigma must fail too."""
@@ -235,17 +259,19 @@ def test_objective_is_infinite_where_sigma_is_not_positive_definite(lavaan_data,
 
 @pytest.mark.parametrize("missing", PD_DATA)
 def test_starting_values_that_are_not_positive_definite_are_not_estimated(missing):
-    """lav_model_est() warns, keeps the starting values, reports converged FALSE with missing standard errors,
-    and fitMeasures() stops. lavaan's default optim.attempts = 4 then reports another attempt's starting values;
-    pwf makes one attempt, so its estimates are lavaan's with optim.attempts = 1."""
-    status = _load_reference("sem_pd_start_status").set_index(["missing", "attempts"]).loc[(missing, 1)]
+    """lav_model_est() warns, does not estimate, reports converged FALSE with missing standard
+    errors, and fitMeasures() stops. Each of lavaan's default optim.attempts = 4 warns, and the
+    estimates are the last attempt's starting values in the optimizer's metric: start = "simple"
+    times the standardized parscale."""
+    status = _load_reference("sem_pd_start_status").set_index(["missing", "attempts"])
+    status = status.loc[(missing, 4)]
     with pytest.warns(UserWarning, match=r"initial model-implied matrix \(Sigma\) is not positive definite") as record:
         fit = _sem.cfa(PD_START_MODEL, _load_reference(PD_DATA[missing]), missing=missing)
     assert sum("not positive definite" in str(w.message) for w in record) == status["not_pd_warnings"]
     assert fit.converged == status["converged"]
     with pytest.raises(RuntimeError, match=status["fit_error"]):
         fit.fit_measures()
-    expected = _load_reference(f"sem_pd_start_{missing}_parameters")
+    expected = _load_reference(f"sem_pd_start_{missing}_parameters_default")
     result = _without_r2(fit.parameter_estimates())
     assert _same_rows(result, expected)
     np.testing.assert_allclose(result["est"].to_numpy(float), expected["est"].to_numpy(float), rtol=1e-10,

@@ -1,5 +1,8 @@
+import warnings
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from conftest import assert_matches_reference
 from pwf import glm_irt_u as irt
@@ -57,3 +60,53 @@ def test_scalars_give_floats():
     assert isinstance(irt.compute_unidimensional_theta(a=10, b=0), float)
     assert isinstance(irt.compute_info_3pl(a=1.5, b=1, g=.2, theta=0), float)
     assert np.isclose(irt.compute_se_theta(4), 0.5)
+
+
+def test_recycling_and_overflow_like_r():
+    """R values: recycled vectors, and exp() overflow without a warning."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        theta = irt.compute_unidimensional_theta(a=[1, 2], b=0, theta=[-1, 0, 1, 2])
+        np.testing.assert_allclose(theta,
+                                   [0.154204234067179, 0.5, 0.845795765932821, 0.998896318965105],
+                                   rtol=1e-12)
+        np.testing.assert_allclose(irt.compute_info_2pl(a=[1, 2], b=0, theta=[-1, 0, 1, 2]),
+                                   [0.1966119332414819, 1, 0.1966119332414819, 0.0706508248531644],
+                                   rtol=1e-12)
+        np.testing.assert_allclose(irt.compute_info_3pl(a=[1, 2], b=0, g=.2, theta=[-1, 0, 1, 2]),
+                                   [0.101894145671918, 0.666666666666667, 0.146509947100134,
+                                    0.056314373138003], rtol=1e-12)
+        assert irt.compute_unidimensional_theta(a=1, theta=-1000) == 0
+        np.testing.assert_array_equal(irt.compute_se_theta([0, 4]), [np.inf, 0.5])
+        # R: compute_info_3pl(a = 1, b = 0, g = 1, theta = 0) is NaN (0 / 0) without a warning
+        assert np.isnan(irt.compute_info_3pl(a=1, b=0, g=1, theta=0))
+        # R: a matrix theta keeps its shape and a runs down its columns
+        theta = irt.compute_unidimensional_theta(a=[1, 2], theta=np.array([[-1, 1], [0, 2]]))
+        np.testing.assert_allclose(theta, [[0.154204234067179, 0.845795765932821],
+                                           [0.5, 0.998896318965105]], rtol=1e-12)
+    with pytest.warns(RuntimeWarning, match="NaNs produced"):  # R: compute_se_theta(c(-1, 0, 4))
+        np.testing.assert_array_equal(irt.compute_se_theta([-1, 0, 4]), [np.nan, np.inf, 0.5])
+    with pytest.warns(UserWarning, match="not a multiple"):
+        info = irt.compute_info_1pl(b=[0, 1, 2], theta=[-1, 0])
+    np.testing.assert_allclose(info, [0.1966119332414819, 0.1966119332414819, 0.0451766597309121],
+                               rtol=1e-12)
+
+
+def test_ability_missing_response_errors_like_r():
+    """R: missing value where TRUE/FALSE needed (NA in u, or a and b shorter than u)."""
+    with pytest.raises(ValueError, match="missing value where TRUE/FALSE needed"):
+        irt.compute_unidimensional_ability(a=[1, 1, 1, 1], b=[0, 0, 0, 0], u=[1, np.nan, 1, 0])
+    with pytest.raises(ValueError, match="missing value where TRUE/FALSE needed"):
+        irt.compute_unidimensional_ability(a=[1, 1], b=[0, 0], u=[1, 0, 1])
+    with pytest.raises(TypeError, match='argument "u" is missing'):
+        irt.compute_unidimensional_ability(a=[1], b=[0])
+    with pytest.raises(ValueError, match="missing value where TRUE/FALSE needed"):  # R: d = NA
+        irt.compute_unidimensional_ability(a=[1, 1.2], b=[0, 0.3], u=[1, 0], d=np.nan)
+
+
+def test_ability_of_single_numbers_like_r():
+    """R: compute_unidimensional_ability(a = 1.2, b = 0.3, u = 1) and with g = 0.2, u = 0."""
+    assert np.isclose(irt.compute_unidimensional_ability(a=1.2, b=0.3, u=1), 5.38967426094314,
+                      rtol=1e-12, atol=0)
+    assert np.isclose(irt.compute_unidimensional_ability(a=1.2, b=0.3, g=0.2, u=0),
+                      -4.75759956941927, rtol=1e-12, atol=0)

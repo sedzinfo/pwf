@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from conftest import assert_matches_reference
@@ -34,6 +35,15 @@ def test_clear_text_keeps_missing_values():
     assert ml_nlp.clear_text(["A b", None]) == ["a b", None]
     result = ml_nlp.clear_stopwords(["The cat", float("nan")])
     assert result[0] == "the cat" and np.isnan(result[1])
+
+
+def test_clear_text_uses_r_punctuation_class():
+    """rwf on Linux (glibc's [[:punct:]] and R's \\s): combining marks and vowel signs are letters,
+    superscripts, fractions, circled digits, NBSP and U+2007 punctuation, U+0085 neither."""
+    texts = ["हिन्दी भाषा", "สวัสดี", "مَرْحَبًا", "x²", "① ⅕ x³", "Γειά σου, κόσμε! 42",
+             "a\u00a0b\u2007c\u3000d\u0085e"]
+    expected = ["हिन दी भाषा", "สวัสดี", "مَرْحَبًا", "x", "x", "γειά σου κόσμε", "a b c d\u0085e"]
+    assert ml_nlp.clear_text(texts) == expected
 
 
 def test_compute_text_similarity(nlp_texts, reference):
@@ -73,3 +83,38 @@ def test_compute_tversky_index_of_empty_sets_is_nan():
     """rwf: compute_tversky_index(character(0), character(0)) is 0 / 0 = NaN (clear_text("123") splits into nothing)."""
     assert np.isnan(ml_nlp.compute_tversky_index([], []))
     assert ml_nlp.compute_tversky_index([], ["a", "b"]) == 0
+
+
+def test_clear_text_case_and_input_as_rwf():
+    """Values from rwf: tolower() maps one character to one; numbers are text, NA stays NA."""
+    assert ml_nlp.clear_text("ßA ΣΑΣ") == ["ßa σασ"]
+    assert ml_nlp.clear_text("İ") == ["i"]
+    assert ml_nlp.clear_text(123.5) == [""]
+    assert ml_nlp.clear_text(["a", None]) == ["a", None]
+    assert ml_nlp.clear_stopwords("a.b cat", stopwords="c.t") == [""]
+    assert ml_nlp.clear_stopwords(["the cat", None]) == ["cat", None]
+
+
+def test_compute_text_similarity_with_na_as_rwf():
+    """rwf: intersect() keeps NA as a value, table() drops it from the weights."""
+    result = ml_nlp.compute_text_similarity(["a", None], [None, "a"]).iloc[0].tolist()
+    assert result == [1, 2, 1, 0, 0, 2, 2]
+
+
+def test_stat_word_char_missing_and_number_as_rwf():
+    try:
+        result = ml_nlp.stat_word_char([None, 1234])
+    except FileNotFoundError:
+        pytest.skip("no hunspell en_US dictionary on this machine")
+    assert result.iloc[0].tolist()[0] == 1 and result.iloc[0, 1:5].isna().all()
+    assert result.iloc[1].tolist() == pytest.approx([0, np.nan, np.nan, -np.inf, np.inf, 0],
+                                                    nan_ok=True)
+    assert result["spell_error"].tolist() == [0, 0]
+
+
+def test_clear_text_keeps_pandas_missing_values():
+    """rwf: clear_text(c("Ab", NA)) is c("ab", NA); pandas' NA is R's NA, not the text "<NA>"."""
+    texts = pd.Series(["Ab", None], dtype="string")
+    assert ml_nlp.clear_text(texts) == ["ab", pd.NA]
+    assert ml_nlp.clear_stopwords(texts) == ["ab", pd.NA]
+    assert ml_nlp.clear_text(pd.NA) == [pd.NA]

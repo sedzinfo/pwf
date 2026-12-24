@@ -11,6 +11,7 @@ import scipy.stats  # noqa: E402
 
 from conftest import _load_reference, assert_matches_reference  # noqa: E402
 from pwf import glm_correlation  # noqa: E402
+from pwf.datasets import load_dataset  # noqa: E402
 
 ITEMS = [f"E{i}" for i in range(1, 6)] + [f"N{i}" for i in range(1, 6)]
 # psych finds rho with R's optimize(), which pwf runs itself (_rcompat.r_optimize): rho agrees to ~2e-11
@@ -42,7 +43,9 @@ def test_bivariate_normal_is_exact():
     for _ in range(50):
         h, k = rng.normal(size=2) * 2
         r = rng.uniform(-0.999, 0.999)
-        expected = scipy.stats.multivariate_normal([0, 0], [[1, r], [r, 1]], abseps=1e-13, releps=1e-13).cdf([-h, -k])
+        # abseps goes to cdf(): scipy >= 1.15 no longer takes it in multivariate_normal()
+        expected = scipy.stats.multivariate_normal.cdf([-h, -k], [0, 0], [[1, r], [r, 1]],
+                                                       abseps=1e-13, releps=1e-13)
         assert glm_correlation._bvn_upper(h, k, r) == pytest.approx(expected, abs=1e-12)
 
 
@@ -223,3 +226,130 @@ def test_plot_corrplot_fills_match_rwf(load_data, reference):
     expected = reference("plot_corrplot_fills")
     assert sorted(zip(tiles["x"].astype(int), tiles["y"].astype(int), tiles["fill"].str.upper())) == \
         sorted(zip(expected["x"], expected["y"], expected["fill"]))
+
+
+@pytest.mark.parametrize("x, expected", [  # psych::tetrachoric(x) in R: rho, tau and objective
+    (np.array([[40, 12], [10, 38]]),
+     [0.7714815290344327, 0.0501535834647337, 0, 1.2188883563754094]),
+    (pd.Series([40, 10, 12, 38]), [0.7714815290344327, 0.0501535834647337, 0, 1.2188883563754094]),
+    ([30, 5, 20, 45], [0.763402356755125, 0, -0.385320466407568, 1.192194500914773]),
+    ([20, 0, 7, 13], [0.919385541912136, 0.430727299295457, 0.015473631502459, 1.070838157542447]),
+    ([.5, .4, .3], [0.607092103631048, -0.2533471031358, 0, 1.279854225974138]),
+])
+def test_tetrachoric_table_input_matches_psych(x, expected):
+    result = glm_correlation.report_choric_serial(x, type="tetrachoric")
+    found = [result["rho"], *result["tau"], result["objective"]]
+    assert found == pytest.approx(expected, abs=1e-9)
+
+
+def test_compute_power_r_matches_alternative_as_r():
+    # pwr's match.arg: "l" is "less" (R: compute_power_r(n = 50, r = .3, alternative = "l"))
+    table = glm_correlation.compute_power_r(n=50, r=.3, alternative="l")["power_table"]
+    assert table["alternative"].iloc[0] == "less"
+    assert table["r"].iloc[0] == pytest.approx(-0.3)
+    with pytest.raises(ValueError, match="'arg' should be one of"):
+        glm_correlation.compute_power_r(n=50, r=.3, alternative="bogus")
+
+
+def test_compute_power_r_counts_down_below_10_as_r():
+    # R: compute_power_r(n = 8, r = .3)$power_table (10:8 counts down)
+    result = glm_correlation.compute_power_r(n=8, r=0.3)["power_table"]
+    assert result["n"].tolist() == [10, 9, 8]
+    np.testing.assert_allclose(result["power"], [0.1364675, 0.1246142, 0.1128852], atol=5e-8)
+
+
+def test_compute_power_r_matrix_passes_positional_arguments_on():
+    # R: compute_power_r_matrix(m, 12) sets n = 12
+    m = np.array([[1, 0.3], [0.3, 1]])
+    result = glm_correlation.compute_power_r_matrix(m, 12)["power_table"]
+    assert_matches_reference(result, glm_correlation.compute_power_r_matrix(m, n=12)["power_table"])
+    assert result["n"].max() == 12
+
+
+def test_report_correlation_with_y_names_adjusted_p_rows_after_y():
+    # rwf: symmetric_matrix() names the rows of p_lower_adjusted after the columns (y)
+    data = load_dataset("ocean")
+    result = run_quietly(glm_correlation.report_correlation, data[["E1", "E2", "E3"]],
+                         data[["E2", "E3", "E4"]], scatterplot=False)
+    assert list(result["p_lower_adjusted"].index) == ["E2", "E3", "E4"]
+    assert list(result["p_lower"].index) == ["E1", "E2", "E3"]
+
+
+def test_plot_corrplot_numbers_unnamed_rows_and_columns_from_1():
+    # R: plot_corrplot(matrix(c(.1, .2, .3, .4, .5, .6), 2))$data
+    data = glm_correlation.plot_corrplot(np.array([[0.1, 0.3, 0.5], [0.2, 0.4, 0.6]])).data
+    assert data["var1"].astype(int).tolist() == [1, 2, 1, 2, 1, 2]
+    assert data["var2"].astype(int).tolist() == [1, 1, 2, 2, 3, 3]
+
+
+def test_polychoric_error_text_is_psych_s():
+    data = pd.DataFrame({"a": range(1, 11), "b": range(10, 0, -1)})
+    with pytest.raises(ValueError, match="^You have more than8 categories"):
+        glm_correlation.polychoric(data)
+
+
+@pytest.mark.parametrize("method", ["pearson", "spearman", "kendall"])
+@pytest.mark.parametrize("use", ["complete", "pairwise"])
+@pytest.mark.parametrize("with_y", [False, True])
+def test_corr_test_r_matches_cor_to_the_last_bit(reference, method, use, with_y):
+    """
+    corr_test's r is R's cor(x, y, use, method) to the last bit (tests/reference/r_cov_results.csv,
+    from make_reference.R): NAs, ties and a constant column; spearman and kendall rank each
+    pair's complete cases with use = "pairwise", as stats::cor does.
+    """
+    x = reference("r_cov_input")
+    case = {"pearson": "cor"}.get(method, method) + ("_xy_" if with_y else "_") + use
+    rows = reference("r_cov_results", keep_default_na=False)
+    rows = rows[rows["case"] == case]
+    expected = np.array([np.nan if value == "NA" else float.fromhex(value)
+                         for value in rows["value"]])
+    expected = expected.reshape((int(rows["nrow"].iloc[0]), -1), order="F")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # the constant column
+        if with_y:
+            result = glm_correlation.corr_test(x.iloc[:, :2], x.iloc[:, 2:], use=use, method=method)
+        else:
+            result = glm_correlation.corr_test(x, use=use, method=method)
+    np.testing.assert_array_equal(result["r"].to_numpy(), expected)
+
+
+def test_tetrachoric_square_input_as_psych(tmp_path):
+    # psych::tetrachoric reads any square x as a table: R gives NA with a warning for a 2 x 2
+    # data frame (length(tab) < 4) and stops for a 3 x 3 matrix
+    table = pd.DataFrame({"a": [40, 10], "b": [12, 38]})
+    with pytest.warns(UserWarning, match="No variance for either i or j"):
+        result = glm_correlation.tetrachoric(table)
+    assert np.isnan(result["rho"]) and np.isnan(result["tau"]).all()
+    with pytest.raises(ValueError, match="^non-conformable arrays$"):
+        glm_correlation.tetrachoric(np.array([[0, 1, 1], [1, 1, 0], [1, 0, 0]]))
+    # R: psych::tetrachoric(c(3, 9, 25, 1)) and c(0, 9, 25, 1), correct = 0
+    found = glm_correlation.tetrachoric([3, 9, 25, 1])
+    assert [found["rho"], *found["tau"], found["objective"]] == pytest.approx(
+        [-0.938061544331763, 0.633640000779701, -0.479505653330950, 0.912776852619845], abs=1e-12)
+    found = glm_correlation.tetrachoric([0, 9, 25, 1], correct=0)
+    assert [found["rho"], *found["tau"], found["objective"]] == pytest.approx(
+        [-0.999956900735904, 0.565948821932863, -0.652178986342786, 0.691150438125671], abs=1e-12)
+    # rwf's sheets for a table: data.frame(result$rho) of one number, and no n.obs
+    file = str(tmp_path / "tetrachoric")
+    run_quietly(glm_correlation.report_choric_serial, np.array([[40, 12], [10, 38]]), file=file,
+                type="tetrachoric")
+    sheets = pd.read_excel(f"{file}.xlsx", sheet_name=None, header=None)
+    assert sheets["R"].iloc[0, 1] == "result.rho"
+    assert sheets["R Squared"].iloc[0, 1] == "result.rho...result.rho"
+    assert sheets["R Squared"].iloc[1, 1] == pytest.approx(0.595183749641306, abs=1e-12)
+    assert sheets["Observations"].empty
+
+
+def test_compute_power_r_sizes_follow_r_colon_operator():
+    # R: compute_power_r(n = 12.5, r = .3) has n 10:12.5 = 10, 11, 12; n = 8.5 gives 10, 9;
+    # n = 3 stops in pwr::pwr.r.test, n = 3.5 does not (10:3.5 ends at 4)
+    result = glm_correlation.compute_power_r(n=12.5, r=0.3)["power_table"]
+    assert result["n"].tolist() == [10, 11, 12]
+    np.testing.assert_allclose(result["power"], [0.136467506265213, 0.148387619602041,
+                                                 0.160345625285246], rtol=1e-12)
+    assert glm_correlation.compute_power_r(n=8.5, r=0.3)["power_table"]["n"].tolist() == [10, 9]
+    result = glm_correlation.compute_power_r(n=3.5, r=0.3)["power_table"]
+    assert result["n"].iloc[-1] == 4
+    assert result["power"].iloc[-1] == pytest.approx(0.0846902053187086, rel=1e-12)
+    with pytest.raises(ValueError, match="^number of observations must be at least 4$"):
+        glm_correlation.compute_power_r(n=3, r=0.3)

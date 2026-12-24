@@ -3,8 +3,8 @@
 Python port of R rwf::FUNCTIONS.R (generic dataframe/vector utilities):
 round_dataframe, change_data_type, rbind_all, remove_nc,
 replace_na_with_previous, padNA, c_bind, comparison_combinations,
-min_max_index and dotnames. get_script_directory has no rwf counterpart
-(Python only).
+min_max_index and dotnames. get_script_directory is rwf's function of
+FUNCTIONS_ENVIRONMENT.R.
 
 Deviations from the R originals, by design:
   - c_bind takes name=data keyword arguments instead of unevaluated
@@ -147,6 +147,15 @@ def change_data_type(df, type):
 ##########################################################################################
 # RBIND ALL
 ##########################################################################################
+def _as_data_frame(x):
+    """R's as.data.frame(): a copy of a data frame, or a matrix with columns V1, V2, ..."""
+    if isinstance(x, pd.DataFrame):
+        return x.copy()
+    result = pd.DataFrame(x)
+    result.columns = [f"V{i + 1}" for i in range(result.shape[1])]
+    return result
+
+
 def rbind_all(df1, df2):
     """
     Row-bind two data frames that don't share the same columns. Columns
@@ -170,8 +179,9 @@ def rbind_all(df1, df2):
     >>> df2 = pd.DataFrame({'B': [5, 6], 'C': [7, 8]})
     >>> rbind_all(df1, df2)
     """
-    df1 = df1.copy()
-    df2 = df2.copy()
+    # matrices are accepted, as in R; unnamed columns get R's names V1, V2, ...
+    df1 = _as_data_frame(df1)
+    df2 = _as_data_frame(df2)
     all_cols = list(df1.columns) + [c for c in df2.columns if c not in df1.columns]
     for c in df2.columns:
         if c not in df1.columns:
@@ -306,8 +316,10 @@ def c_bind(first=True, **kwargs):
 
     Unlike R's c_bind, names come from explicit name=data keyword
     arguments rather than R's substitute()-based automatic naming of
-    unevaluated expressions (no Python equivalent) — dotnames() is
-    folded into this and dropped as a separate function.
+    unevaluated expressions (no Python equivalent). dotnames() is
+    available separately and reads the argument expressions, but c_bind
+    takes explicit names. A 2-D array gets the columns <name>_1,
+    <name>_2, ..., as in R.
 
     Parameters:
     **kwargs: name=data pairs. Each value is a pandas.DataFrame,
@@ -333,6 +345,9 @@ def c_bind(first=True, **kwargs):
         if isinstance(obj, pd.DataFrame):
             d = obj.copy()
             d.columns = [f"{name}_{c}" for c in d.columns]
+        elif np.ndim(obj) == 2:  # a matrix without column names, as R names it
+            d = pd.DataFrame(np.asarray(obj))
+            d.columns = [f"{name}_{i + 1}" for i in range(d.shape[1])]
         elif isinstance(obj, pd.Series):
             d = pd.DataFrame({name: obj.to_numpy()})
         else:
@@ -365,6 +380,8 @@ def comparison_combinations(df, all_orders=True):
     >>> comparison_combinations(df, all_orders=False)
     """
     cols = list(df.columns)
+    if len(cols) < 2:  # R's utils::combn(names(df), 2)
+        raise ValueError("n < m")
     pairs = list(_combinations(cols, 2))
     result = pd.DataFrame(pairs, columns=['X1', 'X2'])
     if all_orders:
@@ -388,18 +405,21 @@ def min_max_index(vector):
     Returns:
     dict: {'max_index': 1-based positions of the max value,
            'min_index': 1-based positions of the min value} (both numpy
-    arrays), matching R's 1-based `which()` indexing.
+    arrays, or Series named by the labels when vector is a Series with
+    labels), matching R's 1-based `which()` indexing.
 
     Examples:
     >>> min_max_index([1, 2, 3, 4, 5, 4, 3, 2, 1])
     >>> min_max_index([1, 6, 3, 4, 6, 4, 3, 2, 1])
     """
     arr = np.asarray(vector)
-    max_val, min_val = arr.max(), arr.min()
-    return {
-        'max_index': np.flatnonzero(arr == max_val) + 1,
-        'min_index': np.flatnonzero(arr == min_val) + 1,
-    }
+    max_index = np.flatnonzero(arr == arr.max())
+    min_index = np.flatnonzero(arr == arr.min())
+    # a named vector (a Series with labels) keeps its names, as R's which()
+    if isinstance(vector, pd.Series) and not isinstance(vector.index, pd.RangeIndex):
+        return {'max_index': pd.Series(max_index + 1, index=vector.index[max_index]),
+                'min_index': pd.Series(min_index + 1, index=vector.index[min_index])}
+    return {'max_index': max_index + 1, 'min_index': min_index + 1}
 ##########################################################################################
 # GET SCRIPT DIRECTORY
 ##########################################################################################

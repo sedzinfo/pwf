@@ -37,6 +37,25 @@ def test_combine_files_matches_rwf(reference, tmp_path, monkeypatch, capsys):
         assert written == lines.loc[lines["recursive"] == kind, "line"].tolist(), kind
 
 
+def test_combine_files_skips_hidden_files_and_folders(tmp_path, monkeypatch, capsys):
+    """R's list.files() leaves out names starting with "." and does not enter hidden folders:
+    rwf combines cf/a.R, cf/B.R and cf/sub/c.R, not cf/.h.R or cf/.hid/d.R."""
+    for name in ["a.R", "B.R", ".h.R", "sub/c.R", ".hid/d.R"]:
+        (tmp_path / "cf" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "cf" / name).write_text("x <- 1\n")
+    monkeypatch.chdir(tmp_path)
+    files = fenv.combine_files(input_dir="cf", output_file="out.txt", pattern=r"\.[Rr]$")
+    assert files == ["cf/a.R", "cf/B.R", "cf/sub/c.R"]
+    assert fenv.combine_files(input_dir="cf", output_file="out.txt", pattern=r"R$",
+                              recursive=False) == ["cf/a.R", "cf/B.R"]
+    assert capsys.readouterr().out.splitlines() == ["Combined 3 files into out.txt ",
+                                                    "Combined 2 files into out.txt "]
+    # R pastes input_dir and "/": combine_files(input_dir = "cf/") returns "cf//a.R"
+    files = fenv.combine_files(input_dir="cf/", output_file="out.txt", pattern=r"\.[Rr]$")
+    assert files == ["cf//a.R", "cf//B.R", "cf//sub/c.R"]
+    assert "# FILE: cf//sub/c.R" in (tmp_path / "out.txt").read_text().splitlines()
+
+
 def test_environment_options_print_numbers_as_rwf(reference):
     """pandas and numpy print as R under environment_options()'s options(digits = 4, scipen = 999)."""
     printed = reference("environment_options_print", dtype={"printed": str})
@@ -110,13 +129,15 @@ def test_install_load_and_the_package_stubs(monkeypatch, capsys):
     assert "not actually uninstalling" in capsys.readouterr().out
 
 
-def test_write_txt_appends_and_echoes_the_log(tmp_path, capsys):
-    """rwf's sink(append = TRUE): every call adds to <file>.log and echoes the whole log."""
+def test_write_txt_starts_the_log_anew(tmp_path, capsys):
+    """As rwf (its sink goes to a connection it never opens, so the log is truncated): after
+    write_txt("one"), write_txt("two") and write_txt(1:3) with the same file, R echoes each output
+    alone and the log holds only the last one."""
     file = str(tmp_path / "log")
     fenv.write_txt("first", file=file)
     fenv.write_txt({"b": 2}, file=file)
-    assert capsys.readouterr().out == "first\nfirst\n{'b': 2}\n"
-    assert (tmp_path / "log.log").read_text().splitlines() == ["first", "{'b': 2}"]
+    assert capsys.readouterr().out == "first\n{'b': 2}\n"
+    assert (tmp_path / "log.log").read_text().splitlines() == ["{'b': 2}"]
     fenv.write_txt("console only")
     assert capsys.readouterr().out == "console only\n"
 
@@ -127,6 +148,6 @@ def test_write_txt_prints_nothing_for_none(tmp_path, capsys):
     assert capsys.readouterr().out == ""
     file = str(tmp_path / "log")
     fenv.write_txt("first", file=file)
-    fenv.write_txt(None, file=file)
-    assert capsys.readouterr().out == "first\nfirst\n"
-    assert (tmp_path / "log.log").read_text().splitlines() == ["first"]
+    fenv.write_txt(None, file=file)  # rwf: an empty log, and cat(sep = "\n") writes a newline
+    assert capsys.readouterr().out == "first\n\n"
+    assert (tmp_path / "log.log").read_text() == ""

@@ -297,3 +297,78 @@ def test_type1_within_full_only_balanced_stops_on_match_arg_first():
     with pytest.raises(ValueError, match="should be one of"):
         anova.report_factorial_anova(df=_between_only_with_covariate_diff(), dv="DV", wid="id", between=["B"],
                                      within_full=["WC"], type=1)
+
+
+def _numeric_within_data():
+    # R: d <- expand.grid(time = c(1, 2, 10), id = 1:12); d$grp <- ifelse(d$id <= 6, "a", "b");
+    # d$y <- ((d$id * 7 + d$time * 3) %% 11) / 3 + d$time / 5
+    d = pd.DataFrame([(t, i) for i in range(1, 13) for t in (1, 2, 10)], columns=["time", "id"])
+    d["grp"] = np.where(d["id"] <= 6, "a", "b")
+    d["y"] = ((d["id"] * 7 + d["time"] * 3) % 11) / 3 + d["time"] / 5
+    return d
+
+
+def test_numeric_factor_sorted_and_labelled_as_in_r():
+    # R: report_factorial_anova(d, dv = "y", wid = "id", within = "time", between = "grp",
+    # detailed = FALSE)
+    result = anova.report_factorial_anova(df=_numeric_within_data(), dv="y", wid="id",
+                                          within=["time"], between=["grp"], detailed=False)
+    post_hoc = result["post_hoc"].iloc[[0, 1, 2, 3, 4, 8, 13]]
+    assert list(post_hoc["contrast"]) == [
+        "time1 - time2", "time1 - time10", "time2 - time10", "a - b", "time1 a - time2 a",
+        "time1 a - time10 b", "time10 a - time1 b"]
+    np.testing.assert_allclose(post_hoc["estimate"], [0.02222222222, -1.63333333333, -1.65555555556,
+                                                      0.05555555556, 0.02222222222, -1.57777777778,
+                                                      1.68888888889], rtol=1e-9)
+    omnibus = result["omnibus"]
+    assert list(omnibus.columns) == ["dv", "Effect", "DFn", "DFd", "F", "p", "W[M]", "p[M]", "GGe",
+                                     "p[GG]", "HFe", "p[HF]"]
+    assert list(omnibus["Effect"]) == ["time", "grp:time", "grp"]
+    np.testing.assert_allclose(omnibus["F"].iloc[[0, 2]], [6.583621337, 0.03784693019], rtol=1e-8)
+    assert list(result["object"]["y"]) == ["ANOVA", "Mauchly's Test for Sphericity",
+                                           "Sphericity Corrections", "aov", "effect_size"]
+
+
+def test_negative_numeric_levels_in_parentheses_as_in_r():
+    # R: the same data with time recoded to -1, 0, 10
+    d = _numeric_within_data()
+    d["time"] = d["time"].map({1: -1, 2: 0, 10: 10})
+    result = anova.report_factorial_anova(df=d, dv="y", wid="id", within=["time"], between=["grp"])
+    contrasts = list(result["post_hoc"]["contrast"].iloc[[0, 4]])
+    assert contrasts == ["(time-1) - time0", "(time-1 a) - time0 a"]
+
+
+def test_not_detailed_between_only_drops_sums_of_squares_and_intercept(df_factorial):
+    # R: report_factorial_anova(factorial_data, dv = "DV1", wid = "id", between = c("B1", "B2"),
+    # detailed = FALSE)
+    result = anova.report_factorial_anova(df=df_factorial, dv="DV1", wid="id", between=["B1", "B2"],
+                                          detailed=False)
+    omnibus = result["omnibus"]
+    assert list(omnibus.columns) == ["dv", "Effect", "DFn", "DFd", "F", "p", "DFn[L]", "DFd[L]",
+                                     "SSn[L]", "SSd[L]", "F[L]", "p[L]"]
+    np.testing.assert_allclose(omnibus["F"], [75.668193132, 0.093455238, 1.128854732], rtol=1e-8)
+
+
+def test_numeric_factor_descriptives_in_r_order(tmp_path):
+    # R: report_factorial_anova(d, dv = "y", wid = "id", within = "time", between = "grp",
+    # file = f): the descriptives sheet lists time 1, 2, 10
+    anova.report_factorial_anova(df=_numeric_within_data(), dv="y", wid="id", within=["time"],
+                                 between=["grp"], file=str(tmp_path / "fa"))
+    descriptives = pd.read_excel(tmp_path / "fa.xlsx", sheet_name="descriptives").iloc[:6]
+    assert descriptives["time"].tolist() == [1, 1, 2, 2, 10, 10]
+    assert descriptives["grp"].tolist() == ["a", "b", "a", "b", "a", "b"]
+    np.testing.assert_allclose(descriptives["y"], [2.03333333333333, 1.97777777777778,
+                                                   2.01111111111111, 1.95555555555555,
+                                                   3.66666666666667, 3.61111111111111], rtol=1e-12)
+
+
+def test_categorical_between_factor_keeps_its_order():
+    # R: d$grp <- factor(d$grp, levels = c("b", "a")); report_factorial_anova(d, dv = "y",
+    # wid = "id", within = "time", between = "grp")$post_hoc[c(4, 5, 9), ]
+    d = _numeric_within_data()
+    d["grp"] = pd.Categorical(d["grp"], categories=["b", "a"])
+    post_hoc = anova.report_factorial_anova(df=d, dv="y", wid="id", within=["time"],
+                                            between=["grp"])["post_hoc"].iloc[[3, 4, 8]]
+    assert post_hoc["contrast"].tolist() == ["b - a", "time1 b - time2 b", "time1 b - time10 a"]
+    np.testing.assert_allclose(post_hoc["estimate"], [-0.0555555555555554, 0.0222222222222227,
+                                                      -1.6888888888888887], rtol=1e-9)

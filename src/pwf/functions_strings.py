@@ -25,6 +25,7 @@ Notes:
 ##########################################################################################
 # LOAD SYSTEM
 ##########################################################################################
+import functools
 import re
 import shutil
 import warnings
@@ -33,23 +34,81 @@ import numpy as np
 import pandas as pd
 
 try:
-    from ._rcompat import r_label, r_make_names, r_row_names, resolve_columns
+    from ._rcompat import (r_is_na, r_label, r_make_names, r_row_names, r_squish, r_strings,
+                           r_tolower, r_toupper, resolve_columns)
 except ImportError:
-    from _rcompat import r_label, r_make_names, r_row_names, resolve_columns
+    from _rcompat import (r_is_na, r_label, r_make_names, r_row_names, r_squish, r_strings,
+                          r_tolower, r_toupper, resolve_columns)
+##########################################################################################
+# R'S REPLACEMENT STRINGS
+##########################################################################################
+def _r_pattern(pattern):
+    """
+    A PCRE pattern for Python's re: named groups (?<name>...) are written (?P<name>...), and their
+    back references \\k<name>, \\k{name} and \\k'name' are written (?P=name).
+    """
+    pattern = re.sub(r"\(\?<(?=[A-Za-z_])", "(?P<", pattern)
+    return re.sub(r"(?<!\\)((?:\\\\)*)\\k(?:<(\w+)>|\{(\w+)\}|'(\w+)')",
+                  lambda m: f"{m.group(1)}(?P={m.group(2) or m.group(3) or m.group(4)})", pattern)
+
+
+def _r_replacement(replacement, perl=False):
+    """
+    R's sub()/gsub() replacement as a function of the match: \\1 to \\9 give the group (empty when
+    it does not exist or did not match), a backslash before any other character gives that
+    character (so \\0 is "0" and \\\\ one backslash), a trailing backslash is dropped. With perl,
+    \\U and \\L upper- or lower-case the groups that follow, until \\E, one character to one as
+    R's toupper() and tolower().
+    """
+    parts, i = [], 0
+    while i < len(replacement):
+        char, following = replacement[i], replacement[i + 1:i + 2]
+        if char != "\\":
+            parts.append(("text", char))
+        elif following and following in "123456789":
+            parts.append(("group", int(following)))
+        elif perl and following and following in "ULE":
+            parts.append(("case", following))
+        elif following:
+            parts.append(("text", following))
+        i += 2 if char == "\\" else 1
+    return functools.partial(_r_replace_match, parts)
+
+
+def _r_replace_match(parts, match):
+    """The replacement of one match, from the parts _r_replacement read."""
+    out, case = [], None
+    for kind, value in parts:
+        if kind == "text":
+            out.append(value)
+        elif kind == "case":
+            case = None if value == "E" else value
+        else:
+            group = (match.group(value) if value <= match.re.groups else None) or ""
+            out.append(r_toupper(group) if case == "U" else r_tolower(group) if case == "L"
+                       else group)
+    return "".join(out)
 ##########################################################################################
 # MULTIPLE GSUB
 ##########################################################################################
-def str_mgsub(mydata, pattern, replacement, fixed=False):
+def str_mgsub(mydata, pattern, replacement, fixed=False, ignore_case=False, perl=False,
+              use_bytes=False):
     """
     Apply a single replacement for each of several patterns, sequentially,
     as rwf::str_mgsub (R's gsub for each pattern).
 
     Parameters:
-    mydata (str or list of str): String(s) to search within.
-    pattern (list of str): Patterns to search for.
+    mydata (str or list of str): String(s) to search within. Numbers are
+        read as their text; missing values stay missing, as in R.
+    pattern (str or list of str): Patterns to search for.
     replacement (str): Replacement string applied for every pattern.
     fixed (bool, optional): Match the patterns literally (R's gsub(..., fixed = TRUE)).
         Defaults to False: regular expressions, as R's gsub.
+    ignore_case, perl, use_bytes (bool, optional): gsub's ignore.case, perl and useBytes.
+        The replacement follows R's rules: \\1 to \\9 are groups, a backslash before any other
+        character gives that character; with perl, \\U, \\L and \\E change the case of groups.
+        use_bytes is accepted and has no effect. ignore_case with fixed is
+        ignored, with R's warning.
 
     Returns:
     Same type as `mydata` (str if given a str, else list of str).
@@ -57,13 +116,18 @@ def str_mgsub(mydata, pattern, replacement, fixed=False):
     Examples:
     >>> str_mgsub("#$%^&*_+", ["%", "[*]"], "REPLACE")
     """
-    is_scalar = isinstance(mydata, str)
-    items = [mydata] if is_scalar else list(mydata)
-    for p in pattern:
+    is_scalar, items = r_strings(mydata)
+    patterns = [pattern] if isinstance(pattern, str) else list(pattern)
+    if ignore_case and fixed:
+        warnings.warn("argument 'ignore.case = TRUE' will be ignored")
+    flags = re.IGNORECASE if ignore_case and not fixed else 0
+    replace = _r_replacement(replacement, perl=perl)
+    for p in patterns:
         if fixed:
-            items = [s.replace(p, replacement) for s in items]
+            items = [s if r_is_na(s) else s.replace(p, replacement) for s in items]
         else:
-            items = [re.sub(p, replacement, s) for s in items]
+            regex = re.compile(_r_pattern(p) if perl else p, flags)
+            items = [s if r_is_na(s) else regex.sub(replace, s) for s in items]
     return items[0] if is_scalar else items
 ##########################################################################################
 # SPLIT STRING
@@ -73,8 +137,7 @@ def _r_strsplit(text, split):
     gives a and b and "" nothing; a missing value gives one missing piece; split "" gives the characters."""
     if text is None or (isinstance(text, float) and np.isnan(text)):
         return [np.nan]
-    pieces = list(text) if split == "" else text.split(split)
-    return pieces[:-1] if pieces and pieces[-1] == "" else pieces
+    return _r_strsplit_regex(text, re.compile(re.escape(split)))
 
 
 def _r_matrix_by_row(values, ncol):
@@ -83,7 +146,7 @@ def _r_matrix_by_row(values, ncol):
     n = len(values)
     if ncol == 0:
         if n:
-            raise ValueError("nc = 0 for non-null data")
+            raise ValueError("data is too long")
         return np.empty((0, 0), dtype=object)
     nrow = int(np.ceil(n / ncol))
     if n > 1 and (nrow * ncol) % n:
@@ -107,7 +170,9 @@ def str_split(vector, split="/", include_original=False):
     strsplit(fixed = TRUE), so a trailing separator adds no empty part,
     and the parts filled row by row into as many columns as the first
     element has parts. Elements with a different number of parts shift
-    the rows, with R's warning, as rwf's matrix() does.
+    the rows, with R's warning, as rwf's matrix() does. An empty vector
+    fails ("subscript out of bounds"), and so does a first element without
+    parts when others have some ("data is too long"), as in rwf.
 
     Parameters:
     vector (str or list of str): Strings to split.
@@ -126,8 +191,10 @@ def str_split(vector, split="/", include_original=False):
     >>> str_split(string, split="/")
     """
     items = [vector] if isinstance(vector, str) else list(vector)
+    if not items:
+        raise IndexError("subscript out of bounds")
     parts = [_r_strsplit(s, split) for s in items]
-    ncol = len(parts[0]) if parts else 0
+    ncol = len(parts[0])
     matrix = _r_matrix_by_row([piece for pieces in parts for piece in pieces], ncol)
     columns = [_ONE_PIECE_NAME] if ncol == 1 else [f"X{i + 1}" for i in range(ncol)]
     result = pd.DataFrame(matrix, columns=columns)
@@ -187,8 +254,11 @@ def str_sub(x, n=2, type=None):
     Extract n characters from the left or right of a string.
 
     Parameters:
-    x (str or list of str)
-    n (int, optional): Number of characters to extract. Defaults to 2.
+    x (str or list of str): Numbers are read as their text and missing
+        values stay missing, as in R. A factor (Categorical) fails with
+        type "right", as rwf's nchar() does.
+    n (int, optional): Number of characters to extract, truncated to a
+        whole number as R's substr() does; 0 or less gives "". Defaults to 2.
     type (str): "left" or "right".
 
     Returns:
@@ -198,12 +268,13 @@ def str_sub(x, n=2, type=None):
     >>> str_sub("12345", n=2, type="right")
     >>> str_sub("12345", n=2, type="left")
     """
-    is_scalar = isinstance(x, str)
-    items = [x] if is_scalar else list(x)
-    if type == "right":
-        result = [s[-n:] if n > 0 else "" for s in items]
-    elif type == "left":
-        result = [s[:n] for s in items]
+    if type == "right" and isinstance(getattr(x, "dtype", None), pd.CategoricalDtype):
+        raise TypeError("'nchar()' requires a character vector")  # rwf's nchar() of a factor
+    is_scalar, items = r_strings(x)
+    if type == "right":  # substr(x, nchar(x) - n + 1, nchar(x)), the start truncated
+        result = [s if r_is_na(s) else s[max(int(len(s) - n + 1), 1) - 1:] for s in items]
+    elif type == "left":  # substr(x, 1, n)
+        result = [s if r_is_na(s) else s[:max(int(n), 0)] for s in items]
     else:
         raise ValueError("type must be 'left' or 'right'")
     return result[0] if is_scalar else result
@@ -213,10 +284,12 @@ def str_sub(x, n=2, type=None):
 def str_proper(x):
     """
     Capitalize the first character and lowercase the rest of each
-    string (whole-string case, not per-word title case).
+    string (whole-string case, not per-word title case). Characters are
+    mapped one to one, as R's toupper() and tolower(): "ß" stays "ß".
 
     Parameters:
-    x (str or list of str)
+    x (str or list of str): Numbers are read as their text; a missing
+        value gives "NANA", as in rwf.
 
     Returns:
     Same type as `x`.
@@ -224,9 +297,8 @@ def str_proper(x):
     Examples:
     >>> str_proper("HELLO WORLD")
     """
-    is_scalar = isinstance(x, str)
-    items = [x] if is_scalar else list(x)
-    result = [s[:1].upper() + s[1:].lower() for s in items]
+    is_scalar, items = r_strings(x)
+    result = ["NANA" if r_is_na(s) else r_toupper(s[:1]) + r_tolower(s[1:]) for s in items]
     return result[0] if is_scalar else result
 ##########################################################################################
 # TRIM DATAFRAME
@@ -269,7 +341,8 @@ def str_aes(vector, characterlist=None, proper=True):
     whitespace, and optionally apply proper casing.
 
     Parameters:
-    vector (str or list of str)
+    vector (str or list of str): Numbers are read as their text. A missing
+        value stays missing, or gives "NANA" with proper, as in rwf.
     characterlist (list of str, optional): Strings treated as
         separators, each replaced by a space. Defaults to common
         punctuation and HTML tags (".", "_", "-", ",", "$", "<p>",
@@ -286,10 +359,9 @@ def str_aes(vector, characterlist=None, proper=True):
     if characterlist is None:
         characterlist = [".", "_", "-", ",", "$", "<p>", "</p>", "<br>", "<br/>",
                           "<B>", "</B>", "<BR/>", "|", "/", "&nbsp"]
-    is_scalar = isinstance(vector, str)
-    items = [vector] if is_scalar else list(vector)
+    is_scalar, items = r_strings(vector)
     for ch in characterlist:
-        items = [s.replace(ch, " ") for s in items]
+        items = [s if r_is_na(s) else s.replace(ch, " ") for s in items]
 
     result = str_proper(items) if proper else items
     result = str_squish(result)
@@ -378,7 +450,8 @@ def str_wrap(string, width=80):
     paragraphs.
 
     Parameters:
-    string (str or list of str)
+    string (str or list of str): Numbers are read as their text; a missing
+        value gives "NA", as in rwf.
     width (int, optional): Lines are at most width - 1 characters. Defaults to 80.
 
     Returns:
@@ -387,9 +460,8 @@ def str_wrap(string, width=80):
     Examples:
     >>> str_wrap("The quick brown fox jumped over the lazy dog", width=30)
     """
-    is_scalar = isinstance(string, str)
-    items = [string] if is_scalar else list(string)
-    result = ["\n".join(_strwrap(s, width)) for s in items]
+    is_scalar, items = r_strings(string)
+    result = ["NA" if r_is_na(s) else "\n".join(_strwrap(s, width)) for s in items]
     return result[0] if is_scalar else result
 
 
@@ -480,7 +552,8 @@ def fixed(pattern):
 
 def str_replace_all(string, pattern, replacement=None):
     """
-    Replace every occurrence of `pattern` in `string`.
+    Replace every occurrence of `pattern` in `string`. Numbers are read
+    as their text; missing values stay missing, as in R.
 
     Parameters:
     string (str or list of str)
@@ -498,21 +571,23 @@ def str_replace_all(string, pattern, replacement=None):
     >>> str_replace_all("a.b.c", fixed("."), "-")
     >>> str_replace_all("aabbcc", {"a": "X", "b": "Y"})
     """
-    is_scalar = isinstance(string, str)
-    items = [string] if is_scalar else list(string)
+    is_scalar, items = r_strings(string)
     if isinstance(pattern, _FixedPattern):
-        items = [s.replace(str(pattern), replacement) for s in items]
+        items = [s if r_is_na(s) else s.replace(str(pattern), replacement) for s in items]
     elif isinstance(pattern, dict):
         for pat, repl in pattern.items():
-            items = [re.sub(pat, repl, s) for s in items]
+            replace = _r_replacement(repl, perl=True)
+            items = [s if r_is_na(s) else re.sub(_r_pattern(pat), replace, s) for s in items]
     else:
-        items = [re.sub(pattern, replacement, s) for s in items]
+        replace = _r_replacement(replacement, perl=True)
+        items = [s if r_is_na(s) else re.sub(_r_pattern(pattern), replace, s) for s in items]
     return items[0] if is_scalar else items
 
 
 def str_replace(string, pattern, replacement):
     """
     Replace only the first occurrence of `pattern` in each element.
+    Numbers are read as their text; missing values stay missing.
 
     Parameters:
     string (str or list of str)
@@ -526,47 +601,153 @@ def str_replace(string, pattern, replacement):
     >>> str_replace("hello world", "o", "0")
     >>> str_replace("007 bond", "^0+", "")
     """
-    is_scalar = isinstance(string, str)
-    items = [string] if is_scalar else list(string)
+    is_scalar, items = r_strings(string)
     if isinstance(pattern, _FixedPattern):
-        items = [s.replace(str(pattern), replacement, 1) for s in items]
+        items = [s if r_is_na(s) else s.replace(str(pattern), replacement, 1) for s in items]
     else:
-        items = [re.sub(pattern, replacement, s, count=1) for s in items]
+        replace = _r_replacement(replacement, perl=True)
+        items = [s if r_is_na(s) else re.sub(_r_pattern(pattern), replace, s, count=1)
+                 for s in items]
     return items[0] if is_scalar else items
+
+
+def _r_strsplit_regex(text, regex):
+    """
+    R's strsplit(text, pattern) for one string: search the pattern in the rest of the text; a match
+    ending at the rest's start takes one character, any other the text before it; what is left
+    after the last match is the last piece. So "" splits into characters and no empty piece
+    ends the result.
+    """
+    pieces = []
+    while text:
+        match = regex.search(text)
+        if match is None:
+            break
+        if match.end() > 0:
+            pieces.append(text[:match.start()])
+            text = text[match.end():]
+        else:
+            pieces.append(text[0])
+            text = text[1:]
+    return pieces + [text] if text else pieces
+
+
+def _r_strsplit_rest(text, regex, splits):
+    """
+    The text R's strsplit() has left after its first `splits` splits: each search starts at the
+    rest; a match ending at the rest's start takes one character, any other ends where it ends.
+    """
+    for _ in range(splits):
+        text = text[max(regex.search(text).end(), 1):]
+    return text
 
 
 def str_split_fixed(string, pattern, n):
     """
-    Split each element of `string` by `pattern` into exactly `n` pieces
-    (short results padded with "").
+    Split each element of `string` at the matches of `pattern` into `n`
+    columns, as stringr::str_split_fixed() does: a string with fewer
+    pieces is followed by "", and the last column keeps the rest of a
+    string with more. n=numpy.inf (or a missing n) gives as many columns as
+    the string with the most pieces needs. The pieces are R's strsplit()'s:
+    a match ending where the rest starts splits off one character, so ""
+    splits into characters. Unlike stringr, a missing value gives a row of
+    "", and with n=inf a match at the end of a string adds no column.
+    Numbers are read as their text. A named vector (a pandas Series whose
+    index is not a RangeIndex) gives its names as row names, as in rwf.
 
     Parameters:
     string (str or list of str)
     pattern: A regex string or a literal string from fixed().
-    n (int): Number of output columns.
+    n (int or numpy.inf): Number of output columns.
 
     Returns:
-    numpy.ndarray: shape (len(string), n).
+    numpy.ndarray: shape (len(string), n); a pandas DataFrame with the
+        names as its index for a named vector.
 
     Examples:
-    >>> str_split_fixed(["speed.run", "height.jump"], fixed("."), 2)
+    >>> str_split_fixed(["speed.run", "weight.lift.max"], fixed("."), 2)
     >>> str_split_fixed(["a.b.c", "x.y"], fixed("."), 3)
+    >>> str_split_fixed(["A,B,C", "B", "A,C"], ",", np.inf)
+    >>> str_split_fixed(pd.Series(["a.b", "c"], index=["p", "q"]), fixed("."), 2)
     """
-    items = [string] if isinstance(string, str) else list(string)
-    if isinstance(pattern, _FixedPattern):
-        parts_list = [s.split(str(pattern)) for s in items]
-    else:
-        parts_list = [re.split(pattern, s) for s in items]
-    result = np.full((len(items), n), "", dtype=object)
+    _, items = r_strings(string)
+    regex = re.compile(re.escape(str(pattern)) if isinstance(pattern, _FixedPattern)
+                       else _r_pattern(pattern))
+    parts_list = [[] if r_is_na(s) else _r_strsplit_regex(s, regex) for s in items]
+    keep_rest = not (r_is_na(n) or np.isinf(n))
+    if not keep_rest:
+        n = max([len(parts) for parts in parts_list] + [1])
+    elif n <= -1:
+        raise ValueError("invalid 'length' argument")  # R's character(n), which truncates n
+    elif n < 1:
+        raise ValueError("argument must be coercible to non-negative integer")  # seq_len(n - 1)
+    # R truncates a fractional n: n = 2.5 gives two columns, the rest only after three pieces
+    ncol = int(n)
+    result = np.full((len(items), ncol), "", dtype=object)
     for i, parts in enumerate(parts_list):
-        for j in range(min(n, len(parts))):
+        if keep_rest and len(parts) >= n:
+            # the last column keeps what follows the first n - 1 matches, separators included
+            parts = parts[:ncol - 1] + [_r_strsplit_rest(items[i], regex, int(n - 1))]
+        for j in range(min(ncol, len(parts))):
             result[i, j] = parts[j]
+    if isinstance(string, pd.Series) and not isinstance(string.index, pd.RangeIndex):
+        return pd.DataFrame(result, index=[str(name) for name in string.index])
     return result
+
+
+def _r_gregexpr_count(text, regex):
+    """
+    The number of matches R's gregexpr() finds. It searches the UTF-8 bytes: after a match of length
+    0 it moves on one byte, so a character of k bytes can give k empty matches. A search that
+    starts inside a character tries that byte only, as PCRE does: it reads the bytes that follow
+    as characters of those codes, while a lookbehind steps back to the whole character; if it
+    fails there, the search goes on from the next character. It stops at the end of the text, so
+    the end gives no further empty match.
+    """
+    data = text.encode("utf-8")
+    starts = np.cumsum([0] + [len(char.encode("utf-8")) for char in text]).tolist()
+    owner = [i for i, char in enumerate(text) for _ in char.encode("utf-8")]
+    count, offset = 0, 0
+    while True:
+        ci = owner[offset] if offset < len(data) else len(text)
+        match, k = None, 0
+        if offset > starts[ci]:
+            # the view: the text up to character ci, then the bytes from offset as characters
+            tail = "".join(map(chr, data[offset:starts[ci + 1]]))
+            k = len(tail)
+            match = regex.match(text[:ci + 1] + tail + text[ci + 1:], ci + 1)
+            if match is None:
+                k = 0
+                ci += 1
+        if match is None:
+            match = regex.search(text, ci)
+        if match is None:
+            return count
+        count += 1
+        start, end = (_r_view_byte(p, ci, k, starts) for p in match.span())
+        offset = end + (end == start)
+        if offset >= len(data):
+            return count
+
+
+def _r_view_byte(position, ci, k, starts):
+    """
+    The byte of the text at a position of _r_gregexpr_count()'s view, in which character `ci` is
+    followed by its last k bytes written as characters (k = 0: the text itself).
+    """
+    if k == 0 or position <= ci:
+        return starts[position]
+    if position <= ci + 1 + k:
+        return starts[ci + 1] - k + position - ci - 1
+    return starts[position - k]
 
 
 def str_count(string, pattern):
     """
-    Count occurrences of `pattern` in each element of `string`.
+    Count occurrences of `pattern` in each element of `string`, as R's
+    gregexpr(): "" in "abc" counts 3, and in "αβ" 4, as gregexpr() moves on
+    one byte after an empty match. Numbers are read as their text; missing
+    values stay missing, as in R.
 
     Parameters:
     string (str or list of str)
@@ -577,20 +758,19 @@ def str_count(string, pattern):
 
     Examples:
     >>> str_count(["banana", "apple", "cherry"], "[aeiou]")
-    >>> str_count(["a;b;c", "x;y", "z"], fixed(";"))
+    >>> str_count(["a;b;c", "x;y", "z", None], fixed(";"))
     """
-    is_scalar = isinstance(string, str)
-    items = [string] if is_scalar else list(string)
-    if isinstance(pattern, _FixedPattern):
-        result = [s.count(str(pattern)) for s in items]
-    else:
-        result = [len(re.findall(pattern, s)) for s in items]
+    is_scalar, items = r_strings(string)
+    regex = re.compile(re.escape(str(pattern)) if isinstance(pattern, _FixedPattern)
+                       else _r_pattern(pattern))
+    result = [s if r_is_na(s) else _r_gregexpr_count(s, regex) for s in items]
     return result[0] if is_scalar else result
 
 
 def str_pad(string, width, side="right", pad=" "):
     """
-    Pad each string to at least `width` characters.
+    Pad each string to at least `width` characters. Numbers are read as
+    their text (5 is "5"); a missing value fails, as in rwf.
 
     Parameters:
     string (str or list of str)
@@ -605,8 +785,9 @@ def str_pad(string, width, side="right", pad=" "):
     >>> str_pad(["1", "10", "100"], width=3, side="left", pad="0")
     >>> str_pad("hello", width=11, side="both")
     """
-    is_scalar = isinstance(string, str)
-    items = [str(s) for s in ([string] if is_scalar else list(string))]
+    is_scalar, items = r_strings(string)
+    if any(r_is_na(s) for s in items):
+        raise ValueError("missing value where TRUE/FALSE needed")  # rwf fails on NA
     result = []
     for s in items:
         n = width - len(s)
@@ -626,7 +807,8 @@ def str_pad(string, width, side="right", pad=" "):
 def str_squish(string):
     """
     Trim leading/trailing whitespace and collapse internal whitespace
-    runs to a single space.
+    runs to a single space. Numbers are read as their text; missing
+    values stay missing, as in R.
 
     Parameters:
     string (str or list of str)
@@ -637,9 +819,8 @@ def str_squish(string):
     Examples:
     >>> str_squish("  hello   world  ")
     """
-    is_scalar = isinstance(string, str)
-    items = [string] if is_scalar else list(string)
-    result = [re.sub(r"\s+", " ", s).strip() for s in items]
+    is_scalar, items = r_strings(string)
+    result = [s if r_is_na(s) else r_squish(s) for s in items]
     return result[0] if is_scalar else result
 ##########################################################################################
 # EXAMPLES

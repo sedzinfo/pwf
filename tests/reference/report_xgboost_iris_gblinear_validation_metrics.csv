@@ -1,0 +1,5 @@
+"Metric","value"
+"N",100
+"AUC",0.9956
+"Log loss",0.562948624454356
+"Accuracy (cut-off 0.5)",0.82

@@ -170,3 +170,45 @@ def test_report_xgboost_unnamed_model_scores_validation_data():
         ml_xgboost.report_xgboost(booster, validation_data=test[["outcome"]], label="outcome", file=None)
     with pytest.raises(ValueError, match="label must be provided"):
         ml_xgboost.report_xgboost(booster, validation_data=test, file=None)
+
+
+def iris_report(name):
+    """report_xgboost of a model rwf trained on iris (make_reference.R), on its saved test set."""
+    booster = xgb.Booster(model_file=str(REFERENCE_DIR / f"xgb_iris_{name}.json"))
+    test = pd.read_csv(REFERENCE_DIR / f"xgb_iris_{name}_test.csv")
+    return ml_xgboost.report_xgboost(booster, validation_data=test, label="y", file=None)
+
+
+def test_report_xgboost_multi_class_validation_matches_rwf(reference):
+    """A multi:softprob model predicts a matrix: rwf plots it and writes no validation metrics."""
+    report = iris_report("multi")
+    assert list(report["plots"]) == reference("report_xgboost_iris_multi_plots")["plot"].tolist()
+    expected = reference("report_xgboost_iris_multi_predicted").to_numpy()
+    np.testing.assert_allclose(report["predicted"], expected, rtol=1e-6)
+    assert "validation_metrics" not in report["result"]
+    assert_matches_reference(report["result"]["importance"],
+                             reference("report_xgboost_iris_multi_importance"), rtol=1e-6)
+
+
+def test_report_xgboost_gblinear_matches_rwf(reference):
+    """booster = "gblinear": no depth plots, importance is Feature and Weight (the coefficients)."""
+    report = iris_report("gblinear")
+    assert list(report["plots"]) == reference("report_xgboost_iris_gblinear_plots")["plot"].tolist()
+    # the float32 weights read as doubles, as R reads them
+    assert_matches_reference(report["result"]["importance"],
+                             reference("report_xgboost_iris_gblinear_importance"), rtol=1e-12)
+    metrics = reference("report_xgboost_iris_gblinear_validation_metrics")
+    assert_matches_reference(report["result"]["validation_metrics"], metrics, rtol=1e-6)
+
+
+def test_report_xgboost_multi_class_gblinear_fails_as_rwf(reference):
+    """A multi-class linear model: xgb.importance gives Feature, Weight and Class, each feature once
+    per class, and rwf's importance plot then fails with "factor level [4] is duplicated"."""
+    booster = xgb.Booster(model_file=str(REFERENCE_DIR / "xgb_iris_multi_gblinear.json"))
+    names = ["Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width"]
+    importance = ml_xgboost._importance(booster, names)
+    assert_matches_reference(importance, reference("report_xgboost_iris_multi_gblinear_importance"),
+                             rtol=1e-12)
+    test = pd.read_csv(REFERENCE_DIR / "xgb_iris_multi_test.csv")
+    with pytest.raises(ValueError, match=r"factor level \[4\] is duplicated"):
+        ml_xgboost.report_xgboost(booster, validation_data=test, label="y", file=None)

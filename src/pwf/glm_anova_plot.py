@@ -50,11 +50,13 @@ except ImportError:
 from plotnine.composition import plot_spacer
 
 try:
-    from ._rcompat import (gg_linewidth, gg_point_size, gg_text_size, gg_theme_lines, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
+    from ._rcompat import (gg_linewidth, gg_point, gg_text_size, gg_theme_lines, r_levels,
+                           r_lm_influence, r_lowess, r_pretty, r_qqnorm, r_qt, r_quantile7,
                            r_row_names, resolve_columns)
     from .functions_strings import str_aes
 except ImportError:
-    from _rcompat import (gg_linewidth, gg_point_size, gg_text_size, gg_theme_lines, r_levels, r_lowess, r_pretty, r_qqnorm, r_quantile7,
+    from _rcompat import (gg_linewidth, gg_point, gg_text_size, gg_theme_lines, r_levels,
+                          r_lm_influence, r_lowess, r_pretty, r_qqnorm, r_qt, r_quantile7,
                           r_row_names, resolve_columns)
     from functions_strings import str_aes
 
@@ -72,7 +74,7 @@ def _summary_se(df, measurevar, groupvars):
     sd = grouped.std().rename('sd')
     result = pd.concat([n, mean, sd], axis=1).reset_index()
     result['se'] = result['sd'] / np.sqrt(result['N'])
-    result['ci'] = result['se'] * scipy.stats.t.ppf(0.975, result['N'] - 1)
+    result['ci'] = result['se'] * r_qt(0.975, result['N'].to_numpy(dtype=float) - 1)
     return result
 
 
@@ -106,7 +108,7 @@ def _plot_oneway_panel(summary, iv_col, dv_col, base_size, type, order_factor, t
         data[iv_col] = pd.Categorical(data[iv_col], categories=order, ordered=True)
 
     p = (ggplot(data, aes(x=iv_col, y=dv_col))
-         + geom_point(size=gg_point_size())  # ggplot2's default point, as wide
+         + geom_point(**gg_point(base_size))  # ggplot2 4's point under theme_bw(base_size)
          + labs(y=str_aes(dv_col), x=textwrap.fill(str_aes(iv_col), width), title=title, caption=note)
          + theme_bw(base_size=base_size) + gg_theme_lines(base_size)
          + scale_x_discrete(labels=lambda labels: [textwrap.fill(str(l), width) for l in labels])
@@ -115,7 +117,8 @@ def _plot_oneway_panel(summary, iv_col, dv_col, base_size, type, order_factor, t
     if type in _ERROR_BAR_LABELS:
         data['ymin_err'] = data[dv_col] - data[type]
         data['ymax_err'] = data[dv_col] + data[type]
-        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1, size=gg_linewidth(0.5))
+        p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1,
+                               size=gg_linewidth(base_size / 22))
                + labs(caption=f"Bars are {_ERROR_BAR_LABELS[type]} {note}"))
 
     min_y = (data['ymin_err'] if type in _ERROR_BAR_LABELS else data[dv_col]).min()
@@ -195,20 +198,21 @@ def _plot_interaction_panel(summary, iv1, iv2, dv_col, base_size, type, order_fa
         data['ymax_err'] = data[dv_col] + data[type]
 
     p = (ggplot(data, aes(x=iv1, y=dv_col, color=iv2, group=iv2))
-         + geom_line(size=gg_linewidth(0.5))  # ggplot2's default linewidth
-         + geom_point(size=gg_point_size(5))
+         + geom_line(size=gg_linewidth(base_size / 22))  # ggplot2 4: the theme's linewidth
+         + geom_point(**gg_point(base_size, size=5))
          + theme_bw(base_size=base_size) + gg_theme_lines(base_size)
-         + labs(y=str_aes(dv_col), x=str_aes(iv1), title=title, caption=note, color=str_aes(iv2))
+         + labs(y=str_aes(dv_col), x=str_aes(iv1), title=title, caption=note,
+                color=iv2)  # rwf's scale_color_discrete(name = factors[2]): the raw name
          + coord_flip())
 
     if type in _ERROR_BAR_LABELS:
         p = (p + geom_errorbar(aes(ymin='ymin_err', ymax='ymax_err'), width=.1, position=position_dodge(0.1),
-                                  size=gg_linewidth(0.5))
+                                  size=gg_linewidth(base_size / 22))
                + labs(caption=f"Bars are {_ERROR_BAR_LABELS[type]} {note}"))
 
     n_per_iv1 = data.groupby(iv1, observed=True)['N'].sum().reset_index()
     n_per_iv1['y'] = (data['ymin_err'] if type in _ERROR_BAR_LABELS else data[dv_col]).min()
-    n_per_iv1['label'] = "N:" + n_per_iv1['N'].astype(str)
+    n_per_iv1['label'] = "N: " + n_per_iv1['N'].astype(str)
     p = p + geom_text(n_per_iv1, aes(x=iv1, y='y', label='label'), alpha=.5, size=gg_text_size(base_size / 10 * 2),
                        ha='left', va='top', inherit_aes=False)
     return p
@@ -301,14 +305,12 @@ def lm_diagnostics(fit):
     residuals (rstandard; also the .wstdresid of the Q-Q and scale-location panels), leverages, Cook's distances
     and the rank, as R's lm.influence, rstandard and cooks.distance give them.
     """
-    hat = np.asarray(fit.get_influence().hat_matrix_diag, dtype=float)
     resid = np.asarray(fit.resid, dtype=float)
-    s = np.sqrt(fit.ssr / fit.df_resid)
+    influence = r_lm_influence(fit.model.exog, resid)
     rank = int(np.linalg.matrix_rank(np.asarray(fit.model.exog, dtype=float)))
-    stdresid = resid / (s * np.sqrt(1 - hat))
     return {"is_glm": False, "fitted": np.asarray(fit.fittedvalues, dtype=float), "resid": resid,
-            "stdresid": stdresid, "wstdresid": stdresid, "hat": hat,
-            "cooksd": (resid / (s * (1 - hat))) ** 2 * hat / rank, "rank": rank}
+            "stdresid": influence["rstandard"], "wstdresid": influence["rstandard"],
+            "hat": influence["hat"], "cooksd": influence["cooks"], "rank": rank}
 
 
 def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), ncol=2, label_size=None,
@@ -368,12 +370,12 @@ def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), nc
     y23 = "Std. deviance resid." if is_glm else "Standardized residuals"
     text_size = gg_text_size(3.88 if label_size is None else label_size)
     ad = {"linetype": "dashed", "size": gg_linewidth(0.2), "colour": "#888888"}
-    point = geom_point(colour="#444444", size=gg_point_size())
+    point = geom_point(colour="#444444", **gg_point(base_size))  # ggplot2 4: from the theme
 
     def smoother(x, y):
         sx, sy = r_lowess(data[x].to_numpy(), data[y].to_numpy())
         return geom_line(pd.DataFrame({"x": sx, "y": sy}), aes(x="x", y="y"), colour="#0000FF",
-                         linetype="solid", size=gg_linewidth(0.5), inherit_aes=False)
+                         linetype="solid", size=gg_linewidth(base_size / 22), inherit_aes=False)
 
     def text(frame):
         return geom_text(frame, aes(label=".label"), colour="#000000", size=text_size)
@@ -392,7 +394,8 @@ def _autoplot_lm(diagnostics, labels, factors=None, which=(1, 2, 3, 4, 5, 6), nc
     panels[3] = (ggplot(data, aes(x=".fitted", y=".sqrtresid")) + point + smoother(".fitted", ".sqrtresid")
                  + text(r_data) + labs(x=fitted_label, y=y3, title="Scale-Location"))
     panels[4] = (ggplot(data, aes(x=".index", y=".cooksd", ymin=0, ymax=".cooksd"))
-                 + geom_linerange(colour="#444444", size=gg_linewidth(0.5)) + text(cd_data)
+                 + geom_linerange(colour="#444444", size=gg_linewidth(base_size / 22))
+                 + text(cd_data)
                  + labs(x="Obs. Number", y="Cook's distance", title="Cook's distance"))
     y5 = "Std. Pearson resid." if is_glm else "Standardized Residuals"
     if constant_leverage:

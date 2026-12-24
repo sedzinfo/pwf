@@ -61,7 +61,8 @@ def test_report_normality_tests(df_normality, reference, capsys):
                          dtype={"alternative": str})
     assert_matches_reference(result, expected)
     printed = capsys.readouterr().out
-    assert "OUT OF BOUNDS SAMPLE SIZE FOR few" in printed
+    # R: cat(..., i, "\n"), a space before the newline
+    assert "OUT OF BOUNDS SAMPLE SIZE FOR few \n" in printed
     assert "OUT OF BOUNDS SAMPLE SIZE FOR constant" in printed
 
 
@@ -160,3 +161,36 @@ def test_plot_normality_diagnostics_matches_rwf(reference, load_data, breaks):
                                rtol=1e-12)
     caption = reference("plot_normality_caption")["caption"].iloc[0]
     assert caption.lstrip("\n") in [text.get_text() for text in figure.texts]
+
+
+def test_plot_outlier_id_order():
+    # rwf: ggplot2's factor(id) sorts text as R's locale: _x 10 2 a A b B c z Z
+    ids = ["b", "A", "a", "B", "10", "2", "_x", "Z", "z", "c"]
+    df = pd.DataFrame({"v": [1, 2, 3, 4, 5, 6, 7, 8, 9, 50]}, index=ids)
+    data = ea.plot_outlier(df=df)["v"].data
+    assert list(data["id"].cat.categories) == ["_x", "10", "2", "a", "A", "b", "B", "c", "z", "Z"]
+
+
+def test_outlier_summary_without_variation_pastes_nan():
+    """
+    R: outlier_summary(c(1, 1, 1)) and outlier_summary(c(NA, NA)) give "NaN %" for every share.
+    """
+    for vector in ([1, 1, 1], [np.nan, np.nan]):
+        assert ea.outlier_summary(vector).iloc[0].tolist() == ["NaN %"] * 3
+
+
+def test_plot_outlier_lines_are_longdash():
+    """rwf draws the three reference lines with linetype "longdash", ggplot2's dash pattern "73"."""
+    plot = ea.plot_outlier(df=pd.Series([1.0, 2, 3, 10], name="v"))["v"]
+    linetypes = [layer.geom.aes_params["linetype"] for layer in plot.layers
+                 if type(layer.geom).__name__ == "geom_hline"]
+    assert linetypes == [(0, (7, 3))] * 3
+
+
+def test_cramer_von_mises_warns_below_its_smallest_p():
+    """R: nortest::cvm.test(exp(sin(1:300) * 1.3)) warns and gives W = 2.65128802150608 and
+    p = 7.37e-10."""
+    with pytest.warns(UserWarning, match="p-value is smaller than 7.37e-10, cannot be computed"):
+        result = ea._cramer_von_mises(np.exp(np.sin(np.arange(1, 301)) * 1.3))
+    assert result["statistic"] == pytest.approx(2.65128802150608, rel=1e-13)
+    assert result["p"] == 7.37e-10

@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=df,nfactors=3,rotate=""targetQ"",scores=""Bartlett"",,n.rotations=1,Grice=TRUE,Target=tg)","minres","targetQ",3,"Bartlett","cor"

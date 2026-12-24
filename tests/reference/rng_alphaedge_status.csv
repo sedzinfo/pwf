@@ -110,3 +110,29 @@ Please drop those variables and try again."
 "s058",NA
 "s059",NA
 "s060",NA
+"ck3",NA
+"ck5_cum",NA
+"ck5na",NA
+"ck_noneg",NA
+"ck_false",NA
+"ck_with_reverse",NA
+"ck_const",NA
+"ck2",NA
+"ck_two_scales",NA
+"ck_questions",NA
+"rev_mini_only",NA
+"rev_maxi_only",NA
+"rev_names",NA
+"const_two_of_five",NA
+"const_with_na",NA
+"na_row",NA
+"na_mostly",NA
+"n2_rev",NA
+"n3_five_boot","a dimension is zero"
+"five_items_boot",NA
+"symmetric_square","'V' is not a square numeric matrix"
+"symmetric_square3","'V' is not a square numeric matrix"
+"identical_items",NA
+"boot_minus_inf_const",NA
+"boot_minus_inf_two",NA
+"boot_minus_inf_six",NA

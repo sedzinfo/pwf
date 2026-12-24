@@ -1,0 +1,4 @@
+"factor","items","alpha","omega","item_names"
+"MR2",4,0.783958247493476,0.848748391159773,"Addition, Code, CountingDots, ArithmeticProblems"
+"MR3",4,0.694610778443114,0.690370652199857,"VisualPerception, PaperFormBoard, Flags, FigureRecognition"
+"MR1",5,0.898006307726966,0.800075973150086,"GeneralInformation, PargraphComprehension, SentenceCompletion, WordClassification, WordMeaning"

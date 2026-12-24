@@ -30,12 +30,12 @@ import scipy.linalg
 import scipy.stats
 import statsmodels.api as sm
 from patsy import ModelDesc
-from plotnine import ggplot, aes, geom_smooth, geom_count, labs
+from plotnine import ggplot, aes, geom_smooth, geom_count, labs, scale_size_continuous
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point_size, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point_size, theme_bw
 
 try:
     from .explore_descriptives import compute_descriptives
@@ -44,7 +44,8 @@ try:
     from .functions_plot import report_pdf
     from .functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from ._rcompat import r_deparse_call as _r_deparse_call
-    from .glm_linear_regression import _data_name, _deparse_formula, _design_info, _r_column_name, _r_terms
+    from .glm_linear_regression import (_data_name, _deparse_formula, _design_info, _dfbeta_names,
+                                        _r_column_name, _r_spelling, _r_terms)
     from .glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 except ImportError:
     from explore_descriptives import compute_descriptives
@@ -53,7 +54,8 @@ except ImportError:
     from functions_plot import report_pdf
     from functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from _rcompat import r_deparse_call as _r_deparse_call
-    from glm_linear_regression import _data_name, _deparse_formula, _design_info, _r_column_name, _r_terms
+    from glm_linear_regression import (_data_name, _deparse_formula, _design_info, _dfbeta_names,
+                                       _r_column_name, _r_spelling, _r_terms)
     from glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 ##########################################################################################
 # LOGISTIC FUNCTION
@@ -113,8 +115,12 @@ def plot_logistic_model(df, outcome="outcome", title="", base_size=10):
     return (ggplot(temp, aes(x="Value", y=outcome, color="Predictor"))
             + labs(x="Observed value", y="Outcome", title=f"Logistic function {title}",
                    caption=f"Observations:{len(df)}")
-            + geom_smooth(method="glm", method_args={"family": sm.families.Binomial()}, se=False, alpha=0.1)
-            + geom_count(alpha=.5)
+            # ggplot2 4: the smooth's width (2 * base_size / 22) and the stroke from the theme
+            + geom_smooth(method="glm", method_args={"family": sm.families.Binomial()}, se=False,
+                          alpha=0.1, size=gg_linewidth(base_size / 11))
+            + geom_count(alpha=.5, stroke=base_size / 22)
+            + scale_size_continuous(range=(gg_point_size(1, base_size / 22),
+                                           gg_point_size(6, base_size / 22)))
             + theme_bw(base_size=base_size))
 ##########################################################################################
 # COMPARE MODELS
@@ -143,7 +149,10 @@ def output_compare_model_logistic(model1, model2):
     """
     x2 = model1.deviance - model2.deviance
     x2df = int(round(model1.df_resid - model2.df_resid))  # R's df.residual is an integer
-    x2p = 1 - scipy.stats.chi2.cdf(x2, x2df)
+    if x2df == 0:  # R's pchisq(x, 0) is 1 for x > 0 and 0 otherwise; scipy's chi2.cdf is NaN
+        x2p = 0.0 if x2 > 0 else 1.0
+    else:
+        x2p = 1 - scipy.stats.chi2.cdf(x2, x2df)
     return pd.DataFrame({"X^2": [x2], "df": [x2df], "p": [x2p]})
 ##########################################################################################
 # R glm() VIEW OF A STATSMODELS FORMULA GLM (internal)
@@ -152,12 +161,21 @@ _EPS = np.finfo(float).eps
 
 
 def _r_family(model):
-    """R's name of a statsmodels GLM family and its deviance contributions, starting values and AIC."""
+    """
+    R's name of a statsmodels GLM family and its deviance contributions,
+    starting values and AIC. A Binomial or Poisson fit with an estimated
+    scale (fit(scale="X2") or "dev") is R's quasibinomial or quasipoisson;
+    fit(scale=1) is the binomial or poisson itself.
+    """
     family = model.model.family
     name = {"Binomial": "binomial", "Poisson": "poisson", "Gaussian": "gaussian", "Gamma": "Gamma",
             "InverseGaussian": "inverse.gaussian"}.get(type(family).__name__)
     if name is None:
         raise ValueError(f"family {type(family).__name__} is not supported")
+    scale = getattr(model.model, "scaletype", None)  # fit(scale=): None, 1.0, "x2" or "dev"
+    if name in ("binomial", "poisson") and isinstance(scale, float) and scale not in (0, 1):
+        raise ValueError("a fixed scale other than 1 has no glm() counterpart")
+    quasi = name in ("binomial", "poisson") and isinstance(scale, str)
 
     def ylogy(a, b):
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -183,20 +201,84 @@ def _r_family(model):
 
     def aic(y, mu, w, dev):
         n = len(y)
-        if name == "binomial":
-            return -2 * np.sum(w * scipy.stats.binom.logpmf(np.round(y), 1, mu))
+        if quasi:
+            return np.nan
+        if name == "binomial":  # binomial()$aic with 0/1 responses: m is the prior weight
+            with np.errstate(divide="ignore", invalid="ignore"):
+                logpmf = scipy.stats.binom.logpmf(np.round(w * y), np.round(w), mu)
+            return -2 * np.sum(np.where(w > 0, logpmf, 0.0))
         if name == "poisson":
             return -2 * np.sum(scipy.stats.poisson.logpmf(y, mu) * w)
         if name == "gaussian":
-            return n * (np.log(2 * np.pi * dev / n) + 1) + 2
+            return n * (np.log(2 * np.pi * dev / n) + 1) + 2 - np.sum(np.log(w))
         if name == "Gamma":
-            dispersion = dev / n
+            dispersion = dev / np.sum(w)
             return -2 * np.sum(scipy.stats.gamma.logpdf(y, 1 / dispersion, scale=mu * dispersion) * w) + 2
         dispersion = dev / np.sum(w)
         return np.sum(w) * (np.log(dispersion * 2 * np.pi) + 1) + 3 * np.sum(np.log(y) * w) + 2
 
-    return {"name": name, "family": family, "dev_resids": dev_resids, "mustart": mustart, "aic": aic,
-            "estimates_dispersion": name not in ("binomial", "poisson")}
+    return {"name": "quasi" + name if quasi else name, "family": family, "dev_resids": dev_resids,
+            "mustart": mustart, "aic": aic,
+            "estimates_dispersion": quasi or name not in ("binomial", "poisson")}
+
+
+def _family_text(model, name):
+    """
+    The family as the call text of rwf's report_logistic writes it: the family name, with
+    (link = "...") when the link is not the family's default, as glm(family = binomial(link =
+    "probit")).
+    """
+    link = {"Logit": "logit", "Probit": "probit", "CLogLog": "cloglog", "Cauchy": "cauchit",
+            "Log": "log", "Identity": "identity", "InversePower": "inverse", "Sqrt": "sqrt",
+            "InverseSquared": "1/mu^2"}.get(type(model.model.family.link).__name__)
+    default = {"binomial": "logit", "quasibinomial": "logit", "poisson": "log",
+               "quasipoisson": "log",
+               "gaussian": "identity", "Gamma": "inverse", "inverse.gaussian": "1/mu^2"}.get(name)
+    if link is None or link == default:
+        return name
+    return f'{name}(link = "{link}")'
+
+
+def _r_linkinv(link, eta):
+    """
+    R's linkinv (binomial()$linkinv, make.link) of a statsmodels link, with R's clamps at the
+    extremes, which matter for separated data: logit exp(eta) within [DBL_EPSILON, 1 / DBL_EPSILON]
+    beyond |eta| = 30, probit and cauchit eta within the quantiles of DBL_EPSILON, cloglog mu within
+    [DBL_EPSILON, 1 - DBL_EPSILON], log mu at least DBL_EPSILON.
+    """
+    name = type(link).__name__
+    if name == "Logit":
+        x = np.where(eta < -30, _EPS, np.where(eta > 30, 1 / _EPS, np.exp(np.clip(eta, -30, 30))))
+        return x / (1 + x)
+    if name == "Probit":
+        thresh = -scipy.stats.norm.ppf(_EPS)
+        return scipy.stats.norm.cdf(np.clip(eta, -thresh, thresh))
+    if name == "Cauchy":
+        thresh = -scipy.stats.cauchy.ppf(_EPS)
+        return scipy.stats.cauchy.cdf(np.clip(eta, -thresh, thresh))
+    if name == "CLogLog":
+        return np.clip(-np.expm1(-np.exp(eta)), _EPS, 1 - _EPS)
+    if name == "Log":
+        return np.maximum(np.exp(eta), _EPS)
+    return link.inverse(eta)
+
+
+def _r_mu_eta(link, eta):
+    """R's mu.eta of a statsmodels link, at least DBL_EPSILON for the links R clamps."""
+    name = type(link).__name__
+    if name == "Logit":
+        e = np.exp(np.clip(eta, -30, 30))
+        return np.where(np.abs(eta) > 30, _EPS, e / (1 + e) ** 2)
+    if name == "Probit":
+        return np.maximum(scipy.stats.norm.pdf(eta), _EPS)
+    if name == "Cauchy":
+        return np.maximum(scipy.stats.cauchy.pdf(eta), _EPS)
+    if name == "CLogLog":
+        eta = np.minimum(eta, 700)
+        return np.maximum(np.exp(eta) * np.exp(-np.exp(eta)), _EPS)
+    if name == "Log":
+        return np.maximum(np.exp(eta), _EPS)
+    return link.inverse_deriv(eta)
 
 
 def _r_glm(model, epsilon=1e-8, maxit=25):
@@ -205,8 +287,10 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     columns in R's term order with R's names, R's starting values and IRLS
     with its convergence rule, keeping (as R) the working weights, QR and
     effects of the last iteration's weighted least squares, then the
-    lm.influence quantities R's rstandard, rstudent, dfbeta, dffits and
-    hatvalues use.
+    lm.influence quantities R's rstandard, rstudent, dfbeta, dffits,
+    hatvalues and cooks.distance use (R 4.6's: Pearson residuals, and the
+    dispersion of 1 of binomial and poisson in place of the leave-one-out
+    sigma).
     """
     design_info = _design_info(model)
     terms = _r_terms(model.model.formula)
@@ -220,34 +304,34 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     names = [_r_column_name(design_info.column_names[c]) for c in columns]
     y = np.asarray(model.model.endog, dtype=float)
     n, p = X.shape
-    prior = np.ones(n)
+    prior = np.asarray(model.model.var_weights * model.model.freq_weights, dtype=float)
     family = _r_family(model)
     link = family["family"].link
     has_intercept = bool(terms) and len(terms[0].factors) == 0
 
     mu = family["mustart"](y, prior)
     eta = link(mu)
-    mu = link.inverse(eta)
+    mu = _r_linkinv(link, eta)
     devold = np.sum(family["dev_resids"](y, mu, prior))
     converged = False
     for iteration in range(1, maxit + 1):
-        mu_eta = link.inverse_deriv(eta)
+        mu_eta = _r_mu_eta(link, eta)
         z = eta + (y - mu) / mu_eta
         w = np.sqrt(prior * mu_eta ** 2 / family["family"].variance(mu))
         q, r = np.linalg.qr(X * w[:, None], mode="complete")
         qty = q.T @ (z * w)
         coefficients = scipy.linalg.solve_triangular(r[:p], qty[:p])
         eta = X @ coefficients
-        mu = link.inverse(eta)
+        mu = _r_linkinv(link, eta)
         dev = np.sum(family["dev_resids"](y, mu, prior))
         if abs(dev - devold) / (0.1 + abs(dev)) < epsilon:
             converged = True
             break
         devold = dev
-    working_residuals = (y - mu) / link.inverse_deriv(eta)
+    working_residuals = (y - mu) / _r_mu_eta(link, eta)
     weights = w ** 2
     rank = int(np.linalg.matrix_rank(r[:p]))
-    wtdmu = np.sum(prior * y) / np.sum(prior) if has_intercept else link.inverse(np.zeros(n))
+    wtdmu = np.sum(prior * y) / np.sum(prior) if has_intercept else _r_linkinv(link, np.zeros(n))
     null_deviance = np.sum(family["dev_resids"](y, np.broadcast_to(wtdmu, y.shape), prior))
     df_residual = n - rank
     df_null = n - int(has_intercept)
@@ -273,7 +357,9 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     hat = np.sum(q1 ** 2, axis=1)
     hat = np.where(hat >= 1 - 10 * _EPS, 1.0, hat)
     with np.errstate(divide="ignore", invalid="ignore"):
-        sigma = np.sqrt((np.sum(e ** 2) - e ** 2 / (1 - hat)) / (n - p - 1))
+        # lminfl.f: sqrt(RSS / (n - rank - 1)) for a hat value of 1
+        sigma = np.where(hat < 1, np.sqrt((np.sum(e ** 2) - e ** 2 / (1 - hat)) / (n - rank - 1)),
+                         np.sqrt(np.sum(e ** 2) / (n - rank - 1)))
         dfbeta = (q1 @ r_inverse.T) * np.where(hat == 1, 0, e / (1 - hat))[:, None]
         pearson = (y - mu) * np.sqrt(prior) / np.sqrt(family["family"].variance(mu))
         rstandard = pearson / (np.sqrt(dispersion) * np.sqrt(1 - hat))
@@ -283,6 +369,13 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
         else:
             rstudent = rstandard
             dffits = e * np.sqrt(hat) / (np.sqrt(dispersion) * (1 - hat))
+        cooks = (pearson / (1 - hat)) ** 2 * hat / (dispersion * rank)
+    # R's rstandard.glm, dffits and cooks.distance.glm turn Inf into NaN (rstudent.glm of an
+    # estimated dispersion does not)
+    rstandard, dffits, cooks = (np.where(np.isinf(v), np.nan, v)
+                                for v in (rstandard, dffits, cooks))
+    if not family["estimates_dispersion"]:
+        rstudent = rstandard
     return {
         "names": names, "labels": labels, "assign": np.array(assign), "has_intercept": has_intercept,
         "family": family["name"], "coefficients": coefficients, "se": se, "statistic": statistic,
@@ -292,6 +385,7 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
         "deviance": dev, "null_deviance": null_deviance, "df_residual": df_residual, "df_null": df_null,
         "aic": family["aic"](y, mu, prior, dev) + 2 * rank, "epsilon": epsilon, "maxit": maxit,
         "hat": hat, "dfbeta": dfbeta, "dffits": dffits, "rstandard": rstandard, "rstudent": rstudent,
+        "cooks": cooks,
     }
 
 
@@ -320,16 +414,31 @@ def _vif_glm(fit):
 
 
 def _model_frame(model):
-    """R's model$model: the response and the variables of the formula, in formula order."""
+    """
+    R's model$model: the response and the variables of the formula, in formula order. A function
+    term is evaluated as patsy evaluated it for the model (its environment and the memorized
+    state of center() or standardize()); C(x, ...) gives x.
+    """
     desc = ModelDesc.from_formula(model.model.formula)
-    variables = []
+    factor_infos = _design_info(model).factor_infos
+    frame = model.model.data.frame.loc[model.model.data.row_labels]
+    environment = {"np": np, "numpy": np, "I": lambda x: x, "C": lambda x, *args, **kwargs: x,
+                   "Q": lambda name: frame[name]}
+    columns = {}
     for term in list(desc.lhs_termlist) + list(desc.rhs_termlist):
         for factor in term.factors:
-            name = factor.name()
-            if name not in variables:
-                variables.append(name)
-    frame = model.model.data.frame.loc[model.model.data.row_labels]
-    return pd.DataFrame({name: frame.eval(name) if name not in frame.columns else frame[name] for name in variables})
+            code = factor.code
+            if _r_spelling(code) in columns:
+                continue
+            if code in frame.columns:
+                value = frame[code]
+            elif factor in factor_infos:
+                value = factor.eval(factor_infos[factor].state, frame)
+                value = value.data if type(value).__name__ == "_CategoricalBox" else value
+            else:  # the response, which the design of the predictors does not hold
+                value = eval(code, environment, frame)
+            columns[_r_spelling(code)] = value
+    return pd.DataFrame(columns, index=frame.index)
 ##########################################################################################
 # LOGISTIC
 ##########################################################################################
@@ -403,7 +512,7 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     })
     # rwf's call_to_string: R's deparse() lines of the call joined by ", ", spaces removed
     call_lines = _r_deparse_call("glm", [("formula", _deparse_formula(model.model.formula)),
-                                         ("family", fit["family"]),
+                                         ("family", _family_text(model, fit["family"])),
                                          ("data", _data_name(model.model.data.frame))])
     model_call = pd.DataFrame({"call": [", ".join(call_lines).replace(" ", "")]})
 
@@ -416,13 +525,13 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
             print(error)
 
     variables = frame.reset_index(drop=True)
-    variables.columns = [f"variable.{c}" for c in variables.columns]
+    variables.columns = _dfbeta_names(variables.columns, prefix="variable")
     scores = pd.concat([variables, pd.DataFrame({
         "weights": fit["weights"], "prior_weights": fit["prior_weights"],
         "linear_predictors": fit["linear_predictors"], "effects": fit["effects"], "fitted": fit["fitted"],
         "residuals": fit["residuals"], "standardized_residuals": fit["rstandard"],
         "student_residuals": fit["rstudent"]}),
-        pd.DataFrame(fit["dfbeta"], columns=[f"dfbeta.{name}" for name in names]),
+        pd.DataFrame(fit["dfbeta"], columns=_dfbeta_names(names)),
         pd.DataFrame({"dffits": fit["dffits"], "hatvalues": fit["hat"]})], axis=1)
     scores.index = model.model.data.row_labels
 
@@ -464,13 +573,12 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     y, mu = np.asarray(model.model.endog, dtype=float), fit["fitted"]
     deviance_residuals = np.sqrt(np.maximum(family["dev_resids"](y, mu, fit["prior_weights"]), 0))
     deviance_residuals = np.where(y > mu, deviance_residuals, -deviance_residuals)
-    pearson = (y - mu) * np.sqrt(fit["prior_weights"]) / np.sqrt(family["family"].variance(mu))
     hat, dispersion = fit["hat"], fit["dispersion"]
     with np.errstate(divide="ignore", invalid="ignore"):
         glm_values = {"is_glm": True, "fitted": fit["linear_predictors"], "resid": deviance_residuals,
-                      "stdresid": pearson / (np.sqrt(dispersion) * np.sqrt(1 - hat)),
+                      "stdresid": fit["rstandard"],
                       "wstdresid": deviance_residuals / (np.sqrt(dispersion) * np.sqrt(1 - hat)), "hat": hat,
-                      "cooksd": (pearson / (1 - hat)) ** 2 * hat / (dispersion * fit["rank"]), "rank": fit["rank"]}
+                      "cooksd": fit["cooks"], "rank": fit["rank"]}
     diagnostics_fig = _autoplot_lm(glm_values, r_row_names(model.model.data.row_labels), factors=model_factors(model),
                                    which=(1, 2, 3, 5), ncol=2, base_size=base_size, caption=caption, title=title,
                                    axis_angle=20)

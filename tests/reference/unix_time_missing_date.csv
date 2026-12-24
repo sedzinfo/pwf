@@ -1,0 +1,4 @@
+"QUARTER","MONTH","JULIAN","WEEKDAY","DAY_PERIOD","YEAR","MONTH_NUMERIC","DAY_NUMERIC","FULL_DATE"
+"Q1","January","015","Thursday",NA,"2026","01","15","2026-01-15"
+"QNA",NA,NA,NA,NA,"","  ","  ","-  -  "
+"Q3","August","215","Monday",NA,"2026","08","03","2026-08-03"

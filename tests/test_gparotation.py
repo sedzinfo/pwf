@@ -152,6 +152,12 @@ def _fa_finish(loadings, phi):
 FA_ROTATES = ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin", "varimin", "cluster")
 
 
+def _fa_reference(rotate, n_rotations):
+    """gparotation_fa_<rotate>_<n>; TargetT and TargetQ add "_upper" (Windows ignores case)."""
+    upper = "_upper" if rotate in ("TargetT", "TargetQ") else ""
+    return _long(f"gparotation_fa_{rotate}{upper}_{n_rotations}")
+
+
 def _fa_inputs(inputs, case, rotate):
     g = inputs[case]
     if rotate == "TargetQ":
@@ -162,7 +168,7 @@ def _fa_inputs(inputs, case, rotate):
 @pytest.mark.parametrize("rotate", FA_ROTATES)
 @pytest.mark.parametrize("case", CASES)
 def test_one_start_matches_psych_fa(inputs, rotate, case):
-    reference = _long(f"gparotation_fa_{rotate}_1")
+    reference = _fa_reference(rotate, 1)
     if case not in reference:  # psych::fa fails with 2 factors for bifactor and biquartimin
         assert rotate in ("bifactor", "biquartimin") and case.endswith("_2")
         with pytest.raises(ValueError, match="at least 3 factors"):
@@ -187,7 +193,7 @@ def test_one_start_matches_psych_fa(inputs, rotate, case):
 @pytest.mark.parametrize("case", CASES)
 def test_default_twenty_starts_leave_target_rotations_unrotated(inputs, rotate, case):
     """psych::fa(n.rotations = 20, the default) fails to rotate towards a target and warns: faRotations' second call has no Target."""
-    expected = _long(f"gparotation_fa_{rotate}_20")[case]
+    expected = _fa_reference(rotate, 20)[case]
     with pytest.warns(UserWarning, match="Promax was used instead"):
         result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=inputs[case]["target_full"], n_rotations=20)
     assert result.rot_mat is None and "rot_mat" not in expected
@@ -204,7 +210,7 @@ def test_default_twenty_starts_leave_target_rotations_unrotated(inputs, rotate, 
 @pytest.mark.parametrize("case", [c for c in CASES if not c.endswith("_2")])
 def test_twenty_starts_agree_with_the_identity_start_when_the_best_start_is_the_identity_solution(inputs, rotate, case):
     """psych's default n.rotations = 20 keeps the start with the most near-zero loadings; compare it with one start."""
-    expected = _long(f"gparotation_fa_{rotate}_20")[case]
+    expected = _fa_reference(rotate, 20)[case]
     result = gp.rotate_psych(inputs[case]["unrotated"], rotate, target=_fa_inputs(inputs, case, rotate))
     loadings, _ = _fa_finish(result.loadings, result.phi)
     # not an R equality of the algorithm: random starts may end in another local solution

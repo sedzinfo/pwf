@@ -92,7 +92,10 @@ def _load_reference(name, **read_csv_kwargs):
     if not path.exists():
         pytest.skip(f"no R reference {path.name}; run tests/reference/make_reference.R")
     # Read as text, so the CRLF line endings of a Git checkout on Windows become "\n" again, also inside quoted
-    # cells that span lines (make_reference.R writes "\n"); read_csv(path) would keep their "\r"
+    # cells that span lines (make_reference.R writes "\n"); read_csv(path) would keep their "\r".
+    # "round_trip" parses numbers as R's read.csv() does: pandas' default parser is off by an ulp
+    # in some cells, enough to flip the signs of LAPACK's eigenvectors in MASS::mvrnorm ports
+    read_csv_kwargs.setdefault("float_precision", "round_trip")
     with open(path, encoding="utf-8", newline=None) as handle:
         return pd.read_csv(handle, **read_csv_kwargs)
 
@@ -196,11 +199,15 @@ def xlsx_summary(path):
         for sheet in workbook.findall("m:sheets/m:sheet", ns):
             part = workbook_rels[sheet.get("{" + ns["r"] + "}id")]
             root = ET.fromstring(archive.read(part))
-            columns = {}
+            columns, widths = {}, {}
             for col in root.findall("m:cols/m:col", ns):
                 if col.get("style") is not None:
                     columns.update({k: style(int(col.get("style")))
                                     for k in range(int(col.get("min")), int(col.get("max")) + 1)})
+                if col.get("width") is not None:  # in pixels as Excel draws them (7 per character)
+                    pixels = int((256 * float(col.get("width")) + int(128 / 7)) / 256 * 7)
+                    widths.update({k: pixels
+                                   for k in range(int(col.get("min")), int(col.get("max")) + 1)})
             cells = {}
             for c in root.iter(main + "c"):
                 kind, v = c.get("t", "n"), c.find("m:v", ns)
@@ -232,7 +239,8 @@ def xlsx_summary(path):
                     conditional.append((sqref, rule.get("type"), detail, None if dxf is None else dxfs[int(dxf)]))
             pane = root.find("m:sheetViews/m:sheetView/m:pane", ns)
             summary[sheet.get("name")] = {
-                "cells": cells, "columns": columns, "default": style(0), "comments": comments,
+                "cells": cells, "columns": columns, "widths": widths, "default": style(0),
+                "comments": comments,
                 "conditional": sorted(conditional, key=str),
                 "pane": None if pane is None else (pane.get("topLeftCell"), pane.get("state"))}
         return summary
@@ -242,10 +250,10 @@ def assert_workbook_matches(path, reference_path, skip=()):
     """
     pwf's workbook against rwf's (an .xlsx make_reference.R saved), as Excel shows them: the same sheets,
     frozen panes, comments and conditional formats, and every cell with the same value, number format, fill,
-    border and font (a cell a file leaves out has its column's style, else the workbook's default). Only what
-    looks the same may differ: R writes "" where pwf leaves a cell empty; and R's #NUM! for Inf is pandas'
-    text "inf", a known difference. Sheets named in skip (such as a "call" sheet, whose text names the R
-    script's own variables) only have to be there.
+    border and font (a cell a file leaves out has its column's style, else the workbook's default).
+    Since 24/12 also the column widths in pixels and the stored cells themselves: an empty cell with
+    a style, the text "" and the error #NUM! (Inf) must be in both files. Sheets named in skip (such
+    as a "call" sheet, whose text names the R script's own variables) only have to be there.
     """
     import re
 
@@ -260,11 +268,9 @@ def assert_workbook_matches(path, reference_path, skip=()):
         return {"value": None, **sheet["columns"].get(column, sheet["default"])}
 
     def same(a, b):
-        if a in (None, "") and b in (None, ""):
-            return True
         if isinstance(a, float) and isinstance(b, float):
             return bool(np.isclose(a, b, rtol=1e-12, atol=0))
-        return a == b or (b == "#NUM!" and a in ("inf", "-inf"))
+        return a == b
 
     for name in expected:
         if name in skip:
@@ -273,6 +279,8 @@ def assert_workbook_matches(path, reference_path, skip=()):
         assert got["pane"] == want["pane"], name
         assert got["comments"] == want["comments"], name
         assert got["conditional"] == want["conditional"], name
+        assert got["widths"] == want["widths"], name
+        assert sorted(got["cells"]) == sorted(want["cells"]), name
         for ref in set(got["cells"]) | set(want["cells"]):
             a, b = cell(got, ref), cell(want, ref)
             assert same(a["value"], b["value"]), (name, ref, a["value"], b["value"])

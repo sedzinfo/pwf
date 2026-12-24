@@ -20,8 +20,10 @@ characters (`to_java`). Offsets returned here are Java offsets.
 
 Models are looked up in this order: the folder in the environment variable
 PWF_OPENNLP_MODELS, the folder models/ of R's openNLPdata package (asked of
-Rscript when R is installed), the cache folder ~/.cache/pwf/opennlp, and
-last a download into that cache folder. Nothing is copied into the package.
+Rscript, the one on PATH or else in R_HOME/bin, once per process), the cache
+folder ~/.cache/pwf/opennlp (a file there that is not a zip is downloaded
+again), and last a download into that cache folder. Nothing is copied into
+the package.
 """
 ##########################################################################################
 # LOAD SYSTEM
@@ -37,6 +39,7 @@ import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 
 import numpy as np
 
@@ -85,18 +88,29 @@ def _cache_dir():
     return os.path.join(os.path.expanduser("~"), ".cache", "pwf", "opennlp")
 
 
+@functools.lru_cache(maxsize=None)
 def _r_models_dir():
-    """Folder models/ of R's openNLPdata package, or None when R or the package is missing."""
+    """
+    Folder models/ of R's openNLPdata package, or None when R or the package is missing. Rscript
+    is the one on PATH, else the one in R_HOME/bin; it runs once per process.
+    """
     rscript = shutil.which("Rscript")
+    if rscript is None and os.environ.get("R_HOME"):
+        rscript = shutil.which("Rscript", path=os.path.join(os.environ["R_HOME"], "bin"))
     if rscript is None:
         return None
+    # a marked line of its own, so that text printed by an .Rprofile is not taken as the folder;
+    # UTF-8 bytes read as UTF-8, so a folder with non-ASCII letters (e.g. a Windows user name) works
+    code = ('writeLines(c("", paste0("pwf_models:", enc2utf8(system.file("models", '
+            'package = "openNLPdata")))), useBytes = TRUE)')
     try:
-        out = subprocess.run([rscript, "-e", 'cat(system.file("models", package = "openNLPdata"))'],
-                             capture_output=True, text=True, timeout=60)
+        out = subprocess.run([rscript, "-e", code], capture_output=True, encoding="utf-8",
+                             errors="replace", timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
-    path = out.stdout.strip().splitlines()[-1] if out.stdout.strip() else ""
-    return path or None
+    paths = [line[len("pwf_models:"):].strip() for line in out.stdout.splitlines()
+             if line.startswith("pwf_models:")]
+    return paths[-1] if paths and paths[-1] else None
 
 
 def _download(name, folder):
@@ -254,18 +268,34 @@ def _log(value):
     return -math.inf if value == 0 else math.nan
 
 
+def _damaged(path, what="is not a valid zip file"):
+    return RuntimeError(f"OpenNLP model file {path} {what}; delete it (if it is in "
+                        "~/.cache/pwf/opennlp, pwf downloads a fresh copy) or fix "
+                        "PWF_OPENNLP_MODELS.")
+
+
 def _read_zip(path):
     if not zipfile.is_zipfile(path):
-        raise RuntimeError(f"OpenNLP model file {path} is not a valid zip file; delete it "
-                           f"(if it is in ~/.cache/pwf/opennlp, pwf downloads a fresh copy) or fix PWF_OPENNLP_MODELS.")
-    with zipfile.ZipFile(path) as archive:
-        entries = {name: archive.read(name) for name in archive.namelist()}
+        raise _damaged(path)
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()}
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:  # a bad checksum or a cut-off entry
+        raise _damaged(path, f"is damaged ({error})") from None
     manifest = {}
     for line in entries.get("manifest.properties", b"").decode("utf-8").splitlines():
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
             manifest[key.strip()] = value.strip()
     return entries, manifest
+
+
+def _gis_model(entries, name, path):
+    """The GIS model in entry name of the model zip; a clear error if it is missing or damaged."""
+    try:
+        return GISModel(entries[name])
+    except (KeyError, ValueError, IndexError, struct.error, UnicodeDecodeError) as error:
+        raise _damaged(path, f"has no readable {name} ({type(error).__name__}: {error})") from None
 ##########################################################################################
 # TOKENIZER (TokenizerME)
 ##########################################################################################
@@ -280,8 +310,9 @@ class TokenizerME:
     """
 
     def __init__(self, path=None):
-        entries, manifest = _read_zip(path or find_model(TOKEN_MODEL))
-        self.model = GISModel(entries["token.model"])
+        path = path or find_model(TOKEN_MODEL)
+        entries, manifest = _read_zip(path)
+        self.model = _gis_model(entries, "token.model", path)
         self.use_alphanumeric = manifest.get("useAlphaNumericOptimization", "false").lower() == "true"
         # TokenizerFactory: the pattern of the manifest, else the language's default.
         self.alphanumeric = re.compile(manifest.get("alphaNumericPattern", "^[A-Za-z0-9]+$"))
@@ -482,8 +513,9 @@ class POSTaggerME:
     """
 
     def __init__(self, path=None, beam_size=DEFAULT_BEAM_SIZE):
-        entries, manifest = _read_zip(path or find_model(POS_MODEL))
-        self.model = GISModel(entries["pos.model"])
+        path = path or find_model(POS_MODEL)
+        entries, manifest = _read_zip(path)
+        self.model = _gis_model(entries, "pos.model", path)
         self.beam_size = beam_size
         self.tag_dictionary = self._read_tag_dictionary(entries["tags.tagdict"]) if "tags.tagdict" in entries else None
         self._tag_index = {tag: i for i, tag in enumerate(self.model.outcomes)}

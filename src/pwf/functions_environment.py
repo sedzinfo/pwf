@@ -227,7 +227,12 @@ def combine_files(input_dir="functions", output_file="all_functions.py", pattern
     regex = re.compile(pattern)
     files = []
     for root, dirs, names in os.walk(input_dir):
-        files.extend(os.path.join(root, name).replace(os.sep, "/") for name in names if regex.search(name))
+        dirs[:] = [d for d in dirs if not d.startswith(".")]  # R's list.files() skips hidden ones
+        names = [n for n in names if not n.startswith(".")]
+        # R pastes input_dir, "/" and the path below it: "cf/" gives "cf//a.R"
+        folder = os.path.relpath(root, input_dir).replace(os.sep, "/")
+        prefix = input_dir if folder == "." else f"{input_dir}/{folder}"
+        files.extend(f"{prefix}/{name}" for name in names if regex.search(name))
         if not recursive:
             break
     output_path = os.path.realpath(output_file)
@@ -277,12 +282,15 @@ getfwp = get_fwd  # earlier pwf name, kept so existing code keeps working
 ##########################################################################################
 def write_txt(input, file=None):
     """
-    Print `input`. When `file` is given, the printed output is also
-    appended to "<file>.log", and the *entire accumulated log file* is
-    then echoed back to the console — matching R's sink(append=TRUE)
-    behavior, where repeated calls with the same file keep growing the
-    log and each call re-displays everything written so far, not just
-    the newest addition.
+    Print `input`. When `file` is given, the printed output also goes to
+    "<file>.log", and the log is then echoed back to the console. As rwf
+    does (an rwf bug: its sink(append = TRUE) goes to a connection it never
+    opens, so each call truncates the log), every call starts the log anew:
+    after several calls with the same file the log holds only the last
+    output, and only that is echoed. Its roxygen says the log grows; see
+    notes/TODO.md, section 5. Unlike rwf, output that evaluating `input`
+    itself writes (cat() and message() inside a block) cannot go into the
+    log, because Python evaluates the argument before the call.
 
     Parameters:
     input: Any printable object. None prints nothing, as rwf's write_txt()
@@ -302,10 +310,10 @@ def write_txt(input, file=None):
         if input is not None:
             print(input, file=buf)
         logpath = f"{file}.log"
-        with open(logpath, 'a') as f:
+        with open(logpath, 'w') as f:  # rwf truncates the log on each call
             f.write(buf.getvalue())
         with open(logpath) as f:
-            print(f.read(), end="")
+            print(f.read() or "\n", end="")  # R's cat(sep = "\n") ends with a newline, even empty
     elif input is not None:
         print(input)
 ##########################################################################################

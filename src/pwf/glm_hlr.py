@@ -189,10 +189,14 @@ def report_hlr(df, corlist, factorlist, predictor, random_effect, file=None, she
     >>> report_hlr(df=sleepstudy, corlist=1, factorlist=3, predictor="Days", random_effect="Subject")
     """
     corlist = [corlist] if np.isscalar(corlist) else list(corlist)
+    if factorlist is None:
+        factorlist = []
     factorlist = [factorlist] if np.isscalar(factorlist) else list(factorlist)
     comparisons = []
     for i in corlist:
         dv = df.columns[i - 1]
+        if dv == predictor:  # nlme stops when the response is also on the right-hand side
+            raise ValueError(f"predictor '{predictor}' is the outcome of corlist column {i}")
         columns = list(dict.fromkeys([dv] + [df.columns[j - 1] for j in factorlist] + [predictor]))
         temp = df[columns].dropna()
         y, groups = temp[dv].to_numpy(float), temp[random_effect]

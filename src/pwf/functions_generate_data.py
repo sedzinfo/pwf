@@ -29,9 +29,11 @@ import scipy.linalg
 
 try:
     from ._rcompat import r_colon as _r_colon  # R's start:end
+    from ._rcompat import r_cov
     from ._r_random import get_rng, set_seed
 except ImportError:
     from _rcompat import r_colon as _r_colon
+    from _rcompat import r_cov
     from _r_random import get_rng, set_seed
 ##########################################################################################
 # GENERATE RANDOM NUMBERS
@@ -317,36 +319,14 @@ def generate_correlation_matrix(correlation_matrix=None, nrows=10):
 ##########################################################################################
 def _r_cov_pairwise(x):
     """
-    R's cov(x, use = "pairwise.complete.obs"): for each pair the means over the rows where both
-    are present, then sum((x - mx) * (y - my)) / (n - 1), accumulated in extended precision as
-    cov.c does. The last bits matter: the signs of LAPACK's eigenvectors (and so every simulated
-    number) depend on them, and numpy's/pandas' covariance differs from R's in the last bit.
+    R's cov(x, use = "pairwise.complete.obs") to the last bit (r_cov, a port of cov.c): for each
+    pair the long double means over the rows where both are present, then
+    sum((x - mx) * (y - my)) / (n - 1), added in order in long double. The last bits matter: the
+    signs of LAPACK's eigenvectors (and so every simulated number) depend on them, and numpy's
+    and pandas' covariances differ from R's in the last bit. On Windows numpy's long double is a
+    64-bit double, so the last bits can differ from R's there (see r_cov).
     """
-    x = np.asarray(x, dtype=float)
-    p = x.shape[1]
-    ok = ~np.isnan(x)
-    out = np.full((p, p), np.nan)
-    for i in range(p):
-        for j in range(i + 1):
-            both = ok[:, i] & ok[:, j]
-            nobs = int(both.sum())
-            if nobs < 2:
-                continue
-            xi = x[both, i].astype(np.longdouble)
-            xj = x[both, j].astype(np.longdouble)
-            xm = np.longdouble(0)
-            ym = np.longdouble(0)
-            for v in xi:  # sequential sums, as R's loop
-                xm += v
-            for v in xj:
-                ym += v
-            xm /= nobs
-            ym /= nobs
-            total = np.longdouble(0)
-            for a, b in zip(xi - xm, xj - ym):
-                total += a * b
-            out[i, j] = out[j, i] = float(total / (nobs - 1))
-    return out
+    return r_cov(x, use="pairwise")
 
 
 _REFERENCE_LAPACK = []  # cache: [] = not looked for yet, [None] = not found, [dsyevr] = loaded

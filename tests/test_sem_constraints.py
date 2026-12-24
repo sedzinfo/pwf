@@ -124,6 +124,33 @@ def test_latent_means_far_from_the_start_match_lavaan(case, model, data):
                                atol=1e-5)
 
 
+RUNAWAY_MODEL = "E =~ E1 + a*E2 + a*E3 + E4; N =~ N1 + b*N2 + b*N3 + N4"
+
+
+@pytest.mark.parametrize("case", ["labels", "labels_ms", "three"])
+def test_runaway_optimum_is_retried_as_lavaan(case):
+    """BFGS from the starting values ran away (N1 ~~ N1 -1419, N ~~ N 1421, chisq 902.91);
+    lavaan's optim.attempts retry such a fit (lav_model_est_runaway) and reach chisq 894.53, both
+    latent variances negative. With meanstructure lavaan gets there only at its 4th attempt. With
+    one label on three loadings (three) only lavaan's 4th attempt in lavaan's own metric gets
+    out of the runaway (chisq 518.69 before) to chisq 504.81."""
+    model = "E =~ E1 + a*E2 + a*E3 + a*E4" if case == "three" else RUNAWAY_MODEL
+    fit = _sem.cfa(model, _load_reference("lavaan_data"), meanstructure=case == "labels_ms")
+    expected = _load_reference(f"sem_runaway_{case}_fit").set_index("measure")["value"]
+    got = fit.fit_measures()
+    for measure in ["npar", "chisq", "df", "cfi", "rmsea", "logl", "aic", "srmr"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-6), measure
+    parameters = fit.parameter_estimates()
+    reference = _load_reference(f"sem_runaway_{case}_parameters")
+    parameters = parameters[parameters["op"] != "r2"]
+    assert parameters[["lhs", "op", "rhs"]].to_numpy().tolist() == \
+        reference[["lhs", "op", "rhs"]].fillna("").to_numpy().tolist()
+    for column in ["est", "se", "std.all"]:
+        np.testing.assert_allclose(parameters[column].to_numpy(float),
+                                   reference[column].to_numpy(float), rtol=1e-4, atol=1e-5,
+                                   err_msg=column)
+
+
 # ---------------------------------------------------------------- how simple bounds, inequalities and equalities mix
 COMBOS = {
     "simple_active": "a < 0.5",
@@ -162,6 +189,110 @@ def test_constraint_combinations_match_lavaan(case):
         # SLSQP against lavaan's nlminb.constr: estimates agree to about 5e-5, standard errors to 1e-5
         np.testing.assert_allclose(parameters[column].to_numpy(float), reference[column].to_numpy(float), rtol=1e-4,
                                    atol=2e-5, err_msg=column)
+
+
+# --------------------------------------------------------- <= and >=, := and .pN. names, df, AIC, p
+CON2_MODELS = {"hb": BASE, "sh": "visual =~ x1 + a*x2 + a*x3; textual =~ x4 + c*x5 + e*x6; ",
+               "un": "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; ",
+               "fiml": "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + c*N2 + e*N3 + N4 + N5; "}
+CON2 = {
+    "le": ("hb", "a <= 0.5"),
+    "ge_ab": ("hb", "a >= b"),
+    "le_ge": ("hb", "a <= b; e >= 1.1"),
+    "def_ineq_inactive": ("hb", "ab := a*b; ab < 0.5"),
+    "def_eq": ("hb", "ab := a*b; ab == 0.5"),
+    "def_linear_eq": ("hb", "d := a - b; d == 0"),
+    "nleq_bound": ("hb", "a == b*c; e > 0.1"),
+    "two_nleq_bound": ("hb", "a == b*b; e == c*c; a < 0.5"),
+    "lineq_nleq_bound": ("hb", "a == b; e == c*c; a < 0.5"),
+    "shared_nleq_bound": ("sh", "e == c*c; a < 0.5"),
+    "shared_bound": ("sh", "a < 0.5"),
+    "pinned": ("hb", "a == b; e == c*c; e > c"),
+    "box_lineq": ("hb", "a == b; a < 0.5"),
+    "box_nonsimple": ("hb", "a == b; c > e; e > 1.1"),
+    "plabel_eq": ("un", ".p2. == .p3."),
+    "plabel_bound": ("un", ".p2. < 0.5"),
+    "plabel_nonsimple": ("un", ".p2. > .p3."),
+    "fiml_lineq_nleq": ("fiml", "e == c*c; a == b; a < 0.1"),
+    "fiml_nleq_bound": ("fiml", "a == b*c; e > 0.1"),
+    # a simple bound needs the label on the left and a number on the right (lavaan keeps 0.5 >= a)
+    "bound_on_left": ("hb", "0.5 >= a"),
+    "bound_sqrt": ("hb", "a < sqrt(0.25)"),
+}
+
+
+@pytest.fixture(scope="module")
+def con2_fits():
+    data = {"hs": _load_reference("sem_constraints_data"),
+            "fiml": _load_reference("lavaan_fiml_data")}
+    fits = {}
+    for case, (group, constraint) in CON2.items():
+        if group == "fiml":
+            fits[case] = _sem.cfa(CON2_MODELS[group] + constraint, data["fiml"], missing="ml")
+        else:
+            fits[case] = _sem.cfa(CON2_MODELS[group] + constraint, data["hs"])
+    return fits
+
+
+@pytest.mark.parametrize("case", CON2)
+def test_constraints2_parameters_match_lavaan(con2_fits, case):
+    """<= and >= are < and >; a constraint may name a := parameter or lavaan's .pN. label (a .pN.
+    bound is no simple bound: lavaan keeps its row); an se below sqrt(eps) is 0 with no z and p; a
+    parameter on a simple bound has no p value; a box bound (next to an equality or a non-simple
+    inequality, also a shared label) keeps its se."""
+    reference = _load_reference("sem_constraints2_parameters")
+    reference = reference[reference["case"] == case].fillna({"label": "", "rhs": ""})
+    result = con2_fits[case].parameter_estimates(remove_eq=False, remove_ineq=False)
+    result = result[result["op"] != "r2"]
+    assert result.index.tolist() == reference["row"].tolist()
+    assert result[["lhs", "op", "rhs"]].to_numpy().tolist() == \
+        reference[["lhs", "op", "rhs"]].to_numpy().tolist()
+    for column in ["est", "se", "ci.lower", "std.all"]:
+        # SLSQP against nlminb.constr, whose constraints hold to about 1e-6: estimates agree to
+        # about 5e-5, standard errors to 1e-5
+        np.testing.assert_allclose(result[column].to_numpy(float),
+                                   reference[column].to_numpy(float), rtol=1e-4, atol=2e-5,
+                                   err_msg=column)
+    z, expected_z = result["z"].to_numpy(float), reference["z"].to_numpy(float)
+    assert np.array_equal(np.isnan(z), np.isnan(expected_z))
+    np.testing.assert_allclose(z, expected_z, rtol=1e-3, atol=1e-4)
+    p, expected_p = result["pvalue"].to_numpy(float), reference["pvalue"].to_numpy(float).copy()
+    if case == "shared_bound":
+        # lavaan's nlminb.constr moves the two loadings of the shared label apart by its slack: one
+        # is 0.4999997 and keeps its p value, the other is on the bound (NA); pwf has both on it
+        expected_p[result["label"].to_numpy() == "a"] = np.nan
+    assert np.array_equal(np.isnan(p), np.isnan(expected_p))
+    np.testing.assert_allclose(p, expected_p, rtol=1e-3, atol=1e-8)
+
+
+@pytest.mark.parametrize("case", CON2)
+def test_constraints2_fit_measures_match_lavaan(con2_fits, case):
+    """df credits a non-linear equality unless cin.simple.only (every inequality a simple bound and
+    no linear equality, shared labels included); AIC, BIC and BIC2 then use the npar that does not
+    subtract it (lav_model_loglik), fitMeasures' npar does."""
+    reference = _load_reference("sem_constraints2_fit")
+    expected = reference[reference["case"] == case].set_index("measure")["value"]
+    got = con2_fits[case].fit_measures()
+    for measure in ["npar", "df", "chisq", "aic", "bic", "bic2", "ecvi", "cfi", "tli", "rmsea",
+                    "rmsea.ci.upper", "pvalue"]:
+        assert got[measure] == pytest.approx(expected[measure], rel=1e-5, abs=1e-8), measure
+
+
+@pytest.mark.parametrize("case", CON2)
+def test_constraints2_modification_indices_match_lavaan(con2_fits, case):
+    """lavaan's modindices() of a model with bounds, inequalities, non-linear equalities or := next
+    to a constraint: the candidates' score tests under the model's augmented inverse information."""
+    reference = _load_reference("sem_constraints2_mi")
+    reference = reference[(reference["case"] == case) & reference["mi"].notna()]
+    result = con2_fits[case].modification_indices(power=False, free_remove=True)
+    key = [tuple(r) for r in reference[["lhs", "op", "rhs"]].to_numpy()]
+    result.index = [tuple(r) for r in result[["lhs", "op", "rhs"]].to_numpy()]
+    assert sorted(result.index) == sorted(key)
+    result = result.loc[key]
+    for column in ["mi", "epc", "sepc.all"]:
+        np.testing.assert_allclose(result[column].to_numpy(float),
+                                   reference[column].to_numpy(float), rtol=5e-3, atol=1e-4,
+                                   err_msg=column)
 
 
 def test_equality_with_active_inequality_on_incomplete_data():

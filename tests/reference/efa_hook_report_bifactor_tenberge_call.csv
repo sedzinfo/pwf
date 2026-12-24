@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=df,nfactors=3,rotate=""bifactor"",scores=""tenBerge"",,n.rotations=1)","minres","bifactor",3,"tenBerge","cor"

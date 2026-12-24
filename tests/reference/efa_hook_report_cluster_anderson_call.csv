@@ -1,0 +1,2 @@
+"call","fm","rotation","factors","scores","correlation"
+"psych::fa(r=hk_data$harman,nfactors=3,n.obs=145,rotate=""cluster"",,scores=""Anderson"")","minres","cluster",3,"Anderson","cor"

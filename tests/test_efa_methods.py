@@ -109,8 +109,11 @@ def test_psychs_errors(key):
 def test_methods_and_rotations_not_ported():
     with pytest.raises(NotImplementedError, match="minrank"):
         _efa.fa(_data(), nfactors=2, fm="minrank")
-    with pytest.raises(NotImplementedError, match="bifactor"):
-        _efa.fa(_data(), nfactors=2, rotate="bifactor")
+    with pytest.raises(NotImplementedError, match="specialT"):
+        _efa.fa(_data(), nfactors=2, rotate="specialT")
+    # bifactor is ported (_gparotation.py); with 2 factors psych stops ("non-numeric matrix extent")
+    with pytest.raises(ValueError, match="at least 3 factors"):
+        _efa.fa(_data(), nfactors=2, rotate="bifactor", n_rotations=1)
     # one factor is never rotated, so psych accepts any rotation name there
     assert _efa.fa(_data(), nfactors=1, rotate="bifactor").Phi is None
 
@@ -140,3 +143,181 @@ def test_report_efa_with_other_methods(reference, fm):
     stats = reference(f"report_efa_methods_{fm}_residual_stats")
     np.testing.assert_allclose(report["residual_stats"]["value"].to_numpy(dtype=float),
                                stats["value"].to_numpy(dtype=float), atol=1e-8)
+
+
+# ------------------------------------------------------------------------------------------------
+# fa() with the rotations of _gparotation.py and the score methods of _factor_scores.py
+# (make_reference.R, "EFA FA HOOK 2026-12-24"): psych::fa on the test data, bfi, mtcars and Harman74
+# ------------------------------------------------------------------------------------------------
+HOOK_NA = {"keep_default_na": False, "na_values": ["NA"]}
+try:
+    HOOK_CASES = _load_reference("efa_hook_cases", **HOOK_NA).set_index("case")
+except pytest.skip.Exception:
+    HOOK_CASES = pd.DataFrame()
+# R's errors and what pwf raises for them
+HOOK_ERRORS = {"non-numeric matrix extent": (ValueError, "at least 3 factors"),
+               "must be square": (np.linalg.LinAlgError, "square"),
+               "requires numeric/complex matrix/vector arguments": (TypeError, "requires numeric"),
+               "non-conformable arguments": (ValueError, "non-conformable")}
+
+
+@pytest.fixture(scope="module")
+def hook_inputs():
+    data = {"test": _data(), "fiml": _data("missing")}
+    for name in ("bfi", "mtcars", "harman"):
+        data[name] = _load_reference(f"efa_hook_data_{name}")
+    blocks = {}
+    long = _load_reference("efa_hook_long")
+    for (case, block), part in long.groupby(["case", "block"], sort=False):
+        values = part.sort_values("row")[["V1", "V2", "V3", "V4"]].to_numpy(float)
+        blocks.setdefault(case, {})[block] = values
+    return data, blocks
+
+
+def _hook_fit(row, data, blocks):
+    k = int(row["k"])
+    kwargs = {"rotate": row["rotate"], "n_rotations": int(row["nrot"]), "scores": row["scores"],
+              "oblique_scores": bool(row["oblique"]), "missing": bool(row["missing"]),
+              "impute": row["impute"], "grice": bool(row["grice"])}
+    if row["ds"] == "harman":
+        kwargs["n_obs"] = 145
+    if row["rotate"] in ("targetT", "TargetT", "targetQ", "TargetQ"):
+        target = blocks[f"target_{row['ds']}_{k}"]["target"][:, :k]
+        kwargs["target"] = [target] if row["rotate"] == "TargetQ" else target
+    return _efa.fa(data[row["ds"]], k, **kwargs)
+
+
+@pytest.mark.parametrize("case", list(HOOK_CASES.index))
+def test_hook_matches_psych(case, hook_inputs):
+    data, blocks = hook_inputs
+    row = HOOK_CASES.loc[case]
+    with warnings.catch_warnings(record=True) as caught, contextlib.redirect_stderr(io.StringIO()):
+        warnings.simplefilter("always")
+        if isinstance(row["error"], str):
+            error, match = next(v for k, v in HOOK_ERRORS.items() if k in row["error"])
+            with pytest.raises(error, match=match):
+                _hook_fit(row, data, blocks)
+            return
+        model = _hook_fit(row, data, blocks)
+    expected = blocks[case]
+    k = int(row["k"])
+    got = {"loadings": model.loadings, "phi": model.Phi, "rot_mat": model.rot_mat,
+           "weights": model.weights, "r_scores": model.r_scores,
+           "scores": None if model.scores is None else model.scores.iloc[:10]}
+    for name, value in got.items():
+        if name not in expected:
+            # weights, scores and r_scores are not stored for the rotation cases
+            assert value is None or name in ("weights", "scores", "r_scores"), name
+            continue
+        # the Phi of psych's Promax fallback comes from a Varimax run of more than 100 iterations,
+        # where R itself moves by about 1e-6 (pwf's Promax on R's own unrotated loadings: 6.8e-7)
+        fallback = name == "phi" and "Promax was used instead" in str(row["warnings"])
+        np.testing.assert_allclose(np.asarray(value, dtype=float), expected[name][:, :k],
+                                   atol=1e-6 if fallback else 1e-8, err_msg=name)
+    for name, value in (("R2", model.R2), ("R2_scores", model.R2_scores)):
+        if name not in expected:
+            continue
+        want = expected[name][0, :k]
+        value = np.atleast_1d(np.asarray(value, dtype=float))
+        # psych sets an R2 above 1 to .999: an R2 of 1 up to the last bit is 1 or .999 by that bit
+        at_cap = np.isin(np.round(want, 12), (1, .999)) & np.isin(np.round(value, 12), (1, .999))
+        np.testing.assert_allclose(np.where(at_cap, want, value), want, atol=1e-8, err_msg=name)
+    assert ",".join(model.loadings.columns) == row["columns"]
+    assert model.method == row["method"]
+    messages = " | ".join(str(w.message) for w in caught)
+    for text in ("Promax was used instead", "ultra-Heywood"):
+        assert (text in messages) == (text in str(row["warnings"])), text
+
+
+def test_hook_call_text_is_psychs(hook_inputs):
+    """n.rotations, Target (after the formals, as psych's ...) and Grice in the call text."""
+    from pwf.functions_strings import call_to_string
+    data, blocks = hook_inputs
+    df = data["test"]
+    tg = blocks["target_test_3"]["target"][:, :3]
+    with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
+        warnings.simplefilter("ignore")
+        models = [_efa.fa(df, 3, rotate="varimin", n_rotations=1),
+                  _efa.fa(df, 3, rotate="targetT", target=tg, n_rotations=1),
+                  _efa.fa(df, 3, rotate="TargetQ", target=[tg]),
+                  _efa.fa(df, 2, scores="Bartlett", grice=True, missing=True, impute="mean"),
+                  _efa.fa(df, 3, rotate="bifactor", scores="tenBerge", oblique_scores=True,
+                          n_rotations=1)]
+    expected = _load_reference("efa_hook_call_text")["call"].tolist()
+    assert [call_to_string(m) for m in models] == expected
+
+
+def test_hook_target_with_rotations_that_take_none_as_psych(hook_inputs):
+    """psych::fa(Harman74, 3, Target = tg) (R 4.6.2, psych 2.6.9): equamax, promax, bifactor (one
+    start), biquartimin, varimin and cluster stop with "unused argument (Target = ...)"; the other
+    rotations ignore it, bifactor too with n.rotations = 20 (faRotations calls it without ...)."""
+    data, blocks = hook_inputs
+    tg = blocks["target_harman_3"]["target"][:, :3]
+    harman = data["harman"]
+    for rotate, n_rotations in (("equamax", 1), ("promax", 20), ("bifactor", 1),
+                                ("biquartimin", 20), ("varimin", 1), ("cluster", 20)):
+        with pytest.raises(TypeError, match="unused argument"):
+            _efa.fa(harman, 3, n_obs=145, rotate=rotate, target=tg, n_rotations=n_rotations)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for rotate, n_rotations in (("varimax", 1), ("oblimin", 20), ("Promax", 1), ("geominQ", 20),
+                                    ("bifactor", 20)):
+            with_target = _efa.fa(harman, 3, n_obs=145, rotate=rotate, target=tg,
+                                  n_rotations=n_rotations)
+            without = _efa.fa(harman, 3, n_obs=145, rotate=rotate, n_rotations=n_rotations)
+            np.testing.assert_array_equal(with_target.loadings, without.loadings)
+
+
+@pytest.mark.parametrize("ds", ["test", "harman"])
+def test_hook_targetq_without_target_falls_back_as_psych(ds, hook_inputs):
+    """psych::fa(rotate = "targetQ") without a Target and with the default n.rotations = 20 falls
+    back on Promax (faRotations catches the failure); targetT, TargetT and TargetQ stop
+    (make_reference.R, "EFA FA HOOK 2026-12-24", efa_hook_no_target.csv)."""
+    data, _ = hook_inputs
+    kwargs = {"n_obs": 145} if ds == "harman" else {}
+    expected = _load_reference("efa_hook_no_target")
+    blocks = {b: part.sort_values("row")[["V1", "V2", "V3"]].to_numpy(dtype=float)
+              for (case, b), part in expected.groupby(["case", "block"]) if case == f"{ds}_targetQ"}
+    with pytest.warns(UserWarning, match="Promax was used instead"):
+        model = _efa.fa(data[ds], 3, rotate="targetQ", **kwargs)
+    assert model.rot_mat is None
+    for name, value in (("loadings", model.loadings), ("phi", model.Phi),
+                        ("weights", model.weights), ("R2", np.atleast_2d(model.R2))):
+        np.testing.assert_allclose(np.asarray(value, dtype=float), blocks[name], atol=1e-8,
+                                   err_msg=name)
+    for rotate in ("targetT", "TargetT", "TargetQ"):
+        assert expected.query("case == @ds + '_' + @rotate")["V1"].item() == 1
+        with pytest.raises(ValueError, match="needs a Target"):
+            _efa.fa(data[ds], 3, rotate=rotate, **kwargs)
+
+
+ENGINE_ROTATIONS = ("varimax", "Varimax", "quartimax", "bentlerT", "geominT", "equamax", "promax",
+                    "Promax", "oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ")
+
+
+@pytest.mark.parametrize("rotate", ENGINE_ROTATIONS)
+@pytest.mark.parametrize("ds", ["test", "harman"])
+def test_hook_engine_rotations_rot_mat_as_psych(ds, rotate, hook_inputs):
+    """psych::fa's rot.mat (before its sign flip and ordering) for the rotations of _efa.py's own
+    engine (make_reference.R, "EFA FA HOOK 2026-12-24", efa_hook_rot_mat.csv)."""
+    data, _ = hook_inputs
+    kwargs = {"n_obs": 145} if ds == "harman" else {}
+    expected = _load_reference("efa_hook_rot_mat").query("case == @ds + '_' + @rotate")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = _efa.fa(data[ds], 3, rotate=rotate, n_rotations=1, **kwargs)
+    np.testing.assert_allclose(model.rot_mat,
+                               expected.sort_values("row")[["V1", "V2", "V3"]].to_numpy(float),
+                               atol=1e-8)
+
+
+@pytest.mark.parametrize("rotate", ["bifactor", "biquartimin"])
+def test_hook_random_start_rotations_warn_by_default(rotate):
+    """psych's default n.rotations = 20 keeps the best of 20 random starts for these: pwf warns."""
+    with pytest.warns(UserWarning, match="random starts"):
+        _efa.fa(_data(), 3, rotate=rotate)
+
+
+def test_hook_no_rotation_has_no_rot_mat():
+    assert _efa.fa(_data(), 3, rotate="none").rot_mat is None
+    assert _efa.fa(_data(), 1, rotate="cluster").rot_mat is None

@@ -30,27 +30,32 @@ from statsmodels.stats.anova import anova_lm
 import inspect
 import os
 import re
+import warnings
 from itertools import combinations, product
 try:
     from ._ptukey import ptukey
     from ._r_random import get_rng
-    from ._rcompat import r_call_text, r_label, r_levels, r_round, resolve_columns
+    from ._rcompat import r_call_text, r_label, r_levels, r_qf, r_round, resolve_columns
     from .explore_descriptives import compute_aggregate, compute_descriptives
+    from .functions import _r_as_number
     from .functions_excel import excel_critical_value
     from .functions_plot import report_pdf
     from .functions_statistical import compute_adjustment
     from .functions_strings import output_separator
     from .glm_anova_plot import plot_oneway, plot_oneway_diagnostics
+    from .glm_linear_regression import _design_info, _r_terms as _formula_terms
 except ImportError:
     from _ptukey import ptukey
     from _r_random import get_rng
-    from _rcompat import r_call_text, r_label, r_levels, r_round, resolve_columns
+    from _rcompat import r_call_text, r_label, r_levels, r_qf, r_round, resolve_columns
     from explore_descriptives import compute_aggregate, compute_descriptives
+    from functions import _r_as_number
     from functions_excel import excel_critical_value
     from functions_plot import report_pdf
     from functions_statistical import compute_adjustment
     from functions_strings import output_separator
     from glm_anova_plot import plot_oneway, plot_oneway_diagnostics
+    from glm_linear_regression import _design_info, _r_terms as _formula_terms
 ##########################################################################################
 # KRUSKALL WALLIS TEST WITH EFFECT SIZE
 ##########################################################################################
@@ -149,21 +154,24 @@ def compute_one_way_test(formula, df, var_equal=True):
     data = df[[y_var, g_var]].dropna()
     y = data[y_var].astype(float)
     grouped = y.groupby(data[g_var].map(r_label), sort=True)
-    n_i, m_i, v_i = grouped.count(), grouped.mean(), grouped.var(ddof=1)
+    # numpy arrays so that the NaN variance of a group of one makes the sums NaN, as in R
+    n_i = grouped.count().to_numpy(dtype=float)
+    m_i = grouped.mean().to_numpy()
+    v_i = grouped.var(ddof=1).to_numpy()
     k = len(n_i)
     w_i = n_i / v_i
     sum_w_i = w_i.sum()
-    n = n_i.sum()
+    n = int(n_i.sum())
     df_effect = k - 1
     if var_equal:
         df_error = n - k
         ss_effect = float(np.sum(n_i * (m_i - y.mean()) ** 2))
-        ss_error = float(np.sum((n_i - 1) * v_i))
-        ms_effect = ss_effect / df_effect
+        ss_error = np.float64(np.sum((n_i - 1) * v_i))
+        ms_effect = np.float64(ss_effect) / df_effect
         ms_error = ss_error / df_error
         method = "Assuming homoscedasticity (Fisher)"
     else:
-        tmp = float(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1)) / (k ** 2 - 1))
+        tmp = np.float64(np.sum((1 - w_i / sum_w_i) ** 2 / (n_i - 1))) / (k ** 2 - 1)
         df_error = 1 / (3 * tmp)
         m = float(np.sum(w_i * m_i) / sum_w_i)
         ms_effect = float(np.sum(w_i * (m_i - m) ** 2))
@@ -172,6 +180,14 @@ def compute_one_way_test(formula, df, var_equal=True):
         ss_error = ms_error * df_error
         method = "Not assuming homoscedasticity (Welch)"
     ss_total = ss_effect + ss_error
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return _one_way_test_row(y_var, g_var, method, n, ss_effect, ss_error, ms_effect, ms_error,
+                                 ss_total, df_effect, df_error)
+
+
+def _one_way_test_row(y_var, g_var, method, n, ss_effect, ss_error, ms_effect, ms_error, ss_total,
+                      df_effect, df_error):
+    """Effect sizes, power and the F test of compute_one_way_test, as a one-row DataFrame."""
     statistic = ms_effect / ms_error
     p = stats.f.sf(statistic, df_effect, df_error)
     etasq = ss_effect / ss_total
@@ -179,7 +195,8 @@ def compute_one_way_test(formula, df, var_equal=True):
     omegasq = (ss_effect - df_effect * ms_error) / (ss_total + ms_error)
     partial_omegasq = (df_effect * (ms_effect - ms_error)) / (df_effect * ms_effect + (df_error + 1) * ms_error)
     cohens_f = np.sqrt(etasq / (1 - etasq))
-    power = stats.ncf.sf(stats.f.isf(0.05, df_effect, df_error), df_effect, df_error, cohens_f ** 2 * n)
+    power = stats.ncf.sf(r_qf(0.05, df_effect, df_error, lower_tail=False), df_effect, df_error,
+                         cohens_f ** 2 * n)
     return pd.DataFrame([{
         "formula": f"{y_var} ~ {g_var}", "method": method,
         "ss_effect": ss_effect, "ss_error": ss_error, "ms_effect": ms_effect, "ms_error": ms_error,
@@ -249,8 +266,45 @@ def compute_games_howell(y, x, digits=4):
 # ETA PARTIAL ETA OMEGA PARTIAL OMEGA FOR AOV
 ##########################################################################################
 def _r_model_label(text):
-    """R spelling of a statsmodels/patsy term or formula: C(Treatment, Sum) -> Treatment."""
+    """R spelling of a statsmodels/patsy term or formula: C(Treatment, Sum) -> Treatment, x ** 2 ->
+    x^2."""
+    text = re.sub(r"\s*\*\*\s*", "^", text)
     return re.sub(r"C\(\s*([^,\)]+?)\s*(,[^\)]*)?\)", r"\1", text)
+
+
+def _r_formula_call(formula):
+    """R's deparse of a formula: C(x, Sum) becomes x, ** becomes ^, one space around ~, + and *,
+    none around :."""
+    lhs, _, rhs = _r_model_label(formula).partition("~")
+    rhs = re.sub(r"\s*([+*])\s*", r" \1 ", re.sub(r"\s*:\s*", ":", rhs.strip()))
+    return f"{lhs.strip()} ~ {rhs}"
+
+
+def _r_significant(p, adjustment):
+    """R's as.character(p < adjustment): "TRUE", "FALSE", or a missing value where p is NaN."""
+    p = np.asarray(p, dtype=float)
+    return np.where(np.isnan(p), None, np.where(p < adjustment, "TRUE", "FALSE"))
+
+
+def _formula_term_order(formula):
+    """Term names in R's order: by degree, then as written (patsy's design matrix puts numeric terms
+    last)."""
+    return [term.name() for term in _formula_terms(formula)]
+
+
+def _sequential_sums_of_squares(x, y, slices, order):
+    """Type I sums of squares and degrees of freedom of each term, in the given term order."""
+    result, basis = {}, np.zeros((x.shape[0], 0))
+    for name in order:
+        block = x[:, slices[name]]
+        if basis.shape[1]:
+            block = block - basis @ (basis.T @ block)
+        u, singular, _ = np.linalg.svd(block, full_matrices=False)
+        new = u[:, singular > 1e-8 * max(1.0, singular.max(initial=0))]
+        effects = new.T @ y
+        result[name] = (new.shape[1], effects.T @ effects)
+        basis = np.column_stack([basis, new])
+    return result
 
 
 def compute_aov_es(model, ss="I"):
@@ -280,6 +334,20 @@ def compute_aov_es(model, ss="I"):
     if ss not in ("I", "II", "III"):
         raise ValueError('ss must be "I", "II" or "III"')
     table = anova_lm(model, typ={"I": 1, "II": 2, "III": 3}[ss])
+    order = _formula_term_order(model.model.formula)
+    terms = [t for t in order if t in table.index and t != "Intercept"]
+    if ss == "I":
+        # anova_lm follows the design matrix, R's aov the formula
+        sequential = _sequential_sums_of_squares(np.asarray(model.model.exog, dtype=float),
+                                                 np.asarray(model.model.endog, dtype=float),
+                                                 _design_info(model).term_name_slices, order)
+        table.loc[terms, "df"] = [float(sequential[t][0]) for t in terms]
+        table.loc[terms, "sum_sq"] = [float(sequential[t][1]) for t in terms]
+        mean_sq_error = table.loc["Residual", "sum_sq"] / table.loc["Residual", "df"]
+        table.loc[terms, "F"] = table.loc[terms, "sum_sq"] / table.loc[terms, "df"] / mean_sq_error
+        table.loc[terms, "PR(>F)"] = stats.f.sf(table.loc[terms, "F"], table.loc[terms, "df"],
+                                                table.loc["Residual", "df"])
+    table = table.loc[[t for t in ["Intercept"] if t in table.index] + terms + ["Residual"]]
     table = pd.DataFrame({
         "Df": table["df"].to_numpy(dtype=float),
         "Sum Sq": table["sum_sq"].to_numpy(dtype=float),
@@ -305,7 +373,7 @@ def compute_aov_es(model, ss="I"):
     })
     ordered = pd.concat([effects, intercept, table.iloc[-1:]] if ss == "III" else [effects, table.iloc[-1:]])
     result = ordered.join(sizes)
-    call = _r_model_label(model.model.formula)
+    call = _r_formula_call(model.model.formula)
     result.insert(0, "comparisons", result.index)
     result.insert(0, "ss", ss)
     result.insert(0, "call", call)
@@ -414,6 +482,8 @@ def compute_posthoc(y, x):
                       for i, j in pairs])
     gh_t = np.array([abs(means[j] - means[i]) / np.sqrt(se_parts[i] + se_parts[j]) for i, j in pairs])
     gh_p = ptukey(gh_t * np.sqrt(2), groups, gh_df, lower_tail=False)
+    if np.isnan(np.concatenate([np.ravel(tukey_p), np.ravel(gh_p)])).any():
+        warnings.warn("NaNs produced", RuntimeWarning)  # as R's ptukey
     tukey = pd.DataFrame({"t": tukey_t, "df": df_error, "p": tukey_p}, index=names)
     games_howell = pd.DataFrame({"t": gh_t, "df": gh_df, "p": gh_p}, index=names)
     return {"input": {"x": x, "y": y}, "output": {"tukey": tukey, "games.howell": games_howell}}
@@ -449,7 +519,7 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
     w, h (float, optional): PDF page size in inches. Default 10.
     base_size (float, optional): Base font size of the plots. Default 10.
     note, title (str, optional): Passed to plot_oneway.
-    type (str, optional): Error bars of plot_oneway ("ci" or "se"). Default "ci".
+    type (str, optional): Error bars of plot_oneway: "ci" (default), "se", "sd" or "" (none).
     plot_means (bool, optional): Write plots of the group means. Default False.
     plot_diagnostics (bool, optional): Write diagnostic plots. Default False.
     pb (bool, optional): Print progress. Default False.
@@ -499,13 +569,13 @@ def report_oneway(df, dv, iv, file=None, w=10, h=10, base_size=10, note="", titl
         if len(table):
             table["bonferroni_p"] = adjustment
             if significant:
-                table["significant"] = np.where(table["p"] < adjustment, "TRUE", "FALSE")
+                table["significant"] = _r_significant(table["p"], adjustment)
         return table
 
     homogeneity = pd.concat([finish([pd.DataFrame(levene_rows)], False), finish([pd.DataFrame(bartlett_rows)], False)],
                             ignore_index=True)
     homogeneity = homogeneity[["Test", "DV", "IV", "Statistic", "df_1", "df_2", "p", "bonferroni_p"]]
-    homogeneity["significant"] = np.where(homogeneity["p"] < adjustment, "TRUE", "FALSE")
+    homogeneity["significant"] = _r_significant(homogeneity["p"], adjustment)
     result = {
         "instructions": dict(_ONEWAY_INSTRUCTIONS),
         "fisher": finish(fisher), "welch": finish(welch), "kruskal_wallis": finish(kruskal),
@@ -661,9 +731,11 @@ def _sphericity_epsilons(error, df):
 class _Design:
     """Subjects x within-cells layout of one dependent variable, with factor codings."""
 
-    def __init__(self, data, dv, wid, within, between):
+    def __init__(self, data, dv, wid, within, between, order=None):
         self.wid, self.within, self.between = wid, within, between
-        self.levels = {f: r_levels(data[f]) for f in within + between}
+        # order: the levels of each factor as R's factor() of the original column sorts them
+        self.levels = {f: r_levels(data[f]) if order is None or f not in order
+                       else [v for v in order[f] if v in set(data[f])] for f in within + between}
         self.subjects = r_levels(data[wid])
         subject_index = {s: i for i, s in enumerate(self.subjects)}
         # cells with the first within factor varying fastest
@@ -974,7 +1046,8 @@ def _anova_stats(table, digits=3):
         power = [np.nan] * len(out)
     else:
         lam = cohens_f ** 2 * (df[t] + df2 + 1)
-        power = list(stats.ncf.sf(stats.f.isf(0.05, df[t], df2), df[t], df2, lam)) + [np.nan]
+        critical = r_qf(0.05, df[t], df2, lower_tail=False)
+        power = list(stats.ncf.sf(critical, df[t], df2, lam)) + [np.nan]
     out["power"] = power
     numeric = out.select_dtypes("number").columns
     out[numeric] = out[numeric].apply(lambda c: c.map(lambda v: r_round(v, digits)))
@@ -994,7 +1067,13 @@ def _pairwise_means(strata, aov_ms, factors_subset, family_factors):
     positions = [model_factors.index(f) for f in factors_subset]
     level_lists = [strata.levels[f] for f in factors_subset]
     cells = [tuple(reversed(c)) for c in product(*reversed(level_lists))]  # first factor fastest
-    labels = [" ".join(r_label(v) for v in c) for c in cells]
+    # emmeans writes the factor name before levels that are all numbers (time1) and puts a cell
+    # label with -, +, / or * in parentheses: (time-1 a)
+    numeric = [all(_r_as_number(r_label(v)) is not None for v in levels) for levels in level_lists]
+    names = [[f"{f}{r_label(v)}" if is_numeric else r_label(v) for v in levels]
+             for f, levels, is_numeric in zip(factors_subset, level_lists, numeric)]
+    labels = [" ".join(names[k][level_lists[k].index(v)] for k, v in enumerate(c)) for c in cells]
+    labels = [f"({label})" if re.search(r"[-+/*]", label) else label for label in labels]
     membership = np.array([[tuple(fc[p] for p in positions) == c for fc in full_cells] for c in cells], dtype=float)
     weights = membership / membership.sum(axis=1, keepdims=True)  # equal weights over the other factors
     means = weights @ cell_means
@@ -1159,7 +1238,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     type (int, optional): Sums of squares type: 3 (default), 2 or 1, see above.
     white_adjust (bool, optional): HC3 tests for between-only designs and,
         as in ez, no ges column. R's white.adjust. Defaults to True.
-    detailed (bool, optional): Accepted for compatibility (always detailed).
+    detailed (bool, optional): If False, drop SSn, SSd and the (Intercept) row, as ez does.
     file (str, optional): Excel filename without extension.
     post_hoc_test (bool, optional): Write the post hoc sheet. Defaults to True.
 
@@ -1195,14 +1274,21 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     if any(column not in df.columns for column in design_columns):
         raise ValueError("undefined columns selected")
     data = df.copy()
+    # R's as.factor() sorts numbers as numbers (1, 2, 10) and keeps the order of categories
+    order = {column: [r_label(v) for v in r_levels(df[column])] for column in design_columns}
     for column in design_columns:
-        data[column] = data[column].map(lambda v: r_label(v) if pd.notna(v) else v)
+        # plain labels: a Categorical would make pandas 2's groupby add the unobserved combinations
+        data[column] = data[column].astype(object).map(lambda v: r_label(v) if pd.notna(v) else v)
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
     testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
     _check_ez_design(testdata, wid, within, between, diffs)
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
-    descriptives = compute_aggregate(df=testdata, iv=factor_columns, file=None)
+    # the rows of the descriptives follow the levels in R's order
+    present = {c: set(testdata[c]) for c in factor_columns}
+    in_order = testdata.astype({c: pd.CategoricalDtype([v for v in order[c] if v in present[c]])
+                                for c in factor_columns})
+    descriptives = compute_aggregate(df=in_order, iv=factor_columns, file=None)
 
     omnibus, effect_sizes, post_hoc, objects = [], [], [], {}
     for dependent in dvs:
@@ -1217,7 +1303,7 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
                                 sort=True)[dependent].mean().reset_index()
         if diff_name:
             long = _difference_scores(long, dependent, wid, within, between, diff_name, reverse_diff)
-        design = _Design(long, dependent, wid, within, between)
+        design = _Design(long, dependent, wid, within, between, order=order)
         counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
         balanced = counts is None or counts.nunique() == 1
         if type == 1 and not within and diff_name:
@@ -1247,6 +1333,13 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
             else:
                 obs_ssn1, obs_ssn2 = 0.0, 0.0
             anova["ges"] = anova["SSn"] / (anova["SSn"] + unique_ssd + obs_ssn1 - obs_ssn2)
+        if not detailed:
+            # ez keeps only these columns and drops the (Intercept) row
+            kept = ("Effect", "DFn", "DFd", "F", "p", "p<.05", "ges")
+            keep = [c for c in anova.columns if c in kept]
+            intercept = anova["Effect"].str.contains("Intercept")
+            anova = anova.loc[~intercept, keep].reset_index(drop=True)
+            tables["ANOVA"] = anova
         if type == 1:
             merged = anova
         elif not within:
@@ -1275,8 +1368,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
             aov = aov.drop(columns="group")
         stats_table = _anova_stats(aov)
         effect_sizes.append(pd.concat([pd.DataFrame({"dv": [dependent] * len(stats_table)}), stats_table], axis=1))
-        tables["effect_size"] = effect_sizes[-1]
         tables["aov"] = aov
+        tables["effect_size"] = effect_sizes[-1]
 
         # the factors of the aov model: ez averages over the factors that are only in within_full and
         # collapses the diff factor
@@ -1378,8 +1471,7 @@ def _r_manova_call(model):
     """
     lhs, _, rhs = (getattr(model, "formula", "") or "").partition("~")
     outcomes = ", ".join(v.strip() for v in lhs.split("+"))
-    rhs = re.sub(r"C\(\s*([^,()]+?)\s*(?:,\s*\w+\s*)?\)", r"\1", rhs.strip())
-    rhs = re.sub(r"\s*([+*])\s*", r" \1 ", re.sub(r"\s*:\s*", ":", rhs))
+    rhs = _r_formula_call(f"~{rhs}").partition("~ ")[2]
     frame, name = getattr(getattr(model, "data", None), "frame", None), "data"
     caller = inspect.currentframe().f_back.f_back  # past report_manova
     try:
@@ -1424,7 +1516,7 @@ def report_manova(model, file=None):
     """
     x = np.asarray(model.exog, dtype=float)
     y = np.asarray(model.endog, dtype=float)
-    slices = model.data.model_spec.term_name_slices
+    slices = _design_info(model).term_name_slices
     n, p = y.shape
     rank = np.linalg.matrix_rank(x)
     df_res = n - rank
@@ -1432,18 +1524,15 @@ def report_manova(model, file=None):
     coef = xtx_inv @ x.T @ y
     residuals = y - x @ coef
     error = residuals.T @ residuals
+    residual_rank = np.linalg.matrix_rank(residuals)
+    if residual_rank < p:  # summary.manova stops, e.g. when an outcome is the sum of others
+        raise ValueError(f"residuals have rank {residual_rank} < {p}")
 
-    # sequential (Type I) hypothesis matrices, in model order
-    sequential, basis = [], np.zeros((n, 0))
-    for name, columns in slices.items():
-        block = x[:, columns]
-        if basis.shape[1]:
-            block = block - basis @ (basis.T @ block)
-        u, singular, _ = np.linalg.svd(block, full_matrices=False)
-        new = u[:, singular > 1e-8 * max(1.0, singular.max(initial=0))]
-        effects = new.T @ y
-        sequential.append((_manova_term_name(name), new.shape[1], effects.T @ effects))
-        basis = np.column_stack([basis, new])
+    # sequential (Type I) hypothesis matrices, in the order of the formula as in R
+    order = [t for t in _formula_term_order(model.formula) if t in slices]
+    sums = _sequential_sums_of_squares(x, y, slices, order)
+    sequential = [(_manova_term_name(name), q, hypothesis)
+                  for name, (q, hypothesis) in sums.items()]
 
     blocks = []
     for test in ["Pillai", "Wilks", "Hotelling-Lawley", "Roy"]:
@@ -1461,8 +1550,8 @@ def report_manova(model, file=None):
     pwhr = pd.concat(blocks, ignore_index=True)
 
     three = []
-    for name, columns in slices.items():
-        columns = list(range(columns.start, columns.stop))
+    for name in order:
+        columns = list(range(slices[name].start, slices[name].stop))
         estimate = coef[columns]
         hypothesis = estimate.T @ np.linalg.solve(xtx_inv[np.ix_(columns, columns)], estimate)
         statistic, f_value, df1, df2 = _multivariate_test("Pillai", _manova_eigenvalues(hypothesis, error),

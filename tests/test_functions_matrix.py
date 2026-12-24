@@ -62,3 +62,16 @@ def test_symmetric_matrix_matches_rwf(reference):
 
 def test_off_diagonal_index_matches_rwf(reference):
     assert_matches_reference(fx.off_diagonal_index(length=6), reference("matrix_off_diagonal_index"))
+
+
+def test_display_upper_lower_triangle_fails_on_none_as_rwf():
+    """R: diagonal = NULL or numeric(0) stops with 'argument is of length zero', c(1, NA, 3) with
+    'the condition has length > 1'; c("upper", "upper") takes the diagonal of m_upper."""
+    for diagonal in [None, []]:
+        with pytest.raises(ValueError, match="argument is of length zero"):
+            fx.display_upper_lower_triangle(m_upper=M1, m_lower=M2, diagonal=diagonal)
+    with pytest.raises(ValueError, match="the condition has length > 1"):
+        fx.display_upper_lower_triangle(m_upper=M1, m_lower=M2, diagonal=[1, np.nan, 3])
+    np.testing.assert_array_equal(
+        fx.display_upper_lower_triangle(m_upper=M1, m_lower=M2, diagonal=["upper", "upper"]),
+        fx.display_upper_lower_triangle(m_upper=M1, m_lower=M2, diagonal="upper"))

@@ -36,14 +36,14 @@ try:  # plotnine's theme_bw with ggplot2's left-aligned title
 except ImportError:
     from _rcompat import theme_bw
 try:
-    from ._rcompat import gg_linewidth, r_number
+    from ._rcompat import gg_linewidth, gg_point, r_number
     from .functions_excel import excel_confusion_matrix, excel_critical_value
     from .functions_plot import report_pdf
     from .functions_strings import str_aes
     from .functions_train_test import result_confusion_performance
     from .glm_linear_regression import plot_scatterplot
 except ImportError:
-    from _rcompat import gg_linewidth, r_number
+    from _rcompat import gg_linewidth, gg_point, r_number
     from functions_excel import excel_confusion_matrix, excel_critical_value
     from functions_plot import report_pdf
     from functions_strings import str_aes
@@ -200,8 +200,16 @@ def plot_trees_xgboost(model, train, file="xgboost"):
 ##########################################################################################
 # XGBOOST REPORT
 ##########################################################################################
+def _is_linear(booster):
+    """True for booster = "gblinear", which has no trees."""
+    config = json.loads(booster.save_config())["learner"]
+    return config["gradient_booster"]["name"] == "gblinear"
+
+
 def _leaf_depths(booster):
     """xgb.plot.deepness(plot = FALSE): one row per leaf with ID, Tree, Depth, Cover, Weight."""
+    if _is_linear(booster):  # rwf's tryCatch drops the depth plots of a linear model
+        return pd.DataFrame(columns=["ID", "Tree", "Depth", "Cover", "Weight"])
     tree = _tree_table(booster)
     parent = {}
     for row in tree[tree["Feature"] != "Leaf"].itertuples():
@@ -218,7 +226,13 @@ def _leaf_depths(booster):
 
 
 def _importance(booster, feature_names):
-    """xgb.importance for a tree model: Feature, Gain, Cover, Frequency (shares), by decreasing Gain."""
+    """
+    xgb.importance: for a tree model Feature, Gain, Cover, Frequency (shares), by decreasing Gain;
+    for a linear model Feature and Weight (the coefficients, by decreasing absolute value), and
+    Class when the model has several output groups.
+    """
+    if _is_linear(booster):
+        return _linear_importance(booster, feature_names)
     tree = _tree_table(booster)
     splits = tree[tree["Feature"] != "Leaf"]
     if splits.empty:
@@ -230,6 +244,25 @@ def _importance(booster, feature_names):
         grouped.index = [feature_names[int(str(f)[1:])] for f in grouped.index]
     grouped = grouped.rename_axis("Feature").reset_index()
     return grouped.sort_values("Gain", ascending=False, kind="mergesort").reset_index(drop=True)
+
+
+def _linear_importance(booster, feature_names):
+    """xgb.importance of a gblinear model: the weights, n_features per output group, bias last."""
+    model = json.loads(booster.save_raw("json"))["learner"]["gradient_booster"]["model"]
+    n_features = booster.num_features()
+    names = list(feature_names) if feature_names else [f"f{i}" for i in range(n_features)]
+    # the model keeps float32 weights, which R reads as doubles: 0.011080552 is 0.0110805518925...
+    weights = np.asarray(model["weights"], dtype=np.float32).astype(float)
+    groups = len(weights) // (n_features + 1)
+    weights = weights[:n_features * groups].reshape(n_features, groups)
+    importance = pd.DataFrame({"Feature": np.repeat(names, groups), "Weight": weights.ravel()})
+    if groups > 1:
+        importance["Class"] = np.tile(np.arange(groups), n_features)
+        importance = importance.sort_values(["Class", "Weight"], kind="mergesort",
+                                            key=lambda c: c if c.name == "Class" else -c.abs())
+    else:
+        importance = importance.sort_values("Weight", key=lambda c: -c.abs(), kind="mergesort")
+    return importance.reset_index(drop=True)
 
 
 def _config_parameters(booster):
@@ -319,8 +352,16 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
         # R's predict() stops at the best iteration of a model trained with early stopping; Booster.predict uses all
         best = int(booster.attr("best_iteration")) if booster.attr("best_iteration") is not None else None
         predicted = booster.predict(matrix, iteration_range=(0, best + 1) if best is not None else (0, 0))
-        plots["regression"] = plot_scatterplot(pd.DataFrame({"observed": observed, "predicted": predicted}))
-        numeric = pd.api.types.is_numeric_dtype(validation_data[label]) and len(predicted) == len(observed)
+        frame = pd.DataFrame({"observed": observed})
+        if predicted.ndim == 2 and predicted.shape[1] > 1:  # data.frame() names a matrix's columns
+            for i in range(predicted.shape[1]):
+                frame[f"predicted.{i + 1}"] = predicted[:, i]
+        else:
+            frame["predicted"] = predicted.ravel()
+        plots["regression"] = plot_scatterplot(frame)
+        # a multi-class model predicts a matrix: rwf finds it not comparable and writes no metrics
+        numeric = (pd.api.types.is_numeric_dtype(validation_data[label])
+                   and predicted.size == len(observed))
         observed_float = observed.astype(float) if numeric else None
         if numeric and is_regression:
             error = predicted - observed_float
@@ -376,7 +417,8 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     depths = _leaf_depths(booster)
     if len(depths):
         for column in ["Depth", "Cover", "Weight"]:
-            plots[column.lower()] = (ggplot(depths, aes(y=column, x="Tree")) + geom_point(alpha=0.1)
+            plots[column.lower()] = (ggplot(depths, aes(y=column, x="Tree"))
+                                     + geom_point(alpha=0.1, **gg_point(base_size))  # ggplot2 4
                                      + labs(x="Tree", y=column, title="") + theme_bw(base_size=base_size))
     if len(evaluation_log):
         error_df = evaluation_log.melt(id_vars="iter", var_name="Metric", value_name="value")
@@ -389,13 +431,18 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
 
     importance = _importance(booster, feature_names)
     result["importance"] = importance
+    metrics = [c for c in ["Gain", "Cover", "Frequency", "Weight"] if c in importance.columns]
     if len(importance):
-        order = importance.sort_values("Gain", kind="mergesort")["Feature"].tolist()
-        long = importance.melt(id_vars="Feature", value_vars=["Gain", "Cover", "Frequency"],
+        order = importance.sort_values(metrics[0], kind="mergesort")["Feature"].tolist()
+        repeated = [i for i, name in enumerate(order) if name in order[:i]]
+        if repeated:  # rwf's factor() fails on a feature named in several classes (gblinear)
+            raise ValueError(f"factor level [{repeated[0] + 1}] is duplicated")
+        long = importance.melt(id_vars="Feature", value_vars=metrics,
                                var_name="Metric", value_name="value").rename(columns={"Feature": "Factor"})
         long["Factor"] = pd.Categorical(long["Factor"], categories=order)
         plots["importance"] = (ggplot(long, aes(y="value", x="Factor", fill="Metric"))
-                               + geom_col(position=position_dodge(), colour="white")
+                               + geom_col(position=position_dodge(), colour="white",
+                                          size=gg_linewidth(base_size / 22))
                                + labs(x="Predictor", y="Relative Importance", title=f"Importance {title}")
                                + theme_bw(base_size=base_size) + coord_flip())
 

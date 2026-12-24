@@ -50,7 +50,7 @@ variance (std_lv fixes both kinds to 1).
 
 Not supported (they raise NotImplementedError): multiple groups, conditional.x. Inequality (a > 0) and non-linear equality (a == b*c) constraints are
 solved by SLSQP, with lavaan's augmented-information inverse over the equality constraints and the active
-inequalities; modification indices are not ported for such models.
+inequalities (<= and >= are < and >; a constraint may name a := parameter or lavaan's .pN. labels).
 """
 import ast
 import inspect
@@ -63,10 +63,10 @@ from scipy import optimize, stats
 
 try:
     from ._ordinal import _NAME, _linear, _parse_term
-    from ._rcompat import r_deparse_call, r_uniroot
+    from ._rcompat import r_deparse_call, r_optim_bfgs, r_uniroot
 except ImportError:
     from _ordinal import _NAME, _linear, _parse_term
-    from _rcompat import r_deparse_call, r_uniroot
+    from _rcompat import r_deparse_call, r_optim_bfgs, r_uniroot
 
 _OPERATORS = ("=~", "~~", "~")
 
@@ -108,8 +108,9 @@ def _parse(model):
                            "linear": (coefficients, constant_b - constant_a)})
             continue
         if re.search(r"[<>]", line):
-            sign = ">" if ">" in line else "<"
-            left, right = line.split(sign, 1)
+            # lavaan reads <= as < and >= as >
+            left, sign, right = re.split(r"(<=?|>=?)", line, maxsplit=1)
+            sign = sign[0]
             extras.append({"op": sign, "lhs": left.replace(" ", ""), "rhs": right.replace(" ", ""), "linear": None})
             continue
         op = next((o for o in _OPERATORS if o in line), None)
@@ -156,9 +157,11 @@ def _evaluate(expression, values):
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
             return node.value
         if isinstance(node, ast.Name):
-            if node.id not in values:
-                raise ValueError(f"{expression!r} names {node.id!r}, which is not a label or a defined parameter")
-            return values[node.id]
+            name = stand_ins.get(node.id, node.id)
+            if name not in values:
+                raise ValueError(f"{expression!r} names {name!r}, which is not a label or a "
+                                 "defined parameter")
+            return values[name]
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             return walk(node.operand) if isinstance(node.op, ast.UAdd) else -walk(node.operand)
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
@@ -170,11 +173,33 @@ def _evaluate(expression, values):
             return _R_FUNCTIONS[node.func.id](walk(node.args[0]))
         raise NotImplementedError(f"the definition {expression!r} is not supported")
 
+    # names with dots (lavaan's .p2. labels, a.b) are no Python names: each gets a stand-in
+    stand_ins, of_name = {}, {}
+
+    def stand_in(match):
+        name = match.group(0)
+        if "." not in name:
+            return name
+        if name not in of_name:
+            of_name[name] = f"_dot{len(of_name)}_"
+            stand_ins[of_name[name]] = name
+        return of_name[name]
+
+    text = re.sub(r"(?<![0-9A-Za-z_.])(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9._]*", stand_in,
+                  expression.replace("^", "**"))
     try:
-        tree = ast.parse(expression.replace("^", "**"), mode="eval")
+        tree = ast.parse(text, mode="eval")
     except SyntaxError as error:
         raise ValueError(f"cannot read the definition {expression!r}") from error
     return walk(tree)
+
+
+def _is_number(expression):
+    """Whether an expression without labels gives a number (lavaan's numeric bounds 0.5, 1/2)."""
+    try:
+        return bool(np.isfinite(float(_evaluate(expression, {}))))
+    except (ValueError, NotImplementedError, TypeError, ZeroDivisionError):
+        return False
 
 
 def _missing_patterns(x):
@@ -259,72 +284,13 @@ def _vmmin(fn, gr, start, maxit=10000, reltol=1e-12, abstol=-np.inf):
     (step reduction 0.2, Armijo constant 1e-4) that restarts from the identity when it stalls. lavaan reaches the
     optimum of models with a mean structure far from their starting values with it, where a Wolfe line search
     (scipy's BFGS) can end in a Heywood optimum. Returns the parameters, the objective and the iteration count.
+
+    A thin wrapper of _rcompat.r_optim_bfgs, the same port of vmmin in R's order of operations
+    (this function once had its own numpy copy, which differed from R in the last bits); R's
+    iteration count is its gradient count.
     """
-    stepredn, acctol, reltest = 0.2, 1e-4, 10.0
-    n = len(start)
-    b = np.array(start, dtype=float)
-    f = fn(b)
-    if not np.isfinite(f):
-        raise ValueError("initial value in vmmin is not finite")
-    fmin = f
-    g = gr(b)
-    gradcount = 1
-    iteration = 1
-    ilast = gradcount
-    count = 0
-    bmat = np.eye(n)
-    while True:
-        if ilast == gradcount:
-            bmat = np.eye(n)
-        x_old, c_old = b.copy(), g.copy()
-        step = -bmat @ g
-        gradproj = step @ g
-        if gradproj < 0:
-            steplength, accpoint = 1.0, False
-            while True:
-                b = x_old + steplength * step
-                count = int(np.sum(reltest + x_old == reltest + b))
-                if count < n:
-                    f = fn(b)
-                    accpoint = bool(np.isfinite(f) and f <= fmin + gradproj * steplength * acctol)
-                    if not accpoint:
-                        steplength *= stepredn
-                if count == n or accpoint:
-                    break
-            enough = f > abstol and abs(f - fmin) > reltol * (abs(fmin) + reltol)
-            if not enough:
-                count = n
-                fmin = f
-            if count < n:
-                fmin = f
-                g = gr(b)
-                gradcount += 1
-                iteration += 1
-                t_vec = steplength * step
-                c_vec = g - c_old
-                d1 = t_vec @ c_vec
-                if d1 > 0:
-                    bc = bmat @ c_vec
-                    d2 = 1.0 + (c_vec @ bc) / d1
-                    bmat = bmat + (d2 * np.outer(t_vec, t_vec) - np.outer(bc, t_vec) - np.outer(t_vec, bc)) / d1
-                else:
-                    ilast = gradcount
-            elif ilast < gradcount:
-                count = 0
-                ilast = gradcount
-        else:
-            count = 0
-            if ilast == gradcount:
-                count = n
-            else:
-                ilast = gradcount
-        if iteration >= maxit:
-            break
-        if gradcount - ilast > 2 * n:
-            ilast = gradcount
-        if count == n and ilast == gradcount:
-            break
-    return b, fmin, iteration
+    result = r_optim_bfgs(fn, gr, start, reltol=reltol, abstol=abstol, maxit=maxit)
+    return result["par"], result["value"], result["counts"][1]
 
 
 def _positive_definite(sigma):
@@ -410,7 +376,7 @@ class SEMFit:
         self.endogenous = [v for v in eqs_y if v in latent]
         lv_x = [v for v in latent if v not in eqs_y and v not in higher]  # lavaan's lv.x: latent variables that depend on nothing
         # lavaan's lv.y and ov.y: outcomes that predict nothing; their residuals covary (auto.cov.y)
-        pure_y = [v for v in latent if v in eqs_y and v not in eqs_x]
+        pure_y = [v for v in latent if v in eqs_y and v not in eqs_x and v not in higher]
         pure_y += [v for v in observed if v in eqs_y and v not in eqs_x and v not in indicators]
 
         table = []
@@ -492,6 +458,14 @@ class SEMFit:
                     warnings.warn(f"{int(incomplete.sum())} cases were deleted due to missing values in exogenous "
                                   "variable(s), while fixed_x = TRUE.")
                 values = values[~incomplete]
+            else:
+                incomplete = pd.Series(False, index=values.index)
+            # lav_data_full warns about the empty cases it ignores, by their row numbers in the data
+            empty = values.isna().all(axis=1).to_numpy()
+            if empty.any():
+                numbers = np.flatnonzero(~incomplete.to_numpy())[empty] + 1
+                warnings.warn("some cases are empty and will be ignored: "
+                              + " ".join(str(k) for k in numbers) + ".")
             values = values.dropna(how="all")
         self.data = values
         self.n = len(values)
@@ -569,35 +543,63 @@ class SEMFit:
             slot_of.append(keys[key])
         slots = np.zeros((len(self.free), len(keys)))
         slots[np.arange(len(self.free)), slot_of] = 1.0
+        # lavaan's .pN. labels: the parameter in row N of the table; the defined parameters (:=)
+        self._plabels = {}
+        for name in set(re.findall(r"(?<![0-9A-Za-z_.])\.p([0-9]+)\.", " ".join(
+                e["lhs"] + " " + e["rhs"] for e in self._extras))):
+            row = int(name) - 1
+            if not 0 <= row < len(self.table) or not self.table[row].free:
+                raise ValueError(f"a constraint names .p{name}., which is not a free parameter")
+            self._plabels[f".p{name}."] = row
+        key_of = dict((label, label) for label in keys)
+        for plabel, row in self._plabels.items():
+            k = next(j for j, prm in enumerate(self.free) if prm is self.table[row])
+            key_of[plabel] = self.free[k].label or f"#{k}"
+        self._defined = {e["lhs"]: e["rhs"] for e in self._extras if e["op"] == ":="}
+        for e in self._extras:
+            if e["op"] == "==" and e["linear"] is not None and any(
+                    label in self._defined for label in e["linear"][0]):
+                e["linear"] = self._linearize(e)  # None when the equality is not linear
         linear = [extra["linear"] for extra in self._extras if extra["op"] == "==" and extra["linear"] is not None]
         self._nonlinear_eq = [e for e in self._extras if e["op"] == "==" and e["linear"] is None]
         self._inequalities = [e for e in self._extras if e["op"] in (">", "<")]
         self._active_jac = None  # the active constraints' Jacobian in theta, set by the constrained optimizer
-        names = r"(?<![0-9.A-Za-z_])[A-Za-z][A-Za-z0-9._]*"
+        names = r"(?<![0-9A-Za-z_.])(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9._]*"
+        labels = {prm.label for prm in self.free if prm.label}
         for e in self._inequalities:
-            # a simple bound: one label against a constant (lavaan turns these into box bounds of the optimizer)
+            # a simple bound: one parameter's label against a constant (lavaan turns these into box
+            # bounds of the optimizer); not a := parameter or a .pN. label (lavaan keeps their row).
+            # lav_parse_final_operations: only with the label on the left (0.5 > a keeps its row)
+            # and a right side that evaluates to a number (sqrt(2) too)
             left, right = e["lhs"], e["rhs"]
-            e["simple"] = (bool(re.fullmatch(_NAME, left)) and not re.search(names, right)) or \
-                          (bool(re.fullmatch(_NAME, right)) and not re.search(names, left))
-        has_equality = bool(linear) or bool(self._nonlinear_eq)
-        # lavaan's augmented information contains the simple bounds only when nothing else constrains the
-        # model; with an equality or a non-simple inequality they are box bounds, whose parameter keeps its se
-        self._bounds_in_information = not has_equality and all(e["simple"] for e in self._inequalities)
-        # lav_test_df: a non-linear equality is credited in df unless every inequality is a simple bound
-        self._df_missing_credit = len(self._nonlinear_eq) if (
-            self._nonlinear_eq and self._inequalities and all(e["simple"] for e in self._inequalities)) else 0
+            e["simple"] = left in labels and _is_number(right)
+        # lavaan's hidden "==" rows of shared labels, one for every parameter after the first with a
+        # label
+        self._system_eq = len(self.free) - len(keys)
+        # lav_con_parse: cin.simple.only, every inequality a simple bound and no linear equality
+        # (shared labels are linear equalities too, as lavaan's default ceq.simple = FALSE)
+        cin_simple_only = bool(self._inequalities) and not linear and not self._system_eq \
+            and all(e["simple"] for e in self._inequalities)
+        # lavaan's augmented information contains the active simple bounds only on its nlminb path:
+        # cin.simple.only and no non-linear equality. Otherwise they are box bounds of
+        # nlminb.constr, whose parameter keeps its se.
+        self._bounds_in_information = cin_simple_only and not self._nonlinear_eq
+        # lav_test_df: with cin.simple.only the non-linear equalities are not credited in df; and
+        # lav_model_loglik's npar of AIC and BIC does not subtract them either
+        self._df_missing_credit = len(self._nonlinear_eq) if cin_simple_only else 0
+        allowed = set(key_of) | set(self._defined)
         for extra in self._nonlinear_eq + self._inequalities:
-            for name in re.findall(r"(?<![0-9.A-Za-z_])[A-Za-z][A-Za-z0-9._]*", extra["lhs"] + " " + extra["rhs"]):
-                if name not in keys and not re.fullmatch(r"sqrt|exp|log|abs", name):
+            for name in re.findall(names, extra["lhs"] + " " + extra["rhs"]):
+                if name not in allowed and not re.fullmatch(r"sqrt|exp|log|abs", name):
                     raise ValueError(f"a constraint names {name!r}, which is not the label of a free parameter")
         if linear:
             a = np.zeros((len(linear), len(keys)))
             c = np.zeros(len(linear))
             for i, (coefficients, constant) in enumerate(linear):
                 for label, value in coefficients.items():
-                    if label not in keys:
+                    if label not in key_of:
                         raise ValueError(f"a constraint names {label!r}, which is not the label of a free parameter")
-                    a[i, keys[label]] += value
+                    a[i, keys[key_of[label]]] += value
                 c[i] = constant
             _, singular, vt = np.linalg.svd(a)
             rank = int(np.sum(singular > 1e-10 * max(singular.max(), 1.0)))
@@ -614,8 +616,6 @@ class SEMFit:
         # lavaan's npar: the free parameters less the (independent) equality constraints; an inequality
         # constraint, active or not, takes none
         self.npar = k.shape[1] - len(self._nonlinear_eq)
-        # lavaan's hidden "==" rows of shared labels, one for every parameter after the first with a label
-        self._system_eq = len(self.free) - len(keys)
 
     def _rows(self, theta):
         """The free parameters' values from the optimizer's parameters."""
@@ -655,15 +655,51 @@ class SEMFit:
         rank = int(np.sum(singular > 1e-10 * max(singular.max(), 1.0)))
         return vt[rank:].T
 
+    def _linearize(self, extra):
+        """
+        An equality that names a defined parameter (:=), as lavaan's numeric test of linearity
+        (lav_con_linear_idx): ({label: coefficient}, constant) when lhs - rhs is linear in the
+        labels (equal complex-step gradients at two points), None otherwise.
+        """
+        labels = [prm.label for prm in self.free if prm.label] + list(self._plabels)
+        labels = list(dict.fromkeys(labels))
+        fixed = {prm.label: complex(prm.value) for prm in self.table if prm.label and not prm.free}
+
+        def difference(values):
+            names = self._with_definitions(dict(fixed, **values))
+            return _evaluate(extra["lhs"], names) - _evaluate(extra["rhs"], names)
+
+        gradients = []
+        for point in (np.full(len(labels), 0.5), np.linspace(1.3, 2.1, len(labels))):
+            base = dict(zip(labels, point.astype(complex)))
+            gradient = []
+            for name in labels:
+                values = dict(base)
+                values[name] += 1e-20j
+                gradient.append(np.imag(difference(values)) / 1e-20)
+            gradients.append(np.array(gradient))
+        if not np.allclose(gradients[0], gradients[1], rtol=0, atol=1e-10):
+            return None
+        constant = -float(np.real(difference(dict.fromkeys(labels, 0j))))
+        return {label: c for label, c in zip(labels, gradients[0]) if c != 0}, constant
+
+    def _with_definitions(self, names):
+        """names (label values) with the defined parameters (:=) added, in their order."""
+        for extra in self._extras:
+            if extra["op"] == ":=":
+                names[extra["lhs"]] = _evaluate(extra["rhs"], names)
+        return names
+
     def _constraint_functions(self):
         """The equality (== 0) and inequality (>= 0) constraint values at the optimizer's parameters theta."""
+        free_rows = [k for k, prm in enumerate(self.table) if prm.free]
+        base = np.array([prm.value for prm in self.table], dtype=float)
+
         def labels_of(theta):
-            rows = self._rows(theta)
-            values = {}
-            for prm, value in zip(self.free, rows):
-                if prm.label and prm.label not in values:
-                    values[prm.label] = value
-            return values
+            values = base.copy()
+            values[free_rows] = self._rows(theta)
+            names = self._label_values(values)
+            return self._with_definitions(names) if self._defined else names
 
         def equalities(theta):
             values = labels_of(theta)
@@ -1029,6 +1065,81 @@ class SEMFit:
             if prm.start is not None:  # start(1)*x
                 prm.value = prm.start
 
+    def _simple_start(self, means=False):
+        """
+        lavaan's start = "simple" of lav_model_est (attempts 3 and 4 of optim.attempts): free
+        loadings 0.7, free variances 1 and every other free parameter 0; start() values are not
+        used. With means=True (pwf's own, not lavaan's) the intercepts of observed variables start
+        at their sample means.
+        """
+        ov = self._index["ov"]
+        out = np.array([0.7 if prm.op == "=~" else 1.0 if prm.op == "~~" and prm.lhs == prm.rhs
+                        else 0.0 for prm in self.free])
+        if means:
+            for k, prm in enumerate(self.free):
+                if prm.op == "~1" and prm.lhs in ov:
+                    out[k] = self.sample_mean[ov[prm.lhs]]
+        return out
+
+    def _parscale(self):
+        """
+        lavaan's optim.parscale = "standardized" (lav_model_est_parscale, attempts 2 and 4 of
+        optim.attempts): the standardized value of each free parameter when every parameter is 1
+        (lav_standardize_all with cov.std = FALSE). The observed variances are
+        lavsamplestats@var; without std.lv a latent variance is its marker's variance / marker
+        loading^2 (all 1 when the model has dummy latent variables, as lavaan's count of latent
+        variables then differs). Values that are not positive and finite are 1.
+        """
+        ov = self._index["ov"]
+        sd = np.sqrt(np.diag(self._start_cov))
+        lv_var = dict.fromkeys(self.latent, np.nan)
+        if not self.std_lv and not self.dummies:
+            for _ in range(4):
+                for name in self.latent:
+                    if not np.isnan(lv_var[name]):
+                        continue
+                    markers = [q for q in self.table
+                               if q.op == "=~" and q.lhs == name and not q.free and q.value != 0]
+                    if not markers:
+                        continue
+                    marker = markers[0]
+                    if marker.rhs in ov:
+                        lv_var[name] = sd[ov[marker.rhs]] ** 2 / marker.value ** 2
+                    elif marker.rhs in lv_var and not np.isnan(lv_var[marker.rhs]):
+                        lv_var[name] = lv_var[marker.rhs] / marker.value ** 2
+                if not any(np.isnan(v) for v in lv_var.values()):
+                    break
+        eta = {name: 1.0 if np.isnan(v) else np.sqrt(v) for name, v in lv_var.items()}
+
+        def sd_of(name):
+            return eta[name] if name in eta else sd[ov[name]]
+
+        out = []
+        for prm in self.free:
+            if prm.op == "=~":
+                value = eta[prm.lhs] / sd_of(prm.rhs)
+            elif prm.op == "~":
+                value = sd_of(prm.rhs) / sd_of(prm.lhs)
+            elif prm.op == "~~":
+                value = 1.0 / (sd_of(prm.lhs) * sd_of(prm.rhs))
+            else:
+                value = 1.0 / sd_of(prm.lhs)
+            out.append(value)
+        out = np.array(out, dtype=float)
+        return np.where(np.isfinite(out) & (out > 0), out, 1.0)
+
+    def _runaway(self, rows):
+        """
+        lavaan's lav_model_est_runaway: free residual variances of observed variables below minus
+        their observed variance (the EM estimate with missing = "ml"). Their names; empty when
+        none.
+        """
+        ov = self._index["ov"]
+        obs = np.diag(self.sample_cov)
+        return [prm.lhs for prm, value in zip(self.free, rows)
+                if prm.op == "~~" and prm.lhs == prm.rhs and prm.lhs in ov
+                and obs[ov[prm.lhs]] > 0 and value < -obs[ov[prm.lhs]]]
+
     # ------------------------------------------------------------------ FIML
     def _fiml_logl(self, theta=None):
         """Casewise normal log-likelihood summed over the missing-data patterns; -Inf when the whole Sigma is not
@@ -1158,6 +1269,108 @@ class SEMFit:
             blocks.append(jac[active])
         self._active_jac = np.vstack(blocks) if blocks else np.zeros((0, len(theta)))
 
+    def _small_variances(self, rows, parscale):
+        """lav_model_est with a parscale: variances below 0.01 in the scaled metric start at 0.05
+        there."""
+        rows = np.array(rows, dtype=float)
+        variance = np.array([prm.op == "~~" and prm.lhs == prm.rhs for prm in self.free],
+                            dtype=bool)
+        small = variance & (np.abs(rows * parscale) < 0.01)
+        rows[small] = 0.05 / parscale[small]
+        return rows
+
+    def _attempt(self, objective, gradient, rows, parscale=None, scale_start=False, maxiter=10000,
+                 lavaan_metric=False):
+        """
+        One attempt of lavaan's lav_model_est from the free parameters' starting values (rows):
+        BFGS, then L-BFGS-B polishes. With parscale (optim.parscale = "standardized") the optimizer
+        moves theta times the packed parscale (lav_model_est_parscale_pack) and variances below 0.01
+        in that metric start at 0.05 / parscale. With scale_start, a coordinate that starts above 1
+        in absolute value is divided by its start (lavaan's scale of nlminb and parscale of optim).
+        maxiter caps the BFGS iterations. With lavaan_metric the optimizer moves in lavaan's metric:
+        its objective (F / 2, or -logl / N with missing = "ml") and, for shared labels, the
+        orthonormal basis K of lav_model_est, which starts a label at the mean of its rows' starting
+        values (pwf's theta starts it at the first). Returns the BFGS result, the polish result and
+        theta.
+        """
+        rows = np.array(rows, dtype=float)
+        if parscale is not None:
+            rows = self._small_variances(rows, parscale)
+        theta0 = self._theta(rows)
+        basis, factor, jac = np.ones(len(theta0)), 1.0, self._jac  # theta = basis * lavaan's x
+        if lavaan_metric:
+            factor = 1.0 if self.missing == "ml" else 0.5
+            gram = jac.T @ jac
+            if self._constrained and np.allclose(gram, np.diag(np.diag(gram)), rtol=0, atol=1e-12):
+                basis = 1 / np.sqrt(np.diag(gram))
+                jac = jac * basis
+                theta0 = basis * (jac.T @ (rows - self._offset))
+        scale = np.ones(len(theta0))
+        if parscale is not None:
+            scale = 1 / np.sqrt(np.sum(jac ** 2 / parscale[:, None] ** 2, axis=0)) \
+                if self._constrained else parscale
+        scale = scale / basis
+        if scale_start:
+            scale = scale / np.maximum(np.abs(theta0 * scale), 1.0)
+
+        def scaled_objective(z):
+            return factor * objective(z / scale)
+
+        def scaled_gradient(z):
+            return factor * gradient(z / scale) / scale
+
+        fit = optimize.minimize(scaled_objective, theta0 * scale, jac=scaled_gradient,
+                                method="BFGS", options={"gtol": 1e-10, "maxiter": maxiter})
+        if not np.all(np.isfinite(fit.x)):
+            return fit, fit, fit.x / scale
+        polish = optimize.minimize(scaled_objective, fit.x, jac=scaled_gradient, method="L-BFGS-B",
+                                   options={"ftol": 1e-16, "gtol": 1e-12, "maxiter": 10000})
+        return fit, polish, (polish.x if polish.fun <= fit.fun else fit.x) / scale
+
+    def _usable(self, theta, objective, gradient):
+        """
+        lavaan's test of an attempt (unusable() in lav_step11_estoptim): a finite objective, every
+        element of the gradient within optim.dx.tol = 1e-3 (check.gradient) and no runaway residual
+        variance.
+        """
+        if not np.all(np.isfinite(theta)) or not np.isfinite(objective(theta)):
+            return False
+        if np.any(np.abs(gradient(theta)) > 1e-3):
+            return False
+        return not self._runaway(self._rows(theta))
+
+    def _candidate_search(self, objective, gradient, theta0, consistent):
+        """
+        The last resort when no attempt is usable. Far from the optimum (a mean structure with the
+        data far from 0) the quasi-Newton path decides which optimum is reached, and lavaan's
+        nlminb/BFGS paths cannot be reproduced step by step. So the candidates are R's own BFGS
+        (vmmin) on lavaan's F and on the discrepancy, and scipy's BFGS, from the starting values and
+        from consistent latent means; the lowest objective is polished. Returns the BFGS result, the
+        polish result and theta.
+        """
+        candidates = []
+        starts = [theta0]
+        if consistent is not None:
+            starts.append(self._theta(consistent))
+        for begin in starts:
+            for scale in (0.5, 1.0):
+                try:
+                    candidates.append(_vmmin(lambda th, s=scale: s * objective(th),
+                                             lambda th, s=scale: s * gradient(th), begin)[0])
+                except ValueError:
+                    pass
+            candidates.append(optimize.minimize(objective, begin, jac=gradient, method="BFGS",
+                                                options={"gtol": 1e-10, "maxiter": 10000}).x)
+        values = [objective(c) if np.all(np.isfinite(c)) else np.inf for c in candidates]
+        start_x = candidates[int(np.argmin(values))]
+        fit = optimize.minimize(objective, start_x, jac=gradient, method="BFGS",
+                                options={"gtol": 1e-10, "maxiter": 10000})
+        if not np.all(np.isfinite(fit.x)):
+            return fit, fit, fit.x
+        polish = optimize.minimize(objective, fit.x, jac=gradient, method="L-BFGS-B",
+                                   options={"ftol": 1e-16, "gtol": 1e-12, "maxiter": 10000})
+        return fit, polish, polish.x if polish.fun <= fit.fun else fit.x
+
     def _estimate(self):
         self._logdet_s = np.linalg.slogdet(self.sample_cov)[1]
         if self.missing == "ml":
@@ -1172,15 +1385,25 @@ class SEMFit:
                 return self._jac.T @ row_gradient(self._rows(theta))
         else:
             objective, gradient = row_objective, row_gradient
-        theta0 = self._theta(np.array([p.value for p in self.free]))
+        rows0 = np.array([p.value for p in self.free])  # the starting values
+        theta0 = self._theta(rows0)
         if not _positive_definite(self.implied(self._rows(theta0))):
             # lav_model_est: starting values whose Sigma is not positive definite are not estimated. lavaan warns
-            # (once per attempt), keeps them, reports converged FALSE after 0 iterations and missing standard
+            # (once per attempt), reports converged FALSE after 0 iterations and missing standard
             # errors, and fitMeasures() stops. Starting the optimizer from there instead can end at any point
-            # where the objective first becomes finite.
-            warnings.warn("initial model-implied matrix (Sigma) is not positive definite; check your model and/or "
-                          "starting parameters.")
-            self._matrices(self._rows(theta0))
+            # where the objective first becomes finite. Each of the 4 optim.attempts checks the
+            # model's own starting values, so all fail, and lavaan reports the last attempt's start
+            # in the optimizer's metric: start = "simple" times the standardized parscale (for a
+            # model with labels or constraints lavaan stops with an error; pwf keeps the starting
+            # values).
+            for _ in range(4):
+                warnings.warn("initial model-implied matrix (Sigma) is not positive definite; "
+                              "check your model and/or starting parameters.")
+            rows = self._rows(theta0)
+            if not self._constrained:
+                parscale = self._parscale()
+                rows = self._small_variances(self._simple_start(), parscale) * parscale
+            self._matrices(rows)
             self.converged = False
             self.sigma = self.implied()
             self.fmin = self.logl = np.nan
@@ -1192,33 +1415,47 @@ class SEMFit:
             fit = polish = self._constrained_optimum(objective, gradient, theta0)
             theta = fit.x
         else:
-            # Far from the optimum (a mean structure with the data far from 0) the quasi-Newton path decides which
-            # optimum is reached, and lavaan's nlminb/BFGS paths cannot be reproduced step by step. So the
-            # candidates are R's own BFGS (vmmin) on lavaan's F and on the discrepancy, and scipy's BFGS; the
-            # lowest objective is polished.
-            candidates = []
-            starts = [theta0]
-            consistent = self._consistent_mean_start()
-            if consistent is not None:
-                starts.append(self._theta(consistent))
-            for begin in starts:
-                for scale in (0.5, 1.0):
-                    try:
-                        candidates.append(_vmmin(lambda th, s=scale: s * objective(th),
-                                                 lambda th, s=scale: s * gradient(th), begin)[0])
-                    except ValueError:
-                        pass
-                candidates.append(optimize.minimize(objective, begin, jac=gradient, method="BFGS",
-                                                    options={"gtol": 1e-10, "maxiter": 10000}).x)
-            values = [objective(c) if np.all(np.isfinite(c)) else np.inf for c in candidates]
-            start_x = candidates[int(np.argmin(values))]
-            fit = optimize.minimize(objective, start_x, jac=gradient, method="BFGS",
-                                    options={"gtol": 1e-10, "maxiter": 10000})
-            if not np.all(np.isfinite(fit.x)):
+            consistent = self._consistent_mean_start()  # before the attempts move the parameters
+            # lavaan's optim.attempts = 4 (lav_step11_estoptim): an attempt that is not usable (no
+            # convergence by lavaan's gradient check, or a residual variance that ran away) is
+            # followed by one with optim.parscale = "standardized", then start = "simple", then
+            # both, until one is usable. The attempts use scipy's BFGS, not nlminb, so they can end
+            # elsewhere than lavaan's.
+            tried = [self._attempt(objective, gradient, rows0)]
+            if not self._usable(tried[-1][2], objective, gradient):
+                # an attempt still moving after 2000 iterations (seen up to 10000) is not usable
+                parscale, simple = self._parscale(), self._simple_start()
+                for rows, scaled in ((rows0, True), (simple, False), (simple, True)):
+                    tried.append(self._attempt(objective, gradient, rows,
+                                               parscale if scaled else None, scale_start=True,
+                                               maxiter=2000))
+                    if self._usable(tried[-1][2], objective, gradient):
+                        break
+                else:
+                    # pwf's own last resorts: attempt 4 with the intercepts at the sample means (the
+                    # simple start puts them at 0, far from data that are not centred), then a
+                    # candidate search
+                    tried.append(self._attempt(objective, gradient, self._simple_start(means=True),
+                                               parscale, scale_start=True, maxiter=2000))
+                    # then lavaan's attempts 2-4 again in lavaan's own metric (their path decides
+                    # which optimum is reached; E =~ E1 + a*E2 + a*E3 + a*E4 needs it)
+                    for rows, scaled in ((rows0, True), (simple, False), (simple, True)):
+                        if self._usable(tried[-1][2], objective, gradient):
+                            break
+                        tried.append(self._attempt(objective, gradient, rows,
+                                                   parscale if scaled else None, scale_start=True,
+                                                   maxiter=2000, lavaan_metric=True))
+                    if not self._usable(tried[-1][2], objective, gradient):
+                        tried.append(self._candidate_search(objective, gradient, theta0,
+                                                            consistent))
+            usable = [self._usable(t[2], objective, gradient) for t in tried]
+            values = [objective(t[2]) if np.all(np.isfinite(t[2])) else np.inf for t in tried]
+            values = [v if np.isfinite(v) else np.inf for v in values]
+            # the first usable attempt, as lavaan; when none is usable the lowest objective
+            best = usable.index(True) if any(usable) else int(np.argmin(values))
+            fit, polish, theta = tried[best]
+            if not np.all(np.isfinite(theta)):
                 raise RuntimeError("the model did not converge")
-            polish = optimize.minimize(objective, fit.x, jac=gradient, method="L-BFGS-B",
-                                       options={"ftol": 1e-16, "gtol": 1e-12, "maxiter": 10000})
-            theta = polish.x if polish.fun <= fit.fun else fit.x
         # At the minimum the objective can no longer be lowered in floating point, so BFGS may stop there with
         # "precision loss" and L-BFGS-B with "ABNORMAL", depending on rounding that differs between platforms.
         # The fit has also converged when the gradient is (near) zero by lavaan's check of the solution
@@ -1308,14 +1545,22 @@ class SEMFit:
         follows rhs when the model has labels; std.nox follows std.all when the model has fixed predictors
         (fixed.x), as lavaan's. The index is lavaan's row numbers: positions in its parameter table, whose hidden
         rows (the constraints of shared labels) are skipped.
+        As lavaan's, a standard error below sqrt(eps) is 0 with no z and p value, and a parameter
+        on a simple bound (a < 0.5) has no p value.
         """
         z_crit = stats.norm.ppf(1 - (1 - level) / 2)
         standardized = [self._standardized(prm) for prm in self.table]
+        tiny = np.sqrt(np.finfo(float).eps)
+        bounds = self._simple_bounds()
         rows, index = [], []
         for k, (prm, (std_lv, std_all, std_nox)) in enumerate(zip(self.table, standardized), start=1):
             se = getattr(prm, "se", 0.0) if prm.free else 0.0
+            # lavParameterEstimates: an se below sqrt(eps) is 0, with no z and no p value
+            se = 0.0 if prm.free and se < tiny else se
             z = prm.value / se if prm.free and se > 0 else np.nan
             p_value = 2 * stats.norm.sf(abs(z)) if prm.free and se > 0 else np.nan
+            if any(abs(prm.value - bound) < tiny for bound in bounds.get(k - 1, [])):
+                p_value = np.nan  # lavaan: no p value for a parameter on its lower or upper bound
             rows.append({"lhs": prm.lhs, "op": prm.op, "rhs": prm.rhs, "label": prm.label, "est": prm.value,
                          "se": se, "z": z, "pvalue": p_value, "ci.lower": prm.value - z_crit * se,
                          "ci.upper": prm.value + z_crit * se, "std.lv": std_lv, "std.all": std_all,
@@ -1347,12 +1592,26 @@ class SEMFit:
             table = table.drop(columns="std.nox")  # lavaan has the column only with fixed predictors
         return table
 
+    def _simple_bounds(self):
+        """The simple bounds (lavaan's lower and upper of the table): {row: [bound, ...]}."""
+        bounds = {}
+        for e in self._inequalities:
+            if not e["simple"]:
+                continue
+            name, other = (e["lhs"], e["rhs"]) if re.fullmatch(_NAME, e["lhs"]) else \
+                (e["rhs"], e["lhs"])
+            for k in [k for k, prm in enumerate(self.table) if prm.free and prm.label == name]:
+                bounds.setdefault(k, []).append(float(_evaluate(other, {})))
+        return bounds
+
     def _label_values(self, values):
         """Each label's value (its first parameter's), given a value for every row of the parameter table."""
         out = {}
         for prm, value in zip(self.table, values):
             if prm.label and prm.label not in out:
                 out[prm.label] = value
+        for plabel, row in getattr(self, "_plabels", {}).items():  # lavaan's .pN. labels
+            out[plabel] = values[row]
         return out
 
     def _definitions(self, values):
@@ -1406,7 +1665,9 @@ class SEMFit:
             # (lavaan: NA next to simple bounds, 0 next to a non-simple inequality; both unverified elsewhere)
             zero = 0.0 if any(not e["simple"] for e in self._inequalities) else np.nan
             se = dict(zip(names, np.where(variances > 1e-12, np.sqrt(np.clip(variances, 0, None)), zero)))
-        labels, labels_lv, labels_all, labels_nox = (self._label_values(v) for v in (values, std_lv, std_all, std_nox))
+        # the constraints may name defined parameters too
+        labels, labels_lv, labels_all, labels_nox = (self._with_definitions(self._label_values(v))
+                                                     for v in (values, std_lv, std_all, std_nox))
         rows = []
         for extra in self._extras:
             if extra["op"] == ":=":
@@ -1418,13 +1679,20 @@ class SEMFit:
                              "ci.lower": est - z_crit * error, "ci.upper": est + z_crit * error,
                              "std.lv": float(np.real(defined_lv[name])), "std.all": float(np.real(defined_all[name])),
                              "std.nox": float(np.real(defined_nox[name]))})
-            elif extra["op"] in (">", "<"):  # only with remove_ineq = False: the value of lhs - rhs
-                est = _evaluate(extra["lhs"], labels) - _evaluate(extra["rhs"], labels)
+            elif extra["op"] in (">", "<"):
+                # only with remove_ineq = False: lhs - rhs for >, rhs - lhs for < (positive when it
+                # holds)
+                sign = 1.0 if extra["op"] == ">" else -1.0
+
+                def slack(label_values, extra=extra, sign=sign):
+                    return sign * (_evaluate(extra["lhs"], label_values)
+                                   - _evaluate(extra["rhs"], label_values))
+
+                est = slack(labels)
                 rows.append({"lhs": extra["lhs"], "op": extra["op"], "rhs": extra["rhs"], "label": "", "est": est,
                              "se": 0.0, "z": np.nan, "pvalue": np.nan, "ci.lower": est, "ci.upper": est,
-                             "std.lv": _evaluate(extra["lhs"], labels_lv) - _evaluate(extra["rhs"], labels_lv),
-                             "std.all": _evaluate(extra["lhs"], labels_all) - _evaluate(extra["rhs"], labels_all),
-                             "std.nox": _evaluate(extra["lhs"], labels_nox) - _evaluate(extra["rhs"], labels_nox)})
+                             "std.lv": slack(labels_lv), "std.all": slack(labels_all),
+                             "std.nox": slack(labels_nox)})
             elif extra["linear"] is None:  # a non-linear equality: lhs - rhs of the expressions
                 def difference(label_values, extra=extra):
                     return _evaluate(extra["lhs"], label_values) - _evaluate(extra["rhs"], label_values)
@@ -1479,10 +1747,11 @@ class SEMFit:
             # the baseline model's free variances, and with a mean structure its free (saturated) means
             baseline_chisq = n * baseline_f
             baseline_df = moments - len(y) * (2 if self.meanstructure else 1) - free_x
+        # lavaan's p values are 1 - pchisq(), not the upper tail: a tail under ~1e-16 is exactly 0
         out = {"npar": npar, "fmin": self.fmin, "chisq": chisq, "df": df,
-               "pvalue": stats.chi2.sf(chisq, df) if df > 0 else np.nan,
+               "pvalue": 1 - stats.chi2.cdf(chisq, df) if df > 0 else np.nan,
                "baseline.chisq": baseline_chisq, "baseline.df": baseline_df,
-               "baseline.pvalue": stats.chi2.sf(baseline_chisq, baseline_df)}
+               "baseline.pvalue": 1 - stats.chi2.cdf(baseline_chisq, baseline_df)}
         d, db = max(chisq - df, 0), max(baseline_chisq - baseline_df, 0)
         out["cfi"] = 1 - d / max(db, d) if max(db, d) > 0 else 1.0
         tli = ((baseline_chisq / baseline_df) - (chisq / df)) / ((baseline_chisq / baseline_df) - 1) if df > 0 else 1.0
@@ -1505,17 +1774,22 @@ class SEMFit:
             unrestricted = -n / 2 * (p * np.log(2 * np.pi) + self._logdet_s + p)
         out["logl"], out["unrestricted.logl"] = logl - self._x_logl(), unrestricted - self._x_logl()
         logl = out["logl"]
-        out["aic"] = -2 * logl + 2 * npar
-        out["bic"] = -2 * logl + npar * np.log(n)
+        # lav_model_loglik's npar: the non-linear equalities next to only simple bounds are not
+        # subtracted
+        npar_logl = npar + self._df_missing_credit
+        out["aic"] = -2 * logl + 2 * npar_logl
+        out["bic"] = -2 * logl + npar_logl * np.log(n)
         out["ntotal"] = n
-        out["bic2"] = -2 * logl + npar * np.log((n + 2) / 24)
+        out["bic2"] = -2 * logl + npar_logl * np.log((n + 2) / 24)
         out["rmsea"] = np.sqrt(max(chisq / n / df - 1 / n, 0)) if df > 0 else 0.0
 
         lambda_lower, lambda_upper = _ncp_interval(chisq, df, n)
         out["rmsea.ci.lower"] = np.sqrt(lambda_lower / (n * df)) if lambda_lower > 0 else 0.0
         out["rmsea.ci.upper"] = np.sqrt(lambda_upper / (n * df)) if lambda_upper > 0 else 0.0
         out["rmsea.ci.level"] = 0.90
-        out["rmsea.pvalue"] = stats.ncx2.sf(chisq, df, n * df * 0.05 ** 2) if df > 0 else np.nan
+        # lav_fit_rmsea_closefit: 1 - pchisq(x2, df, ncp)
+        out["rmsea.pvalue"] = (1 - stats.ncx2.cdf(chisq, df, n * df * 0.05 ** 2) if df > 0
+                               else np.nan)
         out["rmsea.close.h0"] = 0.05
         out["rmsea.notclose.pvalue"] = stats.ncx2.cdf(chisq, df, n * df * 0.08 ** 2) if df > 0 else np.nan
         out["rmsea.notclose.h0"] = 0.08
@@ -1756,7 +2030,7 @@ class SEMFit:
         out["gfi.ci.lower.robust"] = min(np_ / (np_ + 2 * c * upper), 1.0)
         out["gfi.ci.upper.robust"] = min(np_ / (np_ + 2 * c * lower), 1.0)
         if df > 0:
-            out["rmsea.pvalue.robust"] = stats.ncx2.sf(scaled_stat, df, n * df / c * 0.05 ** 2)
+            out["rmsea.pvalue.robust"] = 1 - stats.ncx2.cdf(scaled_stat, df, n * df / c * 0.05 ** 2)
             out["rmsea.notclose.pvalue.robust"] = stats.ncx2.cdf(scaled_stat, df, n * df / c * 0.08 ** 2)
         return out
 
@@ -1883,8 +2157,9 @@ class SEMFit:
         x = self.ov_x
         rows += [("~~", x[j], x[i]) for j in range(len(x)) for i in range(j, len(x))]
         rows += [("~~", lv[j], lv[i]) for j in range(len(lv)) for i in range(j, len(lv))]
-        # no regressions of an indicator on a latent variable
-        rows += [("~", a, b) for a in names for b in names if a != b and not (a in indicators and b in lv)]
+        # no regressions of an observed indicator (lavaan's ov.ind) on a latent variable
+        rows += [("~", a, b) for a in names for b in names
+                 if a != b and not (a in indicators and a not in lv and b in lv)]
         if self.meanstructure:
             rows += [("~1", v, "") for v in self.observed + lv]
         return rows
@@ -1899,10 +2174,6 @@ class SEMFit:
         sepc.all and sepc.nox. free_remove=True drops the model's own parameters (lavaan's
         default); rows with an index of minimum_value or less are dropped when it is above 0.
         """
-        if self._nonlinear_eq or self._inequalities:
-            raise NotImplementedError("modification indices are not ported for models with inequality or "
-                                      "non-linear constraints")
-
         def key(op, lhs, rhs):
             return (op, *sorted((lhs, rhs))) if op == "~~" else (op, lhs, rhs)
 
@@ -1928,13 +2199,15 @@ class SEMFit:
         values = {key(p.op, p.lhs, p.rhs): p.value for p in self.table if not p.exo}
         rows = []
         for (op, lhs, rhs), m, e in zip(model_rows + extra_rows, mi, epc):
-            size = e
+            size, small = e, False
             if op == "~~" and lhs == rhs:
                 # cov.std: a variance is standardized by itself (not a fixed predictor's, as lavaan's exo == 0)
                 size = values.get(key(op, lhs, rhs), e)
                 if abs(size) < np.sqrt(np.finfo(float).eps):
-                    size = np.nan
+                    size, small = np.nan, True
             sepc_lv, sepc_all, sepc_nox = self._standardized(Parameter(lhs, op, rhs, True, abs(size), False))
+            if small:  # lavaan: the sepc of such a variance is 0
+                sepc_lv = sepc_all = sepc_nox = 0.0
             rows.append({"lhs": lhs, "op": op, "rhs": rhs, "mi": m, "epc": e, "sepc.lv": np.sign(e) * sepc_lv,
                          "sepc.all": np.sign(e) * sepc_all, "sepc.nox": np.sign(e) * sepc_nox,
                          "_model": (op, lhs, rhs) in model_rows})
@@ -2100,11 +2373,15 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
         categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
         and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
-    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV" (default) or
-        "ULSMV". A name lavaan does not know is a ValueError; WLSM, DWLS, WLS, ULS and ULSM with ordered, and
-        every estimator but ML on continuous data, are valid in lavaan but not ported (NotImplementedError);
-        ML, MLR, GLS and the like with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError
-        as lavaan stops.
+    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV"
+        (default), "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM", case ignored. WLSMV, DWLS and WLSM
+        give the diagonally weighted least squares estimates, ULSMV, ULS and ULSM the unweighted
+        ones, all with lavaan's robust standard errors; they differ in the test: scaled and shifted
+        (WLSMV, ULSMV), mean adjusted (satorra.bentler: WLSM, ULSM) or the unscaled statistic only
+        (DWLS, ULS, whose fit measures have no scaled or robust ones), as lavaan. A name lavaan
+        does not know is a ValueError; WLS with ordered and every estimator but ML on continuous
+        data are valid in lavaan but not ported (NotImplementedError); ML, MLR, GLS and the like
+        with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError as lavaan stops.
     parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
         in lavaan (lavaan ignores it on continuous data).
 
@@ -2113,11 +2390,10 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     stops); "pairwise" and "available.cases" raise NotImplementedError (also on continuous data, as the
     two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan, without regressions).
 
-    Not ported with ordered: mixed ordered/continuous indicators, regressions, missing="pairwise", factor
-    scores (predict, and so report_cfa's predict component) for a chain of three or more correlated
-    indicators (lavaan's GHK integration: predict raises NotImplementedError, report_cfa warns and returns the
-    data without scores), and the estimators above. Warnings lavaan gives for one or two indicators (no
-    standard errors) are not given.
+    Not ported with ordered: mixed ordered/continuous indicators, regressions, missing="pairwise"
+    and estimator="WLS". Factor scores (predict) score indicators joined by residual covariances
+    together, as lavaan: three or more with lavaan's GHK integration (its fixed lattice of 2000
+    points). Warnings lavaan gives for one or two indicators (no standard errors) are not given.
 
     Returns:
     SEMFit: The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(),
@@ -2126,10 +2402,13 @@ def sem(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
     Examples:
     >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean)
     >>> fit.parameter_estimates()
-    >>> sem("E =~ E1 + E2 + E3", df_with_missing_values, missing="ml")
+    >>> # 0 is an unanswered item in df_ocean
+    >>> sem("E =~ E1 + E2 + E3", df_ocean.replace(0, np.nan), missing="ml")
     >>> sem("E =~ E1 + E2 + E3; E ~ age + gender", df_ocean)
-    >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean, ordered=True, parameterization="theta")
+    >>> fit = sem("E =~ E1 + E2 + E3; N =~ N1 + N2 + N3", df_ocean, ordered=True,
+    ...           parameterization="theta")
     >>> fit.fit_measures()
+    >>> sem("E =~ E1 + E2 + E3 + E4; E1 ~~ E2; E2 ~~ E3", df_ocean, ordered=True).predict()
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)
@@ -2171,22 +2450,29 @@ def cfa(model, data, std_lv=False, missing="listwise", meanstructure=False, fixe
         pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the
         categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered
         and numeric indicators raises NotImplementedError). Defaults to None (continuous data).
-    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV" (default) or
-        "ULSMV". A name lavaan does not know is a ValueError; WLSM, DWLS, WLS, ULS and ULSM with ordered, and
-        every estimator but ML on continuous data, are valid in lavaan but not ported (NotImplementedError);
-        ML, MLR, GLS and the like with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError
-        as lavaan stops.
+    estimator (str, optional): None, "default" or "ML" (continuous data). With ordered: "WLSMV"
+        (default), "ULSMV", "DWLS", "ULS", "WLSM" or "ULSM", case ignored. WLSMV, DWLS and WLSM
+        give the diagonally weighted least squares estimates, ULSMV, ULS and ULSM the unweighted
+        ones, all with lavaan's robust standard errors; they differ in the test: scaled and shifted
+        (WLSMV, ULSMV), mean adjusted (satorra.bentler: WLSM, ULSM) or the unscaled statistic only
+        (DWLS, ULS, whose fit measures have no scaled or robust ones), as lavaan. A name lavaan
+        does not know is a ValueError; WLS with ordered and every estimator but ML on continuous
+        data are valid in lavaan but not ported (NotImplementedError); ML, MLR, GLS and the like
+        with ordered, and WLSMV, WLSM or DWLS without ordered, raise ValueError as lavaan stops.
     parameterization (str, optional): "delta" (default) or "theta", case ignored; only used with ordered, as
         in lavaan (lavaan ignores it on continuous data).
 
     Returns:
-    SEMFit, or with ordered an OrdinalSEM (lavaan's WLSMV/ULSMV CFA); see sem() for what ordered allows and
-    what is not ported.
+    SEMFit, or with ordered an OrdinalSEM (lavaan's categorical CFA); see sem() for what ordered
+    allows and what is not ported.
 
     Examples:
+    >>> fit = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean)
     >>> fit = cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True)
     >>> fit.parameter_estimates()
-    >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="ULSMV", parameterization="theta")
+    >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="ULSMV",
+    ...     parameterization="theta")
+    >>> cfa("E =~ E1 + E2 + E3 + E4 + E5", df_ocean, ordered=True, estimator="DWLS").fit_measures()
     """
     from ._ordinal import (categorical_fit, check_cfa_inputs, check_continuous_estimator, check_missing,
                            detect_ordered, normalize_ordered)
@@ -2245,10 +2531,13 @@ def _simulate_population(model):
     observed variables (lavaan's order: indicators, outcomes, predictors, then variables only in covariances or
     intercepts), their covariance matrix and their mean vector.
 
-    Unspecified parameters take the defaults of lav_data_simulate_sl: loadings and variances 1, regressions 0
-    (with lavaan's warning), covariances and intercepts 0. Observed variables that are no indicators are dummy
-    latent variables (lambda 1, no residual), exactly lavaan's LISREL representation, so Sigma = Lambda
-    (I - B)^-1 Psi (I - B)^-T Lambda' + Theta and mu = nu + Lambda (I - B)^-1 alpha.
+    Unspecified parameters take the defaults of lav_data_simulate_sl: loadings and variances 1,
+    regressions 0 (with lavaan's warning), covariances and intercepts 0. Observed variables in
+    regressions, and those sharing a covariance with a latent variable or with such a variable, are
+    dummy latent variables (lambda 1, no residual of their own, their (residual) variance in Psi),
+    as in lavaan's LISREL representation, so Sigma = Lambda (I - B)^-1 Psi (I - B)^-T Lambda' +
+    Theta and mu = nu + Lambda (I - B)^-1 alpha. An indicator may be regressed or covary with other
+    variables then (a dummy whose factor loading is in B).
     """
     statements = _parse(model)[0]
     latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
@@ -2261,9 +2550,18 @@ def _simulate_population(model):
     named = [s["lhs"] for s in covariances] + [s["rhs"] for s in covariances]
     named += [s["lhs"] for s in statements if s["op"] == "~1"]
     observed = list(dict.fromkeys(indicators + ov_y + ov_x + [v for v in named if v not in latent]))
-    if any(s[side] in indicators for s in regressions for side in ("lhs", "rhs")):
-        raise NotImplementedError("a regression of or on an indicator of a latent variable is not supported")
-    dummies = [v for v in observed if v not in indicators]
+    # the dummies: every observed variable that is no indicator, the indicators in regressions, and
+    # then those covarying with a latent variable or a dummy (until none is added)
+    dummy = {v for v in observed if v not in indicators}
+    dummy |= {s[side] for s in regressions for side in ("lhs", "rhs") if s[side] in indicators}
+    grown = True
+    while grown:
+        linked = {v for s in covariances if s["lhs"] != s["rhs"] and (
+            s["lhs"] in dummy or s["rhs"] in dummy or s["lhs"] in latent or s["rhs"] in latent)
+            for v in (s["lhs"], s["rhs"]) if v not in latent}
+        grown = not linked <= dummy
+        dummy |= linked
+    dummies = [v for v in observed if v in dummy]
     eta = latent + dummies
     lv, ov = {v: i for i, v in enumerate(eta)}, {v: i for i, v in enumerate(observed)}
     m, p = len(eta), len(observed)
@@ -2272,7 +2570,8 @@ def _simulate_population(model):
     for v in dummies:
         lam[ov[v], lv[v]] = 1.0
     for v in indicators:
-        theta[ov[v], ov[v]] = 1.0
+        if v not in dummy:
+            theta[ov[v], ov[v]] = 1.0
     for v in eta:  # every variance not given is 1
         psi[lv[v], lv[v]] = 1.0
     unspecified_regression = False
@@ -2280,7 +2579,7 @@ def _simulate_population(model):
         lhs, op, rhs, fixed = s["lhs"], s["op"], s["rhs"], s["fixed"]
         if op == "=~":
             value = 1.0 if fixed is None else fixed
-            if rhs in lv:  # a latent variable on the right: a higher-order factor
+            if rhs in lv:  # a latent variable or a dummy on the right (a higher-order factor)
                 beta[lv[rhs], lv[lhs]] = value
             else:
                 lam[ov[rhs], lv[lhs]] = value
@@ -2290,17 +2589,15 @@ def _simulate_population(model):
             beta[lv[lhs], lv[rhs]] = 0.0 if fixed is None else fixed
         elif op == "~1":
             value = 0.0 if fixed is None else fixed
-            if lhs in indicators:
-                nu[ov[lhs]] = value
-            else:
+            if lhs in lv:
                 alpha[lv[lhs]] = value
-        elif lhs in indicators and rhs in indicators:
+            else:
+                nu[ov[lhs]] = value
+        elif lhs in lv:  # both are latent variables or dummies
             if fixed is not None or lhs == rhs:
-                theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = 1.0 if fixed is None else fixed
-        elif lhs in indicators or rhs in indicators:
-            raise NotImplementedError("a covariance between an indicator and another kind of variable is not supported")
-        elif fixed is not None or lhs == rhs:
-            psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = 1.0 if fixed is None else fixed
+                psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = 1.0 if fixed is None else fixed
+        elif fixed is not None or lhs == rhs:  # two indicators
+            theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = 1.0 if fixed is None else fixed
     if unspecified_regression:
         warnings.warn("some regression coefficients are unspecified and will be set to zero")
     c = np.linalg.inv(np.eye(m) - beta)
@@ -2327,7 +2624,8 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     sample.nobs, orthogonal, seed) with lavaan's defaults. Every parameter the syntax gives no value is
     1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept,
     so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are
-    written. Observed variables may be regressed on each other and on latent variables. The columns are
+    written. Observed variables, indicators too, may be regressed on each other and on latent
+    variables, and may covary with any variable. The columns are
     lavaan's: indicators, outcomes, predictors. The draws are R's (lav_mvrnorm on rnorm), from pwf's session
     generator: after pwf.set_seed(s) the data equal those of set.seed(s); simulateData(...) in R. With seed
     given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal
@@ -2348,11 +2646,12 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     model_type (str, optional): R's model.type ("cfa", "sem" or "growth"). lavaan's simulateData does not pass it
         on, so it changes nothing. Defaults to "sem".
     return_type (str, optional): "data.frame" (a DataFrame), "matrix" (a DataFrame of the same values, R's
-        matrix with column names) or "cov" (the sample covariance matrix, divisor n - 1, of each group). Defaults to
-        "data.frame".
+        matrix with column names; a list of them with several groups, as R's list) or "cov" (the
+        sample covariance matrix, divisor n - 1, of each group). Defaults to "data.frame".
 
     Returns:
-    pandas.DataFrame: One column per observed variable (and group), or the covariance matrix.
+    pandas.DataFrame or list: One column per observed variable (and group), or the covariance
+        matrix; a list of them (one per group) for "matrix" and "cov" with several groups.
 
     Examples:
     >>> import pwf
@@ -2381,6 +2680,8 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
         return covariances[0] if len(parts) == 1 else covariances
     if len(parts) == 1:
         return parts[0]
+    if return_type == "matrix":  # lavaan returns one matrix per group, not stacked
+        return parts
     data = pd.concat(parts, ignore_index=True)
     data["group"] = np.repeat(np.arange(1, len(parts) + 1), groups)
     return data

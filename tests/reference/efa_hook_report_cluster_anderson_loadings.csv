@@ -1,0 +1,54 @@
+"Matrix","variable","MR2","MR3","MR1","type","row.names.model.Vaccounted."
+"Pattern","Addition",0.94,-0.4,0.08,NA,NA
+"Pattern","CountingDots",0.74,0.01,-0.16,NA,NA
+"Pattern","Code",0.66,0.01,0.02,NA,NA
+"Pattern","ArithmeticProblems",0.53,0.05,0.24,NA,NA
+"Pattern","StraightCurvedCapitals",0.5,0.25,-0.01,NA,NA
+"Pattern","NumberFigure",0.48,0.38,-0.21,NA,NA
+"Pattern","NumericalPuzzles",0.44,0.32,-0.03,NA,NA
+"Pattern","ObjectNumber",0.39,0.17,0.01,NA,NA
+"Pattern","WordRecognition",0.22,0.17,0.11,NA,NA
+"Pattern","VisualPerception",0.13,0.68,-0.09,NA,NA
+"Pattern","PaperFormBoard",-0.09,0.62,-0.02,NA,NA
+"Pattern","FigureRecognition",0.17,0.59,-0.14,NA,NA
+"Pattern","Flags",-0.01,0.51,0.08,NA,NA
+"Pattern","SeriesCompletion",0.16,0.48,0.2,NA,NA
+"Pattern","Cubes",0.02,0.47,-0.04,NA,NA
+"Pattern","Deduction",0.06,0.44,0.25,NA,NA
+"Pattern","ProblemReasoning",0.1,0.42,0.23,NA,NA
+"Pattern","FigureWord",0.25,0.3,0,NA,NA
+"Pattern","NumberRecognition",0.22,0.25,0.01,NA,NA
+"Pattern","SentenceCompletion",-0.02,-0.02,0.87,NA,NA
+"Pattern","WordMeaning",-0.08,0.07,0.85,NA,NA
+"Pattern","PargraphComprehension",-0.05,0.1,0.78,NA,NA
+"Pattern","GeneralInformation",0.09,0,0.75,NA,NA
+"Pattern","WordClassification",0.12,0.2,0.5,NA,NA
+"Structure","Addition",0.79,0.07,0.31,NA,NA
+"Structure","Code",0.68,0.33,0.35,NA,NA
+"Structure","CountingDots",0.67,0.26,0.21,NA,NA
+"Structure","ArithmeticProblems",0.66,0.42,0.52,NA,NA
+"Structure","StraightCurvedCapitals",0.61,0.47,0.37,NA,NA
+"Structure","NumericalPuzzles",0.57,0.51,0.36,NA,NA
+"Structure","NumberFigure",0.55,0.48,0.23,NA,NA
+"Structure","ObjectNumber",0.47,0.35,0.29,NA,NA
+"Structure","WordRecognition",0.36,0.34,0.32,NA,NA
+"Structure","VisualPerception",0.4,0.69,0.35,NA,NA
+"Structure","SeriesCompletion",0.48,0.66,0.54,NA,NA
+"Structure","Deduction",0.38,0.6,0.52,NA,NA
+"Structure","FigureRecognition",0.37,0.59,0.27,NA,NA
+"Structure","ProblemReasoning",0.4,0.59,0.51,NA,NA
+"Structure","PaperFormBoard",0.18,0.56,0.27,NA,NA
+"Structure","Flags",0.26,0.55,0.36,NA,NA
+"Structure","Cubes",0.22,0.45,0.23,NA,NA
+"Structure","FigureWord",0.38,0.41,0.28,NA,NA
+"Structure","NumberRecognition",0.33,0.35,0.25,NA,NA
+"Structure","SentenceCompletion",0.39,0.45,0.85,NA,NA
+"Structure","WordMeaning",0.36,0.51,0.85,NA,NA
+"Structure","PargraphComprehension",0.37,0.51,0.81,NA,NA
+"Structure","GeneralInformation",0.45,0.46,0.79,NA,NA
+"Structure","WordClassification",0.45,0.53,0.67,NA,NA
+NA,NA,3.55952464282614,3.4591189592485,3.45312278523819,"variance accounted","SS loadings"
+NA,NA,0.148313526784423,0.144129956635354,0.143880116051591,"variance accounted","Proportion Var"
+NA,NA,0.148313526784423,0.292443483419777,0.436323599471368,"variance accounted","Cumulative Var"
+NA,NA,0.33991635328484,0.330328125295025,0.329755521420135,"variance accounted","Proportion Explained"
+NA,NA,0.33991635328484,0.670244478579865,1,"variance accounted","Cumulative Proportion"

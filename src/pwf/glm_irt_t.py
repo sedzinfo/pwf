@@ -49,14 +49,16 @@ from scipy.stats import norm
 from plotnine import ggplot, aes, geom_point, geom_line, labs
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
-    from ._rcompat import r_colon, r_make_names, r_optim_bfgs, r_number, r_round
+    from ._rcompat import (_r_dnorm, r_colon, r_label, r_make_names, r_optim_bfgs, r_number,
+                           r_recycle_arrays, r_round)
 except ImportError:
-    from _rcompat import r_colon, r_make_names, r_optim_bfgs, r_number, r_round
+    from _rcompat import (_r_dnorm, r_colon, r_label, r_make_names, r_optim_bfgs, r_number,
+                          r_recycle_arrays, r_round)
 try:
     from ._ordinal import OrdinalSEM
 except ImportError:
@@ -312,18 +314,19 @@ def name_triplet_pairs(n, prefix="i", sep="", strict=True):
     >>> name_triplet_pairs(range(4, 10))
     >>> name_triplet_pairs(10, strict=False)
     """
-    if np.isscalar(n):
+    # R's length(n) == 1: a number, or a vector of one, is the item count
+    items = [n] if np.ndim(n) == 0 else list(n)
+    if len(items) == 1:
+        n = items[0]
         if n % 3 != 0:
             if strict:
                 raise ValueError("n must be a multiple of 3")
             n = n - (n % 3)
-        items = list(range(1, n + 1))
-    else:
-        items = list(n)
-        if len(items) % 3 != 0:
-            if strict:
-                raise ValueError("length(items) must be a multiple of 3")
-            items = items[:len(items) - (len(items) % 3)]
+        items = list(range(1, int(n) + 1))
+    elif len(items) % 3 != 0:
+        if strict:
+            raise ValueError("length(items) must be a multiple of 3")
+        items = items[:len(items) - (len(items) % 3)]
 
     triplets = [items[i:i + 3] for i in range(0, len(items), 3)]
     out = []
@@ -331,7 +334,7 @@ def name_triplet_pairs(n, prefix="i", sep="", strict=True):
         if len(g) < 3:
             continue
         for x, y in combinations(g, 2):
-            out.append(f"{prefix}{x}{sep}{prefix}{y}")
+            out.append(f"{prefix}{r_label(x)}{sep}{prefix}{r_label(y)}")  # paste0(): 4.0 is "4"
     return out
 ##########################################################################################
 # RANK BINARY TO TRIPLETS
@@ -347,7 +350,9 @@ def rank3_to_triplets(mydata):
 
     Returns:
     pandas.DataFrame: Columns item1, item2, item3 — each item's rank
-    (1-3) per respondent.
+    (1-3) per respondent, as floats; NaN where a comparison is missing or
+    not 0/1 (rwf leaves those NA, or stops when a column holds NA or when
+    one of the 12 patterns matches no row; the port does not stop).
 
     Examples:
     >>> import pandas as pd, numpy as np
@@ -359,11 +364,11 @@ def rank3_to_triplets(mydata):
     mydata = np.asarray(mydata)
     c1, c2, c3 = mydata[:, 0], mydata[:, 1], mydata[:, 2]
     item1 = np.select([(c1 == 1) & (c2 == 1), (c1 == 1) & (c2 == 0),
-                        (c1 == 0) & (c2 == 1), (c1 == 0) & (c2 == 0)], [3, 2, 2, 1])
+                        (c1 == 0) & (c2 == 1), (c1 == 0) & (c2 == 0)], [3, 2, 2, 1], np.nan)
     item2 = np.select([(c1 == 0) & (c3 == 1), (c1 == 0) & (c3 == 0),
-                        (c1 == 1) & (c3 == 1), (c1 == 1) & (c3 == 0)], [3, 2, 2, 1])
+                        (c1 == 1) & (c3 == 1), (c1 == 1) & (c3 == 0)], [3, 2, 2, 1], np.nan)
     item3 = np.select([(c2 == 0) & (c3 == 0), (c2 == 1) & (c3 == 0),
-                        (c2 == 0) & (c3 == 1), (c2 == 1) & (c3 == 1)], [3, 2, 2, 1])
+                        (c2 == 0) & (c3 == 1), (c2 == 1) & (c3 == 1)], [3, 2, 2, 1], np.nan)
     return pd.DataFrame({"item1": item1, "item2": item2, "item3": item3})
 ##########################################################################################
 # RESPONSE DIMENSION
@@ -459,12 +464,7 @@ def icc_cfa(eta, gamma, lambda_, psi):
     >>> import numpy as np
     >>> icc_cfa(np.arange(-6, 6.1, .1), 1, 1, 1)
     """
-    scalars = all(np.ndim(a) == 0 for a in (eta, gamma, lambda_, psi))
-    args = [np.atleast_1d(np.asarray(a, dtype=float)) for a in (eta, gamma, lambda_, psi)]
-    n = max(len(a) for a in args) if all(len(a) for a in args) else 0
-    if any(n % len(a) for a in args if len(a)):
-        warnings.warn("longer object length is not a multiple of shorter object length")
-    eta, gamma, lambda_, psi = (np.resize(a, n) for a in args)
+    (eta, gamma, lambda_, psi), scalars = r_recycle_arrays(eta, gamma, lambda_, psi)
     result = norm.cdf((-gamma + lambda_ * eta) / np.sqrt(psi))
     return float(result[0]) if scalars else result
 ##########################################################################################
@@ -495,8 +495,15 @@ def compute_icc_thurstonian(eta, gamma, lambda_, psi, plot=False):
     >>> import numpy as np
     >>> compute_icc_thurstonian(eta=np.arange(-6, 6.01, .01), gamma=gamma, lambda_=lambda_, psi=psi, plot=False)
     """
-    eta = np.asarray(eta, dtype=float)
-    items = {f"item{i + 1}": icc_cfa(eta, gamma[i], lambda_[i], psi[i]) for i in range(len(lambda_))}
+    # R's gamma[i] on plain numbers or past the end of a shorter vector: NA, not an error; a number
+    # is a vector of length 1, so eta = 0 gives one row
+    eta, gamma, lambda_, psi = (np.atleast_1d(np.asarray(v, dtype=float))
+                                for v in (eta, gamma, lambda_, psi))
+    items = {}
+    for i in range(len(lambda_)):
+        gamma_i = gamma[i] if i < len(gamma) else np.nan
+        psi_i = psi[i] if i < len(psi) else np.nan
+        items[f"item{i + 1}"] = icc_cfa(eta, gamma_i, lambda_[i], psi_i)
     icc = pd.DataFrame(items)
     icc["eta"] = eta
     plot_obj = plot_icc_thurstonian(icc, title="Item Characteristic Curve") if plot else False
@@ -524,8 +531,8 @@ def plot_icc_thurstonian(mydata, title="Item Characteristic Curve"):
     # reshape2::melt's variable is a factor in column order (item1, item2, ..., item10), not sorted as text
     melted["variable"] = pd.Categorical(melted["variable"], categories=[c for c in mydata.columns if c != "eta"])
     return (ggplot(melted, aes(x="eta", y="value", group="variable", color="variable"))
-            + geom_point(alpha=.1)
-            + geom_line()
+            + geom_point(alpha=.1, **gg_point())  # ggplot2's sizes under theme_bw()
+            + geom_line(size=gg_linewidth(0.5))
             + theme_bw()
             + labs(y=r"$P(\eta)$", x=r"$\eta$", title=title))
 ##########################################################################################
@@ -548,9 +555,10 @@ def compute_map(eta, mean=0, sd=1):
     >>> import numpy as np
     >>> compute_map(eta=np.arange(-6, 6.1, .1), mean=0, sd=1)
     """
-    eta = np.asarray(eta, dtype=float)
-    prior_density = norm.pdf(eta, loc=mean, scale=sd)
-    return prior_density / np.sum(prior_density)
+    # R's dnorm(): with sd = 0 it gives Inf at the mean and 0 elsewhere, so the mean gets NaN
+    prior_density = _r_dnorm(eta, sd=sd, mean=mean)
+    with np.errstate(invalid="ignore"):
+        return prior_density / np.sum(prior_density)
 ##########################################################################################
 # COMPUTE ABILITY
 ##########################################################################################
@@ -587,7 +595,7 @@ def compute_ability(response, eta, gamma, lambda_, psi, plot=False, map=None):
     """
     if map is None:
         map = compute_map(eta=eta, mean=0, sd=1)
-    response = np.asarray(response, dtype=float)
+    response = np.atleast_1d(np.asarray(response, dtype=float))  # R: a number is a vector
     result = compute_icc_thurstonian(eta, gamma, lambda_, psi, plot=False)
     icc = result["icc"]
 
@@ -666,8 +674,8 @@ def compute_solve(a, b=None):
         identity matrix is used (so the result is the inverse of A).
 
     Returns:
-    numpy.ndarray: X solving A X = B (1D if b was 1D; a plain matrix
-    inverse if b was omitted).
+    numpy.ndarray: X solving A X = B, a 1D vector when B has one column or
+    A is 1x1 (as R's compute_solve, also for the inverse of a 1x1 matrix).
 
     Examples:
     >>> import numpy as np
@@ -681,18 +689,18 @@ def compute_solve(a, b=None):
     >>> A_inv = compute_solve(A)
     >>> A @ A_inv  # should be the identity
     """
+    # R's as.matrix(): a number is a 1x1 matrix and a vector one column
     a = np.array(a, dtype=float)
+    a = a.reshape(-1, 1) if a.ndim < 2 else a
     n = a.shape[0]
     if a.shape[1] != n:
         raise ValueError("'a' must be square")
 
-    b_was_vector = b is not None and np.ndim(b) == 1
     if b is None:
         b = np.eye(n)
     else:
         b = np.array(b, dtype=float)
-        if b.ndim == 1:
-            b = b.reshape(-1, 1)
+        b = b.reshape(-1, 1) if b.ndim < 2 else b
     if b.shape[0] != n:
         raise ValueError("'a' and 'b' have incompatible dimensions")
 
@@ -709,7 +717,8 @@ def compute_solve(a, b=None):
                 m[j, :] = m[j, :] - m[j, i] * m[i, :]
 
     x = m[:, n:]
-    return x.ravel() if b_was_vector else x
+    # R's M[, (n + 1):ncol(M)] drops a 1x1 A's one row; as.vector() when B has one column
+    return x.ravel() if n == 1 or b.shape[1] == 1 else x
 ##########################################################################################
 # SCORE RESPONSE PATTERN
 ##########################################################################################
@@ -971,7 +980,7 @@ def check_heywood(fit_model, verbose=True):
     if verbose:
         print("\n=== SUMMARY ===")
         if has_issues:
-            print("Issues found:")
+            print("\u26a0\ufe0f  Issues found:")
             labels = {"negative_variances": "negative variance(s) (~~)",
                       "negative_residuals": "negative residual variance(s) (~*~)",
                       "extreme_loadings": "extreme standardized loading(s)",
@@ -982,7 +991,7 @@ def check_heywood(fit_model, verbose=True):
             if "convergence" in issues:
                 print(" -Convergence issue")
         else:
-            print("No Heywood cases or major issues detected!")
+            print("\u2713 No Heywood cases or major issues detected!")
     return {"has_issues": has_issues, "issues": issues, "converged": converged}
 ##########################################################################################
 # EXAMPLES

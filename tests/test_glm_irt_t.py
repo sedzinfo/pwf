@@ -252,3 +252,93 @@ def test_score_tirt_pattern_options_match_rwf(reference):
     messages = reference("tirt_helper_conditions").set_index("call")["message"]
     with pytest.warns(UserWarning, match=messages["score_tirt_pattern(control = list(foo = 1))"]):
         glm_irt_t.score_tirt_pattern(pattern, lam, theta_diag, tau, psi, control={"foo": 1})
+
+
+def test_compute_icc_thurstonian_recycles_like_rwf():
+    """R's gamma[i] on plain numbers, or past the end of a shorter vector (NA), as rwf."""
+    eta = [-1, 0, 1]
+    icc = glm_irt_t.compute_icc_thurstonian(eta, gamma=0, lambda_=1, psi=1)["icc"]
+    np.testing.assert_allclose(icc["item1"], [0.1586553, 0.5, 0.8413447], rtol=1e-6)
+    icc = glm_irt_t.compute_icc_thurstonian(eta, gamma=[0, 1], lambda_=[1, 1, 1],
+                                            psi=[1, 1, 1])["icc"]
+    np.testing.assert_allclose(icc["item2"], [0.02275013, 0.15865525, 0.5], rtol=1e-6)
+    assert icc["item3"].isna().all()
+    icc = glm_irt_t.compute_icc_thurstonian(eta, gamma=[0.5, 1, 2], lambda_=[1, -1, 2],
+                                            psi=2)["icc"]
+    np.testing.assert_allclose(icc["item1"], [0.1444222, 0.3618368, 0.6381632], rtol=1e-6)
+    assert icc[["item2", "item3"]].isna().all().all()
+    # R: compute_icc_thurstonian(eta = 0, gamma = 0.5, lambda = 1, psi = 2)$icc, one row
+    icc = glm_irt_t.compute_icc_thurstonian(0, gamma=0.5, lambda_=1, psi=2)["icc"]
+    np.testing.assert_allclose(icc.to_numpy(), [[0.361836804915882, 0]], rtol=1e-12)
+    # R: compute_ability(response = 1, eta = c(-1, 0, 1), gamma = 0.5, lambda = 1, psi = 2)
+    ability = glm_irt_t.compute_ability(1, [-1, 0, 1], 0.5, 1, 2)
+    np.testing.assert_allclose(ability["product"],
+                               [0.144422183173242, 0.361836804915882, 0.638163195084118],
+                               rtol=1e-12)
+    assert ability["ability_ml"].tolist() == [1] and ability["ability_map"].tolist() == [1]
+
+
+def test_icc_cfa_keeps_a_matrix_like_r():
+    """
+    R: icc_cfa(matrix(c(-1, 0, 1, 2), 2), 0, c(1, 2), 1) is a 2 x 2 matrix, lambda down columns.
+    """
+    result = glm_irt_t.icc_cfa(np.array([[-1, 1], [0, 2]]), 0, [1, 2], 1)
+    np.testing.assert_allclose(result, [[0.158655253931457, 0.841344746068543],
+                                        [0.5, 0.999968328758167]], rtol=1e-12)
+
+
+def test_compute_solve_one_column_gives_vector_like_rwf():
+    """rwf's as.matrix() and if (ncol(b) == 1) x <- as.vector(x)."""
+    solved = glm_irt_t.compute_solve(np.array([[2, 1], [1, 3]]), np.array([[1], [2]]))
+    assert solved.shape == (2,)
+    np.testing.assert_allclose(solved, [0.2, 0.6], rtol=1e-12)
+    np.testing.assert_allclose(glm_irt_t.compute_solve([[4]]), [0.25])
+    np.testing.assert_allclose(glm_irt_t.compute_solve([[4]], 8), [2])
+    np.testing.assert_allclose(glm_irt_t.compute_solve(4, 8), [2])
+    # R: compute_solve(matrix(4), matrix(c(8, 12), 1)) -> 2 3 (M[, 2:3] of one row is a vector)
+    solved = glm_irt_t.compute_solve([[4]], [[8, 12]])
+    assert solved.shape == (2,)
+    np.testing.assert_allclose(solved, [2, 3])
+
+
+def test_check_heywood_summary_has_rwf_symbols(fits, capsys):
+    """rwf prints a check mark before "No Heywood cases or major issues detected!"."""
+    glm_irt_t.check_heywood(fits[list(TOLERANCE)[0]], verbose=True)
+    assert "\u2713 No Heywood cases or major issues detected!" in capsys.readouterr().out
+
+
+def test_name_triplet_pairs_accepts_whole_float():
+    """R has no integer/double split: name_triplet_pairs(3) -> "i1i2" "i1i3" "i2i3"."""
+    assert glm_irt_t.name_triplet_pairs(3.0) == ["i1i2", "i1i3", "i2i3"]
+    # R: name_triplet_pairs(c(4, 5, 6)) -> "i4i5" "i4i6" "i5i6"; c(1.5, 2, 3) -> "i1.5i2" ...
+    assert glm_irt_t.name_triplet_pairs(np.array([4.0, 5.0, 6.0])) == ["i4i5", "i4i6", "i5i6"]
+    assert glm_irt_t.name_triplet_pairs([1.5, 2, 3]) == ["i1.5i2", "i1.5i3", "i2i3"]
+    # R's length(n) == 1: a vector of one number is the item count
+    assert glm_irt_t.name_triplet_pairs([6]) == glm_irt_t.name_triplet_pairs(6)
+
+
+def test_rank3_to_triplets_unmatched_is_nan():
+    """rwf leaves items NA when a comparison is not 0/1. R (rwf stops unless all 12 patterns occur):
+    d <- rbind(expand.grid(x = 0:1, y = 0:1, z = 0:1),
+               data.frame(x = c(2, 1), y = c(0, 0.5), z = 1))
+    rank3_to_triplets(d)"""
+    binary = [[x, y, z] for z in (0, 1) for y in (0, 1) for x in (0, 1)] + [[2, 0, 1], [1, 0.5, 1]]
+    result = glm_irt_t.rank3_to_triplets(pd.DataFrame(binary, columns=["x", "y", "z"]))
+    np.testing.assert_array_equal(result.to_numpy().T, [[1, 2, 2, 3, 1, 2, 2, 3, np.nan, np.nan],
+                                                        [2, 1, 2, 1, 3, 2, 3, 2, np.nan, 2],
+                                                        [3, 3, 2, 2, 2, 2, 1, 1, 2, np.nan]])
+
+
+def test_compute_map_sd_zero_like_dnorm():
+    """R: compute_map(c(-1, 0, 1), sd = 0) -> 0 NaN 0 (dnorm is Inf at the mean)."""
+    np.testing.assert_array_equal(glm_irt_t.compute_map([-1, 0, 1], sd=0), [0, np.nan, 0])
+    # R: compute_map(c(-1, 0, 1), sd = -1) -> NaN NaN NaN with "NaNs produced"
+    with pytest.warns(RuntimeWarning, match="NaNs produced"):
+        np.testing.assert_array_equal(glm_irt_t.compute_map([-1, 0, 1], sd=-1), [np.nan] * 3)
+    # R: compute_map(c(-1, 0, Inf)) and compute_map(c(-6, 0, 7, 40)) (dnorm's tail)
+    np.testing.assert_allclose(glm_irt_t.compute_map([-1, 0, np.inf]),
+                               [0.377540668798145, 0.622459331201855, 0], rtol=1e-14)
+    np.testing.assert_allclose(glm_irt_t.compute_map([-6, 0, 7, 40]),
+                               [1.52299795124116e-08, 9.99999984747123e-01, 2.28973481072051e-11,
+                                0],
+                               rtol=1e-14)

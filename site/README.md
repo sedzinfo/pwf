@@ -46,11 +46,15 @@ the build: its page shows the error where the output would be.
    - numpy, pandas and matplotlib are imported, rwf's datasets exist as `df_insurance`, ... and every public
      pwf function is in scope, as the examples (written like rwf's `@examples`) assume;
    - a plotnine plot that the example creates but does not print is drawn.
-4. **`README.md`** is copied to `site/index.md` as the home page (links to repository files point to GitHub).
-5. **`quarto render`** runs the examples and writes `docs/`. `build.py` first renders the pages in
+4. **Dataset pages**: `build.py` also writes one page per dataset, as rwf's site has (`reference/df_insurance.qmd`,
+   ...), from `DATASET_DOCS` in `src/pwf/datasets.py` (rwf's help pages of its datasets) through
+   `describe_dataset()`, with an example that loads the data, and lists them under "Datasets" in the
+   reference index and the sidebar.
+5. **`README.md`** is copied to `site/index.md` as the home page (links to repository files point to GitHub).
+6. **`quarto render`** runs the examples and writes `docs/`. `build.py` first renders the pages in
    parallel (`--jobs`), because every page starts its own Python kernel and a serial render takes
    hours; the final project render then only assembles the site.
-6. Quarto's **freeze** (`execute: freeze: auto`) keeps each page's results in `site/_freeze/`: a rebuild
+7. Quarto's **freeze** (`execute: freeze: auto`) keeps each page's results in `site/_freeze/`: a rebuild
    runs only the pages whose `.qmd` changed. The renderer puts a hash of the function's source into
    each page, so a change to the function's code (not only to its docstring) re-runs its page. A change
    in a function that the example merely calls does not: use `--fresh` after such changes.

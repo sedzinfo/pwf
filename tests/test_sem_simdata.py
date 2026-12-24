@@ -101,6 +101,18 @@ def test_defaults_and_arguments_match_lavaan(reference):
     np.testing.assert_allclose(result.to_numpy(), cov.to_numpy(), rtol=0, atol=1e-10)
 
 
+def test_matrix_of_several_groups_is_a_list_as_lavaans(reference):
+    """lavaan's return.type = "matrix" gives one matrix per group (a list), not the stacked rows."""
+    groups = reference("sem_simdata_extra_groups_data")
+    result = _quiet("F =~ 1*x1 + 0.7*x2 + 0.5*x3", sample_nobs=[30, 20], seed=5,
+                    return_type="matrix")
+    assert isinstance(result, list) and len(result) == 2
+    for g, part in enumerate(result, start=1):
+        expected = groups[groups["group"] == g].drop(columns="group")
+        assert list(part.columns) == list(expected.columns)
+        np.testing.assert_allclose(part.to_numpy(), expected.to_numpy(), rtol=0, atol=1e-10)
+
+
 def test_arguments_are_checked():
     with pytest.raises(ValueError):
         _sem.simulate_data("y ~ 0.5*x", return_type="list", seed=1)
@@ -136,9 +148,8 @@ def test_simulate_cfa_fit_matches_rwf_under_a_seed(reference, branch):
                                    rtol=1e-6, atol=1e-6, err_msg=column)
     # the plots: the same names, and the points of each are the table's columns as remove_nc keeps them
     names = reference(f"sem_simdata_extra_cfafit_{branch}_plot_names")["plot"].tolist()
-    # SEMFit's baseline.pvalue is 1e-21 where lavaan's is exactly 0 (1 - pchisq underflows), so R's remove_nc drops
-    # that column as constant and pwf still plots it: the one difference left, in SEMFit's fit_measures
-    assert [name for name in plots if name != "observations_baseline.pvalue"] == names
+    # baseline.pvalue is 1 - pchisq() = 0 in every row, as lavaan's, so remove_nc drops it in both
+    assert list(plots) == names
     plot_data = reference(f"sem_simdata_extra_cfafit_{branch}_plot_data")
     for column in plot_data.columns[1:]:
         offsets = plots[f"observations_{column}"].ax_joint.collections[0].get_offsets()
@@ -156,6 +167,13 @@ EDGE = {
     "edge_intercepts": "F =~ x1 + x2 + x3; x1 ~ 0.5*1; F ~ 0.2*1",
     "edge_indicator_cov": "F =~ x1 + x2 + x3; x1 ~~ 0.3*x2",
     "edge_latent_predictor": "F =~ x1 + x2 + x3; y ~ 0.5*F",
+    # indicators in regressions and in covariances with other kinds of variables (dummies in LISREL)
+    "edge_indicator_on_x": "F =~ x1 + x2 + x3; x1 ~ 0.3*z",
+    "edge_indicator_cov_other": "F =~ x1 + x2 + x3; z ~~ 0.3*x1",
+    "edge_indicator_on_indicator": "F =~ 1*x1 + 0.5*x2 + 0.5*x3; x2 ~ 0.4*x3",
+    "edge_indicator_mixed": ("F =~ x1 + x2 + x3 + x4; G =~ x5 + x6; x1 ~ 0.2*w; G ~ 0.3*w; "
+                             "x4 ~~ 0.25*x5"),
+    "edge_indicator_intercept": "F =~ x1 + x2 + x3; x2 ~ 1.5*1; x2 ~ 0.3*z; z ~ 0.7*1",
 }
 
 

@@ -598,6 +598,32 @@ for (case in names(logistic_cases)) {
   ref(paste0("report_logistic_", case, "_cut"), data.frame(out$confusion_performance$cut))
 }
 ##########################################################################################
+# GLM INFLUENCE MEASURES (R 4.6.2: Pearson residuals, and no leave-one-out dispersion for binomial
+# and poisson; a logistic model with an influential point and weighted fits)
+##########################################################################################
+influence_toy <- data.frame(x = c(1:19, 30), y = c(1, rep(0, 9), 1, 1, 1, 0, 1, 1, 1, 1, 1, 0))
+influence_weights <- rep(c(1, 2, 3, 1), 62)
+influence_cases <- list(
+  toy = glm(y ~ x, family = binomial, data = influence_toy),
+  binomial_weighted = glm(case ~ education + spontaneous, family = binomial, data = infert_data,
+                          weights = influence_weights),
+  poisson_weighted = glm(spontaneous ~ age + parity, family = poisson, data = infert_data,
+                         weights = influence_weights),
+  quasibinomial_weighted = glm(case ~ age + parity, family = quasibinomial, data = infert_data,
+                               weights = influence_weights),
+  gaussian_weighted = glm(age ~ parity + spontaneous, family = gaussian, data = infert_data,
+                          weights = influence_weights)
+)
+for (case in names(influence_cases)) {
+  model <- influence_cases[[case]]
+  ref(paste0("glm_influence_", case), data.frame(
+    rstandard = stats::rstandard(model), rstudent = stats::rstudent(model),
+    dffits = stats::dffits(model), hatvalues = stats::hatvalues(model),
+    cooks_distance = stats::cooks.distance(model), dfbeta = stats::dfbeta(model),
+    check.names = FALSE
+  ))
+}
+##########################################################################################
 # TRAIN TEST (confusion tables, cut search, kappas, dummy coding, ROC)
 ##########################################################################################
 train_test_cases <- list(
@@ -708,6 +734,29 @@ ref("strings_vectorised", data.frame(
   mgsub = str_mgsub(words, c("[.]", "_", "-"), "+")))
 ref("str_split", str_split(c("a/b/c", "d/e/f"), include_original = TRUE))
 ref("str_split_fixed", data.frame(str_split_fixed(c("a-b-c-d", "e-f", "g"), "-", 3)))
+# str_split_fixed() and str_count() on edge cases: matches at the start or end, doubled
+# separators, NA, "", Greek, regex specials, zero-length matches; n = 1, 2, 3 and Inf
+grid_strings <- c(".a.b.", "..", "a..b", "a.b.c.d", NA, "", "α.β.γ", "a+b|c", "a(b)c\\d",
+                  "a$b^c", "a b  c", " a b ", "aXbxc")
+grid_patterns <- list(fixed("."), "\\.", ".", "[.,]", "", "\\s+", " ", fixed("+"), "\\|",
+                      fixed("("), "\\\\", fixed("\\"), "b*", "(?=b)", "^a", "c$", "\\$|\\^",
+                      "(?i)x", "β?", fixed(""))
+grid_split <- list()
+grid_count <- list()
+for (pattern in grid_patterns) {
+  is_fixed <- inherits(pattern, "fixed_pattern")
+  grid_count[[length(grid_count) + 1]] <- data.frame(
+    pattern = as.character(pattern), fixed = is_fixed, row = seq_along(grid_strings),
+    count = str_count(grid_strings, pattern))
+  for (n in c(1, 2, 3, Inf)) {
+    pieces <- str_split_fixed(grid_strings, pattern, n)
+    grid_split[[length(grid_split) + 1]] <- data.frame(
+      pattern = as.character(pattern), fixed = is_fixed, n = n, row = c(row(pieces)),
+      col = c(col(pieces)), value = c(pieces))
+  }
+}
+ref("str_split_fixed_grid", do.call(rbind, grid_split))
+ref("str_count_grid", do.call(rbind, grid_count))
 ##########################################################################################
 # CDF (the original, slower check of rwf)
 ##########################################################################################
@@ -807,6 +856,14 @@ dataset_summary <- do.call(rbind, lapply(c("admission", "automotive_data", "bloo
              row.names = NULL)
 }))
 ref("datasets_summary", dataset_summary)
+# the help pages of rwf's datasets (roxygen of DATA.R), as Rd source: pwf's DATASET_DOCS follow them
+rd_db <- tools::Rd_db("rwf")
+rd_names <- grep("^df_", names(rd_db), value = TRUE)
+ref("datasets_rd", data.frame(
+  dataset = sub("^df_(.*)[.]Rd$", "\\1", rd_names),
+  rd = vapply(rd_db[rd_names], function(rd) paste(as.character(rd, deparse = TRUE), collapse = ""),
+              character(1)),
+  row.names = NULL))
 ##########################################################################################
 # UTILITY MODULES (recode, keys, unix time, matrix, mathematical, generate data, IRT U)
 ##########################################################################################
@@ -833,6 +890,31 @@ ref("recode_dummy_arrange_na", dummy_arrange(c("A,B", NA, "C")))
 ref("recode_dummy_arrange_sort", dummy_arrange(c("2,10", "1", "10,3")))
 # one response value: R drops the one-column data frame to a vector
 ref("recode_dummy_arrange_single", vector_df(value = dummy_arrange(c("x", "x"))))
+# edge cases of the split by rwf's str_split_fixed(n = Inf): leading, trailing and doubled commas,
+# spaces, tabs, numbers, factors, NA, "", names of the placeholder columns (X1, V1); one row per
+# result column with its cells pasted ("(vector)" for a vector, "(none)" for no column)
+dummy_cases <- list(
+  commas = c(",A,B", "A,,B", "A,B,", ",", "A , B", " A,B ", "A"), one = "A", ones = c("A", "A"),
+  decimal = c(1.5, 2), na_first = c(NA, "A,B"), empty = c("", "A,B"),
+  factor = factor(c("A,B", "B")), inf = c("Inf,A", "-Inf,B"), tabs = c("A\tB,C", "A\n,B"),
+  na_text = c("NA,A", "B"), all_na = c(NA, NA), x1 = c("X1,B", "B"), x2 = c("X2,B", "B,C"),
+  wide = c("A,B,C,D", "E"),
+  logical = c(TRUE, FALSE), greek = c("α,β", "Ω"), blank = c(" ", "A,B"), semicolon = c("A;B", "C"),
+  trailing = c("A,,", ",,B"), only_commas = c(",,", "A,B"), big = c(1e6, 25), negative = c(-1, 2),
+  overlap = c("1,2", "2,3"), space_after = c("A, B", "B,A"), space_before = c(" A", "A"),
+  twice = c("A,A", "B"), numbers_text = c("10", "9", "1,100"), empties = c("", ""),
+  dot = c("A.B", "C"), mixed = c("x,y", NA, "", "y"), v1 = c("V1,B", "C"))
+ref("recode_dummy_arrange_grid", do.call(rbind, lapply(names(dummy_cases), function(case) {
+  result <- dummy_arrange(vector = dummy_cases[[case]])
+  if (!is.data.frame(result)) {
+    return(vector_df(case = case, column = "(vector)", cells = paste(result, collapse = "")))
+  }
+  if (ncol(result) == 0) {
+    return(vector_df(case = case, column = "(none)", cells = strrep("-", nrow(result))))
+  }
+  vector_df(case = case, column = names(result),
+            cells = vapply(result, paste, character(1), collapse = ""))
+})))
 
 ref("recode_flatten_list_named", flatten_list(list(a = list(x = 1:2, y = c("p", "q")), b = list(x = 3:4))))
 ref("recode_flatten_list_unnamed", flatten_list(list(list(x = 1:2), list(x = 3:4, z = 5))))
@@ -898,6 +980,12 @@ ref("unix_time_text_breaks",
 ref("unix_time_text_tz",
     decompose_datetime(x = times, format = "%Y-%m-%d %H:%M:%S", tz = "America/New_York", extended = TRUE))
 ref("unix_time_fraction", decompose_datetime(x = c(d2 + 0.5, d2 + 3600.25), extended = TRUE))
+# a missing value (NA, or text that does not match the format) gives rwf's pieces of ";  ;  ;"
+ref("unix_time_missing_date", decompose_datetime(x = c(d1, NA, d1 + 200), extended = TRUE))
+ref("unix_time_missing_text",
+    decompose_datetime(x = c(NA, times[1:2], "2026-13-45 10:00:00"), format = "%Y-%m-%d %H:%M:%S",
+                       tz = "Europe/Athens", extended = TRUE))
+ref("unix_time_missing_fraction", decompose_datetime(x = c(d2 + 0.5, NA, d2 + 3600.25)))
 ref("unix_time_excel", data.frame(convert_excel_unix_timestamp(c(1, 25569, 45000.5))))
 
 ##########################################################################################
@@ -1456,6 +1544,51 @@ ref("report_xgboost_early_stop_model_summary", report$result$model_summary)
 ref("report_xgboost_early_stop_validation_metrics", report$result$validation_metrics)
 ref("report_xgboost_early_stop_evaluation_log", report$result$evaluation_log)
 ##########################################################################################
+# REPORT XGBOOST: MULTI-CLASS WITH VALIDATION DATA, LINEAR BOOSTER
+##########################################################################################
+# self-contained; the models and test sets are saved so pwf reads identical models
+set.seed(1)
+iris_data <- datasets::iris
+iris_data$y <- as.integer(iris_data$Species) - 1
+iris_data$Species <- NULL
+iris_rows <- sample(150, 100)
+iris_train <- iris_data[iris_rows, ]
+iris_test <- iris_data[-iris_rows, ]
+utils::write.csv(iris_test, file.path(out_dir, "xgb_iris_multi_test.csv"), row.names = FALSE)
+model <- xgboost::xgb.train(
+  params = list(objective = "multi:softprob", num_class = 3, max_depth = 2, nthread = 1),
+  data = xgboost::xgb.DMatrix(as.matrix(iris_train[, 1:4]), label = iris_train$y), nrounds = 5
+)
+xgboost::xgb.save(model, file.path(out_dir, "xgb_iris_multi.json"))
+report <- report_xgboost(model = model, validation_data = iris_test, label = "y", file = NULL)
+ref("report_xgboost_iris_multi_plots", data.frame(plot = names(report$plots)))
+ref("report_xgboost_iris_multi_predicted", as.data.frame(report$predicted))
+ref("report_xgboost_iris_multi_importance", report$result$importance)
+# a multi-class linear model: xgb.importance names each feature once per class, and
+# report_xgboost then fails with "factor level [4] is duplicated" (an rwf bug)
+model <- xgboost::xgb.train(
+  params = list(objective = "multi:softprob", num_class = 3, booster = "gblinear", nthread = 1),
+  data = xgboost::xgb.DMatrix(as.matrix(iris_train[, 1:4]), label = iris_train$y), nrounds = 5
+)
+xgboost::xgb.save(model, file.path(out_dir, "xgb_iris_multi_gblinear.json"))
+ref(
+  "report_xgboost_iris_multi_gblinear_importance",
+  as.data.frame(xgboost::xgb.importance(model = model))
+)
+iris_binary <- datasets::iris[datasets::iris$Species != "setosa", ]
+iris_binary$y <- as.integer(iris_binary$Species == "virginica")
+iris_binary$Species <- NULL
+utils::write.csv(iris_binary, file.path(out_dir, "xgb_iris_gblinear_test.csv"), row.names = FALSE)
+model <- xgboost::xgb.train(
+  params = list(objective = "binary:logistic", booster = "gblinear", nthread = 1),
+  data = xgboost::xgb.DMatrix(as.matrix(iris_binary[, 1:4]), label = iris_binary$y), nrounds = 10
+)
+xgboost::xgb.save(model, file.path(out_dir, "xgb_iris_gblinear.json"))
+report <- report_xgboost(model = model, validation_data = iris_binary, label = "y", file = NULL)
+ref("report_xgboost_iris_gblinear_plots", data.frame(plot = names(report$plots)))
+ref("report_xgboost_iris_gblinear_importance", report$result$importance)
+ref("report_xgboost_iris_gblinear_validation_metrics", report$result$validation_metrics)
+##########################################################################################
 # THURSTONIAN IRT INDEX AND SCORING HELPERS (R's 2:1 loops, recycling, row names, optim's controls)
 ##########################################################################################
 # self-contained, so the section can be generated alone
@@ -1732,6 +1865,12 @@ for (part in c("model_coefficients", "model_coefficients_oblimin", "model_option
                                               check.names = FALSE))
 }
 ref("report_irt_model_call", data.frame(call = irt_report$model_call))
+# four graded items have too few degrees of freedom for M2: rwf's m2_fit is try()'s error text
+set.seed(1)
+irt_m2_items <- as.data.frame(matrix(sample(0:3, 2000, replace = TRUE), nrow = 500))
+ref("report_irt_m2_error_items", irt_m2_items)
+irt_m2_report <- report_irt(mirt::mirt(irt_m2_items, 1, verbose = FALSE))
+ref("report_irt_m2_error", data.frame(m2_fit = as.character(irt_m2_report$m2_fit)))
 ##########################################################################################
 # GRADIENT FILLS (ggplot2's scale_fill_gradient2: colors interpolated in Lab, censored before rescaling)
 ##########################################################################################
@@ -2121,8 +2260,9 @@ ref("lavaan_ms_report_parameters", data.frame(row = rownames(ms_report$parameter
 ##########################################################################################
 # self-contained, so the section can be generated alone (the model data are the lavaan_data and lavaan_fiml_data
 # references of the LAVAAN ENGINE section, and the first rows of ocean.csv). The functions are those added to
-# GLM_EFA.R on 2026-12-20; the random eigenvalues of compute_parallel_analysis come from R's random numbers,
-# which pwf cannot repeat: they are stored from 2000 data sets, to test pwf's with a tolerance.
+# GLM_EFA.R on 2026-12-20; the random eigenvalues of compute_parallel_analysis come from R's
+# random numbers: 2000 data sets under L'Ecuyer-CMRG with R's default mc.cores (2: do not set
+# the option before this loop), which pwf repeats with two nextRNGStream streams.
 ref("critical_loading", data.frame(n = c(NA, 1, 32, 49, 50, 59, 60, 96, 100, 349, 350, 351, 2800),
                                    critical_loading = compute_critical_loading(n = c(NA, 1, 32, 49, 50, 59, 60, 96, 100, 349, 350, 351, 2800))))
 efa_items <- c(paste0("E", 1:5), paste0("N", 1:5))
@@ -2160,6 +2300,65 @@ for (case in names(efa_check_models)) {
   ref(paste0("efa_parallel_", case, "_summary"), data.frame(factors = parallel$factors, components = parallel$components, fm = parallel$fm))
   RNGkind("Mersenne-Twister")
 }
+# compute_parallel_analysis repeated exactly (needs efa_check_data above). psych's mclapply runs the
+# data sets one after the other with mc.cores = 1 (any RNG kind), and on nextRNGStream streams with
+# L'Ecuyer-CMRG and more cores (fewer cores when n_iter is smaller; serial for one data set).
+# runif(3) after the call is the state it leaves. The fm cases fit the complete data with that fm
+# (alpha: two factors, and compute_parallel_analysis then uses minres).
+efa_parallel_case <- function(data, nfactors, fm, kind, cores, seed, n_iter) {
+  list(data = data, nfactors = nfactors, fm = fm, kind = kind, cores = cores, seed = seed,
+       n_iter = n_iter)
+}
+efa_mt <- "Mersenne-Twister"
+efa_lecuyer <- "L'Ecuyer-CMRG"
+efa_parallel_exact <- list(
+  complete_mt = efa_parallel_case("complete", 2, "minres", efa_mt, 1, 1, 20),
+  missing_mt = efa_parallel_case("missing", 2, "ml", efa_mt, 1, 2, 10),
+  five_mt = efa_parallel_case("five", 5, "minres", efa_mt, 1, 3, 10),
+  small_mt = efa_parallel_case("small", 2, "pa", efa_mt, 1, 4, 20),
+  one_lecuyer = efa_parallel_case("one", 1, "ml", efa_lecuyer, 1, 5, 10),
+  complete_lecuyer_3 = efa_parallel_case("complete", 2, "minres", efa_lecuyer, 3, 6, 7),
+  complete_lecuyer_4 = efa_parallel_case("complete", 2, "minres", efa_lecuyer, 4, 7, 3),
+  complete_lecuyer_one = efa_parallel_case("complete", 2, "minres", efa_lecuyer, 2, 8, 1)
+)
+for (fm in c("uls", "ols", "wls", "gls", "minchi", "old.min", "alpha")) {
+  efa_parallel_exact[[paste0("fm_", fm)]] <- efa_parallel_case("complete", 2, fm, efa_mt, 1, 9, 5)
+}
+efa_parallel_rows <- NULL
+efa_parallel_summary <- NULL
+for (case in names(efa_parallel_exact)) {
+  k <- efa_parallel_exact[[case]]
+  model <- suppressWarnings(psych::fa(efa_check_data[[k$data]], nfactors = k$nfactors,
+                                      rotate = "oblimin", fm = k$fm))
+  efa_parallel_op <- options(mc.cores = k$cores)
+  RNGkind(k$kind)
+  set.seed(k$seed)
+  parallel <- compute_parallel_analysis(model = model, n_iter = k$n_iter)
+  after <- stats::runif(3)
+  RNGkind(efa_mt)
+  options(efa_parallel_op)
+  efa_parallel_rows <- rbind(efa_parallel_rows, data.frame(case = case, parallel$eigenvalues))
+  efa_parallel_summary <- rbind(efa_parallel_summary, data.frame(
+    case = case, data = k$data, kind = k$kind, cores = k$cores, seed = k$seed, n_iter = k$n_iter,
+    model_fm = k$fm, nfactors = k$nfactors, factors = parallel$factors,
+    components = parallel$components, fm = parallel$fm,
+    after_1 = after[1], after_2 = after[2], after_3 = after[3]))
+}
+ref("efa_parallel_exact", efa_parallel_rows)
+ref("efa_parallel_exact_summary", efa_parallel_summary)
+# psych::fa.parallel's values (one row per data set) as rwf calls it, on three L'Ecuyer-CMRG
+# streams: the order of the rows shows which stream drew which data set
+efa_parallel_model <- suppressWarnings(psych::fa(efa_check_data$complete, nfactors = 2,
+                                                 rotate = "oblimin", fm = "minres"))
+efa_parallel_op <- options(mc.cores = 3)
+RNGkind(efa_lecuyer)
+set.seed(6)
+invisible(utils::capture.output(efa_parallel_values <- suppressWarnings(psych::fa.parallel(
+  as.matrix(efa_parallel_model$r), n.obs = efa_parallel_model$n.obs, fm = "minres", fa = "both",
+  n.iter = 7, plot = FALSE))))
+RNGkind(efa_mt)
+options(efa_parallel_op)
+ref("efa_parallel_exact_values", as.data.frame(efa_parallel_values$values))
 ##########################################################################################
 # CFA ORDINAL REPORT (report_cfa on a categorical WLSMV fit)
 ##########################################################################################
@@ -2408,7 +2607,15 @@ cfa_variant_cases <- list(
   ulsmv = list(model = cfa_variant_model, args = list(estimator = "ULSMV")),
   ulsmv_theta = list(model = cfa_variant_model, args = list(estimator = "ULSMV", parameterization = "theta")),
   std_lv = list(model = cfa_variant_model, args = list(std.lv = TRUE)),
-  std_lv_theta = list(model = cfa_variant_model, args = list(std.lv = TRUE, parameterization = "theta")))
+  std_lv_theta = list(model = cfa_variant_model,
+                      args = list(std.lv = TRUE, parameterization = "theta")),
+  # lavaan's other estimators with ordered: DWLS (WLSMV's estimates and se) and ULS (ULSMV's)
+  # with the standard test only, WLSM and ULSM with the satorra.bentler test
+  dwls = list(model = cfa_variant_model, args = list(estimator = "DWLS")),
+  uls = list(model = cfa_variant_model, args = list(estimator = "ULS")),
+  wlsm = list(model = cfa_variant_model, args = list(estimator = "WLSM")),
+  ulsm_theta = list(model = cfa_variant_model,
+                    args = list(estimator = "ULSM", parameterization = "theta")))
 for (case in names(cfa_variant_cases)) {
   spec <- cfa_variant_cases[[case]]
   fit <- do.call(lavaan::cfa, c(list(spec$model, data = cfa_variant_df, ordered = TRUE), spec$args))
@@ -3056,6 +3263,28 @@ ref("sem_latmean2_pd_parameters", lavaan::parameterEstimates(sem_latmean_pd_fit,
 fm <- lavaan::fitMeasures(sem_latmean_pd_fit)
 ref("sem_latmean2_pd_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
 ##########################################################################################
+# SEM RUNAWAY OPTIMUM (lavaan's optim.attempts = 4 retry a fit whose residual variance ran away)
+##########################################################################################
+# BFGS from lavaan's starting values runs away (N1 ~~ N1 to -1400, chisq 902.91); lavaan's nlminb
+# reaches chisq 894.53 with both latent variances negative, and with meanstructure only at its 4th
+# attempt (start = "simple", optim.parscale = "standardized").
+sem_runaway_data <- utils::read.csv(file.path(out_dir, "lavaan_data.csv"))
+sem_runaway_model <- "E =~ E1 + a*E2 + a*E3 + E4; N =~ N1 + b*N2 + b*N3 + N4"
+for (case in c("labels", "labels_ms")) {
+  fit <- suppressWarnings(lavaan::cfa(sem_runaway_model, data = sem_runaway_data,
+                                      meanstructure = case == "labels_ms"))
+  ref(paste0("sem_runaway_", case, "_parameters"),
+      lavaan::parameterEstimates(fit, standardized = TRUE))
+  fm <- lavaan::fitMeasures(fit)
+  ref(paste0("sem_runaway_", case, "_fit"), data.frame(measure = names(fm), value = as.numeric(fm)))
+}
+# one label on three loadings: lavaan's BFGS attempts 1-3 run away too (E1 ~~ E1 to -17), its 4th
+# reaches chisq 504.81 (E ~~ E negative) in lavaan's metric (the label starts at its rows' mean)
+fit <- suppressWarnings(lavaan::cfa("E =~ E1 + a*E2 + a*E3 + a*E4", data = sem_runaway_data))
+ref("sem_runaway_three_parameters", lavaan::parameterEstimates(fit, standardized = TRUE))
+fm <- lavaan::fitMeasures(fit)
+ref("sem_runaway_three_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
+##########################################################################################
 # SEM FIML DF ZERO (the robust FIML measures of saturated models; the data file is fixed, not generated)
 ##########################################################################################
 sem_fiml_df0_data <- read.csv(file.path(out_dir, "sem_fiml_df0_data.csv"))
@@ -3202,6 +3431,64 @@ fit <- suppressWarnings(lavaan::cfa(paste("E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~
 ref("sem_combo_fiml_eq_ineq_parameters", lavaan::parameterEstimates(fit))
 fm <- lavaan::fitMeasures(fit)
 ref("sem_combo_fiml_eq_ineq_fit", data.frame(measure = names(fm), value = as.numeric(fm)))
+##########################################################################################
+# SEM CONSTRAINTS 2 (<= and >=, := and .pN. names in constraints, df and AIC next to simple bounds,
+# p values on bounds, modification indices of constrained models)
+##########################################################################################
+# one CSV per kind, a case column; the 4 groups of variables: labelled (hb), a shared label (sh),
+# unlabelled (un), and incomplete data (fiml, with missing = "ml")
+sem_con2_models <- c(
+  hb = "visual =~ x1 + a*x2 + b*x3; textual =~ x4 + c*x5 + e*x6; ",
+  sh = "visual =~ x1 + a*x2 + a*x3; textual =~ x4 + c*x5 + e*x6; ",
+  un = "visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; ",
+  fiml = "E =~ E1 + a*E2 + b*E3 + E4 + E5; N =~ N1 + c*N2 + e*N3 + N4 + N5; "
+)
+sem_con2_cases <- list(
+  le = c("hb", "a <= 0.5"),
+  ge_ab = c("hb", "a >= b"),
+  le_ge = c("hb", "a <= b; e >= 1.1"),
+  def_ineq_inactive = c("hb", "ab := a*b; ab < 0.5"),
+  def_eq = c("hb", "ab := a*b; ab == 0.5"),
+  def_linear_eq = c("hb", "d := a - b; d == 0"),
+  nleq_bound = c("hb", "a == b*c; e > 0.1"),
+  two_nleq_bound = c("hb", "a == b*b; e == c*c; a < 0.5"),
+  lineq_nleq_bound = c("hb", "a == b; e == c*c; a < 0.5"),
+  shared_nleq_bound = c("sh", "e == c*c; a < 0.5"),
+  shared_bound = c("sh", "a < 0.5"),
+  pinned = c("hb", "a == b; e == c*c; e > c"),
+  box_lineq = c("hb", "a == b; a < 0.5"),
+  box_nonsimple = c("hb", "a == b; c > e; e > 1.1"),
+  plabel_eq = c("un", ".p2. == .p3."),
+  plabel_bound = c("un", ".p2. < 0.5"),
+  plabel_nonsimple = c("un", ".p2. > .p3."),
+  fiml_lineq_nleq = c("fiml", "e == c*c; a == b; a < 0.1"),
+  fiml_nleq_bound = c("fiml", "a == b*c; e > 0.1"),
+  # a simple bound needs the label on the left and a number on the right (lavaan keeps 0.5 >= a)
+  bound_on_left = c("hb", "0.5 >= a"),
+  bound_sqrt = c("hb", "a < sqrt(0.25)")
+)
+sem_con2_data <- list(hs = utils::read.csv(file.path(out_dir, "sem_constraints_data.csv")),
+                      fiml = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+sem_con2_pe <- sem_con2_fit <- sem_con2_mi <- list()
+for (case in names(sem_con2_cases)) {
+  group <- sem_con2_cases[[case]][1]
+  fit <- suppressWarnings(lavaan::cfa(paste0(sem_con2_models[[group]], sem_con2_cases[[case]][2]),
+                                      data = sem_con2_data[[if (group == "fiml") "fiml" else "hs"]],
+                                      missing = if (group == "fiml") "ml" else "listwise"))
+  pe <- lavaan::parameterEstimates(fit, standardized = TRUE, remove.eq = FALSE, remove.ineq = FALSE)
+  if (is.null(pe$label)) pe$label <- ""
+  sem_con2_pe[[case]] <- data.frame(case = case, row = as.integer(rownames(pe)),
+                                    pe[, c("lhs", "op", "rhs", "label", "est", "se", "z", "pvalue",
+                                           "ci.lower", "ci.upper", "std.lv", "std.all")])
+  fm <- lavaan::fitMeasures(fit)
+  sem_con2_fit[[case]] <- data.frame(case = case, measure = names(fm), value = as.numeric(fm))
+  mi <- suppressWarnings(lavaan::modindices(fit))
+  sem_con2_mi[[case]] <- data.frame(case = case,
+                                    mi[, c("lhs", "op", "rhs", "mi", "epc", "sepc.lv", "sepc.all")])
+}
+ref("sem_constraints2_parameters", do.call(rbind, sem_con2_pe))
+ref("sem_constraints2_fit", do.call(rbind, sem_con2_fit))
+ref("sem_constraints2_mi", do.call(rbind, sem_con2_mi))
 
 ##########################################################################################
 # GPA ROTATIONS (target, pst, bifactor, biquartimin, varimin, cluster; psych::fa(rotate = ...); src/pwf/_gparotation.py)
@@ -3210,6 +3497,9 @@ ref("sem_combo_fiml_eq_ineq_fit", data.frame(measure = names(fm), value = as.num
 # and psych functions: every file gparotation_<criterion>.csv is long: case, block (loadings, th, phi, summary), row, V1..V4.
 # summary: V1 = f (last row of Table), V2 = iterations, V3 = convergence, V4 = rows of Table. gparotation_input.csv holds
 # the unrotated loadings, the targets and the weights; gparotation_fa_<rotate>_<n.rotations>.csv the psych::fa results.
+# TargetT and TargetQ write gparotation_fa_TargetT_upper_<n>.csv and
+# gparotation_fa_TargetQ_upper_<n>.csv: on Windows these names would otherwise clash with
+# targetT's and targetQ's.
 # psych must be attached (not only loaded): psych::bifactor and biquartimin call GPArotation with method "bimin", and
 # GPArotation finds vgQ.bimin only on the search path.
 suppressPackageStartupMessages(library(psych))
@@ -3309,8 +3599,220 @@ for (nrot in c(1, 20)) for (rot in gp_fa_rotates) {
                  gp_block(case, "communality", res$communality), gp_block(case, "uniquenesses", res$uniquenesses),
                  gp_block(case, "complexity", res$complexity), gp_block(case, "warnings", n_warn))
   }
-  ref(paste0("gparotation_fa_", rot, "_", nrot), out)
+  # "_upper" for TargetT and TargetQ: Windows ignores the case of file names
+  upper <- if (rot %in% c("TargetT", "TargetQ")) "_upper"
+  ref(paste0("gparotation_fa_", rot, upper, "_", nrot), out)
 }
+##########################################################################################
+# EFA FA HOOK 2026-12-24 (psych::fa with the rotations of _gparotation.py, scores, missing,
+# impute, Grice, n.rotations and Target; rwf::report_efa on such models; _efa.py's fa())
+##########################################################################################
+# self-contained; needs psych attached (see GPA ROTATIONS). Data: the test data (lavaan_data.csv,
+# E1-E5 and N1-N5), psych::bfi rows 1-500 items 1-25, mtcars, Harman74 (a correlation matrix,
+# n.obs = 145; written as efa_hook_data_*.csv), and lavaan_fiml_data.csv for missing and impute.
+# efa_hook_cases.csv: one row per psych::fa call (arguments, error, warnings, method, factor
+# labels); efa_hook_long.csv: case, block, row, V1..V4 (loadings, phi, rot_mat, R2, and for the
+# score cases weights, scores of the first 10 cases, R2_scores, r_scores); the Targets are the
+# cases target_<data>_<factors> (block target). Left out: biquartimin other than bfi
+# and Harman74 with 3 factors (R is not stable on runs of more than ~100 iterations), bifactor
+# and biquartimin with n.rotations = 20 and 3 or more factors (psych's random starts, not
+# ported), and mtcars with 4 factors (an ultra-Heywood case: R's long runs are not stable).
+suppressPackageStartupMessages(library(psych))
+hk_data <- list(
+  test = utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5),
+                                                                   paste0("N", 1:5))],
+  bfi = psych::bfi[1:500, 1:25], mtcars = datasets::mtcars,
+  harman = cov2cor(datasets::Harman74.cor$cov),
+  fiml = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
+for (nm in c("bfi", "mtcars", "harman")) ref(paste0("efa_hook_data_", nm), hk_data[[nm]])
+hk_n_obs <- list(harman = 145)
+hk_block <- function(case, name, m) {
+  if (is.null(m) || length(m) == 0) return(NULL)
+  if (is.null(dim(m))) m <- matrix(m, 1)
+  m <- unclass(as.matrix(m))
+  dimnames(m) <- NULL
+  out <- matrix(NA_real_, nrow(m), 4)
+  out[, seq_len(ncol(m))] <- m
+  colnames(out) <- paste0("V", 1:4)
+  data.frame(case = case, block = name, row = seq_len(nrow(m)), out, stringsAsFactors = FALSE)
+}
+# the Target: 1 where the varimax loading of the unrotated solution is largest, else 0
+hk_target <- function(ds, k) {
+  n_obs <- if (is.null(hk_n_obs[[ds]])) NA else hk_n_obs[[ds]]
+  u <- unclass(psych::fa(hk_data[[ds]], k, n.obs = n_obs, rotate = "none")$loadings)
+  main <- max.col(abs(stats::varimax(u)$loadings), ties.method = "first")
+  outer(seq_len(nrow(u)), seq_len(k), function(i, j) ifelse(main[i] == j, 1, 0))
+}
+hk_cases <- list()
+hk_add <- function(ds, k, rotate, nrot = 1, scores = "regression", oblique = FALSE,
+                   missing = FALSE, impute = "none", grice = FALSE) {
+  hk_cases[[length(hk_cases) + 1]] <<- list(ds = ds, k = k, rotate = rotate, nrot = nrot,
+    scores = scores, oblique = oblique, missing = missing, impute = impute, grice = grice)
+}
+hk_rotations <- c("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquartimin", "varimin",
+                  "cluster")
+for (ds in c("test", "bfi", "mtcars", "harman")) for (k in 2:4) for (nrot in c(1, 20))
+  for (rot in hk_rotations) {
+    if (ds == "mtcars" && k == 4) next
+    if (rot %in% c("bifactor", "biquartimin") && nrot == 20 && k > 2) next
+    if (rot == "biquartimin" && k > 2 && !(ds %in% c("bfi", "harman") && k == 3)) next
+    hk_add(ds, k, rot, nrot)
+  }
+hk_methods <- c("Thurstone", "tenBerge", "Anderson", "Bartlett", "Harman", "components", "none")
+for (ds in c("test", "bfi", "mtcars", "harman")) for (sc in hk_methods)
+  for (ob in c(FALSE, TRUE)) for (gr in c(FALSE, TRUE)) {
+    if (ds %in% c("bfi", "mtcars") && (ob || gr)) next
+    hk_add(ds, 3, "oblimin", scores = sc, oblique = ob, grice = gr)
+  }
+for (sc in c("regression", "tenBerge", "Bartlett", "components")) for (mi in c(FALSE, TRUE))
+  for (im in c("none", "median", "mean")) {
+    hk_add("fiml", 2, "oblimin", scores = sc, missing = mi, impute = im)
+  }
+for (ds in c("test", "harman")) for (sc in c("regression", "Anderson", "Bartlett")) {
+  hk_add(ds, 1, "oblimin", 20, sc)
+}
+hk_long <- NULL
+hk_info <- NULL
+for (i in seq_along(hk_cases)) {
+  cs <- hk_cases[[i]]
+  case <- paste0("c", i)
+  a <- list(hk_data[[cs$ds]], cs$k, rotate = cs$rotate, n.rotations = cs$nrot,
+            scores = cs$scores, oblique.scores = cs$oblique, missing = cs$missing,
+            impute = cs$impute, Grice = cs$grice)
+  if (!is.null(hk_n_obs[[cs$ds]])) a$n.obs <- hk_n_obs[[cs$ds]]
+  if (cs$rotate %in% c("targetT", "TargetT", "targetQ", "TargetQ")) {
+    tgt <- hk_target(cs$ds, cs$k)
+    a$Target <- if (cs$rotate == "TargetQ") list(tgt) else tgt
+    tgt_case <- paste0("target_", cs$ds, "_", cs$k)
+    if (!tgt_case %in% hk_long$case) hk_long <- rbind(hk_long, hk_block(tgt_case, "target", tgt))
+  }
+  set.seed(1)
+  warns <- character(0)
+  err <- NA_character_
+  junk <- utils::capture.output(type = "message", res <- withCallingHandlers(
+    tryCatch(do.call(psych::fa, a), error = function(e) {
+      err <<- conditionMessage(e)
+      NULL
+    }),
+    warning = function(w) {
+      warns <<- c(warns, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }))
+  hk_info <- rbind(hk_info, data.frame(case = case, ds = cs$ds, k = cs$k, rotate = cs$rotate,
+    nrot = cs$nrot, scores = cs$scores, oblique = cs$oblique, missing = cs$missing,
+    impute = cs$impute, grice = cs$grice, error = err,
+    warnings = paste(unique(warns), collapse = " | "),
+    method = if (is.null(res)) NA else res$method,
+    columns = if (is.null(res)) NA else paste(colnames(res$loadings), collapse = ","),
+    stringsAsFactors = FALSE))
+  if (is.null(res)) next
+  hk_long <- rbind(hk_long, hk_block(case, "loadings", res$loadings),
+                   hk_block(case, "phi", res$Phi), hk_block(case, "rot_mat", res$rot.mat),
+                   hk_block(case, "R2", res$R2))
+  if (cs$scores == "regression" && cs$ds != "fiml" && cs$k > 1) next  # a rotation case
+  hk_scores <- if (is.null(res$scores)) NULL else utils::head(res$scores, 10)
+  hk_long <- rbind(hk_long, hk_block(case, "weights", res$weights),
+                   hk_block(case, "scores", hk_scores), hk_block(case, "R2_scores", res$R2.scores),
+                   hk_block(case, "r_scores", res$r.scores))
+}
+ref("efa_hook_cases", hk_info)
+ref("efa_hook_long", hk_long)
+# the call text (rwf's call_to_string(model)) with the new arguments; data df, Target tg
+hk_calls <- local({
+  df <- hk_data$test
+  tg <- hk_target("test", 3)
+  set.seed(1)
+  models <- suppressWarnings(list(
+    psych::fa(df, 3, rotate = "varimin", n.rotations = 1),
+    psych::fa(df, 3, rotate = "targetT", Target = tg, n.rotations = 1),
+    psych::fa(df, 3, rotate = "TargetQ", Target = list(tg)),
+    psych::fa(df, 2, scores = "Bartlett", Grice = TRUE, missing = TRUE, impute = "mean"),
+    psych::fa(df, 3, rotate = "bifactor", scores = "tenBerge", oblique.scores = TRUE,
+              n.rotations = 1)))
+  vapply(models, call_to_string, character(1))
+})
+ref("efa_hook_call_text", data.frame(case = seq_along(hk_calls), call = hk_calls))
+# psych::principal's rot.mat and r.scores (pwf gave None for both until 24/12)
+hk_principal <- list(test_varimax = list("test", 2, "varimax"),
+                     test_promax = list("test", 3, "promax"),
+                     test_oblimin = list("test", 2, "oblimin"), test_none = list("test", 2, "none"),
+                     test_one = list("test", 1, "varimax"),
+                     mtcars_quartimax = list("mtcars", 3, "quartimax"),
+                     harman_geominQ = list("harman", 3, "geominQ"),
+                     bfi_Promax = list("bfi", 4, "Promax"),
+                     harman_Varimax = list("harman", 2, "Varimax"))
+hk_long <- NULL
+for (case in names(hk_principal)) {
+  p <- hk_principal[[case]]
+  res <- suppressMessages(psych::principal(hk_data[[p[[1]]]], p[[2]], rotate = p[[3]],
+                                           n.obs = if (p[[1]] == "harman") 145 else NA))
+  hk_long <- rbind(hk_long, hk_block(case, "rot_mat", res$rot.mat),
+                   hk_block(case, "r_scores", res$r.scores))
+}
+ref("efa_hook_principal", hk_long)
+# rwf::report_efa on such models: its keys, the call, loadings, item checks, reliability, residual
+# stats, score adequacy and weights tables, and two workbooks (scores = "none" leaves no weights)
+hk_reports <- local({
+  df <- hk_data$test
+  tg <- hk_target("test", 3)
+  list(
+    bifactor_tenberge = list(df = df, model = psych::fa(df, 3, rotate = "bifactor",
+                                                        n.rotations = 1, scores = "tenBerge")),
+    targetq_bartlett_grice = list(df = df, model = psych::fa(df, 3, rotate = "targetQ",
+      Target = tg, n.rotations = 1, scores = "Bartlett", Grice = TRUE)),
+    cluster_anderson = list(df = hk_data$harman, model = psych::fa(hk_data$harman, 3,
+      rotate = "cluster", n.obs = 145, scores = "Anderson")),
+    none = list(df = df, model = psych::fa(df, 2, scores = "none", n.rotations = 1)))
+})
+for (case in names(hk_reports)) {
+  k <- hk_reports[[case]]
+  file <- file.path(tempdir(), paste0("efa_hook_report_", case))
+  set.seed(1)
+  report <- suppressWarnings(report_efa(k$model, k$df, file = file))
+  name <- paste0("efa_hook_report_", case)
+  ref(paste0(name, "_keys"), data.frame(key = names(report),
+                                        is_null = vapply(report, is.null, logical(1)),
+                                        row.names = NULL))
+  ref(paste0(name, "_call"), report$call)
+  for (part in c("loadings", "item_checks", "reliability", "residual_stats")) {
+    ref(paste0(name, "_", part), report[[part]])
+  }
+  if (!is.null(report$score_adequacy)) ref(paste0(name, "_score_adequacy"), report$score_adequacy)
+  if (!is.null(report$weights)) ref(paste0(name, "_weights"), report$weights)
+  if (case %in% c("targetq_bartlett_grice", "none")) {
+    file.copy(paste0(file, ".xlsx"), file.path(out_dir, paste0(name, ".xlsx")), overwrite = TRUE)
+  }
+}
+# targetQ without a Target and with n.rotations = 20 (the default): faRotations catches the
+# failure and falls back on Promax, as with a Target; targetT, TargetT and TargetQ stop (verifier,
+# 24/12). efa_hook_no_target.csv: loadings, phi, weights and R2 of the two targetQ runs, and per
+# rotate value whether psych::fa stopped (block error, V1 = 1 for an error)
+hk_long <- NULL
+for (ds in c("test", "harman")) {
+  n_obs <- if (ds == "harman") 145 else NA
+  res <- suppressWarnings(psych::fa(hk_data[[ds]], 3, n.obs = n_obs, rotate = "targetQ"))
+  case <- paste0(ds, "_targetQ")
+  hk_long <- rbind(hk_long, hk_block(case, "loadings", res$loadings),
+                   hk_block(case, "phi", res$Phi), hk_block(case, "weights", res$weights),
+                   hk_block(case, "R2", res$R2))
+  for (rot in c("targetT", "TargetT", "TargetQ")) {
+    junk <- utils::capture.output(type = "message", failed <- inherits(try(suppressWarnings(
+      psych::fa(hk_data[[ds]], 3, n.obs = n_obs, rotate = rot)), silent = TRUE), "try-error"))
+    hk_long <- rbind(hk_long, hk_block(paste0(ds, "_", rot), "error", as.numeric(failed)))
+  }
+}
+ref("efa_hook_no_target", hk_long)
+# psych::fa's rot.mat for the rotations of _efa.py's own engine (one start, 3 factors):
+# efa_hook_rot_mat.csv, case <data>_<rotate>, block rot_mat
+hk_long <- NULL
+for (ds in c("test", "harman")) for (rot in c("varimax", "Varimax", "quartimax", "bentlerT",
+                                              "geominT", "equamax", "promax", "Promax", "oblimin",
+                                              "quartimin", "simplimax", "geominQ", "bentlerQ")) {
+  res <- suppressWarnings(psych::fa(hk_data[[ds]], 3, n.obs = if (ds == "harman") 145 else NA,
+                                    rotate = rot, n.rotations = 1))
+  hk_long <- rbind(hk_long, hk_block(paste0(ds, "_", rot), "rot_mat", res$rot.mat))
+}
+ref("efa_hook_rot_mat", hk_long)
 ##########################################################################################
 # EFA PRINCIPAL AND MATRIX INPUT 2026-12-21 (psych::principal; psych::fa on correlation and covariance matrices; rwf's EFA functions on them)
 ##########################################################################################
@@ -3532,7 +4034,14 @@ sem_simdata_extra_edge <- list(
   edge_orthogonal = "F =~ x1 + x2 + x3; G =~ y1 + y2 + y3; F ~~ 0.4*G",
   edge_intercepts = "F =~ x1 + x2 + x3; x1 ~ 0.5*1; F ~ 0.2*1",
   edge_indicator_cov = "F =~ x1 + x2 + x3; x1 ~~ 0.3*x2",
-  edge_latent_predictor = "F =~ x1 + x2 + x3; y ~ 0.5*F"
+  edge_latent_predictor = "F =~ x1 + x2 + x3; y ~ 0.5*F",
+  # indicators in regressions and in covariances with other kinds of variables (dummies in LISREL)
+  edge_indicator_on_x = "F =~ x1 + x2 + x3; x1 ~ 0.3*z",
+  edge_indicator_cov_other = "F =~ x1 + x2 + x3; z ~~ 0.3*x1",
+  edge_indicator_on_indicator = "F =~ 1*x1 + 0.5*x2 + 0.5*x3; x2 ~ 0.4*x3",
+  edge_indicator_mixed = paste("F =~ x1 + x2 + x3 + x4; G =~ x5 + x6; x1 ~ 0.2*w; G ~ 0.3*w;",
+                               "x4 ~~ 0.25*x5"),
+  edge_indicator_intercept = "F =~ x1 + x2 + x3; x2 ~ 1.5*1; x2 ~ 0.3*z; z ~ 0.7*1"
 )
 suppressWarnings({
   ref("sem_simdata_extra_defaults_data", lavaan::simulateData("F =~ x1 + x2 + x3; G =~ y1 + y2 + y3; G ~ F",
@@ -3602,7 +4111,13 @@ sem_higher_extra_cases <- list(
   mixed_observed_first = list(model = "f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ y1 + f1 + f2", args = list()),
   mixed_two_latent_observed = list(model = "f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ f1 + f2 + v7", args = list()),
   indicator_on_x = list(model = "w =~ y1 + y2 + y3; y1 ~ x", args = list()),
-  indicator_on_higher = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6; w =~ y1 + y2 + y3; y1 ~ g1", sep = "; "), args = list())
+  indicator_on_higher = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6",
+                                           "w =~ y1 + y2 + y3; y1 ~ g1", sep = "; "), args = list()),
+  # two first-order factors of different second-order factors regressed on x: no auto.cov.y between
+  # them, and f1 ~ f4, f4 ~ f1 are modification-index candidates (only observed indicators lose ~ on
+  # latent variables)
+  two_first_on_x = list(model = paste(sem_higher_first, "g1 =~ f1 + f2 + f3; g2 =~ f4 + f5 + f6",
+                                      "f1 ~ x; f4 ~ x", sep = "; "), args = list())
 )
 for (case in names(sem_higher_extra_cases)) {
   spec <- sem_higher_extra_cases[[case]]
@@ -3859,6 +4374,91 @@ tp_span_rows <- lapply(seq_len(min(40, length(tp_hand))), function(i) {
 })
 ref("tag_pos_spans", do.call(rbind, tp_span_rows))
 ##########################################################################################
+# TAG_POS: CHARACTERS ABOVE U+FFFF (EMOJI) AND MORE NEW TEXTS
+##########################################################################################
+# Java (rJava) counts a character above U+FFFF as two units and R as one: rwf's words are shifted
+# after one, words that end past the text get no tag, and sprintf() recycles the tags or stops.
+# pwf copies this. Also new texts: punctuation, numbers, quotes, abbreviations, several sentences,
+# empty text, "NA" and non-ASCII letters. Writes tag_pos_more (text, POStagged and POStags as in
+# tag_pos_expected; errors as "ERROR: <message>").
+tm_run <- function(x) {
+  res <- try(tag_pos(x), silent = TRUE)
+  if (inherits(res, "try-error")) {
+    return(c(POStagged = paste("ERROR:", sub("\n$", "", conditionMessage(attr(res, "condition")))),
+             POStags = ""))
+  }
+  c(POStagged = res$POStagged, POStags = paste(res$POStags, collapse = " "))
+}
+tm_e1 <- "\U{1F600}"; tm_e2 <- "\U{1F355}"; tm_e3 <- "\U{1F44D}"; tm_e4 <- "\U{1F389}"
+tm_e5 <- "\U{1F602}"
+tm_emoji <- c(tm_e1, paste0(tm_e1, tm_e1), paste(tm_e1, tm_e1), paste("Hello", tm_e1, "world"),
+  paste("I love pizza", tm_e2, "so much."), paste0("a", tm_e1, "b"), paste("Great job!", tm_e3),
+  paste(tm_e3, "Great job!"), paste0("Wow", tm_e4), paste0(tm_e4, "Wow"),
+  paste("Smile :)", tm_e1, "and laugh", tm_e5, "."), paste0(tm_e3, "\U{1F3FD}"),
+  "\U{1F468}\u200d\U{1F469}\u200d\U{1F467}", "\U{1F1EC}\U{1F1F7} Greece",
+  "\U{1D400}\U{1D401}C bold math", "\U{20000} CJK B", paste0("Done.", tm_e1), paste0(tm_e1, "."),
+  paste("x", tm_e1), paste(tm_e1, "x"),
+  paste("The cat", tm_e1, "sat on the mat. It was happy", tm_e5, "!"),
+  paste("One", tm_e1, "two", tm_e1, "three", tm_e1, "four."), paste0("It's ", tm_e1, "'s fault."),
+  paste0("(", tm_e1, ")"), paste0("\"", tm_e1, "\""), paste("Price: $5", tm_e2),
+  paste(tm_e1, tm_e1, tm_e1, tm_e1), paste0(tm_e1, tm_e1, tm_e1, tm_e1), paste("a b c d", tm_e1),
+  paste("A", tm_e1, "B"), "\U{1F4A9}", paste0(tm_e1, "\n", tm_e1),
+  paste("Dr. Smith", tm_e1, "met Mr. Jones."), paste("U.S.A.", tm_e1, "U.K."),
+  paste("Line one", tm_e1, "\nLine two."), paste0(" ", tm_e1, " "),
+  paste0("first ", tm_e1, "\nsecond line."), paste0(tm_e1, "\nNA"), paste0("ok\n", tm_e1, "\nfine"))
+# sentences with one to three characters above U+FFFF (and two below, as controls) at random places
+tm_base <- c("The quick brown fox jumps over the lazy dog.", "I can't believe it's already 5 p.m.!",
+  "Dr. Who said: \"Run!\" and we ran.", "Prices rose 3.5% in 2023.",
+  "She bought 2 apples, 3 pears and a melon.", "Is this real? Yes. No. Maybe.",
+  "Mr. O'Neil's car (a red one) broke down.", "We'll meet at the caf\u00e9 tomorrow.")
+tm_chars <- c(tm_e1, tm_e2, tm_e3, tm_e4, tm_e5, "\U{1D400}", "\U{20000}", "\U{1F1EC}\U{1F1F7}",
+  "\U{1F44D}\U{1F3FD}", "\u2764", "\u263A")
+set.seed(11)
+tm_gen <- character(0)
+for (i in 1:90) {
+  b <- sample(tm_base, 1)
+  for (x in sample(tm_chars, sample(1:3, 1), replace = TRUE)) {
+    pos <- sample(0:nchar(b), 1)
+    sep <- sample(c("", " "), 1)
+    b <- paste0(substr(b, 1, pos), sep, x, sep, substr(b, pos + 1, nchar(b)))
+  }
+  tm_gen <- c(tm_gen, b)
+}
+tm_new <- c("Hello!!! Are you there???", "Wait -- what?",
+  "\u201cNested 'quotes' inside\u201d, he said.", "'Quoted', \"double\", `back`",
+  "He paid $3.50, \u20ac4,00 and \u00a35.", "Call 1-800-555-0199 before 9:30pm.",
+  "It costs 1.000,50 EUR in Germany.", "Room 101, Floor 2B, Building C-3.",
+  "Pi is about 3.14159 and e about 2.71828.", "The 1990s, '80s and the 21st century.",
+  "Roman numerals: IV, IX, XL, MCMXCIX.", "Ratio 3:2 and 16:9 screens.",
+  "Temperature: -5.5 degrees.", "+44 20 7946 0958",
+  "Gen. Patton, Capt. Kirk, Sgt. Pepper and Lt. Dan.", "Calif. Mass. Penn. Wash.",
+  "The co. was founded in 1999 by Smith et al.", "e.g., i.e., viz., cf., ibid.",
+  "approx. 5 min. walk", "a.k.a. the Boss", "U.N. and E.U. officials met.",
+  "First sentence. Second sentence! Third sentence? Fourth.",
+  "He left. She stayed.\nThey argued.\n\nThe end.", "One.Two.Three.", "Yes!No?Maybe.",
+  "Short. Very short. Shortest.", "", " ", "\t\n", "NA", "na", "N/A", "null",
+  "Fran\u00e7ois et Ren\u00e9e mang\u00e8rent des cr\u00eapes.", "Gr\u00fc\u00dfe aus K\u00f6ln!",
+  "\u00deetta er \u00edslenska.", "Ti\u1ebfng Vi\u1ec7t c\u00f3 d\u1ea5u.",
+  "Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144.",
+  "\u00c7ok g\u00fczel, te\u015fekk\u00fcrler.",
+  paste0("\u039f \u03a3\u03c9\u03ba\u03c1\u03ac\u03c4\u03b7\u03c2 \u03ae\u03c4\u03b1\u03bd ",
+         "\u03c6\u03b9\u03bb\u03cc\u03c3\u03bf\u03c6\u03bf\u03c2."),
+  "cafe\u0301 with a combining accent", "zero\u200bwidth space", "soft\u00adhyphen",
+  "\ufeffBOM at the start", "line\u2028separator", "CRLF line\r\nending", "C:\\Users\\me\\file.txt",
+  "--verbose -v --help", "<a href='x.html'>link</a>", "key=value&other=2",
+  "Supercalifragilisticexpialidocious", "antidisestablishmentarianism is long", "ALLCAPSWORD",
+  "a1b2c3", "x86_64 and arm64", "Mr.", "U.S.", "etc.", "5.", "...hello", "hello...", "(hello)",
+  "[1]", "#1", "@home", "50%-off", "pre-2000", "covid19", "It's", "isn't", "o'er", "'em", "y'know",
+  "goin'", "rock 'n' roll", "\u2018Tis", "she\u2019ll", "Jones'", "Jones's", "I.B.M.", "A.",
+  "a. b. c.", "Q.E.D.", "1.2.3", "1,2,3", "1;2;3", "1/2/3", "1-2-3", "1+2=3", "100,000.00", "0.5",
+  ".5", "5.0e-3", "\u00bd \u00be \u2153", "\u2460 \u2461", "x\u00b2 + y\u00b3",
+  "\u00a7 12 and \u00b6 3", "\u2122 \u00ae \u00a9", "\u2022 bullet \u2023 point",
+  "\u2014em dash\u2014", "en\u2013dash", "\u2026", "\u00bfS\u00ed?", "\u00a1No!")
+tm_texts <- c(tm_emoji, tm_gen, tm_new)
+tm_out <- t(vapply(tm_texts, tm_run, character(2)))
+ref("tag_pos_more", data.frame(text = tm_texts, POStagged = unname(tm_out[, 1]),
+                               POStags = unname(tm_out[, 2])))
+##########################################################################################
 # RNG DEGENERATE CASES AND DURBIN-WATSON EDGE CASES (rnorm/runif/sample.int degenerate arguments; car::durbinWatsonTest on tiny and saturated fits)
 ##########################################################################################
 # 1. rng_degenerate: value, warning, error and the next runif(1) (the draws consumed) after set.seed(5), per case.
@@ -4004,6 +4604,22 @@ ref("cfa_scale_factor_rev_thresholds", data.frame(name = names(lavaan::coef(lava
 # An improper solution (x1 gets a negative residual variance): lavPredict gives NaN for every case.
 sr_heywood <- suppressWarnings(lavaan::cfa("visual =~ x1 + x2 + x3; textual =~ x4 + x5 + x6; x1 ~~ x2", data = sr_data, ordered = TRUE))
 ref("cfa_scale_heywood_predict", suppressWarnings(as.data.frame(lavaan::lavPredict(sr_heywood))))
+# Factor scores of chains of residual covariances: lavaan scores three or more correlated indicators
+# together by its GHK integration (fixed lattice points, no random numbers), two by their bivariate
+# probability.
+sr_chain_model <- "F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x2 ~~ x3"
+sr_chains <- list(
+  chain = list(model = sr_chain_model, args = list()),
+  chain_t = list(model = sr_chain_model, args = list(parameterization = "theta")),
+  chain4 = list(model = paste0(sr_chain_model, "; x3 ~~ x4"), args = list()),
+  pairs = list(model = "F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x3 ~~ x4", args = list()),
+  # a block whose THETA is not positive definite: lavaan warns and scores its items one by one
+  npd = list(model = "F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ 0.9*x2; x2 ~~ x3", args = list()))
+for (case in names(sr_chains)) {
+  spec <- sr_chains[[case]]
+  fit <- do.call(lavaan::cfa, c(list(spec$model, data = sr_data, ordered = TRUE), spec$args))
+  ref(paste0("cfa_scale_", case, "_predict"), as.data.frame(lavaan::lavPredict(fit)))
+}
 ##########################################################################################
 # GTOOLS MIXEDSORT
 ##########################################################################################
@@ -4041,8 +4657,13 @@ rng_alphaedge_mk <- function(n, p, k = 5, rho = .6, na = 0, seed = 1) {
   if (na > 0) { set.seed(seed + 100); m <- as.matrix(d); m[sample(length(m), na)] <- NA; d <- as.data.frame(m) }
   d }
 rng_alphaedge_cases <- list()
-rng_alphaedge_add <- function(name, df, key = NULL, seed = 1, n.iter = 1, reverse = NULL, mini = NULL, maxi = NULL, cumulative = FALSE, questions = NULL)
-  rng_alphaedge_cases[[name]] <<- list(df = df, key = key, seed = seed, n.iter = n.iter, reverse = reverse, mini = mini, maxi = maxi, cumulative = cumulative, questions = questions)
+rng_alphaedge_add <- function(name, df, key = NULL, seed = 1, n.iter = 1, reverse = NULL,
+                              mini = NULL, maxi = NULL, cumulative = FALSE, questions = NULL,
+                              check.keys = NULL)
+  rng_alphaedge_cases[[name]] <<- list(df = df, key = key, seed = seed, n.iter = n.iter,
+                                       reverse = reverse, mini = mini, maxi = maxi,
+                                       cumulative = cumulative, questions = questions,
+                                       check.keys = check.keys)
 rng_alphaedge_bin <- function(n, p, seed, na = 0) { set.seed(seed); d <- as.data.frame(matrix(rbinom(n * p, 1, .5), n, p)); names(d) <- paste0("X", 1:p); if (na) { m <- as.matrix(d); m[sample(n * p, na)] <- NA; d <- as.data.frame(m) }; d }
 rng_alphaedge_big <- rng_alphaedge_mk(300, 6, k = 5, na = 120, seed = 11, rho = .4)
 rng_alphaedge_d6 <- rng_alphaedge_mk(40, 6, na = 0); rng_alphaedge_d6na <- rng_alphaedge_mk(40, 6, na = 15, seed = 3)
@@ -4098,6 +4719,71 @@ for (i in 1:60) {
 }
 })
 for (nm in c("s003", "s013", "s016")) rng_alphaedge_cases[[nm]] <- NULL
+# 24/12: psych's check.keys (passed through rwf's ...), and more reversals, items without variance,
+# NA and tiny data
+rng_alphaedge_d50 <- rng_alphaedge_mk(50, 2, seed = 21)
+rng_alphaedge_d60 <- rng_alphaedge_mk(60, 3, k = 4, seed = 22)
+rng_alphaedge_d80 <- rng_alphaedge_mk(80, 5, seed = 23)
+rng_alphaedge_d80na <- rng_alphaedge_mk(80, 5, na = 40, seed = 24)
+rng_alphaedge_neg3 <- transform(rng_alphaedge_d60, X2 = 5L - X2)
+rng_alphaedge_neg5 <- transform(rng_alphaedge_d80, X2 = 6L - X2, X5 = 6L - X5)
+rng_alphaedge_add("ck3", rng_alphaedge_neg3, check.keys = TRUE, n.iter = 5, seed = 37)
+rng_alphaedge_add("ck5_cum", rng_alphaedge_neg5, check.keys = TRUE, cumulative = TRUE, n.iter = 3,
+                  seed = 38)
+rng_alphaedge_add("ck5na", transform(rng_alphaedge_d80na, X1 = 6L - X1), check.keys = TRUE,
+                  n.iter = 4, seed = 39)
+rng_alphaedge_add("ck_noneg", rng_alphaedge_d80, check.keys = TRUE, n.iter = 3, seed = 40)
+rng_alphaedge_add("ck_false", rng_alphaedge_neg5, check.keys = FALSE, n.iter = 2, seed = 41)
+rng_alphaedge_add("ck_with_reverse", rng_alphaedge_neg5,
+                  reverse = list(dimension = c(1, -1, 1, 1, 1)), mini = 1, maxi = 5,
+                  check.keys = TRUE)
+rng_alphaedge_add("ck_const", transform(rng_alphaedge_neg5, X3 = 2L), check.keys = TRUE, n.iter = 3,
+                  seed = 42)
+rng_alphaedge_add("ck2", transform(rng_alphaedge_d50, X2 = 6L - X2), check.keys = TRUE, n.iter = 4,
+                  seed = 43)
+rng_alphaedge_add("ck_two_scales", rng_alphaedge_neg5,
+                  key = list(a = c("X1", "X2", "X3"), b = c("X4", "X5")), check.keys = TRUE,
+                  n.iter = 3, seed = 44)
+rng_alphaedge_add("ck_questions", rng_alphaedge_neg3, check.keys = TRUE,
+                  questions = list(dimension = c("q1", "q2", "q3")))
+rng_alphaedge_add("rev_mini_only", rng_alphaedge_d80,
+                  reverse = list(dimension = c(-1, 1, 1, 1, -1)), mini = 0)
+rng_alphaedge_add("rev_maxi_only", rng_alphaedge_d80,
+                  reverse = list(dimension = c(-1, 1, 1, 1, -1)), maxi = 7)
+rng_alphaedge_add("rev_names", rng_alphaedge_d80, reverse = list(dimension = c("X2", "X4")))
+rng_alphaedge_add("const_two_of_five", transform(rng_alphaedge_d80, X1 = 1L, X5 = 5L), n.iter = 5,
+                  seed = 29, cumulative = TRUE)
+rng_alphaedge_add("const_with_na", transform(rng_alphaedge_d80na, X3 = ifelse(is.na(X3), NA, 3L)),
+                  n.iter = 3, seed = 30)
+rng_alphaedge_add("na_row", local({ d <- rng_alphaedge_d80; d[7, ] <- NA; d }), n.iter = 4,
+                  seed = 31)
+rng_alphaedge_add("na_mostly", local({ d <- rng_alphaedge_d80; d$X2[-c(1, 5, 9)] <- NA; d }),
+                  n.iter = 4, seed = 32)
+rng_alphaedge_add("n2_rev", rng_alphaedge_d60[1:2, ], reverse = list(dimension = c(1, -1, 1)),
+                  mini = 1, maxi = 4)
+rng_alphaedge_add("n3_five_boot", rng_alphaedge_d80[1:3, ], n.iter = 4, seed = 34)
+rng_alphaedge_add("five_items_boot", rng_alphaedge_d80, n.iter = 20, seed = 101)
+# square data that are symmetric: psych's isCovariance() takes them for a covariance matrix, and
+# cov2cor() refuses the data frame; identical items (Q is a cancellation: the reference BLAS's dgemm
+# gives 7.7e-9, OpenBLAS 0); bootstrap alphas of -Inf (R's quantile() gives -Inf, not NaN)
+rng_alphaedge_add("symmetric_square", data.frame(X1 = c(1L, 1L), X2 = c(1L, 1L)),
+                  reverse = list(dimension = c(1, -1)), check.keys = TRUE)
+rng_alphaedge_add("symmetric_square3",
+                  data.frame(X1 = c(1L, 2L, 3L), X2 = c(2L, 4L, 5L), X3 = c(3L, 5L, 6L)))
+rng_alphaedge_add("identical_items",
+                  data.frame(X1 = c(1L, 3L, 6L), X2 = c(1L, 3L, 6L), X3 = c(1L, 3L, 6L)),
+                  check.keys = TRUE, seed = 86)
+rng_alphaedge_add("boot_minus_inf_const",
+                  data.frame(X1 = c(5L, 1L, 5L, 4L, 3L), X2 = 3L, X3 = c(1L, 4L, 3L, 2L, 3L)),
+                  reverse = list(dimension = c(-1, -1, 1)), check.keys = TRUE, n.iter = 15,
+                  seed = 113)
+rng_alphaedge_add("boot_minus_inf_two", data.frame(X1 = c(2L, 3L, 4L, 1L), X2 = c(3L, 2L, 4L, 1L)),
+                  check.keys = TRUE, n.iter = 4, seed = 179)
+rng_alphaedge_add("boot_minus_inf_six",
+                  data.frame(X1 = c(7L, 3L, 1L, 5L), X2 = c(1L, 3L, 7L, 5L),
+                             X3 = c(7L, 3L, 5L, 1L), X4 = c(1L, 7L, 5L, 3L),
+                             X5 = c(1L, 5L, 7L, 3L), X6 = c(7L, 3L, 5L, 1L)),
+                  n.iter = 15, seed = 196)
 rng_alphaedge_long <- function(case, df) {
   if (is.null(df) || !nrow(df)) return(NULL)
   do.call(rbind, lapply(names(df), function(col)
@@ -4116,8 +4802,10 @@ for (nm in names(rng_alphaedge_cases)) {
   warns <- character(); err <- NA_character_; val <- NULL
   set.seed(cs$seed)
   invisible(capture.output(val <- tryCatch(withCallingHandlers(hide_result(
-    do.call(report_alpha, list(df = cs$df, key = cs$key, questions = cs$questions, reverse = cs$reverse, mini = cs$mini,
-                               maxi = cs$maxi, n.iter = cs$n.iter, cumulative = cs$cumulative))),
+    do.call(report_alpha, c(list(df = cs$df, key = cs$key, questions = cs$questions,
+                                 reverse = cs$reverse, mini = cs$mini, maxi = cs$maxi,
+                                 n.iter = cs$n.iter, cumulative = cs$cumulative),
+                            if (!is.null(cs$check.keys)) list(check.keys = cs$check.keys)))),
     warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") },
     message = function(m) invokeRestart("muffleMessage")),
     error = function(e) { err <<- conditionMessage(e); NULL })))
@@ -4125,7 +4813,9 @@ for (nm in names(rng_alphaedge_cases)) {
     case = nm, seed = cs$seed, n_iter = cs$n.iter, cumulative = cs$cumulative,
     mini = if (is.null(cs$mini)) NA else cs$mini, maxi = if (is.null(cs$maxi)) NA else cs$maxi,
     key = rng_alphaedge_text(cs$key), reverse = rng_alphaedge_text(cs$reverse),
-    questions = rng_alphaedge_text(cs$questions, "|"), stringsAsFactors = FALSE)
+    questions = rng_alphaedge_text(cs$questions, "|"),
+    check_keys = if (is.null(cs$check.keys)) NA else cs$check.keys,
+    stringsAsFactors = FALSE)
   rng_alphaedge_out$data[[nm]] <- rng_alphaedge_long(nm, cs$df)
   for (part in c("result_total", "result_boot", "result_item_statistics", "result_dropped"))
     rng_alphaedge_out[[part]][[nm]] <- rng_alphaedge_long(nm, if (is.null(val)) NULL else val[[part]])
@@ -4141,8 +4831,8 @@ options(rng_alphaedge_op)
 ##########################################################################################
 # Starting values whose implied Sigma is not positive definite: lav_model_est() warns, does not estimate, keeps
 # them, reports converged FALSE, and fitMeasures() stops. With its default optim.attempts = 4 lavaan retries with
-# other starting values (start = "simple", optim.parscale = "standardized") and reports the last attempt's; pwf
-# makes one attempt, so the estimates come from optim.attempts = 1.
+# other starting values (start = "simple", optim.parscale = "standardized") and reports the last
+# attempt's, as pwf does (the _default files); the other files come from optim.attempts = 1.
 sem_pd_model <- "F =~ E1 + E2 + E3 + E4; E1 ~~ start(-5)*E1; E2 ~~ start(-5)*E2"
 sem_pd_data <- list(listwise = utils::read.csv(file.path(out_dir, "lavaan_data.csv")),
                     ml = utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv")))
@@ -4160,6 +4850,11 @@ for (miss in names(sem_pd_data)) {
       iterations = lavaan::lavInspect(fit, "iterations"), not_pd_warnings = sum(grepl("not positive definite", warns)),
       fit_error = fit_error)
     if (attempts == 1L) ref(paste0("sem_pd_start_", miss, "_parameters"), lavaan::parameterEstimates(fit))
+    # the default optim.attempts = 4 reports the last attempt's start: start = "simple" times the
+    # standardized parscale
+    if (attempts == 4L) {
+      ref(paste0("sem_pd_start_", miss, "_parameters_default"), lavaan::parameterEstimates(fit))
+    }
   }
 }
 ref("sem_pd_start_status", do.call(rbind, sem_pd_status))
@@ -4250,6 +4945,26 @@ openxlsx::writeData(excel_rowname_date_wb, sheet = "m", x = excel_rowname_date_d
 excel_generic_format(excel_rowname_date_df, excel_rowname_date_wb, sheet = "m")
 openxlsx::saveWorkbook(excel_rowname_date_wb, file.path(out_dir, "excel_rowname_date.xlsx"), overwrite = TRUE)
 cat("wrote excel_rowname_date.xlsx\n")
+##########################################################################################
+# EXCEL WIDTHS AND BLANK CELLS (openxlsx's auto column widths on the first and later sheets, empty
+# cells with their column's style, UTF-8 text, long numbers, dates and factors; excel_widths.xlsx)
+##########################################################################################
+excel_widths_df <- data.frame(
+  num = c(1.5, Inf, -Inf, NA, 1 / 3, 2), whole = c(1, 2, NA, 4, 123456, 6),
+  txt = c("a", NA, "", "\u03b1\u03b2\u03b3", "=~", "a long text value"),
+  lg = c(TRUE, NA, FALSE, TRUE, NA, FALSE),
+  dt = as.Date(c("2020-01-01", NA, "2021-06-30", "2020-01-01", "2020-01-01", "2020-01-01")),
+  fac = factor(c("x", "y", NA, "x", "yy", "x")), int = c(1L, NA, 3L, 4L, 5L, 6L),
+  big = c(pi * 1e6, 1e-10, 12345678901, 0.000015, -2 / 3, 1e20),
+  stringsAsFactors = FALSE, row.names = c("r1", "r2", "", "r4", "r5", "a_long_row_name"))
+excel_widths_wb <- openxlsx::createWorkbook()
+excel_matrix(excel_widths_df, excel_widths_wb, sheet = "m")
+excel_critical_value(excel_widths_df, excel_widths_wb, sheet = "c", critical = list(num = "<2"))
+openxlsx::addWorksheet(excel_widths_wb, "g")
+openxlsx::writeData(excel_widths_wb, sheet = "g", x = excel_widths_df, rowNames = TRUE)
+excel_generic_format(excel_widths_df, excel_widths_wb, sheet = "g", title = "A title")
+openxlsx::saveWorkbook(excel_widths_wb, file.path(out_dir, "excel_widths.xlsx"), overwrite = TRUE)
+cat("wrote excel_widths.xlsx\n")
 ##########################################################################################
 # PLOT ROC WITH THE DIRECTION OF predicted (rwf::plot_roc: pROC's AUC and DeLong's CI, rwf's captions)
 ##########################################################################################
@@ -4406,3 +5121,45 @@ for (case in names(anova_covariate_cases)) {
   anova_ref_tables(paste0("anova_covariate_", case),
                    do.call(anova_run, c(list(df = anova_cov, wid = "id", dv = "DV"), anova_covariate_cases[[case]])))
 }
+##########################################################################################
+# R'S cov() AND cor() TO THE LAST BIT (stats/src/cov.c; pwf r_cov and corr_test's _r_cor)
+##########################################################################################
+# Large, ordinary, tied, small and uniform values with NAs in the first three, and a constant
+# column. The input is written with 17 digits and read back, and the results in hexadecimal
+# ("%a"), so the test compares bits.
+set.seed(2412)
+cov_n <- 120
+cov_x <- data.frame(big = rnorm(cov_n, 5000, 1000), mid = rnorm(cov_n),
+                    tie = round(rnorm(cov_n, 0, 2)), small = rnorm(cov_n, 0, 1e-3),
+                    unif = runif(cov_n), const = 4)
+for (j in 1:3) cov_x[sample(cov_n, 15), j] <- NA
+ref("r_cov_input", data.frame(lapply(cov_x, function(x) ifelse(is.na(x), NA, sprintf("%.17g", x)))))
+cov_x <- as.matrix(utils::read.csv(file.path(out_dir, "r_cov_input.csv")))
+cov_a <- cov_x[, 1:2]
+cov_b <- cov_x[, 3:6]
+cov_complete <- "complete.obs"
+cov_pairwise <- "pairwise.complete.obs"
+# suppressWarnings: "the standard deviation is zero", the constant column
+cov_cases <- suppressWarnings(list(
+  cov_everything = cov(cov_x),
+  cor_everything = cor(cov_x),
+  cov_complete = cov(cov_x, use = cov_complete),
+  cor_complete = cor(cov_x, use = cov_complete),
+  cov_pairwise = cov(cov_x, use = cov_pairwise),
+  cor_pairwise = cor(cov_x, use = cov_pairwise),
+  cov_xy_complete = cov(cov_a, cov_b, use = cov_complete),
+  cor_xy_complete = cor(cov_a, cov_b, use = cov_complete),
+  cor_xy_pairwise = cor(cov_a, cov_b, use = cov_pairwise),
+  kendall_complete = cor(cov_x, use = cov_complete, method = "kendall"),
+  kendall_pairwise = cor(cov_x, use = cov_pairwise, method = "kendall"),
+  kendall_xy_complete = cor(cov_a, cov_b, use = cov_complete, method = "kendall"),
+  kendall_xy_pairwise = cor(cov_a, cov_b, use = cov_pairwise, method = "kendall"),
+  spearman_complete = cor(cov_x, use = cov_complete, method = "spearman"),
+  spearman_pairwise = cor(cov_x, use = cov_pairwise, method = "spearman"),
+  spearman_xy_complete = cor(cov_a, cov_b, use = cov_complete, method = "spearman"),
+  spearman_xy_pairwise = cor(cov_a, cov_b, use = cov_pairwise, method = "spearman")
+))
+ref("r_cov_results", do.call(rbind, lapply(names(cov_cases), function(case) {
+  values <- cov_cases[[case]]
+  data.frame(case = case, nrow = nrow(values), value = sprintf("%a", c(values)))
+})))

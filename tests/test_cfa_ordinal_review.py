@@ -52,7 +52,8 @@ def test_fit_index_names_in_lavaans_order(results, reference, case):
     assert (np.isnan(mine) == np.isnan(theirs)).all(), [n for n, a, b in zip(expected["name"], mine, theirs)
                                                        if np.isnan(a) != np.isnan(b)]
     ok = ~np.isnan(theirs)
-    np.testing.assert_allclose(mine[ok], theirs[ok], rtol=1e-4, atol=1e-6)  # measured: 3.1e-5 relative at most (ULSMV)
+    # measured: 3.1e-5 relative at most (ULSMV); the p values lavaan gives as 0 are about 1e-28 here
+    np.testing.assert_allclose(mine[ok], theirs[ok], rtol=4e-5, atol=1e-12)
 
 
 @pytest.mark.parametrize("case", list(CASES))
@@ -61,8 +62,9 @@ def test_parameters_include_std_all(results, reference, case):
     mine = results[case]["parameters"]
     assert list(mine.columns) == list(expected.columns)
     for column in ["est", "std.lv", "std.all"]:
-        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float), rtol=1e-3,
-                                   atol=2e-4, equal_nan=True, err_msg=column)
+        # measured: 4e-5 absolute at most (theta est), the others below 1.5e-5
+        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float),
+                                   rtol=1e-6, atol=5e-5, equal_nan=True, err_msg=column)
 
 
 @pytest.mark.parametrize("case", ["rc", "rc_theta"])
@@ -84,7 +86,8 @@ def test_factor_scores_and_recoded_data(results, reference, case):
     np.testing.assert_array_equal(mine.iloc[:, :-(CASES[case][0].count("=~"))].to_numpy(float),
                                   expected.iloc[:, :-(CASES[case][0].count("=~"))].to_numpy(float))
     # theta and std_lv fits agree with lavaan to about 1e-5 (their estimates do), the others to 1e-6
-    np.testing.assert_allclose(mine.to_numpy(float), expected.to_numpy(float), atol=3e-5)  # measured: theta 1.6e-5, std_lv 1.6e-6, the others 5e-7
+    # measured: theta 1.6e-5, rc_theta 6e-6, std_lv 1.6e-6, the others 1.4e-6 at most
+    np.testing.assert_allclose(mine.to_numpy(float), expected.to_numpy(float), atol=2e-5)
 
 
 @pytest.mark.parametrize("case", list(CASES))
@@ -95,14 +98,16 @@ def test_modification_indices_equal_lavaans(results, reference, case):
     assert sorted(map(tuple, mine[["lhs", "op", "rhs"]].values)) == sorted(map(tuple, expected[["lhs", "op", "rhs"]].values))
     joined = mine.merge(expected, on=["lhs", "op", "rhs"], suffixes=("", "_r"))
     real = joined["mi_r"] > 1e-3
-    # measured against lavaan: ULSMV mi 2.4e-5 absolute (1e-6 relative), theta 1.6e-4 absolute on mi of 26 (6e-6
-    # relative), the rest below 1e-4. The estimates behind them stop where lavaan's nlminb stops (about 1e-5
-    # relative), so that is the agreement possible; the derivatives here are central differences (1e-10).
-    # Fixed-value rows reach mi of 1354: 2.6e-3 absolute there.
-    tolerance = {"mi": 3e-3, "mi.scaled": 2e-3, "epc": 1e-4, "sepc.all": 1e-4, "ncp": 1e-4, "power": 1e-5}
-    for column, tol in tolerance.items():
-        np.testing.assert_allclose(joined.loc[real, column], joined.loc[real, column + "_r"], rtol=2e-6, atol=tol,
-                                   equal_nan=True, err_msg=f"{case} {column}")
+    # measured against lavaan (relative, absolute): mi and mi.scaled 3.4e-4 and 2.6e-4 (theta),
+    # 1.4e-4 and 2.6e-3 (the fixed-value rows, mi up to 1354); epc and sepc.all 1.7e-4 and 1.9e-5;
+    # ncp 8.6e-6 and 1e-4; power 4.3e-6 and 2.3e-6. The estimates behind them stop where lavaan's
+    # nlminb stops (about 1e-5 relative), so that is the agreement possible; the derivatives here
+    # are central differences (1e-10).
+    tolerance = {"mi": (4e-4, 1e-5), "mi.scaled": (4e-4, 1e-5), "epc": (2e-4, 1e-6),
+                 "sepc.all": (2e-4, 1e-6), "ncp": (1e-5, 1e-6), "power": (5e-6, 1e-7)}
+    for column, (rtol, atol) in tolerance.items():
+        np.testing.assert_allclose(joined.loc[real, column], joined.loc[real, column + "_r"],
+                                   rtol=rtol, atol=atol, equal_nan=True, err_msg=f"{case} {column}")
     assert (joined.loc[real, "decision"] == joined.loc[real, "decision_r"].fillna("")).all()
     # the rows of the model's own parameters are numerical zeros with mi.scaled NA
     noise = ~real
@@ -144,10 +149,11 @@ def test_theta_scale_rows_of_modification_indices(reference, case):
     assert sorted(map(tuple, mine[["lhs", "op", "rhs"]].values)) == sorted(map(tuple, expected[["lhs", "op", "rhs"]].values))
     joined = mine.merge(expected, on=["lhs", "op", "rhs"], suffixes=("", "_r"))
     real = joined["mi_r"] > 1e-3
-    # measured: mi 2.9e-4, mi.scaled 3.0e-4, epc 1.7e-5 absolute at most (the estimates stop with lavaan's nlminb)
-    for column, tol in {"mi": 1e-3, "mi.scaled": 1e-3, "epc": 1e-4, "sepc.all": 1e-4}.items():
-        np.testing.assert_allclose(joined.loc[real, column], joined.loc[real, column + "_r"], rtol=2e-5, atol=tol,
-                                   equal_nan=True, err_msg=f"{case} {column}")
+    # measured: mi and mi.scaled 2.6e-4 relative and 3.0e-4 absolute, epc and sepc.all 1.3e-4 and
+    # 1.7e-5 at most (the estimates stop with lavaan's nlminb)
+    for column in ["mi", "mi.scaled", "epc", "sepc.all"]:
+        np.testing.assert_allclose(joined.loc[real, column], joined.loc[real, column + "_r"],
+                                   rtol=3e-4, atol=1e-6, equal_nan=True, err_msg=f"{case} {column}")
 
 
 def _factor_frame(reference, levels):
@@ -193,6 +199,27 @@ def test_ordered_factor_columns_are_ordinal_without_ordered_as_in_lavaan(referen
     mixed["E2"] = pd.to_numeric(mixed["E2"].cat.codes)
     with pytest.raises(NotImplementedError, match="mixed"):
         cfa(MODEL_E, mixed)
+    # an unused level stops lavaan when it finds the ordered factors itself; ordered = TRUE drops
+    # the level (R: table(E1) is 138 117 117 78 50; lavaan lists the frequencies in level order)
+    unused = _factor_frame(reference, ["none"] + LABELS)
+    with pytest.raises(ValueError, match=r"categories of variable `E1' are empty in group 1; "
+                                         r"frequencies are \[0, 138, 117, 117, 78, 50\]"):
+        cfa(MODEL_E, unused)
+    pd.testing.assert_frame_equal(cfa(MODEL_E, unused, ordered=True).parameter_estimates(),
+                                  explicit.parameter_estimates())
+
+
+def test_category_emptied_by_the_listwise_deletion_stops_as_lavaan(reference):
+    # ordered = TRUE makes the factors before lavaan deletes the incomplete cases: E1 = 5 only
+    # where E2 is missing leaves an empty category (R's message, with numbers or factors)
+    data = reference("lavaan_data")[[f"E{i}" for i in range(1, 6)]].astype(float)
+    data.loc[data["E1"] == 5, "E2"] = np.nan
+    text = (r"some categories of variable `E1' are empty in group 1; frequencies are "
+            r"\[138, 117, 117, 78, 0\]")
+    factors = data.apply(lambda c: pd.Categorical(c, categories=[1, 2, 3, 4, 5], ordered=True))
+    for frame, kwargs in [(data, {"ordered": True}), (factors, {"ordered": True}), (factors, {})]:
+        with pytest.raises(ValueError, match=text):
+            cfa(MODEL_E, frame, **kwargs)
 
 
 def test_heywood_case_gives_nan_scores_as_lavaan(reference):
@@ -205,20 +232,53 @@ def test_heywood_case_gives_nan_scores_as_lavaan(reference):
     assert scores.columns.tolist() == expected.columns.tolist() and len(scores) == len(expected)
 
 
-# A chain of three correlated indicators is scored by lavaan's GHK integration, which is not ported: predict raises,
-# report_cfa keeps the other nine components and warns.
-def test_chain_of_residual_covariances_in_report_cfa(reference):
+# Indicators joined by residual covariances are scored together, as lavaan's
+# lav_predict_theta_blocks: three or more by lavaan's GHK integration on its fixed lattice (no
+# random numbers), two by the bivariate normal probability.
+CHAIN = "F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x2 ~~ x3"
+CHAINS = {"chain": (CHAIN, {}), "chain_t": (CHAIN, {"parameterization": "theta"}),
+          "chain4": (CHAIN + "; x3 ~~ x4", {}),
+          "pairs": ("F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x3 ~~ x4", {})}
+
+
+@pytest.mark.parametrize("case", list(CHAINS))
+def test_chain_of_residual_covariances_is_scored_by_ghk_as_lavaan(reference, case):
+    model, kwargs = CHAINS[case]
     data = reference("cfa_scale_data")
-    fit = cfa("F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x2 ~~ x3", data, ordered=True)
-    with pytest.raises(NotImplementedError, match="GHK"):
-        fit.predict()
+    fit = cfa(model, data, ordered=True, **kwargs)
+    expected = reference(f"cfa_scale_{case}_predict")
+    scores = fit.predict()
+    assert scores.columns.tolist() == expected.columns.tolist()
+    # measured: 2.4e-7 at most (the estimates and scores stop where lavaan's optimizers stop)
+    np.testing.assert_allclose(scores.to_numpy(), expected.to_numpy(float), atol=1e-6)
+
+
+def test_block_without_positive_definite_theta_is_scored_one_by_one_as_lavaan(reference):
+    # x1 ~~ 0.9*x2 is more than the residual variances allow: lavaan warns, leaves the block out
+    data = reference("cfa_scale_data")
+    fit = cfa("F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ 0.9*x2; x2 ~~ x3", data, ordered=True)
+    with pytest.warns(UserWarning, match="THETA is not positive definite"):
+        scores = fit.predict()
+    # measured: 1.5e-6 at most
+    expected = reference("cfa_scale_npd_predict")
+    np.testing.assert_allclose(scores.to_numpy(), expected.to_numpy(float), atol=3e-6)
+
+
+def test_report_cfa_keeps_the_other_components_when_scores_are_not_ported(reference, monkeypatch):
+    data = reference("cfa_scale_data")
+    fit = cfa(CHAINS["chain"][0], data, ordered=True)
+    result = report_cfa(fit)  # rwf returns all ten components, predict with the GHK scores
+    assert len(result) == 10 and result["predict"].shape == (len(data), 7)
+    expected = reference("cfa_scale_chain_predict")["F"]
+    np.testing.assert_allclose(result["predict"]["F"], expected, atol=1e-6)
+
+    def unported(self):
+        raise NotImplementedError("not ported")
+    monkeypatch.setattr(type(fit), "predict", unported)
     with pytest.warns(UserWarning, match="factor scores are not computed"):
         result = report_cfa(fit)
     assert len(result) == 10 and len(result["parameters"]) > 0 and len(result["modification_indices"]) > 0
     assert result["predict"].shape == (len(data), 6)  # the data columns only
-    # two separate pairs are not a chain: scores are computed
-    pairs = cfa("F =~ x1 + x2 + x3 + x4 + x5 + x6; x1 ~~ x2; x3 ~~ x4", data, ordered=True)
-    assert pairs.predict().shape == (len(data), 1) and not pairs.predict().isna().any().any()
 
 
 def test_report_cfa_excel_writes_the_op_column_as_text(reference, tmp_path):
@@ -232,9 +292,8 @@ def test_report_cfa_excel_writes_the_op_column_as_text(reference, tmp_path):
 
 @pytest.mark.parametrize("estimator, error, text", [
     ("foo", ValueError, 'invalid value in estimator option: "foo"'),
-    ("WLSM", NotImplementedError, "not ported"), ("DWLS", NotImplementedError, "not ported"),
-    ("WLS", NotImplementedError, "not ported"), ("ULS", NotImplementedError, "not ported"),
-    ("ULSM", NotImplementedError, "not ported"), ("ML", ValueError, "not supported for ordered data"),
+    ("WLS", NotImplementedError, "not ported"),
+    ("ML", ValueError, "not supported for ordered data"),
     ("MLR", ValueError, "not supported for ordered data"), ("GLS", ValueError, "not supported for ordered data")])
 def test_estimator_validation_with_ordered(reference, estimator, error, text):
     data = reference("cfa_scale_data")
@@ -242,6 +301,11 @@ def test_estimator_validation_with_ordered(reference, estimator, error, text):
         cfa("F =~ x1 + x2 + x3", data, ordered=True, estimator=estimator)
     assert cfa("F =~ x1 + x2 + x3", data, ordered=True, estimator="default").estimator == "WLSMV"
     assert cfa("F =~ x1 + x2 + x3", data, ordered=True, estimator="ulsmv").estimator == "ULSMV"
+    # WLSM, DWLS, ULS and ULSM fit (lavaan's numbers: test_variants_equal_lavaan); lavaan's call
+    # keeps the text given
+    for name in ["wlsm", "DWLS", "Uls", "ULSM"]:
+        fit = cfa("F =~ x1 + x2 + x3 + x4", data, ordered=True, estimator=name)
+        assert fit.estimator == name.upper() and f'estimator="{name}"' in "".join(fit.r_call)
 
 
 def test_estimator_validation_on_continuous_data(reference):
@@ -271,6 +335,11 @@ def test_missing_validation_follows_lavaan(reference):
             cfa(model, data, ordered=True, missing=value)
         with pytest.raises(NotImplementedError, match="not ported"):  # valid on continuous data in lavaan
             cfa(model, data.astype(float), missing=value)
+    # lavaan's message names the option, not its alias (R: missing = "ml.x" not available ...)
+    for value, name in [("fiml.x", "ml.x"), ("direct.x", "ml.x"), ("twostage", "two.stage"),
+                        ("robust.twostage", "robust.two.stage")]:
+        with pytest.raises(ValueError, match=f'missing = "{name}" is not available in the'):
+            cfa(model, data, ordered=True, missing=value)
     # continuous data: "default" is listwise, "fiml" and "direct" are "ml"
     plain = cfa(model, data.astype(float)).parameter_estimates()
     pd.testing.assert_frame_equal(cfa(model, data.astype(float), missing="default").parameter_estimates(), plain)

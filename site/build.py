@@ -2,6 +2,7 @@
 
 1. finds the public functions of pwf and groups them by sections.yml,
 2. writes one reference page per function with quartodoc (pwf_renderer.py makes the examples run),
+   and one per dataset from pwf.datasets.DATASET_DOCS,
 3. copies README.md to the home page,
 4. renders the site with Quarto into docs/ and
 5. lists the examples that failed.
@@ -99,6 +100,79 @@ def write_reference():
     return n_pages
 
 
+def dataset_pages():
+    """(page, key, title) of each dataset; rwf's datasets are df_insurance, ... as in rwf's site."""
+    from pwf.datasets import DATASET_DOCS, DATASETS
+
+    return [(f"df_{key}" if key in DATASETS else key, key, doc["title"])
+            for key, doc in DATASET_DOCS.items()]
+
+
+def find_section(node, title):
+    """The {section: title, contents: [...]} entry of quartodoc's sidebar, searched at any depth."""
+    if isinstance(node, dict):
+        if node.get("section") == title and isinstance(node.get("contents"), list):
+            return node
+        node = list(node.values())
+    for item in node if isinstance(node, list) else []:
+        found = find_section(item, title)
+        if found is not None:
+            return found
+    return None
+
+
+def list_in_index(pages):
+    """The dataset pages as rows after the last row of the Datasets table of reference/index.qmd."""
+    index = SITE / "reference" / "index.qmd"
+    lines = index.read_text(encoding="utf-8").splitlines() if index.exists() else []
+    start = next((i for i, line in enumerate(lines) if line.strip() == "## Datasets"), None)
+    if start is None:
+        print("warning: reference/index.qmd has no Datasets section to list the dataset pages")
+        return
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end].lstrip().startswith("|")):
+        end += 1
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    rows = [f"| [{name}]({name}.qmd) | {title} |" for name, _, title in pages]
+    index.write_text("\n".join(lines[:end] + rows + lines[end:]) + "\n", encoding="utf-8")
+
+
+def list_in_sidebar(pages):
+    """The dataset pages after the functions of the Datasets section of _sidebar.yml."""
+    sidebar = SITE / "_sidebar.yml"
+    config = yaml.safe_load(sidebar.read_text(encoding="utf-8")) if sidebar.exists() else None
+    section = find_section(config, "Datasets")
+    if section is None:
+        print("warning: _sidebar.yml has no Datasets section to list the dataset pages")
+        return
+    first = next((item for item in section["contents"] if isinstance(item, str)), "")
+    prefix = first.rsplit("/", 1)[0] + "/" if "/" in first else ""
+    section["contents"] += [f"{prefix}{name}.qmd" for name, _, _ in pages]
+    text = yaml.safe_dump(config, sort_keys=False, allow_unicode=True)
+    sidebar.write_text(text, encoding="utf-8")
+
+
+def write_dataset_pages():
+    """
+    One page per dataset, as rwf's site has: its help page (describe_dataset) and an example that
+    loads it, listed under Datasets in the reference index and the sidebar that quartodoc wrote.
+    """
+    from pwf.datasets import describe_dataset
+
+    pages = dataset_pages()
+    for name, key, title in pages:
+        body = describe_dataset(key).split("\n", 1)[1]  # the title goes into the front matter
+        front = yaml.safe_dump({"title": title}, allow_unicode=True)
+        example = (f"```{{python}}\nfrom pwf.datasets import load_dataset\n\n"
+                   f'{name} = load_dataset("{key}")\n{name}.head()\n```\n')
+        text = f"---\n{front}---\n{body}\n## Examples\n\n{example}"
+        (SITE / "reference" / f"{name}.qmd").write_text(text, encoding="utf-8")
+    list_in_index(pages)
+    list_in_sidebar(pages)
+    return len(pages)
+
+
 def write_home():
     """README.md is the home page; its links to files of the repository point to GitHub."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -185,15 +259,18 @@ def main():
     if args.fresh:
         shutil.rmtree(SITE / "_freeze", ignore_errors=True)
     pages = write_reference()
+    datasets = write_dataset_pages()
     write_home()
-    print(f"{pages} reference pages written")
+    print(f"{pages} reference pages and {datasets} dataset pages written")
     if args.no_render:
         return 0
     run_pages(args.jobs)
     subprocess.run(["quarto", "render", str(SITE)], check=True)
     (DOCS / ".nojekyll").write_text("")
     failing = failed_examples()
-    qmds = [p for p in (SITE / "reference").glob("*.qmd") if p.name != "index.qmd"]
+    data_pages = {f"{name}.qmd" for name, _, _ in dataset_pages()}
+    qmds = [p for p in (SITE / "reference").glob("*.qmd")
+            if p.name != "index.qmd" and p.name not in data_pages]
     cells = sum(p.read_text().count("#| error: true") for p in qmds)
     with_examples = sum("#| error: true" in p.read_text() for p in qmds)
     print(f"\nsite built in {DOCS} in {time.time() - start:.0f} s: {pages} function pages, "

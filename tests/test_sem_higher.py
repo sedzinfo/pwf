@@ -42,6 +42,9 @@ EXTRA_CASES = {
     "mixed_two_latent_observed": ("f1 =~ v1 + v2 + v3; f2 =~ v4 + v5 + v6; g =~ f1 + f2 + v7", {}),
     "indicator_on_x": ("w =~ y1 + y2 + y3; y1 ~ x", {}),
     "indicator_on_higher": (TWO + "; w =~ y1 + y2 + y3; y1 ~ g1", {}),
+    # first-order factors of two second-order factors regressed on x: no residual covariance (they
+    # are indicators, not lavaan's auto.cov.y outcomes), and f1 ~ f4 is a candidate in modindices
+    "two_first_on_x": (TWO + "; f1 ~ x; f4 ~ x", {}),
 }
 # the absolute part covers parameters near 0, where lavaan's early stop shows more than a relative error
 TOL = {c: (ESTIMATE_TOL, 2e-4) for c in ["est", "se", "z", "ci.lower", "ci.upper", "std.lv", "std.all", "std.nox"]}

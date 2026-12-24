@@ -119,7 +119,7 @@ Every module also runs as a script with worked examples, e.g. `python -m pwf.glm
 
 | Module | Contents |
 | --- | --- |
-| `datasets` | `load_dataset("insurance")`: rwf's datasets (`df_insurance`, ...) and example data |
+| `datasets` | `load_dataset("insurance")`: rwf's datasets (`df_insurance`, ...) and example data; `describe_dataset("insurance")`: their help pages |
 | `functions` | Data frame and vector helpers (`round_dataframe`, `change_data_type`, `remove_nc`, `dotnames`, ...) |
 | `functions_cdf` | Data frame checks (`cdf`, `cdff`) |
 | `functions_environment` | `get_fwd`, `combine_files`, `write_txt`, ... |
@@ -170,6 +170,36 @@ The docstrings (description, Parameters, Returns, Examples) are the reference do
 as a website with [pdoc](https://pdoc.dev): `make docs` (writes docs/) or `make docs-serve`.
 
 The help pages, one per function with its examples run, are at <https://sedzinfo.github.io/pwf/> (built with `make site`; see [site/README.md](site/README.md)).
+
+## Acknowledgments
+
+pwf ships rwf's example data sets, which come from the people and groups below.
+`describe_dataset()` gives the source and license of each.
+
+- `admission`: the UCLA Statistical Consulting Group, which made up these data for its
+  [example of logistic regression](https://stats.oarc.ucla.edu/r/dae/logit-regression/).
+- `automotive_data`: Jeffrey Schlimmer, for the [Automobile](https://doi.org/10.24432/C5B01C)
+  data of the UCI Machine Learning Repository (CC BY 4.0).
+- `blood_pressure`: StataCorp, for `bpwide.dta`, fictional data of the Stata manuals.
+- `co2`: Potvin, Lechowicz and Tardif (1990), through R's `datasets::CO2`.
+- `crop_yield` and `responses_state`: Corey Bryant, who made them up. Nine of the data sets
+  were downloaded from his [Data-sets](https://github.com/Corey-Bryant/Data-sets) repository.
+- `difficile`: Andy Field, Jeremy Miles and Zoë Field, for the Viagra example of
+  *Discovering Statistics Using R* (2012), also in Andy Field's
+  [discovr](https://github.com/profandyfield/discovr) package (GPL-3).
+- `insurance`: Brett Lantz, for the simulated data of *Machine Learning with R* (2013).
+- `ocean` and `sexual_comp`: the
+  [Open-Source Psychometrics Project](https://openpsychometrics.org/_rawdata/), and for the
+  items of `ocean`, the [International Personality Item Pool](https://ipip.ori.org/).
+- `personality`: Ken Butler, for the data of his book
+  [Problems and Solutions in Applied Statistics](https://nxskok.github.io/pasias/), and
+  Oliver P. John, for the Big Five Inventory.
+- `responses`: Miroslav Sabo, for the
+  [Young People Survey](https://www.kaggle.com/datasets/miroslavsabo/young-people-survey) (CC0).
+- `titanic`: Thomas E. Cason, for titanic3. Data obtained from http://hbiostat.org/data
+  courtesy of the Vanderbilt University Department of Biostatistics.
+- `infert` and `iris`: R's datasets package; `tirt_triplets`: the R package thurstonianIRT
+  (GPL-3 or later).
 
 ## License
 

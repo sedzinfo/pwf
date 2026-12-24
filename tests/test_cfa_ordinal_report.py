@@ -150,7 +150,11 @@ def test_just_identified_model_equals_lavaan(df, reference):
 
 VARIANTS = {"theta": dict(parameterization="theta"), "ulsmv": dict(estimator="ULSMV"),
             "ulsmv_theta": dict(estimator="ULSMV", parameterization="theta"), "std_lv": dict(std_lv=True),
-            "std_lv_theta": dict(std_lv=True, parameterization="theta")}
+            "std_lv_theta": dict(std_lv=True, parameterization="theta"),
+            # lavaan's DWLS and ULS (standard test only), WLSM and ULSM (satorra.bentler test)
+            "dwls": dict(estimator="DWLS"), "uls": dict(estimator="ULS"),
+            "wlsm": dict(estimator="WLSM"),
+            "ulsm_theta": dict(estimator="ULSM", parameterization="theta")}
 
 
 @pytest.mark.parametrize("case", list(VARIANTS))
@@ -159,11 +163,14 @@ def test_variants_equal_lavaan(df, reference, case):
     expected = reference(f"cfa_variant_{case}_parameters")
     mine = fit.parameter_estimates()
     for column in ["est", "se", "std.lv", "std.all"]:
-        # measured: 2e-5 (theta), 1e-5 (std_lv), 2e-6 (ULSMV) relative; the engine converges to 1e-12, so the gap is
-        # lavaan's own nlminb stopping early (not closable here); 1e-4 leaves room
-        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float), rtol=1e-4,
-                                   atol=1e-5, equal_nan=True, err_msg=column)
-    _fit_vs_reference(fit, reference, case, rtol=1e-3, atol=1e-4)
+        # measured: se 4.1e-5 relative (ULSMV, ULSM theta), est 1.1e-5 (std_lv), 0 for DWLS and
+        # WLSM; the engine converges to 1e-12, so the gap is lavaan's own nlminb stopping early
+        np.testing.assert_allclose(mine[column].to_numpy(float), expected[column].to_numpy(float),
+                                   rtol=5e-5, atol=1e-7, equal_nan=True, err_msg=column)
+    _fit_vs_reference(fit, reference, case, rtol=1e-6, atol=1e-6)  # measured: 8e-8 beyond 1e-6
+    # the measures lavaan lists (DWLS and ULS: no scaled or robust ones), in its order
+    expected_names = reference(f"cfa_variant_{case}_fit")["measure"].tolist()
+    assert fit.fit_measures().index.tolist() == expected_names
     delta = reference(f"cfa_variant_{case}_std_delta")
     np.testing.assert_allclose(fit.inspect("std")["delta"]["scales"].to_numpy(), delta["delta"], atol=1e-12)
     assert (delta["delta"] == 1).all()  # lavaan: the standardized scales are all 1, also under theta
@@ -238,6 +245,37 @@ def test_report_cfa_on_a_categorical_fit(fit, reference, tmp_path):
     assert len(result["parameters"]) == len(reference("cfa_ordinal_parameters"))
     assert result["fit_indices"].shape[0] == len(reference("cfa_ordinal_fit_indices"))
     assert (tmp_path / "ordinal.xlsx").exists()
+
+
+def test_report_cfa_on_a_dwls_fit_without_scaled_measures(df, reference, tmp_path):
+    result = report_cfa(cfa(MODEL, df, ordered=True, estimator="DWLS"), file=str(tmp_path / "dwls"))
+    expected = reference("cfa_variant_dwls_fit")  # lavaan's fitMeasures of the DWLS fit: 44 rows
+    assert result["fit_indices"].index.tolist() == expected["measure"].tolist()
+    assert (tmp_path / "dwls.xlsx").exists() and (tmp_path / "dwls_diagram.pdf").exists()
+
+
+def test_incremental_indices_follow_lavaans_edge_rules(df):
+    from pwf._ordinal import _incremental
+    # lavaan:::lav_fit_rfi, lav_fit_nfi and lav_fit_ifi of R on (x2, df, x2_null, df_null)
+    cases = [((3074.19488775664, 35, 3911.68105858277, 45), (1.0, 0.21409878726911269,
+                                                            0.21603174420861351)),
+             ((50, 20, 15, 45), (1.0, -2.3333333333333335, 1.0)),
+             ((30, 20, 20, 45), (1.0, -0.5, np.nan)),
+             ((1e-9, 0, 95.5, 3), (1.0, 1.0, 0.99999999998952871)),
+             ((40, 50, 300, 45), (np.nan, np.nan, 1.04))]
+    for args, expected in cases:
+        mine = _incremental(*args)
+        np.testing.assert_allclose([mine["rfi"], mine["nfi"], mine["ifi"]], expected, rtol=1e-14,
+                                   err_msg=str(args))
+    # a ULSM fit whose scaled statistic per df is above the baseline's: lavaan's rfi.scaled is 1
+    fit = cfa("E =~ E1 + 0.8*E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4 + N5", df, ordered=True,
+              estimator="ULSM", parameterization="theta", std_lv=True)
+    measures = fit.fit_measures()
+    assert measures["rfi.scaled"] == 1.0
+    # R's fitMeasures (measured: 5.2e-6 relative at most, tli.scaled)
+    np.testing.assert_allclose(measures[["chisq.scaled", "tli.scaled", "nfi.scaled", "ifi.scaled"]],
+                               [3074.19488775664, -0.0105659673132557, 0.214098787269112,
+                                0.216031744208613], rtol=1e-5)
 
 
 def test_names_that_are_present_but_no_indicator_are_ignored(df):

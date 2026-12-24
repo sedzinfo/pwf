@@ -49,7 +49,7 @@ from plotnine import (
 try:
     from ._igraph_layout import layout_with_fr
     from ._rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
-                           r_merge_rows)
+                           r_match_arg, r_merge_rows)
     from ._sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
     from ._ordinal import OrdinalSEM
     from .functions import remove_nc
@@ -62,7 +62,7 @@ try:
 except ImportError:
     from _igraph_layout import layout_with_fr
     from _rcompat import (gg_linewidth, gg_text_size, gg_unit_pt, r_curve, r_layout_as_tree, r_layout_in_circle,
-                          r_merge_rows)
+                          r_match_arg, r_merge_rows)
     from _sem import SEMFit, _lavaan_call, cfa, sem, simulate_data
     from _ordinal import OrdinalSEM
     from functions import remove_nc
@@ -104,6 +104,8 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
         others). Defaults to "std". As in rwf, "eq" needs a model with
         labels: on a model without any it raises ValueError, as rwf fails.
     layout (str, optional): "tree", "circle", or "spring". Defaults to "tree".
+        As R's match.arg, what and layout take a unique prefix ("st", "tr"),
+        and None means the default.
         "spring" is igraph's layout_with_fr(niter = 1000), which starts from
         random positions: call pwf.set_seed() first for a repeatable picture
         (rwf's after set.seed() with the same seed).
@@ -125,10 +127,8 @@ def plot_cfa_gg(model, what="std", layout="tree", label_size=3.2, edge_label_siz
     >>> plot_cfa_gg(fit, what="std", layout="spring")
     """
     _check_model(model)
-    if what not in ("std", "est", "eq"):
-        raise ValueError('what must be one of "std", "est", "eq"')
-    if layout not in ("tree", "circle", "spring"):
-        raise ValueError('layout must be one of "tree", "circle", "spring"')
+    what = r_match_arg(what, ["std", "est", "eq"])
+    layout = r_match_arg(layout, ["tree", "circle", "spring"])
 
     pe = model.parameter_estimates()
     pe = pe[pe["op"] != "r2"].reset_index(drop=True)
@@ -282,10 +282,13 @@ def _summary_text(model, fit_indices):
     """A short text summary of the model, in place of lavaan's summary() print."""
     fit = fit_indices["fit"]
     if isinstance(model, OrdinalSEM):
-        return "\n".join([
-            f"Estimator: {model.estimator}    Observations: {model.n}    Free parameters: {model.npar}",
-            f"Chi-square: {fit['chisq']:.3f}    df: {fit['df']:.0f}    p: {fit['pvalue']:.4f}",
-            f"Scaled chi-square: {fit['chisq.scaled']:.3f}    df: {fit['df.scaled']:.3f}    p: {fit['pvalue.scaled']:.4f}",
+        # DWLS and ULS have lavaan's standard test only: no scaled line
+        scaled = [f"Scaled chi-square: {fit['chisq.scaled']:.3f}    df: {fit['df.scaled']:.3f}    "
+                  f"p: {fit['pvalue.scaled']:.4f}"] if "chisq.scaled" in fit.index else []
+        head = [f"Estimator: {model.estimator}    Observations: {model.n}    "
+                f"Free parameters: {model.npar}",
+                f"Chi-square: {fit['chisq']:.3f}    df: {fit['df']:.0f}    p: {fit['pvalue']:.4f}"]
+        return "\n".join(head + scaled + [
             f"CFI: {fit['cfi']:.3f}    TLI: {fit['tli']:.3f}    RMSEA: {fit['rmsea']:.3f} "
             f"[{fit['rmsea.ci.lower']:.3f}, {fit['rmsea.ci.upper']:.3f}]    SRMR: {fit['srmr']:.3f}"])
     lines = [
@@ -330,6 +333,9 @@ def report_cfa(model, file=None, w=10, h=10):
     the items named X1, X2, ... and the rows numbered 1 to n) and call, as
     in rwf.
 
+    Unlike rwf, the diagrams are not drawn on the screen (rwf prints them to
+    the open device); they are in the PDF and in plot_cfa().
+
     Examples:
     >>> fit = cfa("LATENT =~ ITEM1 + ITEM2 + ITEM3 + ITEM4 + ITEM5", df)
     >>> result = report_cfa(fit)
@@ -348,7 +354,10 @@ def report_cfa(model, file=None, w=10, h=10):
     modification_indices = model.modification_indices()
     # rwf's data.frame(model@SampleStats@cov): a matrix without names, so X1, X2, ... and rows 1, 2, ...
     observed_names = [f"X{k + 1}" for k in range(len(model.observed))]
-    sample_covariance = pd.DataFrame(np.asarray(model.sample_cov), columns=observed_names)
+    # under missing = "ml" lavaan's SampleStats@cov is the pairwise covariance times (N - 1) / N,
+    # not the EM estimate the fit uses (_start_cov holds it)
+    covariance = model._start_cov if getattr(model, "missing", None) == "ml" else model.sample_cov
+    sample_covariance = pd.DataFrame(np.asarray(covariance), columns=observed_names)
     unstandardized_estimates = model.inspect("est")
     standardized_estimates = model.inspect("std")
     group = pd.DataFrame()
@@ -358,8 +367,8 @@ def report_cfa(model, file=None, w=10, h=10):
     try:
         scores = model.predict().reset_index(drop=True)
     except NotImplementedError as error:
-        # lavaan scores a chain of three or more correlated indicators by GHK integration, which is not ported:
-        # keep the other nine components rather than lose the whole report, and say what is missing
+        # a fit whose factor scores are not ported (none since lavaan's GHK integration is): keep
+        # the other nine components rather than lose the whole report, and say what is missing
         warnings.warn(f"report_cfa: the factor scores are not computed, so predict holds the data only ({error})")
         scores = pd.DataFrame(index=data_part.index)
     predict = pd.concat([data_part, scores], axis=1)
@@ -461,7 +470,8 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     minnobs, maxnobs, stepping (int, optional): Sample sizes from minnobs to
         maxnobs in steps of stepping. Defaults to 50, 1000, 10.
     file (str, optional): Output filename (without extension) for a PDF and
-        an Excel workbook.
+        an Excel workbook. Unlike rwf, which also draws every scatter plot on
+        the screen (with or without file), pwf only writes them to the PDF.
     w, h (float, optional): PDF page size in inches. Defaults to 10, 10.
 
     Returns:

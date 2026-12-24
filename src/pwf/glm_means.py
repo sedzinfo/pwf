@@ -23,12 +23,14 @@ import pandas as pd
 from scipy import stats
 from scipy.stats import levene, bartlett
 try:
-    from ._rcompat import (r_label as _level_label, r_levels as _factor_levels, r_uniroot,
+    from ._rcompat import (r_label as _level_label, r_levels as _factor_levels,
+                           r_match_alternative, r_qt, r_uniroot,
                            resolve_columns as _resolve_columns)
     from .functions_excel import report_dataframe
     from .functions_statistical import compute_adjustment
 except ImportError:
-    from _rcompat import (r_label as _level_label, r_levels as _factor_levels, r_uniroot,
+    from _rcompat import (r_label as _level_label, r_levels as _factor_levels,
+                          r_match_alternative, r_qt, r_uniroot,
                           resolve_columns as _resolve_columns)
     from functions_excel import report_dataframe
     from functions_statistical import compute_adjustment
@@ -39,7 +41,7 @@ _COHENS_D_COMMENT = ("measure of effect size\n\nCohen's d_av: |mean2 - mean1| / 
                      "Very small\t0.01\t\tSawilowsky (2009)\n"
                      "Small\t\t0.20\t\tCohen (1988)\nMedium\t\t0.50\t\tCohen (1988)\n"
                      "Large\t\t0.80\t\tCohen (1988)\nVery large\t1.20\t\tSawilowsky (2009)\n"
-                     "Huge\t\t12.0\t\tSawilowsky (2009)")
+                     "Huge\t\t2.0\t\tSawilowsky (2009)")
 
 
 def _parse_formula(formula):
@@ -51,6 +53,13 @@ def _parse_formula(formula):
 def _t_test_two_sample(x, y, alternative="two.sided", mu=0, var_equal=False, conf_level=0.95):
     """Two-sample stats::t.test(x, y, ...): statistic, df, p, conf_int, method."""
     nx, ny = len(x), len(y)
+    # R's checks and error texts
+    if var_equal and (nx < 1 or ny < 1 or nx + ny < 3):
+        raise ValueError("not enough observations")
+    if not var_equal and nx < 2:
+        raise ValueError("not enough 'x' observations")
+    if not var_equal and ny < 2:
+        raise ValueError("not enough 'y' observations")
     mx, my = np.mean(x), np.mean(y)
     vx, vy = np.var(x, ddof=1), np.var(y, ddof=1)
     if var_equal:
@@ -61,16 +70,18 @@ def _t_test_two_sample(x, y, alternative="two.sided", mu=0, var_equal=False, con
         stderrx, stderry = np.sqrt(vx / nx), np.sqrt(vy / ny)
         stderr = np.sqrt(stderrx ** 2 + stderry ** 2)
         df = stderr ** 4 / (stderrx ** 4 / (nx - 1) + stderry ** 4 / (ny - 1))
+    if stderr < 10 * np.finfo(float).eps * max(abs(mx), abs(my)):
+        raise ValueError("data are essentially constant")
     tstat = (mx - my - mu) / stderr
     if alternative == "less":
         p = stats.t.cdf(tstat, df)
-        cint = (-np.inf, tstat + stats.t.ppf(conf_level, df))
+        cint = (-np.inf, tstat + r_qt(conf_level, df))
     elif alternative == "greater":
         p = stats.t.sf(tstat, df)
-        cint = (tstat - stats.t.ppf(conf_level, df), np.inf)
+        cint = (tstat - r_qt(conf_level, df), np.inf)
     else:
         p = 2 * stats.t.cdf(-abs(tstat), df)
-        q = stats.t.ppf(1 - (1 - conf_level) / 2, df)
+        q = r_qt(1 - (1 - conf_level) / 2, df)
         cint = (tstat - q, tstat + q)
     cint = tuple(mu + c * stderr for c in cint)
     method = "Welch Two Sample t-test" if not var_equal else " Two Sample t-test"
@@ -280,15 +291,20 @@ def _pairwise_report(df, dv, iv, run_test, file, comment, sheet="t test"):
     for dependent in _resolve_columns(df, dv):
         for independent in _resolve_columns(df, iv):
             complete = df[df[[dependent, independent]].notna().all(axis=1)]
-            for f1, f2 in itertools.combinations(_factor_levels(complete[independent]), 2):
+            levels = _factor_levels(complete[independent])
+            if len(levels) < 2:  # R's utils::combn(levels, 2)
+                raise ValueError("n < m")
+            for f1, f2 in itertools.combinations(levels, 2):
                 x, y = _group_values(complete, dependent, independent, (f1, f2))
                 n1, n2 = len(x), len(y)
                 mean1, mean2 = x.mean(), y.mean()
                 sd1, sd2 = x.std(ddof=1), y.std(ddof=1)
                 sd_pooled = np.sqrt((sd1 ** 2 + sd2 ** 2) / 2)
                 cohen_d = abs(mean2 - mean1) / sd_pooled
-                k_squared, p_bartlett = bartlett(x, y)
                 test_columns, r = run_test(x, y, cohen_d)
+                if min(n1, n2) < 2:  # R's bartlett.test, run after the test as in rwf
+                    raise ValueError("there must be at least 2 observations in each group")
+                k_squared, p_bartlett = bartlett(x, y)
                 rows.append({"DV": dependent, "IV": independent,
                              "level1": _level_label(f1), "level2": _level_label(f2),
                              "n1": n1, "n2": n2, **test_columns,
@@ -364,6 +380,7 @@ def report_ttests(df, dv, iv, file=None, alternative="two.sided", mu=0, var_equa
     >>> report_ttests(df=df_blood_pressure, dv="bp_before", iv=["sex", "agegrp"])
     >>> report_ttests(df=df_blood_pressure, dv=4, iv=[2, 3], var_equal=True, file="ttest")
     """
+    alternative = r_match_alternative(alternative)
     comment = {
         "DV": "dependent variable", "IV": "independent variable",
         "level1": "level 1", "level2": "level 2",
@@ -405,8 +422,9 @@ def compute_wilcoxon_effect_size(formula, data, mu=0, exact=None, correct=True):
     formula (str): "dv ~ group" with a two-level group.
     data (pandas.DataFrame): Data containing both variables.
     mu (float, optional): Location shift. Defaults to 0.
-    exact (bool, optional): Exact p value; None (default) uses it when both
-        groups have fewer than 50 values and there are no ties.
+    exact (bool, optional): Exact p value; None (default) uses it when both groups have
+        fewer than 50 values (ties are handled by the exact conditional distribution,
+        as in R >= 4.6).
     correct (bool, optional): Continuity correction. Defaults to True.
 
     Returns:
@@ -444,8 +462,9 @@ def report_wtests(df, dv, iv, file=None, alternative="two.sided", mu=0, exact=No
     file (str, optional): Excel output filename without extension.
     alternative (str, optional): "two.sided" (default), "less" or "greater".
     mu (float, optional): Location shift. Defaults to 0.
-    exact (bool, optional): Exact test; None (default) uses it when both
-        groups have fewer than 50 values and there are no ties.
+    exact (bool, optional): Exact test; None (default) uses it when both groups have
+        fewer than 50 values (ties are handled by the exact conditional distribution,
+        as in R >= 4.6).
     correct (bool, optional): Continuity correction. Defaults to True.
     conf_level (float, optional): Confidence level. R's conf.level.
 
@@ -460,6 +479,7 @@ def report_wtests(df, dv, iv, file=None, alternative="two.sided", mu=0, exact=No
     >>> report_wtests(df=df_blood_pressure, dv="bp_before", iv=["sex", "agegrp"])
     >>> report_wtests(df=df_blood_pressure, dv=4, iv=[2, 3], alternative="less")
     """
+    alternative = r_match_alternative(alternative)
     comment = {
         "DV": "dependent variable", "IV": "independent variable",
         "level1": "level 1", "level2": "level 2",

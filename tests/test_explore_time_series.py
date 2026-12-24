@@ -206,3 +206,16 @@ def test_smooth_spline_cache_is_not_reused_for_other_data():
     smooth_spline(x, y, spar=.5, _cache=cache)
     shared = smooth_spline(x, 3 * y, spar=.5, _cache=cache)
     np.testing.assert_array_equal(shared["y"], smooth_spline(x, 3 * y, spar=.5)["y"])
+
+
+def test_ts_smoothing_colours_are_rwf_rainbow():
+    """
+    R: rainbow(5, end = 4 / 5) is #FF0000 #CCFF00 #00FF66 #0066FF #CC00FF; the curves use colours
+    2 to 6, the 6th is NA, so the last curve is not seen.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_hex
+    explore_time_series.ts_smoothing(np.sin(np.arange(40.0)), start=1, stop=5, step=1,
+                                     type="lowess")
+    colours = [to_hex(line.get_color(), keep_alpha=True) for line in plt.gca().lines[1:]]
+    assert colours == ["#ccff00ff", "#00ff66ff", "#0066ffff", "#cc00ffff", "#00000000"]

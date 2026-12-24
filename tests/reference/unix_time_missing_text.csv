@@ -1,0 +1,5 @@
+"QUARTER","MONTH","JULIAN","WEEKDAY","DAY_PERIOD","YEAR","MONTH_NUMERIC","DAY_NUMERIC","HOUR","MINUTE","SECOND","FULL_DATE","FULL_TIME"
+"QNA",NA,NA,NA,NA,"","  ","  ","  ","  ","  ","-  -  ","  :  "
+"Q1","March","060","Sunday","Evening","2026","03","01","23","00","00","2026-03-01","23:00"
+"Q1","March","060","Sunday","Night","2026","03","01","05","05","09","2026-03-01","05:05"
+"QNA",NA,NA,NA,NA,"","  ","  ","  ","  ","  ","-  -  ","  :  "

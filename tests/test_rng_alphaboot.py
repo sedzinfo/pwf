@@ -16,7 +16,7 @@ import pytest  # noqa: E402
 
 import pwf  # noqa: E402
 from conftest import assert_matches_reference  # noqa: E402
-from pwf import glm_reliability  # noqa: E402
+from pwf import _ldouble, glm_reliability  # noqa: E402
 
 KEY = {"f1": ["X1", "X2", "X3"], "f2": ["X4", "X5", "X6"]}
 CASES = {
@@ -98,6 +98,7 @@ def test_report_alpha_bootstrap_na_and_tiny_matches_rwf(reference, case):
 # rwf::report_alpha edge cases: every output, the errors and the warnings, against rwf under set.seed
 # (make_reference.R, section RNG ALPHA EDGE CASES; options(mc.cores = 1)). 2 and 3 items, NA, keys that reverse
 # items, items without variance, n = 1..3, resamples with a constant item or fewer distinct rows than items.
+# Also psych's check.keys (check_keys) given to rwf.
 # ---------------------------------------------------------------------------------------------------------
 REFERENCE_DIR = pathlib.Path(__file__).parent / "reference"
 
@@ -133,12 +134,19 @@ def _arguments(row):
     def named(text, sep, convert):
         return {part.split("=")[0]: [convert(v) for v in part.split("=", 1)[1].split(sep)]
                 for part in text.split(";")} if text else None
-    number = lambda v: float(v) if "." in v else int(v)  # noqa: E731
-    return dict(key=named(row["key"], ",", str), reverse=named(row["reverse"], ",", number),
-                questions=named(row["questions"], "|", str),
-                mini=None if row["mini"] == "NA" else float(row["mini"]),
-                maxi=None if row["maxi"] == "NA" else float(row["maxi"]),
-                cumulative=row["cumulative"] == "TRUE", n_iter=int(row["n_iter"]))
+    def number(v):  # a reversing key: a number, or an item name
+        try:
+            return float(v) if "." in v else int(v)
+        except ValueError:
+            return v
+    arguments = dict(key=named(row["key"], ",", str), reverse=named(row["reverse"], ",", number),
+                     questions=named(row["questions"], "|", str),
+                     mini=None if row["mini"] == "NA" else float(row["mini"]),
+                     maxi=None if row["maxi"] == "NA" else float(row["maxi"]),
+                     cumulative=row["cumulative"] == "TRUE", n_iter=int(row["n_iter"]))
+    if row["check_keys"] != "NA":  # psych's check.keys, given to rwf
+        arguments["check_keys"] = row["check_keys"] == "TRUE"
+    return arguments
 
 
 _EDGE_ARGS = _long("args").set_index("case")
@@ -152,6 +160,19 @@ _EDGE_NEXT = _long("nextu")
 
 @pytest.mark.parametrize("case", list(_EDGE_ARGS.index))
 def test_report_alpha_edge_cases_match_rwf(case):
+    _check_edge_case(case)
+
+
+@pytest.mark.parametrize("case", list(_EDGE_ARGS.index))
+def test_report_alpha_edge_cases_match_rwf_with_the_emulated_long_double(case):
+    """The same with _ldouble's emulation of R's 80-bit long double, which pwf uses where numpy's
+    longdouble is a double (Windows, arm64): n2, n2_two_items (s/n Inf), s006 (Kaiser count 2) and
+    const_double failed there."""
+    with _ldouble.emulated():
+        _check_edge_case(case)
+
+
+def _check_edge_case(case):
     row = _EDGE_ARGS.loc[case]
     data = _frame(_EDGE_DATA, case)
     pwf.set_seed(int(row["seed"]))
@@ -205,3 +226,24 @@ def test_glm_reliability_demo_seeds_pwf_not_numpy():
     """The module's __main__ demo (and its docstring examples) draw R's numbers: pwf.set_seed, not numpy's seed."""
     source = (pathlib.Path(glm_reliability.__file__)).read_text()
     assert "np.random.seed" not in source
+
+
+@pytest.mark.parametrize("emulate", [False, True])
+def test_long_double_cases_that_failed_on_windows_match_r(emulate):
+    """R adds cov.c's sums in its 80-bit long double on Windows too (R 4.6.2, reference BLAS): two
+    respondents correlate exactly 1 (n2: s/n Inf), s006's correlations put the eigenvalue that is
+    exactly 1 in exact arithmetic above 1 (R: 1 + 4.4e-16, kaiser_criterion 2), and 40 x 0.1 has sd
+    0. pwf's long double is numpy's on x86-64 Linux and _ldouble's emulation where numpy's
+    longdouble is a double (Windows, arm64)."""
+    # numpy's own long double only where it is the x87 type
+    with _ldouble.emulated(emulate or not _ldouble.NATIVE):
+        _, r, _ = glm_reliability._r_cov_cor(np.array([[2.0, 1, 2], [3, 3, 5]]))
+        assert r[np.tril_indices(3, -1)].tolist() == [1.0, 1.0, 1.0]
+        s006 = pd.DataFrame({"X1": [3.0, 1, 3, 2, 3, 1], "X2": [1.0, 3, 1, 1, 2, 1],
+                             "X3": [3.0, 2, 2, 2, 1, 2]})
+        _, r, _ = glm_reliability._r_pairwise(s006)
+        expected = [-0.36469840431289852, 0.0, -0.37796447300922725]
+        assert r[np.tril_indices(3, -1)].tolist() == expected
+        assert glm_reliability._kaiser_criterion(s006) == 2
+        assert glm_reliability._r_mean(np.full(40, 0.1)) == 0.10000000000000001
+        assert glm_reliability._r_sd(np.full(40, 0.1)) == 0.0

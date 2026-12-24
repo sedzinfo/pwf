@@ -50,6 +50,54 @@ def get_col_widths(df):
     # Then, we concatenate this to the max of the lengths of column name and its values for each column, left to right
     result=[idx_max]+[max([len(str(s)) for s in df[col].values]+[len(str(col))]) for col in df.columns]
     return result
+
+
+def _openxlsx_cell_length(value):
+    """
+    The length openxlsx's setColWidths(widths = "auto") counts for a cell: the bytes of a text
+    (UTF-8), the characters of a number as openxlsx stores it (fixed notation, 15 significant
+    digits) but at most 11, 5 for the error #NUM! (Inf, -Inf), 1 for a logical (stored as 1 or 0),
+    0 for a missing value.
+
+    Examples:
+    >>> [_openxlsx_cell_length(v) for v in ["αβ", 1 / 3, 0.5, 1e-10, np.inf, True, None, ""]]
+    [4, 11, 3, 11, 5, 1, 0, 0]
+    """
+    if value is None or value is pd.NaT or value is pd.NA:
+        return 0
+    if isinstance(value, str):
+        return len(value.encode("utf-8"))
+    if isinstance(value, (bool, np.bool_)):
+        return 1
+    if isinstance(value, pd.Timestamp):  # a Date or date-time: its serial number
+        value = (value - pd.Timestamp("1899-12-30")).total_seconds() / 86400
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        if np.isnan(value):
+            return 0
+        if np.isinf(value):
+            return len("#NUM!")
+        text = np.format_float_positional(float(value), precision=15, unique=False,
+                                          fractional=False, trim="-")
+        return min(len(text), 11)
+    return len(str(value).encode("utf-8"))
+
+
+def _openxlsx_col_widths(frame, scale):
+    """
+    Column widths (Excel's character units, from the row names column on) of openxlsx's
+    setColWidths(widths = "auto"), as rwf's excel_generic_format sets them: the longest cell of the
+    column (header and row names included, see _openxlsx_cell_length) times scale, at least 3,
+    plus 0.71. scale is openxlsx's character width of the cells' style over the base font's:
+    1 / 0.8575 (Calibri 11 over Calibri 10, Liberation Sans not being in its table) on the first
+    sheet rwf formats in a workbook, 1 on the later ones, whose style numbers openxlsx 4.2.9 looks
+    up past the end of its table (measured on rwf's workbooks: 18.20 for 15 characters on the
+    first sheet, 15.71 on the second).
+    """
+    columns = [[""] + [str(label) for label in frame.index]]
+    for k in range(frame.shape[1]):
+        columns.append([str(frame.columns[k])] + list(frame.iloc[:, k].astype(object)))
+    return [max(max(_openxlsx_cell_length(value) for value in values) * scale, 3) + 0.71
+            for values in columns]
 ##########################################################################################
 # GENERIC FORMAT EXCEL
 ##########################################################################################
@@ -223,11 +271,25 @@ def excel_generic_format(df, workbook, sheet="output", title=None, comment=None,
     whole = book.add_format({**_FONT, "border": 1, "border_color": _R_GRAY, "valign": "bottom", "num_format": "#0"})
     # rwf's header_style (header row and row-name column): black borders and numFmt, not bold
     header = book.add_format({**_FONT, "border": 1, "border_color": "black", "valign": "bottom", "num_format": numFmt})
-    widths = get_col_widths(frame)
-    worksheet.set_column(0, 0, widths[0] + 2, header)
+    flat = not any(isinstance(labels, pd.MultiIndex) for labels in (frame.columns, frame.index))
+    if not flat:
+        widths = [width + 2 for width in get_col_widths(frame)]
+    else:  # openxlsx's auto widths; xlsxwriter adds its own 5 pixel padding (5 / 7 of a character)
+        formatted = getattr(workbook, "_pwf_openxlsx_sheets", 0)  # sheets formatted before this one
+        workbook._pwf_openxlsx_sheets = formatted + 1
+        scale = 1 / 0.8575 if formatted == 0 else 1
+        widths = [width - 5 / 7 for width in _openxlsx_col_widths(frame, scale)]
+    worksheet.set_column(0, 0, widths[0], header)
     for k, column in enumerate(frame.columns, start=1):
-        style = _column_style(frame[column])
-        worksheet.set_column(k, k, widths[k] + 2, {"whole": whole, "decimal": content}.get(style))
+        style = {"whole": whole, "decimal": content}.get(_column_style(frame.iloc[:, k - 1]))
+        worksheet.set_column(k, k, widths[k], style)
+        if flat:
+            # openxlsx's addStyle stores a missing value as an empty cell with the column's style;
+            # pandas leaves the cell out (Excel then shows the column's style: it looks the same)
+            missing = frame.iloc[:, k - 1].astype(object).map(
+                lambda value: value is None or (not isinstance(value, str) and pd.isna(value)))
+            for row in np.flatnonzero(missing.to_numpy(dtype=bool)) + 1:
+                worksheet.write_blank(row, k, None, style)
     if not isinstance(frame.columns, pd.MultiIndex) and not isinstance(frame.index, pd.MultiIndex):
         for k, name in enumerate([""] + [str(column) for column in frame.columns]):
             worksheet.write_string(0, k, name, header)  # also "" in A1: a text cell, as openxlsx
@@ -400,10 +462,11 @@ def excel_confusion_matrix(df, workbook, title="Rows: predicted class. Columns: 
     decimal = book.add_format({**base, "num_format": "#0.00"})
     for i in range(n_rows):
         for j in range(n_cols):
-            row_label, column_label = frame.index[i], frame.columns[j]
-            if "p" in (row_label, column_label):
+            # rwf styles by position (the last two rows and columns, the "sum" and "p" margins),
+            # not by label: a class named "p" or "sum" is not a margin
+            if i == n_rows - 1 or j == n_cols - 1:
                 fmt = decimal
-            elif "sum" in (row_label, column_label):
+            elif i == n_rows - 2 or j == n_cols - 2:
                 fmt = whole
             else:
                 continue

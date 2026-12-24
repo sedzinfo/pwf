@@ -1,3 +1,5 @@
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -29,6 +31,48 @@ def test_extract_components_matches_rwf(model, reference):
     result = glm_reliability.extract_components(model, title="components")
     assert_matches_reference(result["components"], reference("extract_components"))
     assert result["plot"].labels.title == "components"
+
+
+# The examples of random_anova and extract_components: compute_shrout's data (set.seed(1) in R)
+# with all six effects; mixlm::Anova(type = "III") and rwf::extract_components() of the same model
+# in R 4.6.2
+EXAMPLE_TERMS = ["time", "person", "item", "time:person", "person:item", "time:item", "Residuals"]
+EXAMPLE_ANOVA = {
+    "Mean Sq": [3.0413000381595223, 1.8970686413137112, 0.19455805015291805, 0.53136623981364906,
+                0.39089349969844384, 0.038040883349084398, 0.20126914671642931],
+    "Df": [2, 9, 1, 18, 9, 2, 18],
+    "F value": [8.2613048170625785, 2.6311974944884766, 0.85457952776754942, 2.640077967649447,
+                1.9421431753232337, 0.18900504110886249, np.nan],
+    "Pr(>F)": [0.013460982779382791, 0.047562637800428686, 0.43287193869472929,
+               0.023095205674102393, 0.11028183913846867, 0.82940409816300475, np.nan],
+}
+EXAMPLE_VC = [0.13365810308566090, 0.19601300808634128, -0.00110357287260603, 0.16504854654860987,
+              0.06320811766067151, -0.01632282633673449, 0.20126914671642931]
+EXAMPLE_VC_PERCENT = [17.210158312103601, 25.239134945941661, 0.142098858266157, 21.252071888703259,
+                      8.138838472464689, 2.101768758278242, 25.915928764242402]
+
+
+def _run_docstring_example(function):
+    """Runs the function's docstring example in its module's namespace; returns the namespace."""
+    import doctest
+    namespace = {**vars(glm_reliability), "pwf": pwf, "pd": pd, "np": np}
+    for example in doctest.DocTestParser().get_examples(function.__doc__):
+        exec(compile(example.source, function.__name__, "exec"), namespace)
+    return namespace
+
+
+@pytest.mark.parametrize("name", ["random_anova", "extract_components"])
+def test_random_anova_and_extract_components_examples_match_rwf(name):
+    namespace = _run_docstring_example(getattr(glm_reliability, name))
+    model = namespace["model"]
+    assert list(model.anova.index) == EXAMPLE_TERMS
+    for column, expected in EXAMPLE_ANOVA.items():
+        np.testing.assert_allclose(model.anova[column].to_numpy(), expected, rtol=1e-10,
+                                   err_msg=column)
+    components = glm_reliability.extract_components(model=model)["components"]
+    assert components["component"].tolist() == EXAMPLE_TERMS
+    np.testing.assert_allclose(components["VC"].to_numpy(), EXAMPLE_VC, rtol=1e-10)
+    np.testing.assert_allclose(components["vc_percent"].to_numpy(), EXAMPLE_VC_PERCENT, rtol=1e-10)
 
 
 def test_extract_components_rejects_other_models():
@@ -262,3 +306,108 @@ def test_plot_mtmm_matches_rwf(reference):
     expected = reference("plot_mtmm_plot_data", keep_default_na=False)
     result = p.data.astype({c: str for c in ("trait_x", "method_x", "trait_y", "method_y")})
     assert_matches_reference(result, expected, rtol=1e-12)
+
+
+def test_plot_mtmm_text_has_the_theme_size(reference):
+    """R (ggplot2 4.0.5): ggplot_build(plot_mtmm(...)) gives the geom_text size 3.514598 mm."""
+    data = reference("plot_mtmm_data")
+    key = {"b": ["x1", "x2", "x3"], "A": ["x4", "x5", "x6"], "c": ["x7", "x8", "x9"]}
+    p = glm_reliability.plot_mtmm(data, key=key, method="method", subject="id", title="T")
+    text = [layer for layer in p.layers if type(layer.geom).__name__ == "geom_text"][0]
+    assert text.geom.aes_params["size"] == pytest.approx(3.514598 * 72.27 / 25.4, abs=1e-5)
+
+
+def test_random_anova_refuses_what_mixlm_does_otherwise():
+    # mixlm takes item (no r()) as fixed, and gives other components on unbalanced data
+    from conftest import _load_reference
+    design = _load_reference("vc_design")
+    with pytest.raises(NotImplementedError, match="fixed effects"):
+        glm_reliability.random_anova("response ~ r(person) + item", design)
+    with pytest.raises(ValueError, match="balanced design"):
+        glm_reliability.random_anova("response ~ r(time) * r(person)",
+                                     design.drop(index=[0, 6, 19]))
+
+
+def test_raw_alpha_of_one_item_is_nan_and_cfa_model_drops_commas():
+    # R: compute_raw_alpha(x[, 1, drop = FALSE]) is NaN; key_to_cfa_model removes every comma
+    assert np.isnan(glm_reliability.compute_raw_alpha(pd.DataFrame({"a": [1.0, 2, 4]})))
+    model = glm_reliability.key_to_cfa_model({"f1": ["a", "b"], "f2": ["c,d", "e"]})
+    assert model == "f1 =~ a+b \n f2 =~ cd+e \n"
+
+
+def test_mtmm_label_of_a_rounded_negative_zero_is_0():
+    # R: stringr::str_replace(round(c(-0.001, 0.004, -0.5), 2), "0\\.", ".")
+    labels = [glm_reliability._format_corr_label(v) for v in [-0.001, 0.004, -0.5]]
+    assert labels == ["0", "0", "-.5"]
+
+
+def test_mtmm_label_as_rwf_str_replace():
+    """R (rwf e95f6335, its own str_replace): str_replace(string = round(v, 2), pattern = "0\\.",
+    replacement = ".")."""
+    v = [1, .5, -.35, .05, .999, -.996, .285, .1049, -0.004, 0, 0.705, -1, 0.0049]
+    labels = [glm_reliability._format_corr_label(x) for x in v]
+    assert labels == ["1", ".5", "-.35", ".05", "1", "-1", ".28", ".1", "0", "0", ".7", "-1", "0"]
+
+
+def test_cov2cor_scales_by_the_root_of_the_inverse_variance_as_r():
+    """stats::cov2cor (R 4.6.2): Is = sqrt(1 / diag(V)), (Is * V) * Is, NaN for a zero variance
+    with R's warning; 1 / sqrt(3) is not sqrt(1 / 3) in the last bit (R's values, 17 digits)."""
+    r = glm_reliability._r_cov2cor(np.array([[3, 1.3], [1.3, 6]]))
+    assert r.ravel(order="F").tolist() == [1, 0.30641293851417056, 0.30641293851417062, 1]
+    assert glm_reliability._r_cov2cor(np.array([[3.0, 2], [2, 6]]))[0, 1] == 0.47140452079103168
+    with pytest.warns(RuntimeWarning, match="diag\\(V\\) had non-positive or NA entries"):
+        r = glm_reliability._r_cov2cor(np.array([[3.0, 0], [0, 0]]))
+    assert np.isnan(r[0, 1]) and np.isnan(r[1, 0]) and r[0, 0] == r[1, 1] == 1
+
+
+def test_cov2cor_warns_as_r_when_the_inverse_root_is_inf():
+    """R 4.6.2: cov2cor(matrix(c(1e-310, 1e-310, 1e-310, 1), 2)) warns (sqrt(1 / 1e-310) is Inf)
+    and gives 1, Inf, Inf, 1; no numpy overflow warning."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        r = glm_reliability._r_cov2cor(np.array([[1e-310, 1e-310], [1e-310, 1]]))
+    assert [str(w.message) for w in caught] == [
+        "diag(V) had non-positive or NA entries; the non-finite result may be dubious"]
+    assert r.ravel(order="F").tolist() == [1, np.inf, np.inf, 1]
+
+
+def test_response_frequency_merges_values_equal_to_15_digits_as_psych():
+    """psych::responseFrequency counts table() of each item plus one row of every value, minus 1;
+    table's levels are as.character()'s 15 digits, so 1 and 1 + 2^-50 share the level "1", which
+    keeps an extra count: psych 2.6.9 gives 3/7, 2/7, 2/7 and a miss of -1/6 for every item."""
+    x = pd.DataFrame({"X1": [1, 2, 3, 1 + 2 ** -50, 2, 3], "X2": [1.0, 3, 2, 2, 3, 1],
+                      "X3": [2.0, 2, 3, 1, 1, 3]})
+    frequency = glm_reliability._response_frequency(x)
+    assert list(frequency.columns) == ["1", "2", "3", "miss"]
+    np.testing.assert_allclose(frequency.to_numpy(), np.tile([3 / 7, 2 / 7, 2 / 7, -1 / 6], (3, 1)),
+                               rtol=1e-12)
+
+
+def test_matrix_product_with_nan_adds_in_double_as_r():
+    """R 4.6.2's %*% with a NaN (simple_matprod) adds the products in double:
+    rbind(c(.1, .2, .3, .4), c(NaN, 1, 1, 1)) %*% c(.7, .6, .3, .9) is 0.64000000000000012, NaN
+    (a long double sum gives 0.64)."""
+    a = np.array([[0.1, 0.2, 0.3, 0.4], [np.nan, 1, 1, 1]])
+    product = glm_reliability._r_matmul(a, np.array([[0.7], [0.6], [0.3], [0.9]]))
+    assert product[0, 0] == 0.64000000000000012 and np.isnan(product[1, 0])
+
+
+def test_report_alpha_example_matches_rwf(tmp_path, monkeypatch):
+    """rwf's report_alpha example (set.seed(12345), options(mc.cores = 1), R 4.6.2): the bootstrap
+    alphas of its second and third calls, which go on drawing from the same generator."""
+    import doctest
+    monkeypatch.chdir(tmp_path)  # the example writes alpha.xlsx
+    namespace = dict(vars(glm_reliability))
+    results = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for example in doctest.DocTestParser().get_examples(glm_reliability.report_alpha.__doc__):
+            if example.source.startswith("report_alpha("):
+                results.append(eval(example.source, namespace))
+            else:
+                exec(example.source, namespace)
+    assert (tmp_path / "alpha.xlsx").exists()
+    np.testing.assert_allclose(results[1]["result_boot"]["raw_alpha"].to_numpy(), [
+        0.750589519254606, 0.725097941978676, 0.724722364274246, 0.704106640452016], rtol=1e-12)
+    np.testing.assert_allclose(results[2]["result_boot"]["raw_alpha"].to_numpy(), [
+        0.748731431530643, 0.723963902134863, 0.681119132043565, 0.731308090522446], rtol=1e-12)

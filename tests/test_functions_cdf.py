@@ -73,3 +73,9 @@ def test_cdf(df_types, reference, name, kwargs, rows):
     result = functions_cdf.cdf(data, **kwargs)
     assert_matches_reference(result["check"], _reference_check(reference, f"{name}_check"))
     assert_matches_reference(result["summary"], reference(f"{name}_summary"))
+
+
+def test_cdff_uniques_of_accented_text_in_r_order():
+    # R: cdff(data.frame(g = c("é", "b", "a", "ä", "ø", "z")), nuniques = 10)$check$UNIQUES
+    result = functions_cdf.cdff(pd.DataFrame({"g": ["é", "b", "a", "ä", "ø", "z"]}), nuniques=10)
+    assert result["check"]["UNIQUES"].tolist() == ["a, ä, b, é, ø, z"]

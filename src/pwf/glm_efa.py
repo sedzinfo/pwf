@@ -30,9 +30,9 @@ from plotnine import (
 )
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
     from ._efa import (fa, principal, fa_values, is_matrix_input, is_correlation, score_adequacy, critical_loading as _critical_loading,
@@ -50,6 +50,11 @@ except ImportError:
     from functions_plot import plot_multiplot, report_pdf
     from functions_strings import str_proper, call_to_string
     from explore_assumptions import plot_histogram
+
+try:  # psych::fa.parallel's random eigenvalues with R's random numbers
+    from . import _fa_parallel
+except ImportError:
+    import _fa_parallel
 ##########################################################################################
 # FIT EFA (internal helper, R psych::fa-like model wrapper)
 ##########################################################################################
@@ -112,10 +117,11 @@ def plot_scree(df=None, base_size=15, title="", color=("#5F2C91", "#5E912C"), co
     jolliffe = int(np.sum(eigenvalues > 0.7))
 
     return (ggplot(eigenvalues_df, aes(x='x', y='eigenvalues'))
-            + geom_hline(yintercept=1, color=color[0])
-            + geom_hline(yintercept=0.7, color=color[1])
-            + geom_line(color=color[0])
-            + geom_point(size=base_size / 4, color=color[0])
+            # ggplot2 4: line widths and the stroke from the theme; R's size is not in points
+            + geom_hline(yintercept=1, color=color[0], size=gg_linewidth(base_size / 22))
+            + geom_hline(yintercept=0.7, color=color[1], size=gg_linewidth(base_size / 22))
+            + geom_line(color=color[0], size=gg_linewidth(base_size / 22))
+            + geom_point(color=color[0], **gg_point(base_size, size=base_size / 4))
             + scale_x_continuous(breaks=eigenvalues_df['x'].tolist())
             + theme_bw(base_size=base_size)
             + labs(x="index", y="Eigenvalue", title=f"Scree plot {title}")
@@ -330,9 +336,12 @@ def compute_parallel_analysis(model, n_obs=None, n_iter=20):
     the same size, to suggest how many factors and components to keep (port of
     rwf::compute_parallel_analysis, which calls psych::fa.parallel on model$r).
 
-    The random data come from numpy's global generator: call np.random.seed() first to repeat the
-    results. They are not R's random numbers, so the random eigenvalues agree with rwf's up to the
-    simulation error, not to the digit; the eigenvalues of the data agree exactly.
+    The random data come from R's random numbers: after pwf.set_seed(s) the random eigenvalues
+    equal rwf's after set.seed(s) with options(mc.cores = 1), generator state afterwards included,
+    under Mersenne-Twister or L'Ecuyer-CMRG. pwf runs the data sets serially; with R's default
+    mc.cores (2) and Mersenne-Twister, psych's forked workers seed themselves, so R cannot repeat
+    its own results. With L'Ecuyer-CMRG and mc.cores 2, R splits the data sets over two streams
+    and gives other (repeatable) numbers than pwf's serial run.
 
     Parameters:
     model (FAResult): A model from fa() / _fit_efa().
@@ -347,6 +356,7 @@ def compute_parallel_analysis(model, n_obs=None, n_iter=20):
 
     Examples:
     >>> model = fa(df_sim, nfactors=2, rotate="oblimin", fm="minres")
+    >>> pwf.set_seed(1)
     >>> compute_parallel_analysis(model=model)
     """
     if n_obs is None:
@@ -359,12 +369,10 @@ def compute_parallel_analysis(model, n_obs=None, n_iter=20):
     n_variables = observed.shape[0]
     pc_observed = np.linalg.eigvalsh(observed)[::-1]
     fa_observed = fa_values(r=observed, fm=fm, nfactors=1, smc=True)
-    pc_random = np.empty((n_iter, n_variables))
-    fa_random = np.empty((n_iter, n_variables))
-    for i in range(n_iter):
-        simulated = np.corrcoef(np.random.standard_normal((int(n_obs), n_variables)), rowvar=False)
-        pc_random[i] = np.linalg.eigvalsh(simulated)[::-1]
-        fa_random[i] = fa_values(r=simulated, fm=fm, nfactors=1, smc=False)
+    # psych::fa.parallel's values: a row per data set, components' eigenvalues, then factors'
+    values = _fa_parallel.parallel_values(n_obs, n_variables, fm=fm, n_iter=n_iter)
+    pc_random = values[:, :n_variables]
+    fa_random = values[:, n_variables:]
     pc_limit = np.quantile(pc_random, .95, axis=0)
     fa_limit = np.quantile(fa_random, .95, axis=0)
     eigenvalues = pd.DataFrame({
@@ -416,8 +424,8 @@ def plot_parallel_analysis(parallel_analysis, base_size=10, title="", color=("#5
         return "NA" if pd.isna(value) else str(int(value))
 
     return (ggplot(long, aes(x='number', y='eigenvalue', color='solution', linetype='series'))
-            + geom_line()
-            + geom_point(size=base_size / 8)
+            + geom_line(size=gg_linewidth(base_size / 22))  # ggplot2 4: sizes from the theme
+            + geom_point(**gg_point(base_size, size=base_size / 8))
             + scale_x_continuous(breaks=eigenvalues['number'].tolist())
             + scale_color_manual(values={'factors': color[0], 'components': color[1]})
             + labs(x="factor or component", y="eigenvalue", title=f"Parallel analysis {title}",
@@ -620,7 +628,8 @@ _TITLE_FACTOR_CORRELATIONS = ("correlations between the factors (Phi) after the 
 
 
 def _title_weights(model):
-    method = "principal components" if getattr(model, "fm", None) is None else "regression"
+    method = getattr(model, "method", None)  # rwf: model$method (NULL for principal())
+    method = "principal components" if method is None else method
     return (f"factor score weights that turn the standardized items into factor score estimates (psych's {method} "
             "method; with oblique.scores = TRUE they come from the pattern loadings instead of the structure "
             "loadings)")
@@ -932,12 +941,16 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
     title_item_checks = (f"checks of each item, from the pattern loadings; flagged cells are red. Salient loading "
                          f"cut: {_r_number(salient_cut)} " + cut_source)
     reliability = compute_factor_reliability(model, cut=salient_cut)
-    r2 = score_adequacy(model.loadings.to_numpy(dtype=float), None if model.Phi is None else model.Phi.to_numpy(),
-                        principal_components=getattr(model, "fm", None) is None)
-    adequate = pd.Series(np.sqrt(r2) >= .9, dtype="boolean").mask(np.isnan(r2))  # NA stays NA, as R
-    score_adequacy_table = pd.DataFrame({
-        "factor": list(model.loadings.columns), "correlation": np.sqrt(r2), "r2": r2,
-        "minimum_correlation": 2 * r2 - 1, "adequate": adequate if adequate.isna().any() else adequate.astype(bool)})
+    # rwf: model$R2, psych's factor.stats R2 (Grice's with Grice = TRUE); no table without it
+    score_adequacy_table = None
+    if getattr(model, "R2", None) is not None:
+        r2 = np.asarray(model.R2, dtype=float)
+        # NA stays NA, as R
+        adequate = pd.Series(np.sqrt(r2) >= .9, dtype="boolean").mask(np.isnan(r2))
+        score_adequacy_table = pd.DataFrame({
+            "factor": list(model.loadings.columns), "correlation": np.sqrt(r2), "r2": r2,
+            "minimum_correlation": 2 * r2 - 1,
+            "adequate": adequate if adequate.isna().any() else adequate.astype(bool)})
     nvar = correlationmatrix.shape[1]
     sample_size = pd.DataFrame({
         "n": [n], "complete_cases": [np.nan if is_correlation_df else int(df.notna().all(axis=1).sum())],
@@ -1016,7 +1029,9 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                                "fm": ["principal components" if is_principal else model.fm],
                                "rotation": ["none" if getattr(model, "rotation", None) is None else model.rotation],
                                "factors": [model.factors],
-                               "scores": [np.nan if is_principal else "regression"], "correlation": ["cor"]})
+                               "scores": [np.nan if getattr(model, "method", None) is None
+                                          else model.method],
+                               "correlation": ["cor"]})
     result = {"correlations": correlations, "npobs": getattr(model, "np_obs", None), "residual_stats": residual_stats,
               "residual_pairs": checks["residual_pairs"], "determinant_test": determinant_test,
               "bartlett_test": bartlett_test, "kmo_test": kmo_test, "fit_index": fit_index,
@@ -1032,7 +1047,8 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
         if parallel_analysis is not None:
             result["parallel_analysis"] = parallel_analysis
         result["instruction_loading_critical_values"] = _LOADING_CRITICAL.copy()
-        result["weights"] = model.weights
+        if getattr(model, "weights", None) is not None:  # scores = "none" leaves no weights
+            result["weights"] = model.weights
     if scores and model.scores is not None:
         result["scores"] = model.scores
 
@@ -1078,9 +1094,11 @@ def report_efa(model, df, file=None, w=10, h=5, cut=0, base_size=10, scores=Fals
                                                "heywood": "<>FALSE"})
                 excel_critical_value(reliability, writer, sheet="reliability", comment=comment["reliability"],
                                      critical={"alpha": "<0.7", "omega": "<0.7"})
-                excel_critical_value(score_adequacy_table, writer, sheet="score adequacy",
-                                     comment=comment["score_adequacy"],
-                                     critical={"minimum_correlation": "<0", "adequate": "<>TRUE"})
+                if score_adequacy_table is not None:
+                    excel_critical_value(score_adequacy_table, writer, sheet="score adequacy",
+                                         comment=comment["score_adequacy"],
+                                         critical={"minimum_correlation": "<0",
+                                                   "adequate": "<>TRUE"})
                 excel_matrix(_LOADING_CRITICAL, writer, sheet="loading critical values",
                              comment=comment["loading_critical_values"], conditional_formatting=False)
                 excel_matrix(model.weights, writer, sheet="weights", title=_title_weights(model),
@@ -1142,7 +1160,8 @@ if __name__ == "__main__":
     print(compute_critical_loading(n=[32, 96, 100, 349, 2800]))
 
     print("\n" + "=" * 80, "\ncompute_parallel_analysis\n", "=" * 80, sep="")
-    np.random.seed(1)
+    from pwf import set_seed  # R's set.seed(): the random data are R's numbers
+    set_seed(1)
     parallel_analysis = compute_parallel_analysis(model=model)
     print(parallel_analysis)
     plot_parallel_analysis(parallel_analysis=parallel_analysis).save("plot_parallel_analysis_example.png",

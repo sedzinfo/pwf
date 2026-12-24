@@ -1,4 +1,4 @@
-# pwf: what is left (20/11/2026, updated 23/12)
+# pwf: what is left (20/11/2026, updated 24/12)
 
 Goal: pwf is a full rwf in Python (same functions, arguments, outputs and numbers; rwf is the original).
 
@@ -9,14 +9,115 @@ The history of the work is in `notes/handoff_*.md`.
 
 The list below is what still differs from rwf, in a suggested order.
 
-## 23/12: start here
+## 24/12: start here
 
-- Done (commit 54488d9): pwf follows the current rwf (458ed600); `make_reference.R` runs end to end again; the
-  report_alpha references are regenerated. Suite: 2465 passed, 5 skipped, 6 xfailed.
-- Next: `notes/review_2026-12-23.md`, 31 important and 66 minor differences from rwf, confirmed in R, not fixed.
-- Stopped mid-way on 23/12: 15 agents on items of section 0 below, plus the help-site examples, graphics sizes,
-  supsmu speed, exact parallel analysis and multi-group preparation. Their partial patches and what each was doing:
-  `notes/handoff_2026-12-23.md`.
+- The work of 24/12 (morning and afternoon) is uncommitted: review it and commit it
+  (`notes/handoff_2026-12-24.md` says what it changed and where the verifiers' evidence is). `git add` the new
+  files too: about 120, mostly reference CSVs, plus `src/pwf/_ldouble.py`, `src/pwf/_fa_parallel.py` and
+  `tests/test_ldouble.py`. Four references were renamed because their names differed only in case
+  (`gparotation_fa_TargetQ_1.csv` is now `gparotation_fa_TargetQ_upper_1.csv`, and the same for TargetQ_20,
+  TargetT_1 and TargetT_20): git shows the old names as deleted, so stage those deletions as well.
+- Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3337 passed, 5 skipped, 2 xfailed, 0 failed (`-n 8 --dist
+  loadfile`, 70 s).
+- If this line is still here, a second round started on 24/12 evening was not merged: five worktrees (site,
+  small0c, small0d, testinfra, ports1) under `/tmp/claude-1000/s/944651286310/scratchpad/r2/wt/`, made from the
+  commit object 44e78fb7 (no branch); `git diff 44e78fb7` inside each shows its work (`git worktree list`).
+- Not run yet: `make site` (the new dataset pages were tested only on synthetic files) and the suite on Windows.
+  Quarto is not on PATH on this machine:
+  `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`.
+- Environment: `~/.virtualenvs/pwf` was rebuilt on 24/12 (Python 3.12, `pip install -e ".[dev,docs,r]"
+  pytest-xdist`; it has everything the suite needs). `venv/` lacks pytest-xdist, xgboost and spylls, so 17
+  train/test and `stat_word_char` tests fail there for that reason only. The rwf in your R library is older than
+  ~/GitHub/rwf (`decompose_datetime`, `str_count`, `str_split_fixed`, `dummy_arrange`): reinstall it. The
+  references of 24/12 came from the current rwf, installed into a scratch library.
+- The 15 areas stopped on 23/12 (catcfa, sema, semb, excel, efa, traintest, core, nlp, alpha, examples,
+  graphics, ports, supsmu, parallel, mgprep): what each was doing is in `notes/handoff_2026-12-23.md`; their
+  partial patches are on user-Vostro-3710 (`~/pwf_wip_2026-12-23/patches/`), not on this machine. The afternoon
+  of 24/12 redid catcfa, sem, efa, alpha, excel, graphics, nlp and parallel from the current code, so take only
+  ideas from those patches. traintest, core, ports, supsmu, mgprep and most of examples were not redone: compare
+  a patch with the current code before applying it.
+- Your decisions (24/12):
+  - `report_cfa`/`simulate_cfa_fit`: draw the plots on screen as rwf does (up to 41 figures a run), or keep
+    the documented difference (PDF only)?
+  - Delete the unused `_model_call_string` (`glm_irt.py`)? Keep `report_irt`'s extra `m2` argument?
+  - Row labels of `outlier_test`, the diagnostics and the log: pwf's 0-based index or R's case numbers from 1
+    (and `vif` rows: names, or 1..k as R)?
+  - `report_logistic`'s extra keys `cmatrix` and `confusion_performance`: keep (list in section 4) or drop?
+  - `report_regression` runs a WLS model whose weights are all 1 (OLS numbers); rwf stops on any weights.
+    Keep, or refuse every weighted model?
+  - `c_bind` with a named vector (R's row names x, y, 1 would break pandas' alignment): leave as is?
+  - `tetrachoric` with a 2 x 2 pandas DataFrame now gives NaN, as psych does for a data.frame (a table must be
+    a numpy array): keep, though unfriendly to pandas users?
+  - `min_max_index` treats any Series without a RangeIndex as a named vector: keep?
+  - `decompose_datetime`: read numpy datetime64[D] values as dates (midnight UTC, like datetime.date)? And a
+    missing value: since 24/12 pwf copies rwf's row (YEAR "", the other parts "  ", FULL_DATE "-  -  ",
+    FULL_TIME "  :  "; section 5) where it gave NaN before. Keep that, or go back to NaN?
+  - `report_xgboost`: keep copying rwf's error for a multi-class gblinear model (section 5), or fix rwf? For a
+    one-feature model R's xgb.importance fails (an xgboost-R bug) and rwf shows no importance: copy that?
+  - Translate R's regex dialect with one `_rcompat` helper (PCRE's ASCII-only `\w`, `\d` and `\b` with
+    perl = TRUE; POSIX classes such as `[[:digit:]]`, which Python's re silently misreads)? Also: Python's re
+    rejects a global inline flag inside a pattern (`(?<=(?i)Α)`), PCRE does not. Since 24/12 `str_count`
+    copies base R's byte-wise step after an empty match on non-ASCII text (`str_count("αβ", "")` is 4,
+    stringr gives 2; section 5): keep, or should rwf follow stringr?
+  - Interaction labels in R's order (`conc:Type` for `conc + Type + Type:conc`; pwf follows patsy)?
+  - `_rcompat.r_deparse_call`: break lines inside `c(...)` as R's deparse does (shared by the efa, sem,
+    ordinal, strings and logistic code)? An lda prior written as an expression stays values in pwf: accept?
+  - `_r_spelling`: write `C(x)` as `factor(x)` in coefficient names?
+  - SEM: emit lavaan's post-fit warnings (negative variances, matrices not positive definite)? They would show
+    in `compute_efa_cfa`'s "Warning in the CFA of <dim>" and on every Heywood fit. The same question for
+    lavaan's "the solution seems to have run away" and "a solution has NOT been found!", for `modindices()`'
+    "ignores equality constraints; use lavTestScore()", and for a Heywood case with ordered data (lavaan: not
+    converged; pwf: converged, no warning). Related: when none of lavaan's 4 attempts is usable and the fit
+    runs away, lavaan often reports converged FALSE and pwf converged; then rwf's `simulate_cfa_fit` stops
+    ("fit measures not available") where pwf's returns a table. Mark such fits not converged?
+  - Move the remaining pandas `.cov()`/`.corr()`/`np.corrcoef` stand-ins to `_rcompat.r_cov` (sites in 0c)?
+    And `_ordinal.py`'s scaled p values to `1 - cdf`, as lavaan and `_sem.py` compute them?
+  - `explore_descriptives._table_levels` to `_rcompat`, used by `functions_train_test._dummy_code` too?
+  - Port R's pnbeta for the ANOVA observed power (scipy's ncf.sf is up to 8e-9 off)? Chase the last-digit
+    gaps of section 0c?
+  - `describe_dataset` (pwf only; rwf has `?df_x`): keep the name?
+- Your decisions (24/12 afternoon):
+  - `str_split_fixed` with a named vector (a pandas Series without a RangeIndex) now returns a DataFrame with the
+    names as row names, as R; other input still gives a numpy array. Is a return type that depends on the input
+    acceptable?
+  - `_rcompat.r_collate_key`: sort the no-break space, the em space and the ideographic space (U+00A0, U+2003,
+    U+3000) as a space, as ICU does in R (`sort(c("A", "\u00a0A"))` puts "\u00a0A" first)? It changes every
+    pwf sort of text that holds them; now they sort by code point.
+  - `tag_pos` models: R's openNLPdata is asked first (one Rscript start per process), then
+    `~/.cache/pwf/opennlp` (the same files). Look in the cache first?
+  - A public `mc.cores` for `compute_parallel_analysis` (and `report_alpha`)? pwf runs psych's data sets one
+    after the other, as `options(mc.cores = 1)`. R's default mc.cores 2 under L'Ecuyer-CMRG gives other numbers,
+    which pwf can repeat (the private `_fa_parallel.MC_CORES`); under Mersenne-Twister they cannot be repeated.
+  - Categorical CFA: copy lavaan's pbivnorm, which returns NaN for extreme residual correlations (binary, rho
+    -0.96; lavaan then floors the probability at eps)? pwf's value is the true one, so its factor scores differ
+    from R's there. Port `estimator = "WLS"` with ordered data (a full weight matrix where the engine now keeps a
+    vector; its estimates differ from WLSMV's by up to 0.15 in the test model)?
+  - `fa()`: psych's default `n_rotations = 20` makes `bifactor` and `biquartimin` warn on every call, because
+    psych's random starts are not ported: default them to 1? Hook the target, bifactor, biquartimin, varimin and
+    cluster rotations into `principal()` too (psych's principal runs them; TargetQ is unknown there and targetQ
+    falls back to Promax)? `scores = "components"` with a DataFrame raises psych's error (`x %*% w` needs a
+    matrix; a numpy array works): keep?
+  - SEM: for starting values whose Sigma is not positive definite, pwf now copies lavaan's default output (4
+    warnings; the estimates are start = "simple" times the standardized parscale, F =~ E2 0.683); before it gave
+    the user's starting values, as lavaan with optim.attempts = 1. Keep? pwf's own steps after lavaan's 4
+    attempts (intercepts at the sample means, then the old candidate search, then the lowest objective): keep,
+    though they can end at a better optimum than lavaan reports? Port lavaan's `nlminb.constr` outer loop
+    (augmented Lagrangian) for the one constraint mismatch left: `ab := a*b; ab > 0.5`, which lavaan treats as
+    inactive (multiplier 0) and pwf as active? `simulate_cfa_fit` leaves R's generator as rwf's multi-core run
+    does (with one worker R's state differs): keep?
+  - `report_alpha`: on Windows and arm64 the exact long double (`_ldouble.py`, emulated there) makes 1000
+    bootstrap draws on 1000 rows take about 20-30 s (1.3 s on Linux): acceptable, or plain double there? Move
+    the other long double code to `_ldouble` too (`_rcompat.r_cov` and its helpers, `_efa.py`,
+    `functions_train_test.py`, `glm_linear_regression.py`, `_smooth_spline.py`)? That may be the cause of the
+    Windows last-bit failures of `test_rng_dwboot.py`. `_principal_checks` decides "not positive definite" with
+    a tolerance where R tests `min(eigen) < eps` (both miss about 11 of 200 singular cases): keep? The new
+    `check_keys` argument is the last one, written `check_keys=TRUE` in the call sheet (pwf's naming, like
+    `n_iter`): keep? Port psych::alpha's other `...` arguments (section 1)?
+  - Excel: write a float NaN as #NUM!, as rwf does? pandas has one missing value, so pwf writes NaN and NA as
+    empty cells, and the change would turn missing data into errors.
+  - Graphics: pwf follows ggplot2 4.0.5, where point and line sizes grow with base_size (ggplot2 3.x: fixed 1.5
+    and 0.5). Is ggplot2 >= 4 the target on every machine, Windows included? Correct plotnine's title, subtitle,
+    caption and x-axis-title margins on every plot (section 3), not only in `plot_cfa_gg`?
 
 ## 0. Handoff 21/12 (start here, at home)
 
@@ -24,116 +125,213 @@ On 21/12 the work machine ran many agents in parallel; at about 16:00 they were 
 ran out. What each one did and returned is in `notes/handoff_2026-12-21.md` (agent by agent: reports, verifier
 findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be partial).
 
-1. The whole suite passes on Linux (21/12 evening: 2402 passed, 5 skipped, 2 xfailed, about 95 s with
-   `-n 8 --dist loadfile`). At home: pull, make a fresh venv (`pip install -e ".[full]" pytest`, plus rpy2 for
-   the IRT tests) and run it on Windows.
-   Found on Windows 21/12 (not fixed): with `core.autocrlf=true`, git checks the reference CSVs out with CRLF, also
-   inside quoted values that hold a newline (the warnings and errors of `rng_alphaedge_*`), and 55 alpha edge cases
-   then fail. A `.gitattributes` line `tests/reference/*.csv -text` would stop it (your decision). Four pairs of
-   references differ only in case (`gparotation_fa_TargetQ_1.csv` and `gparotation_fa_targetQ_1.csv`, and the same
-   for TargetQ_20, TargetT_1 and TargetT_20); Windows keeps one file of each pair. Three alpha edge cases fail on
-   Windows even at HEAD: `n2` and `n2_two_items` (s/n 4.5e15 where R has Inf, with two respondents) and `s006`
-   (a Kaiser count of 1 where R has 2: an eigenvalue at 1).
-   Also failing on Windows 21/12 evening with `-W error` (the old venv, not a fresh one; not looked into further):
-   `test_sem_fiml_measures.py` (2 failed, 12 errors: `_sem.py` warns "N cases were deleted due to missing values
-   in exogenous variable(s), while fixed_x = TRUE", which `-W error` turns into failures); `test_opennlp.py`
-   (`test_find_model_uses_the_environment_folder_and_explains_a_failure` leaves
-   `~/.cache/pwf/opennlp/en-token.bin` open: PytestUnraisableExceptionWarning); `test_rng_dwboot.py` (29 in the
-   full run: exact comparisons with R that differ in the last bits, such as 2.9768200558549682 against
-   2.976820055854968, and a few bootstrap values off by 0.05 to 0.07). The full run of 22/12 gave the same: 35
-   failed and 12 errors, all of them these and the three alpha edge cases above.
-2. SEM (`_sem.py`, `glm_sem.py`):
-   - still open from the optimizer verifier (handoff file, `semfix:verify-optimizer`): ordinary fits are 3-6x
-     slower since the candidate search; start it only when the first BFGS optimum looks like a Heywood case or
-     did not converge. Its minor findings need lavaan's nlminb or its `rescale_data` of badly scaled data;
-   - pwf stops at a worse optimum on `cfa("E =~ E1 + a*E2 + a*E3 + E4; N =~ N1 + b*N2 + b*N3 + N4",
-     lavaan_data)`: chisq 902.91, with the variance of N running away to 1421. lavaan reaches 894.53 (an improper
-     solution, both latent variances negative). Found 21/12 evening, not investigated;
-   - the constraint verifier's findings (`semfix:verify-constraints`: `<=` and `>=`, a constraint on a `:=`
-     parameter, npar and df next to simple bounds, active bounds on shared labels, NA p values on active bounds,
-     modification indices of constrained models) and the FIML verifier's two minor ones are not fixed;
-   - lavaan's `optim.attempts = 4` is not ported. When the first attempt fails, lavaan tries again with
-     `optim.parscale = "standardized"` and `start = "simple"`; for starting values whose Sigma is not positive
-     definite it then reports the last attempt's values, while pwf keeps the user's (lavaan with
-     `optim.attempts = 1`, which the test compares with);
-   - lavaan starting values not ported: a path model without latent variables starts from OLS regressions
-     (pwf: 0), and a latent predictor with one indicator from that indicator's variance (pwf: 0.05). They only
-     decide which optimum is reached, and what a fit that is not estimated reports;
-   - `simulate_data` with R's random numbers and lavaan's defaults (unspecified loadings 1, observed
-     regressions) and `simulate_cfa_fit` against rwf: implemented, not verified;
-   - higher-order factors: implemented, one fix round, the second verification was stopped;
+1. Windows: run the suite there (a fresh venv: `pip install -e ".[full]" pytest pytest-xdist`, plus rpy2 for
+   the IRT tests). What was found on Windows on 21/12-22/12:
+   - with `core.autocrlf=true`, git checks the reference CSVs out with CRLF, also inside quoted values that hold
+     a newline (the warnings and errors of `rng_alphaedge_*`, which have 26 more cases since 24/12), and the
+     alpha edge cases then fail. A `.gitattributes` line `tests/reference/*.csv -text` would stop it (your
+     decision);
+   - fixed on 24/12, not yet run on Windows: the four pairs of references whose names differed only in case
+     (renamed); the alpha edge cases `n2`, `n2_two_items` and `s006` (R's long double on every platform,
+     `_ldouble.py`; checked on Linux with numpy's longdouble set to float64, as on Windows; s006's eigenvalue
+     there still comes from scipy's LAPACK); under `-W error`, the FIML warning "N cases were deleted due to
+     missing values in exogenous variable(s)" (lavaan warns the same; the tests now expect it) and the
+     `en-token.bin` that a test left open; pandas 3.1's Pandas4Warning for `float_precision="round_trip"`
+     (`tests/conftest.py` passes it only under pandas < 3.1 since 24/12 evening: 3.1's default parser gives the
+     same numbers in all 2,564 references, 2.x's does not);
+   - `test_rng_dwboot.py` under `-W error` (29 in the full run: exact comparisons with R that differ in the last
+     bits, such as 2.9768200558549682 against 2.976820055854968, and a few bootstrap values off by 0.05 to
+     0.07). Since 24/12 evening `pytest --windows-longdouble` (works with `-n`) repeats the Windows long double
+     on Linux, and it gives these 29 failures too, plus 9 `r_cov` and 5 `corr_test` last-bit cases and 4
+     `simulate_correlation_from_sample` cases (47 in all): the code that still sums in `np.longdouble` directly
+     instead of `_ldouble` is `_rcompat.r_cov` and its helpers (`_r_seq_sum`, `_r_cov_mean`, `_r_cov_sd`,
+     `_r_cov_pairwise_cell`), `_efa._r_mean`, `glm_linear_regression._rsum`, `functions_train_test`'s `total`,
+     `_smooth_spline`, and (new on 24/12) `glm_correlation._wtd_table` and `_r_weighted_mean` (see the
+     `_ldouble` decision).
+2. SEM (`_sem.py`, `glm_sem.py`). Done on 24/12: lavaan's `optim.attempts = 4` (the candidate search runs only
+   as a last resort, so ordinary fits are fast again, and the E/N model reaches lavaan's 894.53), the constraint
+   verifier's findings, the h29 case, and the verification of higher-order factors, `simulate_data` and
+   `simulate_cfa_fit`. Open:
    - multi-group SEM: not started. Design and lavaan facts: `notes/sem_multigroup_design.md`; references
-     `sem_group_*`, `sem_higher_*`, `sem_simdata_*` exist. Keep `lav_test_lrt` private (rwf has no such function).
-3. EFA: round 3, stage 1 (the verified findings, `principal()`, correlation matrix input) implemented, its
-   verification stopped. Stage 2 not started: `compute_parallel_analysis` exact (psych's `fa.parallel` through
-   `mclapply` with L'Ecuyer streams; `_r_random` has `next_rng_stream`) and psych's 20 random rotation starts.
-   Then hook `_gparotation.py` (target, bifactor, biquartimin, cluster, varimin) and `_factor_scores.py`
-   (tenBerge, Anderson, Bartlett, Harman, components) into `fa()`/`principal()`: the exact change is at the end
-   of the handoff file; its verifier found that it breaks `principal()`'s two `_rotate` calls and the
-   nfactors = 1 / rotate = "none" path unless `rot_mat = None` is set first.
-4. Categorical CFA: three verifiers finished (handoff file); the fix round was stopped.
-5. Graphics: what is left is in section 3. Excel error cells (#NUM!, ""): implemented, verified once, fix round
-   stopped.
-6. R random numbers, follow-up: `report_alpha` (2-item scale crash, unidim and goodfit columns): verification
-   stopped.
-7. `tag_pos`: port of OpenNLP 1.5.3 (`_opennlp.py`, models from R's openNLPdata or downloaded once into
-   ~/.cache/pwf/opennlp): implemented, first verification done, fix round stopped.
-8. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`; built once, its verification stopped.
-   GitHub Pages for `docs/` has to be switched on in the repository settings. `docs/` is older than the
-   docstrings changed since, such as `compute_shrout`'s of 21/12 (its page still says "Shrout-Fleiss
-   (1979)"): rebuild it with `make site` (no freeze cache here, so every page runs). The examples of
-   `random_anova` and `extract_components` (`glm_reliability.py`) use a `design` they never build, so
-   their pages show a NameError: build the data as `compute_shrout`'s example does (rwf's data through
-   `pwf.set_seed(1)`), name the arguments, and fit all six effects, as rwf's `TODO.md` asks for
-   `extract_components()`'s example.
-9. Duplicates to merge: `_sem._vmmin` and `_rcompat.r_optim_bfgs` (both R's vmmin); `_rcompat.r_mixedsort_key`
-   (fixed 21/12 for signs, decimals and exponents, 300 R cases in `tests/test_rcompat_mixedsort.py`) and
-   `functions_train_test._gtools_mixedorder`; the RNG helpers `_r_sample`, `_r_cov_pairwise` and
-   `_r_eigen_symmetric` of `functions_generate_data.py` could move into `_r_random.py`.
-10. Decisions for the user: a native IRT port (only if wanted); `fm = "minrank"` (needs an SDP solver); the
-    unused `not_ported` parameter of `tests/_lavaan_checks.py`; the NLTK extra once `tag_pos` no longer needs it;
-    the `graph` extra of `pyproject.toml` (networkx, pydot) and its mention in README.md: nothing in pwf imports
-    them since `plot_cfa_gg(layout = "spring")` is igraph's `layout_with_fr` (21/12 evening).
+     `sem_group_*`, `sem_higher_*`, `sem_simdata_*` exist. Keep `lav_test_lrt` private (rwf has no such function);
+   - fits where none of lavaan's attempts is usable take about twice as long as before (12 s against 5 s on the
+     runaway model with std_lv; 7 s of it is the pure-Python `r_optim_bfgs` in the candidate search);
+   - lavaan's `rescale_data` of badly scaled data (x 1e4, x 1e-4) is not ported;
+   - lavaan's starting values: a path model without latent variables starts from OLS regressions (pwf: 0), and
+     a latent predictor with one indicator from that indicator's variance (pwf: 0.05). No case found on 24/12
+     where they change the optimum; lavaan's start for a shared label (the mean of its rows) mattered and is used;
+   - when no attempt is usable, lavaan reports its last attempt and pwf the lowest objective (only seen with
+     std_lv on the runaway model: chisq 902.910990 in lavaan 0.7.4 on the reference BLAS against pwf's
+     902.910031). Since 24/12 evening a test reaches `_candidate_search` and `_consistent_mean_start`
+     (`test_unusable_attempts_end_in_the_candidate_search_as_lavaan`; its std_lv case takes 13-17 s, and with
+     std_lv the sign of the solution is not identified: with a meanstructure lavaan ends at the mirror image of
+     pwf's, the fit equal, so the test's E rows hold only while both take the same path);
+   - `simulate_data`: see section 1.
+3. EFA: stage 1 was verified on 24/12 (176 `fa` runs, 12 `principal` and 4 `report_efa` on new data),
+   `compute_parallel_analysis` is exact (`_fa_parallel.py`), and `_gparotation.py` and `_factor_scores.py` are
+   hooked into `fa()` (the target, bifactor, biquartimin, cluster and varimin rotations; the tenBerge,
+   Anderson, Bartlett, Harman and components scores). Open: psych's 20 random rotation starts (section 4), and
+   the rotations in `principal()` (decision).
+4. Categorical CFA: the fix round was done on 24/12 (the theta `~*~` rows of the modification indices, the order
+   of Categoricals, ordered Categoricals detected, GHK factor scores for chains of residual covariances,
+   DWLS/ULS/WLSM/ULSM, lavaan's edge rules of rfi, ifi and nfi). Open:
+   - no warning for a model with 1 or 2 indicators (lavaan warns that standard errors cannot be computed);
+   - the call text leaves out arguments given at their default value (`std_lv=False`, `missing="listwise"`,
+     `parameterization="delta"`), which lavaan shows; on the continuous path `_sem._lavaan_call` leaves out
+     `estimator=` even when it is given;
+   - text columns with `ordered=True`: pwf sorts the categories by code point, R's factor() by the locale's
+     collation (mixed case can differ);
+   - the older `cfa_variant_*` references no longer reproduce byte for byte (1.2e-7 relative at most).
+5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. Rebuilt on 24/12 evening from the
+   merged code, every page run (`make site`): all examples run, no page has a Traceback, an error cell or a
+   griffe "Failed to get" warning, and the 16 dataset pages are there. GitHub Pages for `docs/` has to be
+   switched on in the repository settings. Open:
+   - Quarto never deletes from `docs/`, so files of old builds stay (section 6; decision);
+   - 196 docstrings show output without expected-output lines, so `pytest --doctest-modules src/` reports them
+     (the site drops expected output; decision);
+   - examples without a seed (rwf sets none in `plot_cfa_gg`, `report_cfa`, `simulate_cfa_fit`, `k_fold`) change
+     their pages at every full rebuild (decision);
+   - `show_undrawn_plots()` in `site/_prelude.py` also draws a ggplot that an example only assigns
+     (`plot_duplicate_y_axis`' p1); R would not print it (decision);
+   - rwf's examples use R data sets that pwf does not ship (mtcars, ChickWeight, MASS::Boston, psych::bfi,
+     HolzingerSwineford1939); pwf's use df_ocean, df_co2 or df_insurance instead, and say so (decision);
+   - on pages whose stderr interleaves with figures (`plot_irt_onefactor`) or whose figure count varies
+     (`simulate_cfa_fit`), the figure numbers change between builds.
+6. Duplicates to merge: `_rcompat.r_mixedsort_key` (fixed 21/12 for signs, decimals and exponents, 300 R cases in
+   `tests/test_rcompat_mixedsort.py`) and `functions_train_test._gtools_mixedorder`; the RNG helpers `_r_sample`,
+   `_r_cov_pairwise` and `_r_eigen_symmetric` of `functions_generate_data.py` could move into `_r_random.py`.
+   `_sem._vmmin` is a thin wrapper of `_rcompat.r_optim_bfgs` since 24/12.
+7. Decisions for the user: a native IRT port (only if wanted); `fm = "minrank"` (needs an SDP solver); the
+   unused `not_ported` parameter of `tests/_lavaan_checks.py`; the NLTK extra, `ml_nlp._nltk()` and
+   `src/pwf/download_nltk_data.py`, which nothing uses since `tag_pos` is ported; the `graph` extra of
+   `pyproject.toml` (networkx, pydot) and its mention in README.md: nothing in pwf imports them since
+   `plot_cfa_gg(layout = "spring")` is igraph's `layout_with_fr` (21/12 evening).
 
 ## 0b. rwf's GLM_EFA.R work of 2026-12-20 (21/12)
 
-- [ ] `compute_parallel_analysis`: the random eigenvalues cannot equal rwf's to the digit. pwf has no port of R's
-  random numbers (Mersenne-Twister, `rnorm` by inversion, and psych's `mclapply` with L'Ecuyer streams on
-  Linux), and uses numpy's global generator (`np.random.seed()` repeats a run). The eigenvalues of the data
-  and the other four functions match rwf exactly (to the 3e-4 of the oblimin rotation); the random ones agree
-  to 0.05 with 2000 data sets (test: `test_compute_parallel_analysis_matches_rwf`), and the suggested numbers
-  of factors and components agree. A port of R's generator would close it.
 - [ ] `compute_parallel_analysis` with `fm = "minrank"` or `"alpha"` (one factor) stops, as `fa()` does here
   and psych does too for alpha. `minrank` works in psych, not here.
+
+## 0c. Left open by the 24/12 fixes (each confirmed in R)
+
+- Not ported (too large for the review round): `plot_scatterplot`'s loess smoother and its standard-error
+  band (stats::loess, span .75, degree 2), and the analytic band of the lm line.
+- Last digits:
+  - `report_ttests`' intervals are 15-31 ulp off: np.mean/np.var against R's long-double mean;
+  - `report_regression`'s residual measures are about 3e-13*sd off: statsmodels' residuals are not R's QR
+    residuals (QR would give 2.5e-14);
+  - ANOVA observed power: scipy's `ncf.sf` differs from R's pnf by up to 8e-9 (relative); R's pnbeta is
+    about 100 lines;
+  - pandas `.cov()`/`.corr()` and `np.corrcoef` where R uses cov.c: `_efa.py:743/897`,
+    `_factor_scores.py:140/227`, `glm_validity.py:339-369`, `glm_reliability.py:115/150/157/266`,
+    `glm_efa.py:107`, `glm_lda.py:148` (`_sem.py:512/2380` follows lavaan's own code);
+  - `_ordinal.py:1075/1079`: `pvalue.scaled` and `baseline.pvalue.scaled` use `chi2.sf`, lavaan
+    `1 - pchisq()`;
+  - on Windows numpy's longdouble is a 64-bit double while R keeps 80 bits, so `r_cov` may differ there by an
+    ulp;
+  - `compute_one_way_test` with groups of one: ss_effect 4.666666666666666 against R's 4.666666666666667 (R's
+    sum() adds in long double).
+- SEM engine: lavaan's post-fit warnings are not emitted; on `efa_cfa_data` rows 1-150 lavaan's nlminb does
+  not converge for N's random-intercept model (rwf leaves Model 5 out), while pwf's optimizer does.
+- Names and call texts: interaction labels follow patsy, not the formula (`Type:conc` against R's
+  `conc:Type`); `_r_spelling` keeps patsy's spaces around `/` (`exp(age / 10)`, R `exp(age/10)`) and writes
+  `C(education)` where R writes `factor(education)`; `r_deparse_call` does not break lines inside `c(...)`.
+  `compute_aov_es`' call (`glm_one_way_anova._r_formula_call`, R's deparse since 24/12 evening): a second line
+  break inside a line that already broke is indented 4 spaces where R uses 8 (formulas over about 120
+  characters); numbers are not printed as deparse prints them (10.0 for 10, 1e-3 for 0.001); named arguments
+  are not spaced.
+- `report_logistic`: a response from outside the data is float in the model frame, where R may keep an
+  integer.
+- Text: R's regex dialect is not translated (see the decisions); `str_squish` uses Python's `\s`; the
+  `clear_text` punctuation table is glibc's (R on Windows may differ); on Python 3.10 `str_proper` maps 40
+  code points newer than Unicode 13 differently; `r_collate_key` does not model NFC/NFD ties, ĳ and ſ, or the
+  combining Latin letters U+0363-036F.
+- Small: `c_bind`'s padding turns integer columns into float (decision); `glm_irt_t.icc_cfa` recycles all
+  its arguments at once with one warning, where R recycles and warns per operation (the `_rcompat.r_arith`
+  chain of `compute_info_2pl` would fix it); `r_lm_influence` follows lm's pivoting rule (dqrdc2, tol 1e-7)
+  without LINPACK's norm downdating, so a column within rounding of the tolerance could be decided
+  differently (never seen). Its callers pass statsmodels' residuals: for a column collinear only up to noise
+  (between pinv's rcond and 1e-7) R's lm drops it and statsmodels keeps it, so sigma, rstandard, Cook's
+  distance and the outlier test differ (up to 25x; decision).
+- Untested: scipy 1.12-1.14 (pyproject allows them).
+
+## 0d. Left open on 24/12, afternoon and evening (each confirmed in R)
+
+- `tag_pos` (`_opennlp.py`): since 24/12 evening crafted model files fail as in Java (the manifest read as
+  java.util.Properties, Java's checks of its version, component, language and factory, a tag dictionary
+  entry with two tokens), with the "damaged model" RuntimeError naming the file. Left: an
+  `alphaNumericPattern` in Java-only regex syntax (`\p{Alnum}`, `\x{41}`) works in Java and gives that error
+  in pwf, and Python-only syntax (`(?P<x>a)`) works in pwf and fails in Java (decision). A damaged file that
+  is still a valid zip is not downloaded again; the message says to delete it. The UTF-8 reading of Rscript's
+  output (a Windows user folder with non-ASCII letters) has not run on Windows.
+- `_rcompat.r_label` writes an int beyond R's integer range as R's double since 24/12 evening, but two Python
+  ints that are one double in R (2^53 and 2^53 + 1) stay two values (`compute_frequencies` gives two rows
+  "9007199254740992", R one row of 2); `r_number` still writes every Python int exactly (its callers were not
+  checked above 2^31).
+- EFA, the optimizer: `fa(cor(bfi), 1, fm = "wls")` differs by 1.5e-5 (pwf moves with a 1e-15 change of the
+  input, R does not); `fa(mtcars, 3, fm = "gls")` lands on the other of two optima for raw against matrix
+  input (R flips between raw and covariance input too). Long runs where R's own noise grows: biquartimin with
+  one start differs by 1e-5 to 2.4e-4 (up to 1.3e-3 in mtcars' oblique.scores weights), the Promax fallback's
+  Phi by 3e-7. An R2 at psych's .999 cap is 1 or .999 by the last bit (the tests accept both).
+- EFA: `principal(scores = "foo")` runs, where psych::principal stops ("argument is not interpretable as
+  logical"); `_gparotation.pst_t` and `pst_q` do not check the Target's shape (GPArotation: "non-conformable
+  arrays"; psych never calls them).
+- Code that the help-site examples work around (each docstring says so; found on 24/12 evening):
+  - `report_xgboost` does not turn the factor columns of `validation_data` into codes as rwf's `data.matrix()`
+    does (rwf ML_XGBOOST.R:232): a text column fails with a ValueError;
+  - `plot_multiplot` takes no seaborn JointGrid (`simulate_cfa_fit`'s plots: AttributeError);
+  - `simulate_cfa_fit` leaves about 40 figures open (matplotlib warns "More than 20 figures", and the site
+    shows them under the cell; see the decision on drawing its plots);
+  - `report_alpha` closes its Excel writer twice (xlsxwriter: "Calling close() on already closed file.");
+  - `glm_irt_t.check_heywood` does not take a `_sem` fit (`parameter_estimates(standardized=True)` is a
+    TypeError); rwf's example screens a continuous lavaan cfa.
+- `report_factorial_anova`: ez's warnings 'Collapsing "W2" to a difference score ("E"-"D") prior to computing
+  statistics.' (with diff) and "Data is unbalanced (unequal N per group) ..." are not given; a `type` of "NaN",
+  "NA" or a numeric NaN (R stops: "missing value where TRUE/FALSE needed") and hex text are not handled; an
+  explicit `type = 3` is left out of the call text.
+- `report_logistic` cannot give R's quasi family: pwf calls a Gaussian fit "gaussian" and computes its AIC
+  (R: "Dispersion parameter for quasi family", AIC NA).
+- `stat_word_char`: `max_char` and `min_char` are floats where R's are integers (the docstring prints 10.0 and
+  1.0).
+- `tetrachoric` and `polychoric`: R's optimize() warning "Inf replaced by maximum positive value" (68 times
+  with a constant item and `delete = FALSE`) is not given (decision), nor psych's blank line on stdout
+  (`cat("\n")` in tetra.mat).
+- Warnings pwf gives and R does not, so these 3 tests fail under `-W error` (decision): `outlier_summary` with
+  sd 0, all-NaN input or one non-NA value (numpy's "invalid value encountered in divide", "Mean of empty
+  slice", "Degrees of freedom <= 0 for slice"); `report_regression` on fewer than 8 cases (statsmodels'
+  "omni_normtest is not valid" from `fit.summary()`). `report_regression` on an aliased model also gives
+  statsmodels' SingularMatrixWarning (R's lm is silent, rwf stops); its test filters it, as
+  `test_rng_dwboot.py` does.
 
 ## 1. Options rwf offers that pwf refuses (pwf raises NotImplementedError)
 
 rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops with a message.
 
-- [ ] **EFA methods and rotations still refused**: `fm = "minrank"` (psych needs the Rcsdp solver for it), the
-  target, bifactor, biquartimin, cluster, varimin and special rotations, and score methods other than psych's
-  default `"regression"`.
-- [ ] **SEM with observed predictors, still refused**: `simulate_data` with observed regressions, and
-  higher-order factors.
+- [ ] **EFA methods and rotations still refused**: `fm = "minrank"` (psych needs the Rcsdp solver for it),
+  psych's placeholders `specialT` and `specialQ`, and in `principal()` the targetT, TargetT, targetQ, bifactor,
+  biquartimin, cluster and varimin rotations, which psych::principal runs (`fa()` has them since 24/12; see the
+  decisions). psych::principal has no "target" (it says "Specified rotation not found" and does not rotate;
+  pwf the same).
+- [ ] **`simulate_data` options**: lavaan's skewness, kurtosis, empirical, ov.var, standardized, ordered
+  thresholds and group-specific `c(...)` values.
 - [ ] **Multi-group SEM** (`group =`, and the equality constraints across groups that measurement
   invariance uses).
-- [ ] **Inequality and non-linear constraints** (`a > 0`, `a == b*c`). Labels, linear `==` constraints and
-  `:=` definitions work since 20/11.
-- [ ] **Categorical (WLSMV) CFA in the reports**
-  - pwf has the engine (`_ordinal.OrdinalCFA`, which `fit_tirt` uses), but there is no public
-    `cfa(..., ordered = ...)`.
-  - `report_cfa`, `plot_cfa` and `plot_cfa_gg` accept only ML fits; rwf's accept any lavaan fit.
-  - The ordinal engine also refuses regressions.
+- [ ] **Categorical CFA**: regressions with ordered indicators, ordered next to continuous indicators,
+  `estimator = "WLS"` (see the decisions), and `missing = "pairwise"` or `"available.cases"`.
+- [ ] **`report_alpha`**: rwf passes any psych::alpha argument through `...`; pwf takes only `check_keys` (since
+  24/12), so keys, impute, delete, use, warnings, n.obs, discrete, max, na.rm and title raise a TypeError (see
+  the decisions).
 - [ ] **FIML fit measures**: with `missing = "ml"` the classic GFI family (`gfi_lisrel`, `agfi_lisrel`, `pgfi`)
   and lavaan's robust ("FIML corrected") CFI, TLI and RMSEA come out missing. CRMR and `gfi` match since 23/11.
   - Close to lavaan's GFI-LISREL: the per-pattern sum of the h1 expected information at the model's Sigma
     (1.3e-5 off); lavaan's FIML weight differs in a detail not found yet. The ordinal engine's GFI family, CN and MFI are missing too.
-- [ ] **`report_factorial_anova(type = 4)`** (or `"4"`): R finishes on a within-only design, pwf raises
-  "type must be 1, 2 or 3". rwf does not document type 4.
 - [ ] **`weight` in `report_choric_serial()` with `type = "polyserial"` or `"biserial"`**: since psych 2.6.9
   `psych::polyserial()` and `psych::biserial()` take `weight`, and rwf passes it on; pwf's `polyserial()` and
   `biserial()` take no `weight` and raise a TypeError. psych 2.6.9 does not use the weight yet (the results
   are unweighted), so port it once psych does.
+- [ ] **`random_anova()` with fixed factors or unbalanced data**: mixlm takes a factor without `r()` as fixed
+  (component NA) and estimates unbalanced designs; pwf raises NotImplementedError / ValueError since 24/12.
+  Port mixlm's mixed-model expected mean squares and its unbalanced (type III, Satterthwaite) estimator.
 
 ## 2. Stand-ins that could become exact ports
 
@@ -143,62 +341,84 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
     earlier; start only if wanted.
   - Running these tests on Windows: install rpy2 into a separate folder with `pip install --target`, set
     `PYTHONPATH` to it, set `R_HOME`, set `RPY2_CFFI_MODE=ABI`, and put R's `bin/x64` on PATH.
-- [ ] `tag_pos` runs a port of OpenNLP 1.5.3 (`_opennlp.py`); its author reports rwf's output string for string
-  (446 reference texts, plus 846 paragraphs / 41,000 words checked once outside the tests), but the verification
-  was stopped (section 0, item 7). Open: text with a character above
-  U+FFFF (emoji) raises `ValueError`, because rwf itself errors or returns shifted words there (rJava/Java count
-  such a character as two, R as one). `ml_nlp._nltk()` and the `nltk` extra in pyproject.toml are now unused by
-  `tag_pos`; remove them if nothing else needs NLTK.
 
-## 3. Graphics: ggplot2's sizes at the other call sites
+## 3. Graphics
 
-- [ ] `gg_point_size`, `gg_linewidth` and `gg_theme_lines` (`_rcompat.py`, measured against R on 21/12) are
-  applied only in `glm_anova_plot.py` and `plot_cfa_gg`. The geom_point, geom_line and theme_bw calls of
-  explore_assumptions, explore_descriptives (a mapped size), explore_time_series, functions_train_test,
-  glm_correlation, glm_efa (R sizes in mm passed as points), glm_irt, glm_irt_t, glm_linear_regression,
-  glm_logistic_regression, glm_reliability and ml_xgboost still draw plotnine's sizes: points up to 13% small,
-  lines 17% thin.
-- [ ] `plot_cfa_gg`: the left and right whitespace is wider than R's (about 6 pt at 10x4 inch, 2 pt at 7x5),
-  probably from the node and label sizes, not the margin (handoff file, `graphics:verify1-r2`).
+ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s whitespace match R since 24/12.
+
+- [ ] plotnine scales the point margins of every plot's title, subtitle, caption and x-axis title by W/H
+  (x1.33 at the default 6.4 x 4.8 in), so titled plots on wide figures have extra space above the panel. Only
+  `plot_cfa_gg` is corrected (see the decisions).
+- [ ] `plot_cfa_gg`: the title's glyphs are about 7.5% wider than R's (the font), which shows only when the
+  title is wider than the panel; `p.draw()` followed by `p.save()` gives a broken layout (plotnine keeps state
+  on the plot; repeated `save()` calls are fine).
 
 ## 4. Known differences that stay (accepted, documented in the code)
 
 - Random numbers: pwf draws R's own numbers (`src/pwf/_r_random.py`; `pwf.set_seed(s)` is `set.seed(s)`), so
   after the same seed the `generate_*` functions, `generate_missing`, `k_fold`, `k_sample`, the bootstraps of
   `report_alpha`, `compute_kruskal_wallis_test` and `compute_friedman_test`, `report_regression`'s
-  Durbin-Watson bootstrap, and `plot_cfa_gg(layout = "spring")` equal rwf's. What still differs:
-  - still drawn with numpy: `compute_parallel_analysis` (section 0, item 3). `simulate_data` and
-    `simulate_cfa_fit` draw R's numbers since 21/12, not verified yet (section 0, item 2);
+  Durbin-Watson bootstrap, `plot_cfa_gg(layout = "spring")`, `simulate_data`, `simulate_cfa_fit` and (since
+  24/12) `compute_parallel_analysis` equal rwf's. What still differs:
+  - `compute_parallel_analysis` equals rwf run with `options(mc.cores = 1)`; R's default mc.cores 2 gives other
+    numbers (see the decisions). With fm = "wls", "old.min" or "gls" on small samples R itself moves up to
+    1.4e-3 between BLAS builds (the ML gradient on these objectives), so the tests use a tolerance;
   - `simulate_correlation_from_sample` (MASS::mvrnorm) equals R only when both use the reference LAPACK, because
     the signs of the eigenvectors change the numbers (R itself changes with OpenBLAS or MKL);
   - `report_alpha` with mc.cores > 1: psych's `mclapply` streams are not ported (rwf's own example sets
-    `options(mc.cores = 1)` for a reproducible run).
+    `options(mc.cores = 1)` for a reproducible run; `_fa_parallel.parallel_values` has the stream schedule).
 - `psych::fa` names its factors after random starts in R, so tests compare loadings by position.
 - `psych::fa` rotates from 20 starts (the identity and 19 random ones from R's random numbers) and keeps the
   one with most loadings below .15; pwf rotates from the identity only. Usually the two give the same
   solution, but quartimax, geomin and simplimax can land on another one (seen on mtcars). rwf's result then
-  changes from run to run unless a seed is set. pwf equals psych's `n.rotations = 1` to 1e-11.
+  changes from run to run unless a seed is set. pwf equals psych's `n.rotations = 1` to 1e-11. For bifactor and
+  biquartimin pwf warns at `n_rotations` > 1 that its result can differ from R's (see the decisions).
 - `fm = "ols"`: psych leaves the factor columns unnamed. pwf calls them X1, X2, ..., as rwf's tables show
   them. With one factor, rwf's `model_loadings` shows a long name built from its own code instead.
-- psych's alpha factoring (`fm = "alpha"`) with one factor fails ("non-conformable arguments") unless the
-  first eigenvalue is between 1 and 4, and then its loadings are not scaled. This is psych's `diag()` of a
-  single number. pwf copies both.
+- psych's alpha factoring (`fm = "alpha"`) with one factor fails ("non-conformable arguments") in most cases,
+  and when it runs its loadings are not scaled. This is psych's `diag()` of a single number. pwf copies both.
+  The old note "unless the first eigenvalue is between 1 and 4" is wrong: on 24/12 it also failed with first
+  eigenvalues of 1.2 to 3.6, so the condition is on another matrix.
 - References for `fm = "wls"`, `"gls"`, `"minchi"` and `"old.min"` must come from R on the reference BLAS
   (Windows, or Linux with `LD_PRELOAD` of libblas.so.3 and liblapack.so.3). psych optimizes these with the
   ML gradient, so some fits are ill-conditioned: R on OpenBLAS moves 3.4e-4 on one of the test models.
 - `report_hlr` drops the slope model when its random effects are perfectly correlated. rwf drops it when
   nlme stops at its iteration limit. The two agree on 252 of 300 test data sets.
 - Diagnostic panels with tied leverages: R's last-bit noise in the QR reorders the ties.
-- `plot_scatterplot` uses seaborn's jointplot instead of ggMarginal, so it has no point-count legend.
+- `report_alpha` on singular correlation matrices: 11 of 200 random cases differ in LAPACK's last bits (R's
+  dsyevr and dgesdd against scipy's builds): the "not positive definite", "NaNs produced" and singular-model
+  warnings, G6, smc's r_cor, and a Kaiser count at an eigenvalue of exactly 1. R itself changes between BLAS
+  builds there.
+- `targetQ` with a target of 1s and NA elsewhere does not converge in R or in pwf ("Convergence not obtained in
+  GPFoblq"), and it is chaotic: R moves by 0.2 between BLAS builds after 200 iterations.
+- Categorical CFA: lavaan's pbivnorm gives NaN for extreme residual correlations and lavaan floors the
+  probability at eps; pwf's value is the true one, so the factor scores differ there (see the decisions).
+- SEM: lavaan's nlminb stops early on some fits where pwf goes on. `eq_s20` (equal intercepts, data shifted by
+  20) ends at chisq 148.44 in lavaan and at 94.40 in pwf and in R's own BFGS; non-linear equalities hold to 7e-7
+  in lavaan, so estimates on a flat likelihood differ by up to 3e-4; a shared label's two loadings 3e-7 apart
+  give lavaan a p value for one and NA for the other (pwf: NA for both); the se of a `:=` difference with no
+  variance is NA or 0 from a 1e-18 residue; std.all can differ by 5e-6 and print differently at a rounding
+  boundary.
+- `decompose_datetime`: rows that don't line up (midnight values mixed with times, fractional seconds in only
+  some values) and numbers or text with `format = ""` (R 4.6 then uses today's date) give shifted columns,
+  errors or garbage in rwf; pwf keeps its own result (module notes).
+- `plot_scatterplot` uses seaborn's jointplot instead of ggMarginal, so it has no point-count legend, and its
+  point and line sizes do not follow ggplot2.
   `plot_multiplot` pastes its plots as images.
 - `plot_confusion`'s x axis is at the bottom, because plotnine can't put an axis on top.
 - `report_xgboost`: a Python Booster doesn't keep the training parameters and call that R keeps, so pass them.
-- Excel files: only invisible cells differ.
-  - R writes "" in A1 and in empty cells.
-  - R writes Inf as #NUM!, where pandas writes the text "inf". This could be fixed by writing error cells.
+- Excel files: A1, empty cells, Inf (#NUM!) and openxlsx's column widths match since 24/12 (openxlsx 4.2.9
+  makes the columns of a workbook's first styled sheet about 17% wider; pwf copies that). What differs: a float
+  NaN is an empty cell where rwf writes #NUM! (see the decisions); #NUM! is a formula cell with a cached #NUM!
+  value; the widths of a later sheet with more distinct styles than all earlier sheets together are not
+  modelled.
 - Console output keeps Python's print, not R's. For example, `output_separator` prints `TEXT` where R
   prints `[1] "TEXT"`. `report_cfa`'s log has pwf's own summary, not lavaan's `summary()`.
 - `str_trim_df` does not copy rwf's broken cases (see section 5).
+- `rank3_to_triplets` returns NaN where rwf stops on NA or on a missing pattern (documented).
+- `compute_wilcoxon_effect_size` does not take wilcox.test's conf.level, tol.root and digits.rank: they do not
+  change the p value the effect size uses.
+- `report_irt`'s `m2` argument is pwf's own (default True); see the 24/12 decisions.
 
 ## 5. rwf bugs (fix in rwf; pwf copies them for now, so update pwf and its references afterwards)
 
@@ -211,6 +431,9 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 - `increase_index(1, k)` returns three rows, and `cfa_icc_index(n, 1)` returns twice n indices: their
   `for (i in 2:n)` loops run twice when n is 1.
 - `generate_comparisons_matrix(1)` and `rank_to_binary(x, 1)` fail, because of `1:0` loops.
+- `write_txt(file = ...)`: `sink(append = TRUE)` goes to a `file()` connection that is not open, so
+  each call truncates `<file>.log` and echoes only its own output; the roxygen says the log grows.
+  Fix in rwf: `file(paste0(file, ".log"), open = "a")`; pwf copies the truncation for now.
 - `str_split`:
   - strings that split into different numbers of parts shift the rows, with only a warning;
   - a one-part split gets the column name
@@ -219,6 +442,36 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
   - folds of 1 or 2 rows fail;
   - in a fold of one row j, `sample(j)` takes rows 1..j. pwf does not copy this one.
 - `report_irt`'s Q3 sheet shows #NUM! (Inf) for the last item's column minimum and maximum.
+- `report_xgboost` with a multi-class gblinear model stops ("factor level [4] is duplicated": xgb.importance
+  names each feature once per class); pwf raises the same error since 24/12.
+- `report_logistic` stops on `glm(weights = )` with zero weights (data.frame rows 248 against 245).
+- Found 24/12 (pwf copies them):
+  - `str_count`: base R's gregexpr steps one byte after an empty match, so `str_count("αβ", "")` is 4 and
+    `str_count("Αθήνα.Πάτρα.Χανιά", "")` is 32 (stringr counts characters: 2 for "αβ"); a lookbehind at an empty
+    match inside a multi-byte character differs too. rwf's help says it counts as stringr does.
+  - `str_count` and `str_split_fixed` use perl = TRUE without `(*UCP)`, so `\b`, `\w` and `\d` are ASCII-only
+    (rwf already has a skipped test for it).
+  - `str_split_fixed`: n in [0, 1) and n < 0 stop with cryptic messages ("argument must be coercible to
+    non-negative integer", "invalid 'length' argument"); a fractional n is truncated without a warning.
+  - `dummy_arrange`: `character(0)` stops ("argument is of length zero": `1:nrow(result)` runs once); "NaN"
+    pieces are dropped; a piece of only tabs or newlines stops ('column name "" cannot match any column').
+  - `decompose_datetime`: a missing value gives YEAR "", the other parts "  ", FULL_DATE "-  -  " and FULL_TIME
+    "  :  " instead of NA; all-NA or empty input stops ("invalid 'times' argument"); rows that don't line up
+    shift or fail (`c(d2, d2 + 0.5)` gives YEAR "5" and FULL_DATE "5-2026-01").
+  - `tag_pos`: after a character above U+FFFF (an emoji), rJava/OpenNLP return UTF-16 offsets that NLP uses as
+    R character positions, so words shift, words that end past nchar(s) get no tag, and sprintf() recycles the
+    tags (`tag_pos("\U{1F600}")` gives "\U{1F600}/NN /NN") or stops ("arguments cannot be recycled to the same
+    length"). 109 of the 233 texts of `tag_pos_more.csv` fail in rwf this way. Fix: convert the offsets to R's
+    character positions (then update pwf and regenerate `tag_pos_more.csv`).
+  - `report_alpha` stops with "'V' is not a square numeric matrix" when the data have as many respondents as
+    items and are symmetric (psych's isCovariance() takes them for a covariance matrix, and cov2cor() refuses
+    them). Fix: stop with a clear message when `nrow == ncol` and `isSymmetric()`.
+  - `report_alpha`'s item statistics (psych::responseFrequency) give wrong proportions and a negative "miss"
+    when item values differ beyond 15 significant digits (decimal items, or decimals reversed with the
+    empirical min and max), because table() merges them at as.character()'s 15 digits. Fix: round the items
+    first, or leave out response.freq for items that are not integers.
+  - `simulate_cfa_fit` runs `future::plan(multisession, workers = parallel::detectCores())`: one R worker per
+    core, also on a shared machine, and R's generator afterwards depends on the number of cores.
 - Found in rwf on 20-21/12 (rwf `TODO.md`, "Bugs" and "Calculation errors"; pwf checked against each on 21/12):
   - copied: the p values of `report_correlation(method = "kendall")`;
     `compute_unidimensional_ability`'s overshoot and its perfect and zero scores; `report_ttests`' r; `compute_wilcoxon_effect_size` above 1; the trimmed mean of
@@ -238,10 +491,12 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
     `plot_normality_diagnostics(file = ...)`, and `get_script_directory`'s `~+~`.
 - Not copied, because rwf's result is wrong:
   - `plot_mtmm` pairs the rows of the two methods by position; pwf pairs them by subject.
-  - `report_regression` stops on a weighted model and on an aliased coefficient; pwf runs. With an aliased
+  - `report_regression` stops on an aliased coefficient; pwf runs (both stop on weights). With an aliased
     coefficient statsmodels gives pseudo-inverse estimates where R's `lm` gives NA: match `lm` when rwf is fixed.
   - `str_trim_df`, which turns numbers into text and NA into "NA", drops the columns of an all-numeric data
     frame, and garbles long text.
+  - `str_replace_all` with a one-element named vector stops (`length(pattern) > 1` sends it to the
+    unnamed branch: 'argument "replacement" is missing'); pwf's one-element dict works.
   - `compute_item_checks()` and `report_efa()` stop on every `psych::fa(fm = "ols")` model ("arguments imply
     differing number of rows: 0, 6"), because psych leaves the factor columns of ols loadings unnamed and
     `colnames(loadings)[primary]` is NULL. pwf names them X1, X2, ... and runs (rwf `TODO.md`, 21/12).
@@ -250,7 +505,14 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 
 - [ ] Module docstrings: check those of the modules changed on 21/12 by the agents working in parallel
   (`glm_efa.py`, `_efa.py`, `_sem.py`, `glm_sem.py`, `_ordinal.py`, `glm_one_way_anova.py`,
-  `explore_time_series.py`, `functions_statistical.py`, and any new `_supsmu.py` or `_smooth_spline.py`).
+  `explore_time_series.py`, `functions_statistical.py`, and any new `_supsmu.py` or `_smooth_spline.py`), and
+  those changed on 24/12.
+- [ ] Unused since 24/12, kept (delete?): the `except NotImplementedError` fallback around `predict()` in
+  `glm_sem.report_cfa` (nothing raises it since the GHK port); `glm_reliability._r_pair` (nothing calls it);
+  the `score_adequacy` import in `glm_efa.py`; `tests/reference/sem_pd_start_listwise_parameters.csv` and
+  `sem_pd_start_ml_parameters.csv` (no test reads them; `make_reference.R` still writes them).
+- [ ] `SEMFit._candidate_search` and `_consistent_mean_start` now run only as a last resort, and no test reaches
+  them.
 - [ ] Old names kept for compatibility:
   - `getfwp` (now `get_fwd`);
   - the module `functions_train_test_full`;
@@ -259,5 +521,16 @@ rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops
 - [ ] The optional CI job `irt` (R, mirt and rpy2 for the 3 IRT tests, added 21/12) has never run: after the
   next push, check that mirt installs on ubuntu-latest and that the 3 tests pass.
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).
+- [ ] `make site`: the dataset pages of 24/12 (`site/build.py`'s `write_dataset_pages`) have not been built.
+- [ ] Data: pwf ships rwf's data sets and their help texts under GPL-3, but most data sets have no license
+  that allows it. `admission` (nonprofit use only), `blood_pressure` (informational use only) and the BFI
+  item text of `personality` (non-commercial use only) don't fit it, and the Big Five paragraphs in the
+  details of `ocean` are Wikipedia's (CC BY-SA). rwf's TODO.md lists them with the options (DATA.R:
+  "licenses" and "df_ocean, details"; ENVIRONMENT/DATA.R: Namibia's "NA" and the values that are not data).
+  Whatever rwf decides, `src/pwf/data`, `DATASET_DOCS` and `load_dataset()` (which reads "NA" as missing,
+  as R does) follow.
+- [ ] Tests of optional packages: the `stat_word_char` tests skip only on FileNotFoundError, so they fail
+  without spylls, and the train/test tests need xgboost. Install `.[full]` in every venv, or skip when missing.
+- [ ] `_dfbeta_names` (`glm_linear_regression.py`) now also names model-frame columns: give it a neutral name.
 - [ ] Speed: `ts_smoothing(type = "friedman")`'s default sweep takes 3 to 5 s at n = 500 (R: 0.2 s). supsmu's
   running sums are a Python loop, kept one point at a time so the result stays bit-identical to R's.

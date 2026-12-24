@@ -33,15 +33,12 @@ Deviations/quirks, by design:
     doesn't know how to convert numpy arrays back to R). All other R ->
     Python conversions here are done manually (_r_matrix_to_pandas /
     _r_df_to_pandas) precisely to sidestep this.
-  - model_call (an informational field in report_irt's output) can't
-    reliably reproduce R's `deparse(model@Call)`: rpy2 invokes R
-    functions in a way that breaks match.call()/sys.call() capture inside
-    the callee, so model@Call comes back as a multi-thousand-line dump of
-    mirt's entire internal function body instead of the short call the
-    user actually made. This is a general rpy2 limitation, not specific
-    to mirt. _model_call_string() detects this (a suspiciously long
-    deparse, or one containing "SingleGroupClass") and falls back to a
-    short synthesized description (item count, factor count) instead.
+  - model_call (an informational field in report_irt's output) is the
+    text "NULL", as in rwf: rwf passes model@Call to call_to_string(),
+    which gives "NULL" (an rwf bug kept for parity). Through rpy2,
+    deparse(model@Call) would be unusable anyway (it dumps mirt's entire
+    internal function body); _model_call_string(), no longer called,
+    keeps the earlier synthesized description in case rwf is fixed.
   - plot_irt_onefactor preserves an R quirk verbatim: per-item testinfo
     is selected via `which.items=grep(item_name, all_item_names)`, i.e.
     substring matching, not exact matching. If one item's name is a
@@ -70,9 +67,9 @@ import pandas as pd
 from plotnine import ggplot, aes, geom_line, geom_point, theme, labs, facet_wrap
 
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, gg_point, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
     from .functions import remove_nc
@@ -131,8 +128,9 @@ def _r_df_to_pandas(r_df):
 
 def _model_call_string(model):
     """
-    Best-effort short description of the model's specification. See the
-    module docstring: deparse(model@Call) is unusable via rpy2 (it dumps
+    Unused (report_irt returns "NULL" as rwf does); kept in case rwf's
+    model_call is fixed. Best-effort short description of the model's
+    specification. See the module docstring: deparse(model@Call) is unusable via rpy2 (it dumps
     mirt's entire internal source instead of the user's actual call), so
     this falls back to a synthesized summary built from the model itself
     whenever that corruption is detected.
@@ -246,8 +244,8 @@ def plot_irt_onefactor(model, theta=None, title="", base_size=10):
     df_result["variable"] = pd.Categorical(df_result["variable"], categories=list(dict.fromkeys(df_result["variable"])))
 
     return (ggplot(df_result, aes(x="theta", y="value", group="variable", color="variable"))
-            + geom_line()
-            + geom_point()
+            + geom_line(size=gg_linewidth(base_size / 22))  # ggplot2 4: sizes from the theme
+            + geom_point(**gg_point(base_size))
             + theme_bw(base_size=base_size)
             + theme(legend_position="bottom")
             + labs(title=f"Total Score / Information {title}", y="", x=r"$\theta$")
@@ -270,7 +268,7 @@ def _flatten_coef_list(r_list, item_names):
 ##########################################################################################
 # REPORT
 ##########################################################################################
-def report_irt(model, m2=True, file=None):
+def report_irt(model, file=None, m2=True):
     """
     IRT model report: item coefficients (unrotated and oblimin-rotated),
     Q3 local-independence residual matrix, expected residuals, item fit
@@ -279,11 +277,12 @@ def report_irt(model, m2=True, file=None):
     Parameters:
     model: An rpy2 mirt model object (from fit_irt() or built directly
         via rpy2 calls to mirt::mirt()).
-    m2 (bool, optional): If True (default), also compute M2 (Maydeu-
-        Olivares & Joe, 2006) — can be slow/fail to converge for larger
-        models, in which case m2_fit is None.
     file (str, optional): Output filename (without extension) for an
         Excel report. If None (default), no file is written.
+    m2 (bool, optional): If True (default), also compute M2 (Maydeu-
+        Olivares & Joe, 2006), as rwf always does. When M2 cannot be
+        computed, m2_fit is the error message, as rwf's try() gives;
+        with m2=False it is None (a pwf addition).
 
     Returns:
     dict: model_coefficients, model_coefficients_oblimin, model_options,
@@ -330,12 +329,15 @@ def report_irt(model, m2=True, file=None):
 
     m2_fit = None
     if m2:
-        try:
-            m2_r = ro.r["M2"](model, type="M2*", calcNull=True, **{"na.rm": True}, quadpts=ro.NULL,
-                               theta_lim=ro.FloatVector([-6, 6]), CI=0.9, residmat=False, QMC=True)
+        # rwf's try(M2(...), silent = TRUE): its error text ("Error : <message>\n") when M2 fails
+        try_m2 = ro.r("function(model) try(mirt::M2(model, type = 'M2*', calcNull = TRUE, "
+                      "na.rm = TRUE, quadpts = NULL, theta_lim = c(-6, 6), CI = 0.9, "
+                      "residmat = FALSE, QMC = TRUE), silent = TRUE)")
+        m2_r = try_m2(model)
+        if "try-error" in list(ro.r["class"](m2_r)):
+            m2_fit = str(m2_r[0])
+        else:
             m2_fit = _r_df_to_pandas(m2_r)
-        except Exception:
-            m2_fit = None
 
     exp_residuals = _r_df_to_pandas(ro.r["residuals"](model, digits=3, type="exp", QMC=True))
     item_fit = _r_df_to_pandas(_mirt.itemfit(model, **{"na.rm": True}))

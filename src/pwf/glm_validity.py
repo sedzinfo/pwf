@@ -19,12 +19,12 @@ import pandas as pd
 
 try:
     from ._efa import fa, model_loadings
-    from ._rcompat import r_make_names
+    from ._rcompat import r_collate_key, r_make_names
     from ._sem import cfa
     from .functions_excel import excel_critical_value, excel_matrix
 except ImportError:
     from _efa import fa, model_loadings
-    from _rcompat import r_make_names
+    from _rcompat import r_collate_key, r_make_names
     from _sem import cfa
     from functions_excel import excel_critical_value, excel_matrix
 
@@ -82,9 +82,13 @@ def _efa_fit(model):
     """RMSEA, its limits and confidence level, RMS, CFI and TLI (missing when not finite)."""
     if model is None:
         return [np.nan] * 7
-    values = [model.RMSEA["RMSEA"], model.RMSEA["lower"], model.RMSEA["upper"], model.RMSEA["confidence"],
-              model.rms, model.CFI, model.TLI]
-    return [float(v) if np.isfinite(v) else np.nan for v in values]
+    rmsea = model.RMSEA  # None for a model without degrees of freedom (psych's NULL; rwf writes NA)
+    if rmsea is None:
+        values = [np.nan] * 4
+    else:
+        values = [rmsea["RMSEA"], rmsea["lower"], rmsea["upper"], rmsea["confidence"]]
+    values += [model.rms, model.CFI, model.TLI]
+    return [float(v) if v is not None and np.isfinite(v) else np.nan for v in values]
 
 
 def _efa_loadings(model, matrix_type, labels, variables):
@@ -250,7 +254,13 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
         warnings.warn(f"some responses are outside {mini}-{maxi} (for example a missing-data code such as 0); "
                       "recode them to NA first")
     dimensions["dimension_name"] = dimensions["dimension"].astype(str) + "_" + dimensions["subquestion_text"]
-    dimensions = dimensions.sort_values("dimension", kind="stable")
+    column = dimensions["dimension"]
+    if pd.api.types.is_numeric_dtype(column) or isinstance(column.dtype, pd.CategoricalDtype):
+        # numbers by value, a factor by its levels, as R's order(); missing last
+        dimensions = dimensions.sort_values("dimension", kind="stable")
+    else:  # R's order() collates text by the locale (a, A, b, B), not by code point; NA last
+        keys = [(pd.isna(v), r_collate_key(str(v))) for v in column]
+        dimensions = dimensions.iloc[sorted(range(len(keys)), key=lambda i: keys[i])]
 
     efa_cfa_models, residuals, modification, coefficients_all, coefficients_all_ri = [], [], [], [], []
     cfa_scores = pd.DataFrame(index=range(len(df_response)))
@@ -286,10 +296,15 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
             print(f"Skipping the CFA of {dimension}: the random intercept model needs at least 4 items")
         else:
             try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    score, mi, coefficients, coefficients_ri, cfa_loadings, fit_table = _cfa_tables(
-                        dimension, temp_df, len(df_response))
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    try:
+                        score, mi, coefficients, coefficients_ri, cfa_loadings, fit_table = \
+                            _cfa_tables(dimension, temp_df, len(df_response))
+                    finally:  # rwf shows each lavaan warning of the CFA, its spaces collapsed
+                        for w in caught:
+                            message = " ".join(str(w.message).split())
+                            print(f"Warning in the CFA of {dimension}: {message}")
                 merged = u_efa.merge(cfa_loadings, on="variable", how="left", sort=False).sort_values("n")
                 temp = _bind_columns([merged, fit_table])
                 cfa_scores[dimension] = score.to_numpy()
@@ -347,11 +362,14 @@ def compute_efa_cfa(dimensions, df_response, filename="efa_cfa_models.xlsx", min
                     comment = {"ri.x": "loading of the item on the random intercept factor, unstandardized: fixed to 1",
                                "ri.y": "loading of the item on the random intercept factor, standardized"}
                 excel_critical_value(frame, writer, sheet=sheet, comment=comment)
-        excel_matrix(cor_used_items, writer, sheet="used_items")
+        excel_matrix(cor_used_items, writer, sheet="used_items", conditional_formatting=True,
+                     diagonal=False)
         if len(long):
             excel_matrix(long, writer, sheet="used_items_item_correlation")
-        excel_matrix(mean_score_correlation, writer, sheet="used_items_mean_score")
+        excel_matrix(mean_score_correlation, writer, sheet="used_items_mean_score",
+                     conditional_formatting=True, diagonal=False)
         if cfa_scores.shape[1] > 0:
-            excel_matrix(_matrix_triangle(cfa_scores.corr()), writer, sheet="used_items_cfa_score")
+            excel_matrix(_matrix_triangle(cfa_scores.corr()), writer, sheet="used_items_cfa_score",
+                         conditional_formatting=True, diagonal=False)
     return {"efa_cfa_models": models_table, "cfa_scores": cfa_scores, "plots_scree": {},
             "cfa_coefficients": coefficients_df}

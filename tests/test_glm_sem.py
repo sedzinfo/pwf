@@ -33,7 +33,7 @@ def test_report_cfa(fit, reference, tmp_path):
     assert set(result) == {"r_squared", "fit_indices", "parameters", "modification_indices", "sample_covariance",
                            "unstandardized_estimates", "standardized_estimates", "group", "predict", "call"}
     fit_expected = reference("lavaan_sem_fit")
-    # lavaan writes chi-square p values below about 1e-20 as 0
+    # lavaan's chi-square p values are 1 - pchisq(): exactly 0 below about 1e-16, as pwf's
     np.testing.assert_allclose(result["fit_indices"].loc[fit_expected["measure"], "fit"], fit_expected["value"],
                                rtol=1e-3, atol=1e-20)
     parameters = reference("lavaan_sem_parameters")
@@ -46,6 +46,29 @@ def test_report_cfa(fit, reference, tmp_path):
     sheets = list(pd.read_excel(f"{file}.xlsx", sheet_name=None))
     assert sheets == ["R_Squared", "Fit_Indices", "Parameters", "Modification_Indices", "Groups", "Sample_Covariance",
                       "Scores", "Call"]
+
+
+def test_fit_measures_p_values_are_one_minus_pchisq():
+    """
+    lavaan's p values are 1 - pchisq(), so a tail below about 1e-16 is exactly 0; the upper tail
+    (chi2.sf) gives 2.9e-83, 2.7e-226 and 1.6e-50 on this model.
+    """
+    data = _load_reference("lavaan_data")
+    fit = glm_sem.sem("F =~ E1 + E2 + E3 + E4 + N1 + N2 + N3 + N4 + A1", data)
+    measures = fit.fit_measures()
+    # R: lavaan::fitMeasures(lavaan::sem("F =~ E1 + E2 + E3 + E4 + N1 + N2 + N3 + N4 + A1",
+    #   data = read.csv("lavaan_data.csv")), c("pvalue", "baseline.pvalue", "rmsea.pvalue"))
+    #   0 0 0 (lavaan 0.7.4)
+    assert measures["pvalue"] == 0
+    assert measures["baseline.pvalue"] == 0
+    assert measures["rmsea.pvalue"] == 0
+    # R: the same for "E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4":
+    #   pvalue 3.1952218648712005e-13, baseline.pvalue 0, rmsea.pvalue 0.00025613527710266482
+    fit = glm_sem.sem("E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4", data)
+    measures = fit.fit_measures()
+    np.testing.assert_allclose(measures["pvalue"], 3.1952218648712005e-13, rtol=0, atol=3e-16)
+    assert measures["baseline.pvalue"] == 0
+    np.testing.assert_allclose(measures["rmsea.pvalue"], 0.00025613527710266482, rtol=1e-6)
 
 
 def test_plot_cfa_keys_match_rwf(fit, reference, capsys):
@@ -249,3 +272,34 @@ def test_plot_cfa_leaves_the_generator_where_rwf_does(spring_fits, reference, ca
     glm_sem.plot_cfa(spring_fits[model])
     capsys.readouterr()
     assert pwf.get_rng().runif(1)[0] == float(_spring_next(reference, model, seed, "plot_cfa")["u"])
+
+
+def test_report_cfa_sample_covariance_under_fiml_matches_rwf(capsys):
+    # with missing = "ml", lavaan's SampleStats@cov is the pairwise covariance times (N - 1) / N,
+    # not the EM estimate (values from rwf::report_cfa(cfa(..., missing = "ml"))$sample_covariance)
+    data = _load_reference("lavaan_data")
+    data.loc[[2, 7, 19, 39, 54, 69, 89, 119, 149, 199], "E3"] = np.nan
+    data.loc[[4, 59, 98], "E5"] = np.nan
+    fit = glm_sem.cfa("E =~ E1 + E2 + E3 + E4 + E5; N =~ N1 + N2 + N3 + N4", data, missing="ml")
+    result = glm_sem.report_cfa(fit)
+    expected = [[1.709100, -0.792880, 0.846332, -0.876300, 0.939507],
+                [-0.792880, 1.793344, -0.831929, 0.951040, -1.057144],
+                [0.846332, -0.831929, 1.631903, -0.800499, 1.050345],
+                [-0.876300, 0.951040, -0.800499, 1.637900, -0.880165],
+                [0.939507, -1.057144, 1.050345, -0.880165, 1.787309]]
+    np.testing.assert_allclose(result["sample_covariance"].iloc[:5, :5].to_numpy(), expected,
+                               atol=1e-6)
+
+
+def test_plot_cfa_gg_takes_a_unique_prefix_as_match_arg(fit):
+    """R: what = 'st', layout = 'tr' and what = NULL work; what = 'e' is ambiguous (R's
+    messages)."""
+    p = glm_sem.plot_cfa_gg(fit, what="st", layout="tr")
+    expected = glm_sem.plot_cfa_gg(fit, what="std", layout="tree")
+    assert p.labels.get("title", None) == expected.labels.get("title", None)
+    p = glm_sem.plot_cfa_gg(fit, what=None, layout=None)
+    assert p.labels.get("title", None) == expected.labels.get("title", None)
+    with pytest.raises(ValueError, match="^'arg' should be one of “std”, “est”, “eq”$"):
+        glm_sem.plot_cfa_gg(fit, what="e")
+    with pytest.raises(ValueError, match="^'arg' should be one of “tree”, “circle”, “spring”$"):
+        glm_sem.plot_cfa_gg(fit, layout="")

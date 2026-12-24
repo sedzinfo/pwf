@@ -2,6 +2,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import inspect  # noqa: E402
+
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
@@ -54,3 +56,13 @@ def test_report_irt_writes_rwfs_sheets(tmp_path):
     glm_irt.report_irt(model, file=str(tmp_path / "irt"))
     assert list(pd.read_excel(tmp_path / "irt.xlsx", sheet_name=None)) == [
         "Coefficients", "Coefficients Oblimin", "item fit", "G2", "M2", "Q3", "Residuals", "Model Options"]
+
+
+def test_report_irt_keeps_rwfs_m2_error_and_argument_order(reference):
+    """rwf's report_irt(model, file): file is the second argument, and m2_fit is try()'s error
+    text when M2 cannot be computed (four graded items have too few degrees of freedom)."""
+    assert list(inspect.signature(glm_irt.report_irt).parameters)[:2] == ["model", "file"]
+    items = _load_reference("report_irt_m2_error_items")
+    model = glm_irt.fit_irt(items, n_factors=1, verbose=False)
+    expected = reference("report_irt_m2_error", keep_default_na=False)["m2_fit"].iloc[0]
+    assert glm_irt.report_irt(model)["m2_fit"] == expected

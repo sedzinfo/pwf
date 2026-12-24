@@ -54,9 +54,9 @@ try:
 except ImportError:
     from _r_random import get_rng
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
-    from ._rcompat import theme_bw
+    from ._rcompat import gg_linewidth, theme_bw
 except ImportError:
-    from _rcompat import theme_bw
+    from _rcompat import gg_linewidth, theme_bw
 try:
     from ._rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
                            r_label as _r_label, r_levels, r_make_names, r_mixedsort_key, r_number, r_rescale, r_round)
@@ -222,8 +222,8 @@ def plot_roc(observed, predicted, base_size=10, title=""):
                    f"\nControl Level:{control}\nDirection:{direction}")
         plots[f"{control}, {case}"] = (
             ggplot(roc["curve"], aes(x="specificity", y="sensitivity"))
-            + geom_line(alpha=0.5)
-            + geom_abline(intercept=1, slope=-1)
+            + geom_line(alpha=0.5, size=gg_linewidth(base_size / 22))  # ggplot2 4: from the theme
+            + geom_abline(intercept=1, slope=-1, size=gg_linewidth(base_size / 22))
             + scale_x_reverse()
             + labs(title=f"ROC {title}", caption=caption)
             + theme_bw(base_size=base_size)
@@ -271,7 +271,7 @@ def plot_confusion(observed, predicted, base_size=10, title=""):
                f"\nKappa unweighted:{rounded('kappa_unweighted')}\nKappa linear:{rounded('kappa_linear')}"
                f"\nKappa squared:{rounded('kappa_squared')}")
     return (ggplot(melted, aes(x="observed", y="predicted", fill="fill"))
-            + geom_tile(color="white")
+            + geom_tile(color="white", size=gg_linewidth(0.4 * base_size / 22))  # ggplot2 4
             + geom_text(aes(label="value"), color="black", size=gg_text_size(base_size / 2))
             + theme_bw(base_size=base_size)
             + theme(axis_ticks_major_x=element_blank(), axis_ticks_major_y=element_blank(),
@@ -318,7 +318,7 @@ def plot_separability(observed, predicted, base_size=10, title=""):
     density = pd.concat(curves, ignore_index=True) if curves else pd.DataFrame(columns=["x", "density", "observed"])
     density["observed"] = pd.Categorical(density["observed"], categories=df["observed"].cat.categories)
     return (ggplot(df, aes(x="predicted", color="observed"))
-            + geom_line(aes(x="x", y="density"), data=density, size=1)
+            + geom_line(aes(x="x", y="density"), data=density, size=gg_linewidth(1))
             + labs(title=f"Predicted proportion vs Observed category {title}", color="observed",
                    caption=f"Observations:{len(df)}", x="predicted", y="density")
             + theme_bw(base_size=base_size))
@@ -374,8 +374,8 @@ def result_confusion_performance(observed, predicted, step=.1, base_size=10, tit
     cut_text = ", ".join(r_number(r_round(c, 4)) for c in mcp)
     plot_performance = (
         ggplot(cp, aes(x="cut_point", y="value", color="variable", linetype="variable"))
-        + geom_line(size=1)
-        + geom_vline(xintercept=list(mcp), size=1)
+        + geom_line(size=gg_linewidth(1))
+        + geom_vline(xintercept=list(mcp), size=gg_linewidth(1))
         + scale_linetype_manual(values=_r_linetypes(cp["variable"].nunique()))
         + labs(title=f"Confusion Matrix Performance {title}", x="Cut Point", y="Proportion Correct",
                caption=f"Observations:{len(df_cut_performance)}\nCut point:{cut_text}", color="", linetype="")
@@ -952,7 +952,8 @@ def plot_confusion_extended(observed, predicted, positive=None, base_size=10, ti
     col_labels = [f"Observed: {positive}", f"Observed: {negative}", ""]
     row_labels = ["", f"Predicted: {negative}", f"Predicted: {positive}"]
     return (ggplot(cells, aes(x="col", y="row"))
-            + geom_tile(aes(fill="fill"), color="#fcfcfb", size=2, width=0.96, height=0.96)
+            + geom_tile(aes(fill="fill"), color="#fcfcfb", size=gg_linewidth(2), width=0.96,
+                        height=0.96)
             + geom_text(aes(label="label", color="text_color"), size=gg_text_size(base_size / 3), fontweight="bold")
             + scale_fill_identity()
             + scale_color_identity()

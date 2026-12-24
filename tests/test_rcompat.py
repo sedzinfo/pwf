@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
-from pwf._rcompat import (r_boxplot_stats, r_curve, r_density, r_hist, r_layout_as_tree, r_layout_in_circle,
-                          r_lowess, r_merge_rows, r_ppoints, r_pretty, r_qqnorm, r_quantile7)
+from pwf._rcompat import (r_boxplot_stats, r_cov, r_curve, r_density, r_hist, r_layout_as_tree,
+                          r_layout_in_circle, r_lowess, r_merge_rows, r_ppoints, r_pretty, r_qqnorm,
+                          r_quantile7)
 
 
 def test_density_matches_r(reference, load_data):
@@ -139,3 +140,95 @@ def test_r_scale_fill_gradient2_matches_ggplot2(reference):
     assert _hex(r_scale_fill_gradient2(mid="grey50").palette([0.5])[0]) == "#7F7F7F"  # R's name, not matplotlib's
     with pytest.raises(ValueError, match="unknown colour"):
         r_scale_fill_gradient2(low="steelblue3")
+
+
+# R 4.6.2: qt(p, df, lower.tail = lower), one call per row
+R_QT = [(0.975, 1, True, 12.706204736174694), (0.975, 2, True, 4.3026527297494619),
+        (0.95, 3, True, 2.3533634348018246), (0.995, 4, True, 4.6040948713499921),
+        (0.975, 5, True, 2.5705818356363137), (0.9, 7.25, True, 1.4098848953259022),
+        (0.025, 10, True, -2.2281388519862744), (1e-10, 48, True, -8.0276818140274617),
+        (0.6, 2.5, True, 0.28145951274854752), (0.975, 1000, True, 1.9623390808264076),
+        (0.05, 3.7, False, 2.1824938039146016), (0.999999, 25, True, 6.1458649844189965),
+        (0.975, 0.5, True, 164.55767348049446)]
+# R 4.6.2: qf(p, df1, df2, lower.tail = lower), one call per row
+R_QF = [(0.05, 2, 27, False, 3.3541308285291973), (0.05, 1, 5, False, 6.6078909737033653),
+        (0.05, 4, 145, False, 2.4340651357887793), (0.95, 3, 12, True, 3.4902948194976036),
+        (0.99, 1, 98, True, 6.9007669818517723), (0.5, 5, 1000, True, 0.87088038003719781),
+        (0.05, 3, 1e6, False, 2.6049093010837265)]
+
+
+def test_r_qt_matches_r():
+    """R's qt() within a few ulp; scipy 1.15's t.ppf is up to 4e-11 (relative) away."""
+    from pwf._rcompat import r_qt
+    for p, df, lower, expected in R_QT:
+        assert r_qt(p, df, lower_tail=lower) == pytest.approx(expected, rel=1e-15, abs=0), (p, df)
+    p, df, lower, expected = (np.array(column) for column in zip(*R_QT))
+    np.testing.assert_allclose(r_qt(p[lower], df[lower]), expected[lower], rtol=1e-15)
+    # R: qt(c(0, 1, 0.5, 0.9, 0.9), c(3, 3, 3, 0, NA))
+    np.testing.assert_array_equal(r_qt([0, 1, 0.5, 0.9, 0.9], [3, 3, 3, 0, np.nan]),
+                                  [-np.inf, np.inf, 0, np.nan, np.nan])
+    assert r_qt(0, 3, lower_tail=False) == np.inf
+
+
+def test_r_qf_matches_r():
+    """R's qf(), through qbeta as R, within a few ulp."""
+    from pwf._rcompat import r_qf
+    for p, df1, df2, lower, expected in R_QF:
+        assert r_qf(p, df1, df2, lower_tail=lower) == pytest.approx(expected, rel=1e-15, abs=0), \
+            (p, df1, df2)
+    # R: qf(c(0, 1), 2, 3); qf(0.5, 0, 3)
+    np.testing.assert_array_equal(r_qf([0, 1], 2, 3), [0, np.inf])
+    assert np.isnan(r_qf(0.5, 0, 3))
+
+
+def r_cov_expected(reference, case):
+    """A matrix of tests/reference/r_cov_results.csv: R's values in hexadecimal, NaN for NA."""
+    rows = reference("r_cov_results", keep_default_na=False)
+    rows = rows[rows["case"] == case]
+    values = [np.nan if value == "NA" else float.fromhex(value) for value in rows["value"]]
+    return np.array(values).reshape((int(rows["nrow"].iloc[0]), -1), order="F")
+
+
+R_COV_CASES = {  # case of r_cov_results: (x columns, y columns or None, use, cor)
+    "cov_everything": (slice(None), None, "everything", False),
+    "cor_everything": (slice(None), None, "everything", True),
+    "cov_complete": (slice(None), None, "complete", False),
+    "cor_complete": (slice(None), None, "complete", True),
+    "cov_pairwise": (slice(None), None, "pairwise", False),
+    "cor_pairwise": (slice(None), None, "pairwise", True),
+    "cov_xy_complete": (slice(0, 2), slice(2, None), "complete", False),
+    "cor_xy_complete": (slice(0, 2), slice(2, None), "complete", True),
+    "cor_xy_pairwise": (slice(0, 2), slice(2, None), "pairwise", True),
+}
+
+
+@pytest.mark.parametrize("case", R_COV_CASES)
+def test_r_cov_matches_r_to_the_last_bit(reference, case):
+    """
+    R's cov() and cor() (stats/src/cov.c): the same bits, also with NAs, ties, a constant column
+    and a y matrix (MASS::mvrnorm's eigenvectors flip sign on a last-bit difference).
+    """
+    columns_x, columns_y, use, cor = R_COV_CASES[case]
+    x = reference("r_cov_input").to_numpy(dtype=float)
+    y = None if columns_y is None else x[:, columns_y]
+    result = r_cov(x[:, columns_x], y, use=use, cor=cor)
+    np.testing.assert_array_equal(result, r_cov_expected(reference, case))
+
+
+@pytest.mark.parametrize("arg, expected", [
+    ("g", "greater"), ("t", "two.sided"), ("less", "less"), (None, "two.sided"),
+    (["two.sided", "less", "greater"], "two.sided"), (["l"], "less"),
+    ("", "'arg' should be one of “two.sided”, “less”, “greater”"),
+    ("x", "'arg' should be one of “two.sided”, “less”, “greater”"),
+    (["two.sided", "less"], "'arg' must be of length 1"),
+])
+def test_match_arg_as_r(arg, expected):
+    """R: match.arg(arg, c("two.sided", "less", "greater")) gives these values and messages."""
+    from pwf._rcompat import r_match_arg
+    choices = ["two.sided", "less", "greater"]
+    if expected in choices:
+        assert r_match_arg(arg, choices) == expected
+    else:
+        with pytest.raises(ValueError) as error:
+            r_match_arg(arg, choices)
+        assert str(error.value) == expected
