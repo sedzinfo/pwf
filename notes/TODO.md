@@ -156,9 +156,15 @@ The list below is what still differs from rwf, in a suggested order.
 
 - [ ] GitHub Pages is off for pwf, so the README's link <https://sedzinfo.github.io/pwf/> gives a 404: turn it
   on (Settings, Pages, "Deploy from a branch", main, `/docs`)? It needs your OK (others see it).
-- [ ] Articles: the site has an Articles menu and `site/articles/` since 24/12 night (see `site/README.md`),
-  where rwf's 23 articles come in Python. `GLM_HLR` is ported; the other 22 are being ported. They reach
-  `docs/` with the next `make site`.
+- [ ] Articles: the site has an Articles menu and `site/articles/` since 24/12 night (how an article is written:
+  `site/README.md`, "Articles"). `GLM_HLR` is ported (its numbers are rwf's to the printed digit); rwf's other
+  22 articles are left, and each needs a line in the Articles menu of `site/_quarto.yml`. Found while
+  preparing them: rwf's plot functions print their plots, pwf's return them (`plot_oneway` a dict with
+  `plots`), so an article shows them with `.show()`; a chunk's `fig.alt` vector becomes a `#| fig-alt:` list,
+  one text per figure; `get_rdataset("CO2")` gives the Mauna Loa series, not R's CO2, and lavaan's
+  HolzingerSwineford1939 is not in Rdatasets (use `articles/data/`); `plot_scatterplot` has no loess line
+  (0c), so `GLM_LINEAR_REGRESSION`'s alt texts must describe pwf's plots; `GLM_IRT` needs rpy2 and R's mirt.
+  The articles reach `docs/` with the next `make site`.
 - [ ] The plotnine plots of the reference pages in `docs/` are half as wide as they should be (385 px for 7 in;
   Quarto gives plotnine half the fig-dpi for a retina image). `site/_prelude.py` writes them at full width
   since 24/12 night, which takes a `make site` with `--fresh` (the freeze cache keeps the old images).
