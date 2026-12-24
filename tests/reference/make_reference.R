@@ -6170,3 +6170,79 @@ ref("sem_simdata_options_extra_errors", data.frame(
   error = tryCatch(lavaan::simulateData("F =~ 1*x1 + 0.8*x2; x1 | 0*t1 + 0*t2", sample.nobs = 30, seed = 48),
                    error = function(e) conditionMessage(e))
 ))
+
+##########################################################################################
+# GLM FITS THAT RWF'S REPORT_LOGISTIC CANNOT REPORT
+##########################################################################################
+# glm.fit's QR with pivoting leaves an aliased coefficient NA, and a prior weight of 0 leaves the effects and influence
+# measures short of the model frame: rwf::report_logistic stops with data.frame()'s error (after car::vif's error,
+# which try() prints). The runaway quasi fit (y of -1, 1 and 2, inverse link) ends with one coefficient aliased
+glm_stop_infert <- utils::read.csv(file.path(out_dir, "infert.csv"), stringsAsFactors = FALSE)
+glm_stop_infert$negative <- ifelse(glm_stop_infert$spontaneous == 0, -1, glm_stop_infert$spontaneous)
+glm_stop_infert$age2 <- glm_stop_infert$age * 2
+glm_stop_infert$w <- 1
+glm_stop_infert$w[c(3, 7)] <- 0
+glm_stop_models <- list(
+  quasi_inverse_negative = function() {
+    glm(negative ~ education, family = quasi(link = "inverse"), data = glm_stop_infert)
+  },
+  aliased_binomial = function() glm(case ~ age + age2 + parity, family = binomial(), data = glm_stop_infert),
+  aliased_quasipoisson = function() glm(case ~ age + age2, family = quasipoisson(), data = glm_stop_infert),
+  zero_weights_binomial = function() {
+    glm(case ~ age + parity, family = binomial(), data = glm_stop_infert, weights = w)
+  },
+  zero_weights_quasibinomial = function() {
+    glm(case ~ age + parity, family = quasibinomial(), data = glm_stop_infert, weights = w)
+  }
+)
+ref("glm_report_stops", do.call(rbind, lapply(names(glm_stop_models), function(case) {
+  model <- suppressWarnings(glm_stop_models[[case]]())
+  printed <- character()
+  con <- textConnection("printed", "w", local = TRUE)
+  old <- options(try.outFile = con)
+  error <- tryCatch({
+    suppressWarnings(suppressMessages(rwf::report_logistic(model)))
+    ""
+  }, error = function(e) conditionMessage(e))
+  options(old)
+  close(con)
+  data.frame(case = case, error = error, printed = paste(printed, collapse = "|"), rank = model$rank,
+             df_residual = model$df.residual, df_null = model$df.null)
+})))
+# glm.fit's step halving: in the 24th of these draws the log-binomial fit leaves (0, 1) in an iteration, so glm.fit
+# halves its step ("step size truncated: out of bounds") and stops at the boundary; for the small data sets after it
+# the first iteration already leaves the bounds, where glm.fit stops
+set.seed(1)
+for (glm_halving_i in 1:24) {
+  glm_halving_x <- stats::runif(30, 0, 10)
+  glm_halving_y <- stats::rbinom(30, 1, pmin(0.05 * glm_halving_x + 0.3, 1))
+}
+ref("glm_halving_data", data.frame(x = glm_halving_x, y = glm_halving_y))
+glm_halving_data <- utils::read.csv(file.path(out_dir, "glm_halving_data.csv"))  # the 15 digits pwf reads
+glm_halving_fit <- suppressWarnings(glm(y ~ x, family = binomial(link = "log"), data = glm_halving_data))
+ref("glm_halving_fit", data.frame(
+  term = names(coef(glm_halving_fit)), estimate = unname(coef(glm_halving_fit)), iter = glm_halving_fit$iter,
+  boundary = glm_halving_fit$boundary, converged = glm_halving_fit$converged, deviance = glm_halving_fit$deviance
+))
+ref("glm_halving_fitted", data.frame(fitted = unname(glm_halving_fit$fitted.values)))
+glm_invalid_d1 <- data.frame(x = 1:10, y = c(0, 0, 0, 1, 0, 1, 1, 1, 1, 1))
+glm_invalid_d2 <- data.frame(x = 1:12, y = c(0, 1, 0, 2, 1, 3, 2, 5, 4, 6, 8, 7))
+# and responses that the families' initialize refuses
+glm_invalid_d3 <- data.frame(x = 1:8, y = c(0, 1, 0.5, 1.5, 0, 1, 2, 1), z = c(-1, 1, 2, 0, 3, 1, 2, 4))
+glm_invalid <- list(
+  binomial_log = function() glm(y ~ x, family = binomial(link = "log"), data = glm_invalid_d1),
+  binomial_identity = function() glm(y ~ x, family = binomial(link = "identity"), data = glm_invalid_d1),
+  poisson_identity = function() glm(y ~ x, family = poisson(link = "identity"), data = glm_invalid_d2),
+  binomial_y_above_1 = function() glm(y ~ x, family = binomial(), data = glm_invalid_d3),
+  quasibinomial_y_above_1 = function() glm(y ~ x, family = quasibinomial(), data = glm_invalid_d3),
+  poisson_negative = function() glm(z ~ x, family = poisson(), data = glm_invalid_d3),
+  quasipoisson_negative = function() glm(z ~ x, family = quasipoisson(), data = glm_invalid_d3),
+  gamma_zero = function() glm(y ~ x, family = Gamma(), data = glm_invalid_d3),
+  inverse_gaussian_zero = function() glm(y ~ x, family = inverse.gaussian(), data = glm_invalid_d3)
+)
+ref("glm_invalid_start", do.call(rbind, lapply(names(glm_invalid), function(case) {
+  data.frame(case = case, error = tryCatch({
+    suppressWarnings(glm_invalid[[case]]())
+    ""
+  }, error = function(e) conditionMessage(e)))
+})))

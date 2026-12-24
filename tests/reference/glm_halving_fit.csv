@@ -1,0 +1,3 @@
+"term","estimate","iter","boundary","converged","deviance"
+"(Intercept)",-1.21850758923804,8,TRUE,TRUE,37.3313021220862
+"x",0.124889216811592,8,TRUE,TRUE,37.3313021220862

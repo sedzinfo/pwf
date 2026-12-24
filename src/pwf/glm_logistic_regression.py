@@ -222,11 +222,27 @@ def _r_family(model):
         dispersion = dev / np.sum(w)
         return np.sum(w) * (np.log(dispersion * 2 * np.pi) + 1) + 3 * np.sum(np.log(y) * w) + 2
 
+    def validmu(mu):  # the family's validmu
+        if name == "binomial":
+            return bool(np.all(np.isfinite(mu)) and np.all((mu > 0) & (mu < 1)))
+        if name in ("poisson", "Gamma"):
+            return bool(np.all(np.isfinite(mu)) and np.all(mu > 0))
+        return True
+
+    link_name = type(family.link).__name__
+
+    def valideta(eta):  # make.link()'s valideta
+        if link_name == "InversePower":
+            return bool(np.all(np.isfinite(eta)) and np.all(eta != 0))
+        if link_name in ("InverseSquared", "Sqrt"):
+            return bool(np.all(np.isfinite(eta)) and np.all(eta > 0))
+        return True
+
     # quasi(variance = "constant") has the deviance residuals and starting values (mustart = y)
     # of gaussian(), but not its checks of them (_r_start_error())
     r_name = ("quasi" if name == "gaussian" else "quasi" + name) if quasi else name
     return {"name": r_name, "family": family, "dev_resids": dev_resids,
-            "mustart": mustart, "aic": aic,
+            "mustart": mustart, "aic": aic, "validmu": validmu, "valideta": valideta,
             "estimates_dispersion": quasi or name not in ("binomial", "poisson")}
 
 
@@ -340,19 +356,22 @@ def _r_mu_eta(link, eta):
     return link.inverse_deriv(eta)
 
 
-def _r_start_error(name, link, y):
+def _r_start_error(name, link, y, prior=None):
     """
-    R's glm() error for a response that the starting values of gaussian() or quasi (mustart = y)
-    cannot use, or None. gaussian()'s initialize (a log link and a response of 0 or less, an inverse
-    link and a response of 0) and quasi's valideta (an inverse link and a response of 0) stop with
-    "cannot find valid starting values: please specify some"; with quasi's log link, a negative
-    response makes d(mu)/d(eta) NaN and a response of 0 the working response infinite in the first
-    iteration of glm.fit.
+    R's glm() error for a response that the family's initialize or the starting values cannot use,
+    or None. binomial() and quasibinomial() take y in [0, 1] (y of a prior weight of 0 counts as 0),
+    poisson() and quasipoisson() no negative y, Gamma() and inverse.gaussian() only positive y.
+    gaussian()'s initialize (a log link and a response of 0 or less, an inverse link and a response
+    of 0) and quasi's valideta (an inverse link and a response of 0) stop with "cannot find valid
+    starting values: please specify some"; with quasi's log link, a negative response makes
+    d(mu)/d(eta) NaN and a response of 0 the working response infinite in the first iteration of
+    glm.fit.
 
     Parameters:
-    name (str): R's family name; only "gaussian" and "quasi" are checked.
+    name (str): R's family name, such as "binomial", "quasipoisson" or "quasi".
     link (str or None): R's link name, such as "log" or "inverse".
     y (numpy.ndarray): The response.
+    prior (numpy.ndarray, optional): The prior weights. Defaults to None (all 1).
 
     Returns:
     str or None: R's error message, None when R fits the model.
@@ -360,7 +379,20 @@ def _r_start_error(name, link, y):
     Examples:
     >>> _r_start_error("quasi", "log", np.array([0.0, 1.0]))
     "NA/NaN/Inf in 'y'"
+    >>> _r_start_error("quasipoisson", "log", np.array([-1.0, 1.0]))
+    "negative values not allowed for the 'quasiPoisson' family"
     """
+    if name in ("binomial", "quasibinomial"):
+        y = y if prior is None else np.where(prior == 0, 0, y)
+        return "y values must be 0 <= y <= 1" if np.any((y < 0) | (y > 1)) else None
+    if name in ("poisson", "quasipoisson"):
+        family = "Poisson" if name == "poisson" else "quasiPoisson"
+        return f"negative values not allowed for the '{family}' family" if np.any(y < 0) else None
+    if name == "Gamma":
+        return "non-positive values not allowed for the 'Gamma' family" if np.any(y <= 0) else None
+    if name == "inverse.gaussian":
+        return ("positive values only are allowed for the 'inverse.gaussian' family"
+                if np.any(y <= 0) else None)
     if name not in ("gaussian", "quasi"):
         return None
     if (link == "log" and name == "gaussian" and np.any(y <= 0)) or (
@@ -371,6 +403,117 @@ def _r_start_error(name, link, y):
     if link == "log" and np.any(y == 0):
         return "NA/NaN/Inf in 'y'"
     return None
+
+
+def _r_pivot(x, tol):
+    """
+    The column order and rank of LINPACK's dqrdc2 (R's QR with limited pivoting): a column whose
+    norm left after the columns before it is below tol times its own norm moves to the end. The
+    norms left are taken from numpy's QR, so a column within rounding of the tolerance could be
+    decided otherwise than by dqrdc2's downdated norms.
+
+    Parameters:
+    x (numpy.ndarray): The matrix (n x p).
+    tol (float): dqrdc2's tolerance.
+
+    Returns:
+    tuple: the pivot (numpy array of column numbers) and the rank.
+
+    Examples:
+    >>> _r_pivot(np.array([[1.0, 2.0, 1.0], [1.0, 2.0, 2.0], [1.0, 2.0, 3.0]]), 1e-7)
+    (array([0, 2, 1]), 2)
+    """
+    n, p = x.shape
+    norms = np.sqrt(np.sum(x ** 2, axis=0))
+    norms = np.where(norms == 0, 1.0, norms)
+    order = list(range(p))
+    k = p + 1  # dqrdc2's k: the columns from position k - 1 on were moved to the end
+    for position in range(min(n, p)):
+        while position + 1 < k:
+            left = np.linalg.qr(x[:, order[:position + 1]], mode="r")[position, position]
+            if abs(left) >= norms[order[position]] * tol:
+                break
+            order.append(order.pop(position))
+            k -= 1
+    return np.array(order), min(k - 1, n)
+
+
+def _r_wls(x, y, tol):
+    """
+    R's Cdqrls in glm.fit: least squares with dqrdc2's limited pivoting (_r_pivot), whose columns
+    beyond the rank get the coefficient 0. numpy's QR of x gives the fit when no column comes near
+    the tolerance, so full-rank fits are as before.
+
+    Parameters:
+    x (numpy.ndarray): The weighted model matrix (n x p).
+    y (numpy.ndarray): The weighted working response.
+    tol (float): dqrdc2's tolerance, min(1e-7, epsilon / 1000) in glm.fit.
+
+    Returns:
+    tuple: q (n x n), r (of the kept columns in pivot order), qty (R's effects), the coefficients
+    (in the order of x's columns), the pivot and the rank.
+
+    Examples:
+    >>> x = np.array([[1.0, 1.0, 2.0], [1.0, 2.0, 4.0], [1.0, 3.0, 6.0]])
+    >>> q, r, qty, coefficients, pivot, rank = _r_wls(x, np.array([1.0, 2.0, 2.0]), 1e-11)
+    >>> coefficients.round(6).tolist(), rank
+    ([0.666667, 0.5, 0.0], 2)
+    """
+    n, p = x.shape
+    q, r = np.linalg.qr(x, mode="complete")
+    pivot, rank = np.arange(p), p
+    norms = np.sqrt(np.sum(x ** 2, axis=0))
+    if n < p or np.any(np.abs(np.diagonal(r)) < 1e-6 * np.where(norms == 0, 1.0, norms)):
+        pivot, rank = _r_pivot(x, tol)
+        q, r = np.linalg.qr(x[:, pivot[:rank]], mode="complete")
+    qty = q.T @ y
+    coefficients = np.zeros(p)
+    coefficients[pivot[:rank]] = scipy.linalg.solve_triangular(r[:rank, :rank], qty[:rank])
+    return q, r, qty, coefficients, pivot, rank
+
+
+def _r_halve_step(X, y, prior, link, family, start, coefold, maxit, valid, loop):
+    """
+    glm.fit's step halving: the coefficients move halfway back to the last iteration's until
+    valid(eta, mu, deviance) holds (a finite deviance in inner loop 1, valid eta and mu in inner
+    loop 2), at most maxit times.
+
+    Parameters:
+    X, y, prior (numpy.ndarray): The model matrix, the response and the prior weights.
+    link: The statsmodels link.
+    family (dict): _r_family()'s description.
+    start, coefold (numpy.ndarray): This iteration's coefficients and the last iteration's (None
+        in the first iteration, where R stops).
+    maxit (int): glm.control's maxit.
+    valid (callable): The condition.
+    loop (int): R's number of the inner loop, for its error.
+
+    Returns:
+    tuple: the coefficients, eta, mu and the deviance.
+
+    Examples:
+    >>> import statsmodels.api as sm
+    >>> family = {"dev_resids": lambda y, mu, w: w * (y - mu) ** 2}
+    >>> X, y = np.ones((2, 1)), np.array([1.0, 2.0])
+    >>> _r_halve_step(X, y, np.ones(2), sm.families.links.Identity(), family, np.array([8.0]),
+    ...               np.array([0.0]), 25, lambda eta, mu, dev: dev < 5, 1)[0]
+    array([2.])
+    """
+    if coefold is None:
+        raise ValueError("no valid set of coefficients has been found: please supply starting values")
+    eta = X @ start
+    mu = _r_linkinv(link, eta)
+    dev = np.sum(family["dev_resids"](y, mu, prior))
+    halvings = 1
+    while not valid(eta, mu, dev):
+        if halvings > maxit:
+            raise ValueError(f"inner loop {loop}; cannot correct step size")
+        halvings += 1
+        start = (start + coefold) / 2
+        eta = X @ start
+        mu = _r_linkinv(link, eta)
+        dev = np.sum(family["dev_resids"](y, mu, prior))
+    return start, eta, mu, dev
 
 
 def _r_glm(model, epsilon=1e-8, maxit=25):
@@ -402,41 +545,87 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     has_intercept = bool(terms) and len(terms[0].factors) == 0
 
     r_link = {"Log": "log", "InversePower": "inverse"}.get(type(link).__name__)
-    message = _r_start_error(family["name"], r_link, y)
+    message = _r_start_error(family["name"], r_link, y, prior)
     if message:  # R's glm() stops before it has a model to report
         raise ValueError(message)
+    # glm.fit's IRLS; R's errors are raised (glm() stops), its warnings are left to the fit of the
+    # model (statsmodels here, glm() in R): "no observations informative", "non-finite
+    # coefficients", "step size truncated" and the warnings after the loop
+    tol = min(1e-07, epsilon / 1000)
     mu = family["mustart"](y, prior)
     eta = link(mu)
     mu = _r_linkinv(link, eta)
+    if not (family["validmu"](mu) and family["valideta"](eta)):
+        raise ValueError("cannot find valid starting values: please specify some")
     devold = np.sum(family["dev_resids"](y, mu, prior))
-    converged = False
+    coef = coefold = None
+    converged = boundary = False
     for iteration in range(1, maxit + 1):
+        good = prior > 0
+        variance = family["family"].variance(mu)[good]
+        if np.any(np.isnan(variance)):
+            raise ValueError("NAs in V(mu)")
+        if np.any(variance == 0):
+            raise ValueError("0s in V(mu)")
         mu_eta = _r_mu_eta(link, eta)
-        z = eta + (y - mu) / mu_eta
-        w = np.sqrt(prior * mu_eta ** 2 / family["family"].variance(mu))
-        q, r = np.linalg.qr(X * w[:, None], mode="complete")
-        qty = q.T @ (z * w)
-        coefficients = scipy.linalg.solve_triangular(r[:p], qty[:p])
-        eta = X @ coefficients
+        if np.any(np.isnan(mu_eta[good])):
+            raise ValueError("NAs in d(mu)/d(eta)")
+        good = (prior > 0) & (mu_eta != 0)
+        if not np.any(good):
+            break
+        z = eta[good] + (y - mu)[good] / mu_eta[good]
+        w = np.sqrt(prior[good] * mu_eta[good] ** 2 / family["family"].variance(mu)[good])
+        q, r, qty, start, pivot, rank = _r_wls(X[good] * w[:, None], z * w, tol)
+        if not np.all(np.isfinite(start)):
+            break
+        eta = X @ start
         mu = _r_linkinv(link, eta)
         dev = np.sum(family["dev_resids"](y, mu, prior))
-        if abs(dev - devold) / (0.1 + abs(dev)) < epsilon:
+        boundary = False
+        if not np.isfinite(dev):  # step halving towards the last coefficients
+            start, eta, mu, dev = _r_halve_step(X, y, prior, link, family, start, coefold, maxit,
+                                                lambda eta, mu, dev: np.isfinite(dev), 1)
+            boundary = True
+        if not (family["valideta"](eta) and family["validmu"](mu)):
+            start, eta, mu, dev = _r_halve_step(
+                X, y, prior, link, family, start, coefold, maxit,
+                lambda eta, mu, dev: family["valideta"](eta) and family["validmu"](mu), 2)
+            boundary = True
+        if abs(dev - devold) / (abs(dev) + 0.1) < epsilon:
             converged = True
+            coef = start
             break
         devold = dev
+        coef = coefold = start
+    if coef is None:
+        raise ValueError("no valid set of coefficients has been found: please supply starting values")
+    coefficients = np.where(np.isin(np.arange(p), pivot[rank:]), np.nan, coef)
     working_residuals = (y - mu) / _r_mu_eta(link, eta)
-    weights = w ** 2
-    rank = int(np.linalg.matrix_rank(r[:p]))
+    weights = np.zeros(n)
+    weights[good] = w ** 2
+    n_ok = n - int(np.sum(prior == 0))
     wtdmu = np.sum(prior * y) / np.sum(prior) if has_intercept else _r_linkinv(link, np.zeros(n))
     null_deviance = np.sum(family["dev_resids"](y, np.broadcast_to(wtdmu, y.shape), prior))
-    df_residual = n - rank
-    df_null = n - int(has_intercept)
-    if family["estimates_dispersion"]:
-        dispersion = np.sum(weights * working_residuals ** 2) / df_residual
+    df_residual = n_ok - rank
+    df_null = n_ok - int(has_intercept)
+    r_inverse = scipy.linalg.solve_triangular(r[:rank, :rank], np.eye(rank))
+    unscaled = r_inverse @ r_inverse.T  # summary.glm's cov.unscaled (of the kept columns)
+    if rank < p or n_ok != n or int(np.sum(good)) != n_ok:
+        # rwf's report_logistic stops on such a model (_r_frame_errors()): the summary's table
+        # has a row per estimated coefficient, coef() one per column, and the influence measures
+        # a row per case of the last weighted least squares
+        return {"names": names, "labels": labels, "assign": np.array(assign),
+                "has_intercept": has_intercept, "family": family["name"],
+                "coefficients": coefficients, "unscaled": unscaled, "fitted": mu,
+                "linear_predictors": eta, "residuals": working_residuals, "weights": weights,
+                "prior_weights": prior, "rank": rank, "good": good, "iter": iteration,
+                "converged": converged, "boundary": boundary, "deviance": dev,
+                "null_deviance": null_deviance, "df_residual": df_residual, "df_null": df_null,
+                "epsilon": epsilon, "maxit": maxit, "aic": family["aic"](y, mu, prior, dev) + 2 * rank}
+    if family["estimates_dispersion"]:  # summary.glm leaves out the rows of weight 0
+        dispersion = np.sum((weights * working_residuals ** 2)[weights > 0]) / df_residual
     else:
         dispersion = 1.0
-    r_inverse = scipy.linalg.solve_triangular(r[:p], np.eye(p))
-    unscaled = r_inverse @ r_inverse.T
     se = np.sqrt(np.diag(unscaled) * dispersion)
     statistic = coefficients / se
     if family["estimates_dispersion"]:
@@ -478,15 +667,47 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
         "p_values": p_values, "labels_test": labels_test, "unscaled": unscaled, "dispersion": dispersion,
         "fitted": mu, "linear_predictors": eta, "residuals": working_residuals, "weights": weights,
         "prior_weights": prior, "effects": qty, "rank": rank, "iter": iteration, "converged": converged,
-        "deviance": dev, "null_deviance": null_deviance, "df_residual": df_residual, "df_null": df_null,
+        "boundary": boundary, "deviance": dev, "null_deviance": null_deviance, "df_residual": df_residual, "df_null": df_null,
         "aic": family["aic"](y, mu, prior, dev) + 2 * rank, "epsilon": epsilon, "maxit": maxit,
         "hat": hat, "dfbeta": dfbeta, "dffits": dffits, "rstandard": rstandard, "rstudent": rstudent,
         "cooks": cooks,
     }
 
 
+def _r_frame_errors(fit):
+    """
+    The errors with which rwf's report_logistic stops when its data frames of scores and
+    coefficients do not fit together: a case left out of the last weighted least squares (d(mu)/d(eta)
+    of 0) makes lm.influence() fail; a prior weight of 0 leaves the effects and influence measures
+    short of the model frame; an aliased coefficient leaves summary()'s table short of coef().
+
+    Parameters:
+    fit (dict): _r_glm()'s result.
+
+    Returns:
+    None. Raises ValueError with R's message.
+
+    Examples:
+    >>> _r_frame_errors({"good": np.ones(3, bool), "prior_weights": np.ones(3), "rank": 1,
+    ...                  "coefficients": np.array([1.0, np.nan])})
+    Traceback (most recent call last):
+    ValueError: arguments imply differing number of rows: 1, 2
+    """
+    n = len(fit["prior_weights"])
+    n_ok = int(np.sum(fit["prior_weights"] != 0))
+    if "good" in fit and int(np.sum(fit["good"])) != n_ok:
+        raise ValueError("non-NA residual length does not match cases used in fitting")
+    if n_ok != n:
+        raise ValueError(f"arguments imply differing number of rows: {n}, {n_ok}")
+    p = len(fit["coefficients"])
+    if fit["rank"] < p:
+        raise ValueError(f"arguments imply differing number of rows: {fit['rank']}, {p}")
+
+
 def _vif_glm(fit):
     """car::vif of a glm (vif.default): GVIF per term from cov2cor of the coefficient covariances."""
+    if np.any(np.isnan(fit["coefficients"])):
+        raise ValueError("there are aliased coefficients in the model")
     keep = fit["assign"] > 0 if fit["has_intercept"] else np.ones(len(fit["assign"]), bool)
     terms = [label for k, label in enumerate(fit["labels"]) if k > 0 or not fit["has_intercept"]]
     if len(terms) < 2:
@@ -689,6 +910,7 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
             vif = _vif_glm(fit)
         except Exception as error:
             print(error)
+    _r_frame_errors(fit)
 
     variables = frame.reset_index(drop=True)
     variables.columns = _data_frame_names(variables.columns, "variable")
@@ -709,7 +931,7 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
         "deviance": [fit["deviance"]], "null.deviance": [fit["null_deviance"]], "epsilon": [fit["epsilon"]],
         "tol": [min(1e-07, fit["epsilon"] / 1000)], "qr.rank": [fit["rank"]], "rank": [fit["rank"]],
         "maxit": [fit["maxit"]], "iteration": [fit["iter"]], "method": ["glm.fit"], "converged": [fit["converged"]],
-        "boundary": [False], "trace": [False],
+        "boundary": [fit["boundary"]], "trace": [False],
     })
     numeric_scores = scores[[c for c in scores.columns if pd.api.types.is_numeric_dtype(scores[c])
                              and not pd.api.types.is_bool_dtype(scores[c])]]

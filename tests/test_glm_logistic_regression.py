@@ -543,14 +543,99 @@ SMALL2_GLM = {"gaussian_log_zero": ("case", "log", None),
               "quasi_identity_zero_negative": ("zero_negative", "identity", "X2")}
 
 
-# _r_glm has no step halving of R's glm.fit, which this fit needs (eta crosses 0)
-SMALL2_NO_HALVING = pytest.mark.xfail(strict=True, raises=ValueError,
-                                      reason="_r_glm has no step halving of R's glm.fit")
+# glm_report_stops of make_reference.R: fits that R's glm() makes but whose scores or coefficients rwf's
+# report_logistic cannot put in its data frames: an aliased coefficient (also in the runaway quasi fit
+# of y in -1, 1 and 2 with the inverse link, which glm.fit's pivoting QR ends with rank 2) and prior
+# weights of 0
+GLM_STOPS = {
+    "quasi_inverse_negative": ("negative ~ education",
+                               sm.families.Gaussian(link=sm.families.links.InversePower()), "X2", None),
+    "aliased_binomial": ("case ~ age + age2 + parity", sm.families.Binomial(), None, None),
+    "aliased_quasipoisson": ("case ~ age + age2", sm.families.Poisson(), "X2", None),
+    "zero_weights_binomial": ("case ~ age + parity", sm.families.Binomial(), None, "w"),
+    "zero_weights_quasibinomial": ("case ~ age + parity", sm.families.Binomial(), "X2", "w"),
+}
 
 
-@pytest.mark.parametrize("case", [
-    pytest.param(case, marks=SMALL2_NO_HALVING) if case == "quasi_inverse_negative" else case
-    for case in SMALL2_GLM])
+@pytest.mark.parametrize("case", list(GLM_STOPS))
+def test_report_logistic_stops_as_rwf_for_aliased_coefficients_and_zero_weights(case, capsys):
+    expected = _load_reference("glm_report_stops", keep_default_na=False).set_index("case").loc[case]
+    data = _load_reference("infert")
+    data["negative"] = np.where(data["spontaneous"] == 0, -1, data["spontaneous"])
+    data["age2"] = data["age"] * 2
+    data["w"] = 1.0
+    data.loc[[2, 6], "w"] = 0.0
+    formula, family, scale, weights = GLM_STOPS[case]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = smf.glm(formula, data=data, family=family,
+                        var_weights=None if weights is None else data[weights]).fit(scale=scale)
+        fit = glm_logistic_regression._r_glm(model)
+        with pytest.raises(ValueError) as failure:
+            glm_logistic_regression.report_logistic(model, fast=True)
+    assert str(failure.value) == expected["error"]
+    assert (fit["rank"], fit["df_residual"], fit["df_null"]) == (
+        expected["rank"], expected["df_residual"], expected["df_null"])
+    # car::vif's error, which R's try() prints as "Error in vif.default(model) : <message>"
+    printed = capsys.readouterr().out
+    if expected["printed"]:
+        assert expected["printed"].split(" : ", 1)[1] in printed
+    else:
+        assert "aliased" not in printed
+
+
+def test_r_glm_halves_its_step_as_glm_fit():
+    # glm_halving_* of make_reference.R: a log-binomial fit whose mu leaves (0, 1) in an iteration, so
+    # glm.fit halves the step back towards the last coefficients and stops at the boundary
+    data = _load_reference("glm_halving_data")
+    expected = _load_reference("glm_halving_fit")
+    family = sm.families.Binomial(link=sm.families.links.Log())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = glm_logistic_regression._r_glm(smf.glm("y ~ x", data=data, family=family).fit())
+    np.testing.assert_allclose(fit["coefficients"], expected["estimate"], rtol=1e-12)
+    np.testing.assert_allclose(fit["fitted"], _load_reference("glm_halving_fitted")["fitted"], rtol=1e-12)
+    np.testing.assert_allclose(fit["deviance"], expected["deviance"].iloc[0], rtol=1e-12)
+    assert (fit["iter"], fit["boundary"], fit["converged"]) == (
+        expected["iter"].iloc[0], expected["boundary"].iloc[0], expected["converged"].iloc[0])
+
+
+# glm_invalid_start of make_reference.R: responses the family's initialize refuses, and first
+# iterations that leave the family's bounds, where glm.fit has no earlier coefficients to halve back
+# to; statsmodels fits all these models
+GLM_INVALID_D3 = {"x": np.arange(1.0, 9.0), "y": [0, 1, 0.5, 1.5, 0, 1, 2, 1],
+                  "z": [-1.0, 1, 2, 0, 3, 1, 2, 4]}
+GLM_INVALID = {
+    "binomial_log": ("d1", "y", sm.families.Binomial(link=sm.families.links.Log()), None),
+    "binomial_identity": ("d1", "y", sm.families.Binomial(link=sm.families.links.Identity()), None),
+    "poisson_identity": ("d2", "y", sm.families.Poisson(link=sm.families.links.Identity()), None),
+    "binomial_y_above_1": ("d3", "y", sm.families.Binomial(), None),
+    "quasibinomial_y_above_1": ("d3", "y", sm.families.Binomial(), "X2"),
+    "poisson_negative": ("d3", "z", sm.families.Poisson(), None),
+    "quasipoisson_negative": ("d3", "z", sm.families.Poisson(), "X2"),
+    "gamma_zero": ("d3", "y", sm.families.Gamma(), None),
+    "inverse_gaussian_zero": ("d3", "y", sm.families.InverseGaussian(), None),
+}
+
+
+@pytest.mark.parametrize("case", list(GLM_INVALID))
+def test_report_logistic_stops_as_glm_for_invalid_responses_and_first_steps(case):
+    expected = _load_reference("glm_invalid_start").set_index("case").loc[case, "error"]
+    name, response, family, scale = GLM_INVALID[case]
+    data = pd.DataFrame({
+        "d1": {"x": np.arange(1, 11), "y": [0, 0, 0, 1, 0, 1, 1, 1, 1, 1]},
+        "d2": {"x": np.arange(1, 13), "y": [0, 1, 0, 2, 1, 3, 2, 5, 4, 6, 8, 7]},
+        "d3": GLM_INVALID_D3}[name])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = smf.glm(f"{response} ~ x", data=data, family=family).fit(scale=scale)
+        with pytest.raises(ValueError) as failure:
+            glm_logistic_regression.report_logistic(model, fast=True)
+    assert str(failure.value) == expected
+
+
+# glm() fits quasi_inverse_negative, but rwf's report_logistic cannot report it: see GLM_STOPS
+@pytest.mark.parametrize("case", [case for case in SMALL2_GLM if case != "quasi_inverse_negative"])
 def test_report_logistic_stops_as_glm_for_starting_values(case, capsys):
     expected = _load_reference("small2_glm_start_errors", keep_default_na=False)
     expected = expected.set_index("case").loc[case, "error"]

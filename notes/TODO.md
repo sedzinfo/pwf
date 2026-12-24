@@ -13,9 +13,6 @@ The list below is what still differs from rwf, in a suggested order.
 
 - The evening round of 24/12 is in your commit 3c9955b, but not its 64 new files, which are only on the work
   machine: `git add` them there (15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`).
-- The night round of 24/12 on Windows (`notes/handoff_2026-12-24.md`, "Night of 24/12, Windows": the exact
-  long double everywhere, and four more areas against rwf) is uncommitted: review it and commit it, with
-  `.gitattributes` and its 98 new reference CSVs (`git add`).
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
   loadfile`, 75 s). Under `-W error` 3 fail (warnings pwf gives and R does not; 0d).
 - Suite on 24/12 night, Windows (`venv`, with the 15 references of the work machine copied in): 3846 passed,
@@ -339,9 +336,16 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
     quasipoisson's in the 9th digit, from other starting values);
   - `model_summary` and the log's "Model Summary" are statsmodels' summary, not R's summary.glm (no
     "Dispersion parameter ..." and "AIC: NA" lines), for every family;
-  - `_r_glm` has no step halving of glm.fit: `quasi(link = "inverse")` with y in {-1, 1, 2} fits in R and stops
-    in pwf (xfail `quasi_inverse_negative`); R's binomial and poisson checks of starting values and of mu are
-    not reviewed (gaussian and quasi are copied).
+  - summary.glm's warning "observations with zero weight not used for calculating dispersion" is not given
+    (R gives it at summary(), car::vif's vcov() and rstandard(): 3 times before rwf stops on prior weights of
+    0 with an estimated dispersion, and on a full-rank fit whose working weights underflow to 0);
+  - glm.fit's warnings ("step size truncated ...", "algorithm stopped at boundary value", "fitted
+    probabilities numerically 0 or 1 occurred", "non-integer #successes") come from fitting, which statsmodels
+    does in pwf: `report_logistic` refits as glm.fit (`_r_glm`, its errors included) but gives none of them;
+  - `_r_glm`'s `_r_pivot` takes the norms left from numpy's QR, not dqrdc2's downdated ones, so a column within
+    rounding of glm.fit's tolerance (1e-11) could be kept where R drops it (never seen); a runaway fit such as
+    `quasi(link = "inverse")` with y in {-1, 1, 2} reaches other magnitudes than R's (2.5e16 against 5e19),
+    with the same rank and the same stop.
 - `simulate_data` (lavaan's skewness, kurtosis, empirical, ov.var, standardized and thresholds since 24/12
   night): skewed or kurtotic data agree with R to about 2.5e-8, not to the last bit (lavaan's nlminb stops
   near the Fleishman root; it would need a port of nlminb); `empirical` relies on numpy's dgesdd giving R's
@@ -508,7 +512,10 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
 - `report_irt`'s Q3 sheet shows #NUM! (Inf) for the last item's column minimum and maximum.
 - `report_xgboost` with a multi-class gblinear model stops ("factor level [4] is duplicated": xgb.importance
   names each feature once per class); pwf raises the same error since 24/12.
-- `report_logistic` stops on `glm(weights = )` with zero weights (data.frame rows 248 against 245).
+- `report_logistic` stops with "arguments imply differing number of rows" on a glm with prior weights of 0
+  (the effects and influence measures leave those rows out: 248 against 246) or with an aliased coefficient
+  (summary()'s table has a row per estimated coefficient, coef() one per column: 3 against 4). pwf copies both
+  stops (`glm_report_stops`).
 - Found 24/12 (pwf copies them):
   - `str_count`: base R's gregexpr steps one byte after an empty match, so `str_count("αβ", "")` is 4 and
     `str_count("Αθήνα.Πάτρα.Χανιά", "")` is 32 (stringr counts characters: 2 for "αβ"); a lookbehind at an empty
