@@ -24,6 +24,14 @@ Matches rwf (tests/test_functions_train_test.py):
     squared weights).
   - recode_scale_dummy() dummy codes as psych::dummy.code (columns ordered
     by frequency) with rwf's column names.
+  - k_fold() and k_sample() build their xgboost matrices as R's
+    data.matrix() (_rcompat.r_data_matrix): text by the levels R sorts
+    (a < A < b < B), factors by their levels, logicals as 0 and 1, the
+    columns named by the predictors (one predictor has no name). With a
+    single text or factor predictor they fail as rwf's (its
+    train[, predictors] is then a vector, which data.matrix() turns into a
+    character matrix that xgb.DMatrix refuses, or for one row reads as the
+    name of a file).
 
 Differences from rwf: plotnine cannot put an x axis on top, so the
 confusion plots keep it below; k_fold/k_sample take the model formula as
@@ -50,19 +58,23 @@ from plotnine import (
 )
 
 try:
+    from . import _ldouble as _ld  # R's long double on every platform
     from ._r_random import get_rng
 except ImportError:
+    import _ldouble as _ld
     from _r_random import get_rng
 try:  # plotnine's theme_bw with ggplot2's left-aligned title
     from ._rcompat import gg_linewidth, theme_bw
 except ImportError:
     from _rcompat import gg_linewidth, theme_bw
 try:
-    from ._rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
+    from ._rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp,
+                           r_colour_ramp, r_data_matrix, r_density,
                            r_label as _r_label, r_levels, r_make_names, r_make_unique,
                            r_mixedsort_key, r_number, r_rescale, r_round)
 except ImportError:
-    from _rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp, r_colour_ramp, r_density,
+    from _rcompat import (gg_text_size, r_collate_key, r_color_ramp as _r_color_ramp,
+                          r_colour_ramp, r_data_matrix, r_density,
                           r_label as _r_label, r_levels, r_make_names, r_make_unique,
                           r_mixedsort_key, r_number, r_rescale, r_round)
 try:
@@ -406,19 +418,29 @@ def _xgboost_error(message):
 
 def _dmatrix(frame, predictors, outcome):
     import xgboost
+    column = frame[predictors[0]] if len(predictors) == 1 else None
+    if column is not None and len(frame) and (isinstance(column.dtype, pd.CategoricalDtype)
+                                              or any(isinstance(v, str) for v in column.dropna())):
+        # rwf's train[, predictors] is a vector for one predictor, which data.matrix() turns into a
+        # character matrix for text or a factor, and xgb.DMatrix refuses it (an rwf bug, copied);
+        # it takes a single text as the name of a file
+        if len(frame) == 1:
+            raise _xgboost_error("src/data/file_iterator.cc:27: Check failed: "
+                                 "name_args.size() == 2 (1 vs. 2) : URI parameter `format` is "
+                                 "required for loading text data: filename?format=csv")
+        raise ValueError(f"'data' has class 'character' and length {len(frame)}.\n"
+                         "  'data' accepts either a numeric matrix or a single filename.")
     # R's xgb.DMatrix refuses these labels (python's xgboost would take factor codes or text numbers)
     if isinstance(frame[outcome].dtype, pd.CategoricalDtype):
         raise ValueError("'label' must be a numeric variable.")
     if frame[outcome].dtype == object or pd.api.types.is_string_dtype(frame[outcome]):
         raise _xgboost_error("xgboost_R.cc:167: Array or matrix has unsupported type.")
-    def data_matrix(column):
-        """R's data.matrix: text becomes its (sorted) factor codes."""
-        if pd.api.types.is_numeric_dtype(column):
-            return column
-        return pd.Series(pd.Categorical(column).codes + 1.0, index=column.index).where(column.notna())
-
-    return xgboost.DMatrix(frame[predictors].apply(data_matrix).to_numpy(dtype=float),
-                           label=frame[outcome].to_numpy(dtype=float))
+    # R's data.matrix(): factors and text become their codes (text by R's sorted levels), logicals
+    # 0 and 1; the matrix of two or more predictors has their names (one predictor is a vector,
+    # whose matrix has none), which a model trained on it keeps
+    return xgboost.DMatrix(r_data_matrix(frame[predictors]),
+                           label=frame[outcome].to_numpy(dtype=float),
+                           feature_names=list(predictors) if len(predictors) > 1 else None)
 
 
 def _r_cut_labels(n, k):
@@ -741,7 +763,8 @@ def _kappa2(observed, predicted, weight):
     weights = w[np.abs(np.subtract.outer(np.arange(nc), np.arange(nc)))]
 
     def total(x):
-        return float(np.sum(np.asarray(x, dtype=np.longdouble)))  # R's sum() adds in long double, returns a double
+        """R's sum() of a matrix: column after column, in order, in long double; as a double."""
+        return float(_ld.to_double(_ld.seq_sum(_ld.array(np.ravel(x, order="F")))))
 
     agree = total(table * weights) / ns
     expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / ns

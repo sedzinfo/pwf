@@ -1,0 +1,2 @@
+"call"
+"glm(formula=case~education,family=quasi,data=small_infert)"

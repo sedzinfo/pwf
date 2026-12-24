@@ -2,6 +2,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import re  # noqa: E402
+
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
@@ -9,6 +11,16 @@ import pytest  # noqa: E402
 from conftest import assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
+
+# ez's warnings, which rwf gives too (their words and order are checked in
+# test_factorial_anova_options.py, test_ez_warnings_and_types_as_in_r): ignored here, so that a run
+# with -W error shows the warnings R does not give
+EZ_WARNING_FILTERS = [
+    pytest.mark.filterwarnings(f"ignore:{re.escape(start)}:UserWarning")
+    for start in ("Data is unbalanced", "Collapsing", "Implementation of ANCOVA", 'Covariate"',
+                  'Using "type==1"', "You have removed one or more",
+                  "The column supplied as the wid")]
+pytestmark = EZ_WARNING_FILTERS
 
 # pwf._ptukey ports R's ptukey; Games-Howell p-values (non-integer df) agree to 2e-9 relative, 4e-13 absolute
 PTUKEY_TOL = {"p": (1e-8, 1e-12)}
@@ -269,12 +281,14 @@ def test_report_factorial_anova_accepts_single_names(df_factorial, reference):
 
 
 def test_report_factorial_anova_call_text_as_rwf(df_factorial, tmp_path):
-    # rwf's call sheet: the call as R deparses it, quotes and spaces removed
+    # rwf's call sheet: the call as R deparses it, quotes and spaces removed; deparse() writes a
+    # backslash of a Windows path twice
     file = str(tmp_path / "factorial")
     anova.report_factorial_anova(df=df_factorial, wid="id", dv=["DV1", "DV2"], within="W1", between="B1", file=file)
     call = pd.read_excel(f"{file}.xlsx", sheet_name="call")["call"].iloc[0]
-    assert call == f"report_factorial_anova(df=df_factorial,dv=c(DV1,DV2),wid=id,within=W1,between=B1,file={file})" \
-        .replace(" ", "")
+    deparsed = file.replace("\\", "\\\\")
+    assert call == ("report_factorial_anova(df=df_factorial,dv=c(DV1,DV2),wid=id,within=W1,"
+                    f"between=B1,file={deparsed})").replace(" ", "")
 
 
 def test_report_factorial_anova_observed_single_name(df_factorial, reference):

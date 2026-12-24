@@ -573,3 +573,46 @@ def test_compute_power_r_sizes_follow_r_colon_operator():
     assert result["power"].iloc[-1] == pytest.approx(0.0846902053187086, rel=1e-12)
     with pytest.raises(ValueError, match="^number of observations must be at least 4$"):
         glm_correlation.compute_power_r(n=3, r=0.3)
+
+
+# small_d and small_p of make_reference.R's section of small differences
+SMALL_D = pd.DataFrame({
+    "a": [0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1],
+    "b": [0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0],
+    "c": [1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1]})
+SMALL_P = pd.DataFrame({
+    "p1": [1, 2, 3, 4, 2, 3, 1, 4, 3, 2, 1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+    "p2": [2, 2, 3, 4, 1, 3, 1, 3, 4, 2, 1, 1, 3, 4, 3, 3, 2, 2, 2, 4],
+    "p3": [1, 3, 2, 4, 2, 4, 1, 4, 3, 1, 2, 2, 4, 3, 4, 2, 1, 1, 3, 3]})
+SMALL_STDOUT = {
+    "tetrachoric_items": lambda: glm_correlation.tetrachoric(SMALL_D),
+    "tetrachoric_weight": lambda: glm_correlation.tetrachoric(SMALL_D, weight=np.tile([1, 2], 10)),
+    "tetrachoric_y": lambda: glm_correlation.tetrachoric(SMALL_D[["a", "b"]], y=SMALL_D[["c"]]),
+    "tetrachoric_table": lambda: glm_correlation.tetrachoric(np.array([[10, 30], [20, 40]])),
+    "tetrachoric_cells": lambda: glm_correlation.tetrachoric([10, 20, 30, 40]),
+    "tetrachoric_not_dichotomous": lambda: glm_correlation.tetrachoric(SMALL_P),
+    "polychoric_items": lambda: glm_correlation.polychoric(SMALL_P),
+    "polychoric_dichotomous": lambda: glm_correlation.polychoric(SMALL_D),
+    "polychoric_y": lambda: glm_correlation.polychoric(SMALL_P[["p1", "p2"]], y=SMALL_P[["p3"]]),
+    "polychoric_table": lambda: glm_correlation.polychoric(np.array([[10, 30], [20, 40]])),
+}
+
+
+@pytest.mark.parametrize("case", list(SMALL_STDOUT))
+def test_choric_stdout_as_psych(reference, case, capsys):
+    """small_choric_stdout of make_reference.R: psych's tetrachoric prints a blank line after the
+    correlations of items (psych:::tetra.mat's cat("\\n")), not for a table or an error; polychoric
+    prints none (only its message for a table)."""
+    expected = reference("small_choric_stdout", keep_default_na=False).set_index("case").loc[case]
+    error = ""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            SMALL_STDOUT[case]()
+        except ValueError as failure:
+            error = str(failure)
+    out = capsys.readouterr().out
+    lines = out.split("\n")[:-1] if out else []
+    assert len(lines) == int(expected["lines"])
+    assert "\n".join(lines) == expected["text"]
+    assert error == expected["error"]

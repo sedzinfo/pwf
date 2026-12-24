@@ -1,0 +1,2 @@
+"AIC","df.residual","df.null","deviance","null.deviance","epsilon","tol","qr.rank","rank","maxit","iteration","method","converged","boundary","trace"
+NA,244,247,6054.76475316286,6811.99596774194,1e-08,1e-11,4,4,25,5,"glm.fit",TRUE,FALSE,FALSE

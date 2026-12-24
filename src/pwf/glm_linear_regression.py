@@ -57,6 +57,7 @@ from scipy.stats import t as _tdist
 from ._r_random import get_rng
 
 try:
+    from . import _ldouble as _ld  # R's long double on every platform
     from ._rcompat import r_lm_influence, r_number, r_qt, r_round
     from .functions import comparison_combinations
     from .functions_strings import output_separator
@@ -66,6 +67,7 @@ try:
     from .functions_plot import report_pdf
     from .glm_anova_plot import _autoplot_lm, lm_diagnostics, model_factors, r_row_names
 except ImportError:
+    import _ldouble as _ld
     from _rcompat import r_lm_influence, r_number, r_qt, r_round
     from functions import comparison_combinations
     from functions_strings import output_separator
@@ -453,12 +455,11 @@ def _lm_residuals_exact(X, Y):
 
 
 def _rsum(a):
-    """``sum()`` of R along axis 0: a sequential sum in 80-bit long double, rounded once to double."""
-    a = np.asarray(a, dtype=float)
-    acc = np.zeros(a.shape[1:], dtype=np.longdouble)
-    for row in a:
-        acc = acc + row.astype(np.longdouble)
-    return np.asarray(acc, dtype=float)
+    """
+    ``sum()`` of R along axis 0: a sequential sum in 80-bit long double (_ldouble, on every
+    platform), rounded once to double.
+    """
+    return np.asarray(_ld.to_double(_ld.seq_sum(_ld.array(a), axis=0)), dtype=float)
 
 
 # below these sizes the bootstrap statistics are compared at the last bit (see _durbin_watson_test)

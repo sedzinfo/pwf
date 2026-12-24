@@ -342,3 +342,60 @@ def test_compute_map_sd_zero_like_dnorm():
                                [1.52299795124116e-08, 9.99999984747123e-01, 2.28973481072051e-11,
                                 0],
                                rtol=1e-14)
+
+
+HEYWOOD_CASES = [
+    ("hs", "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9"),
+    ("cfa", "A =~ x1 + x2 + x3\nB =~ x4 + x5 + x6\nC =~ x7 + x8 + x9"),
+]
+
+
+def _heywood_fit(case, model, reference):
+    """pwf's cfa of a data set of make_reference.R's "CHECK HEYWOOD ON CONTINUOUS CFAS"."""
+    import warnings
+
+    from pwf._sem import cfa
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # lavaan warns of the negative variance and correlation too
+        return cfa(model, reference(f"check_heywood_{case}_data"))
+
+
+@pytest.mark.parametrize("case, model", HEYWOOD_CASES)
+def test_check_heywood_screens_a_continuous_cfa_as_rwf(case, model, reference):
+    """rwf's example screens lavaan's cfa of continuous data: HolzingerSwineford1939 has no issues.
+    The second data set gives a negative variance, a standardized loading above 1 and a correlation
+    above 1; the tables are the rows of lavaan's parameterEstimates and standardizedSolution
+    (delta-method standard errors of the standardized values), with lavaan's row numbers. A cfa of
+    pwf was a TypeError."""
+    result = glm_irt_t.check_heywood(_heywood_fit(case, model, reference), verbose=False)
+    summary = reference(f"check_heywood_{case}_summary").set_index("item")["value"]
+    assert result["has_issues"] == bool(summary["has_issues"])
+    assert result["converged"] == bool(summary["converged"])
+    assert list(result["issues"]) == list(summary.index[2:])
+    for issue, rows in result["issues"].items():
+        expected = reference(f"check_heywood_{case}_{issue}")
+        assert len(rows) == summary[issue]
+        assert [str(i) for i in rows.index] == expected["row"].astype(str).tolist()
+        assert rows.columns.tolist() == expected.columns[1:].tolist()
+        keys = ["lhs", "op", "rhs"]
+        assert rows[keys].values.tolist() == expected[keys].values.tolist()
+        numbers = expected.columns[4:]
+        np.testing.assert_allclose(rows[numbers].to_numpy(float), expected[numbers].to_numpy(float),
+                                   rtol=1e-5, atol=1e-9, err_msg=issue)
+
+
+@pytest.mark.parametrize("case, model", HEYWOOD_CASES)
+def test_standardized_solution_matches_lavaan(case, model, reference):
+    """lavaan::standardizedSolution of every row, which check_heywood screens: the fixed loadings
+    get standard errors too (their standardized values depend on free parameters), the latent
+    variances (1) a standard error of 0 and no z or p value."""
+    mine = _heywood_fit(case, model, reference).standardized_solution()
+    expected = reference(f"check_heywood_{case}_standardized_solution")
+    keys = ["lhs", "op", "rhs"]
+    assert mine[keys].values.tolist() == expected[keys].values.tolist()
+    assert mine.columns.tolist() == expected.columns.tolist()
+    assert mine.index.tolist() == list(range(1, len(expected) + 1))
+    numbers = expected.columns[3:]
+    np.testing.assert_allclose(mine[numbers].to_numpy(float), expected[numbers].to_numpy(float),
+                               rtol=1e-5, atol=1e-9)
+    assert (mine["se"] == 0).tolist() == (expected["se"] == 0).tolist()

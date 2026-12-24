@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import re
+import warnings
 import pytest  # noqa: E402
 from scipy import stats  # noqa: E402
 
@@ -12,6 +13,9 @@ from conftest import _load_reference, assert_matches_reference  # noqa: E402
 import pwf  # noqa: E402
 from pwf import glm_one_way_anova as anova  # noqa: E402
 from test_glm_one_way_anova import FACTORIAL_P_TOL  # noqa: E402  (one tolerance, explained there)
+from test_glm_one_way_anova import EZ_WARNING_FILTERS  # noqa: E402
+
+pytestmark = EZ_WARNING_FILTERS  # ez's warnings, which R gives too (see test_glm_one_way_anova.py)
 
 
 CASES = {
@@ -430,3 +434,349 @@ def test_categorical_between_factor_keeps_its_order():
     assert post_hoc["contrast"].tolist() == ["b - a", "time1 b - time2 b", "time1 b - time10 a"]
     np.testing.assert_allclose(post_hoc["estimate"], [-0.0555555555555554, 0.0222222222222227,
                                                       -1.6888888888888887], rtol=1e-9)
+
+
+##########################################################################################
+# ez's warnings, type given as NA, NULL or hexadecimal text, and the call text
+# (tests/reference/make_reference.R, "FACTORIAL ANOVA WARNINGS, TYPE VALUES AND CALL TEXT")
+##########################################################################################
+EZW_CASES = {
+    "between_balanced": ("fd", dict(dv="DV1", between=["B1", "B2"])),
+    "between_unbalanced": ("fu", dict(dv="DV1", between=["B1", "B2"])),
+    "between_unbalanced_two_dv": ("fu", dict(dv=["DV1", "DV2"], between="B1")),
+    "within_on_unbalanced": ("fu", dict(dv="DV1", within="W1")),
+    "mixed_unbalanced": ("fu", dict(dv="DV1", within="W1", between="B1")),
+    "mixed_unbalanced_type2": ("fu", dict(dv="DV1", within="W1", between="B1", type=2)),
+    "type1_unbalanced_two_between": ("fu", dict(dv="DV1", between=["B1", "B2"], type=1,
+                                                white_adjust=False)),
+    "type1_unbalanced_one_between": ("fu", dict(dv="DV1", between="B1", type=1)),
+    "type1_unbalanced_mixed": ("fu", dict(dv="DV1", within="W1", between="B1", type=1)),
+    "diff_within": ("fd2", dict(dv="DV1", within="W1", diff="W2")),
+    "diff_within_reverse": ("fd2", dict(dv="DV1", within="W1", diff="W2", reverse_diff=True)),
+    "diff_within_full": ("fd2", dict(dv="DV1", within="W1", within_full="W2", diff="W2")),
+    # W2N is 10 for D and 2 for E: R sorts the levels as numbers, so the difference is 10 - 2
+    "diff_numeric_levels": ("fd2", dict(dv="DV1", within="W1", diff="W2N")),
+    "diff_mixed_unbalanced_two_dv": ("fu2", dict(dv=["DV1", "DV2"], within="W1", between="B1",
+                                                 diff="W2")),
+    "diff_between_only": ("fd2", dict(dv="DV1", between="B1", diff="W2")),
+    "diff_between_only_unbalanced": ("fu2", dict(dv="DV1", between="B1", diff="W2")),
+    "diff_in_within_unbalanced": ("fu2", dict(dv="DV1", within=["W1", "W2"], between="B1",
+                                              diff="W2")),
+    "within_full": ("fd", dict(dv="DV1", within="W1", within_full="W2")),
+    "within_full_same": ("fd", dict(dv="DV1", within=["W1", "W2"], within_full=["W1", "W2"])),
+    "cov_between_numeric": ("cov", dict(dv="DV", within="W", between="B", between_covariates="X")),
+    "cov_both": ("cov", dict(dv="DV", within="W", between="B", within_covariates="Z",
+                             between_covariates="X", type=2)),
+    "cov_numeric_and_factor": ("cov", dict(dv="DV", within="W", between="B",
+                                           between_covariates=["X", "BC"])),
+    "cov_factor_within": ("mixed", dict(dv="DV", within="W", within_covariates="WC")),
+    "cov_diff": ("cov", dict(dv="DV", within="W", between="B", within_covariates="Z", diff="D")),
+    "factors_unbalanced": ("factors_unbalanced", dict(dv="DV1", between="B1")),
+    "factors_dropped": ("factors_dropped", dict(dv="DV1", within="W1", between="B1")),
+    "nonunique_between": ("nonunique", dict(dv="DV1", between="B1")),
+    "nonunique_mixed": ("nonunique", dict(dv=["DV1", "DV2"], within="W1", between="B1")),
+    "na_cell": ("na_cell", dict(dv="DV1", within="W1")),
+    "missing_within_cell": ("missing_cell", dict(dv="DV1", within="W1")),
+    "missing_within_cell_mixed": ("missing_cell", dict(dv="DV1", within="W1", between="B1")),
+    "missing_between_cell": ("missing_between", dict(dv="DV1", between=["B1", "B2"])),
+    "missing_between_cell_mixed": ("missing_between", dict(dv="DV1", within="W1",
+                                                           between=["B1", "B2"])),
+    "one_level_within": ("one_level_w", dict(dv="DV1", within="W1")),
+    "one_level_between": ("one_level_b", dict(dv="DV1", between="B1")),
+    "one_level_between_mixed": ("one_level_b", dict(dv="DV1", within="W1", between="B1")),
+}
+EZW_DESIGNS = {
+    "within": ("fd", dict(dv="DV1", within="W1")),
+    "between": ("fd", dict(dv="DV1", between="B1")),
+    "between_unbalanced": ("fu", dict(dv="DV1", between="B1")),
+    "mixed": ("fd", dict(dv="DV1", within="W1", between="B1")),
+    "mixed_unbalanced": ("fu", dict(dv="DV1", within="W1", between="B1")),
+}
+# R's NaN, NA and NULL are NaN, pandas' NA and None; the texts are R code that rwf pastes into
+# its ez call
+EZW_TYPES = {"nan_text": "NaN", "na_text": "NA", "nan": np.nan, "na": pd.NA,
+             "na_integer_text": "NA_integer_", "null_text": "NULL", "null": None, "hex3": "0x3",
+             "hex1": "0x1", "hex2_upper_l": "0X2L", "hexfloat2": "0x1p1", "hex_a": "0xA",
+             "hex_fraction": "0x1.8", "imaginary": "1i"}
+for _design, (_data, _kwargs) in EZW_DESIGNS.items():
+    for _name, _value in EZW_TYPES.items():
+        EZW_CASES[f"type_{_name}_{_design}"] = (_data, {**_kwargs, "type": _value})
+
+
+@pytest.fixture(scope="module")
+def ezw_data():
+    # as make_reference.R's ezw_data: R's factor columns with unused levels are pandas categoricals
+    fd = _load_reference("factorial_data")
+    fu = fd[~fd["id"].isin([1, 2, 14])]
+    fd2 = fd[fd["W2"] != "F"].copy()
+    fd2["W2N"] = np.where(fd2["W2"] == "D", 10, 2)
+    factors = fd.copy()
+    for column in ("id", "B1", "W1"):
+        factors[column] = pd.Categorical(factors[column])
+    # participants 2, 5 and 8 of B1 "H" get the ids 1, 4 and 7 of B1 "G"; participant 3 has no DV1
+    # in W1 "A"
+    nonunique = fd.copy()
+    moved = (nonunique["B1"] == "H") & (nonunique["id"] <= 6)
+    nonunique.loc[moved, "id"] -= 1
+    na_cell = fd.copy()
+    na_cell.loc[(na_cell["id"] == 3) & (na_cell["W1"] == "A"), "DV1"] = np.nan
+    return {"fd": fd, "fu": fu, "fd2": fd2, "fu2": fu[fu["W2"] != "F"],
+            "cov": _load_reference("anova_covariate_data"),
+            "mixed": _load_reference("anova_mixed_data"),
+            "factors_unbalanced": factors[~factors["id"].isin([1, 2, 14])],
+            "factors_dropped": factors[(factors["B1"] != "I") & (factors["W1"] != "C")],
+            "nonunique": nonunique, "na_cell": na_cell,
+            "missing_cell": fd[~((fd["id"] == 3) & (fd["W1"] == "A"))],
+            "missing_between": fd[~((fd["B1"] == "G") & (fd["B2"] == "J"))],
+            "one_level_w": fd[fd["W1"] == "A"], "one_level_b": fd[fd["B1"] == "G"]}
+
+
+def _conditions(data, kwargs):
+    """
+    The warnings in order, then the error, or the first Effect and F and the first contrast and
+    estimate.
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            result = anova.report_factorial_anova(df=data, wid="id", **kwargs)
+        except ValueError as error:
+            result = error
+    rows = [("warning", str(w.message), np.nan) for w in caught]
+    if isinstance(result, ValueError):
+        return rows + [("error", str(result), np.nan)]
+    omnibus, post_hoc = result["omnibus"], result["post_hoc"]
+    return rows + [("omnibus", omnibus["Effect"][0], omnibus["F"][0]),
+                   ("post_hoc", post_hoc["contrast"][0], post_hoc["estimate"][0])]
+
+
+@pytest.mark.parametrize("case", EZW_CASES)
+def test_ez_warnings_and_types_as_in_r(ezw_data, reference, case):
+    expected = reference("report_factorial_anova_conditions")
+    expected = expected[expected["case"] == case]
+    data_name, kwargs = EZW_CASES[case]
+    got = _conditions(ezw_data[data_name], kwargs)
+    assert [(kind, text) for kind, text, _ in got] == list(zip(expected["kind"], expected["text"]))
+    np.testing.assert_allclose([value for _, _, value in got],
+                               expected["value"].to_numpy(dtype=float), rtol=1e-9)
+
+
+def test_ez_cases_cover_every_case_of_the_reference(reference):
+    assert set(reference("report_factorial_anova_conditions")["case"]) == set(EZW_CASES)
+
+
+def test_call_text_shows_the_arguments_as_given(reference, tmp_path):
+    # R's match.call(): the arguments as given, in the order of the signature, defaults that were
+    # given included
+    import openpyxl
+    expected = reference("report_factorial_anova_call_texts").set_index("case")["call"]
+    ezw_fd = _load_reference("factorial_data")  # the name R's call text gives the data
+    file = str(tmp_path / "ezw_call")
+    report = anova.report_factorial_anova
+
+    def call_text():
+        text = openpyxl.load_workbook(f"{file}.xlsx")["call"]["B2"].value
+        return re.sub(r"file=[^,)]*", "file=FILE", text)
+
+    got = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", file=file)
+        got["default"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", type=3, file=file)
+        got["type3"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", type="3L", file=file)
+        got["type3_integer"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", type="3", file=file)
+        got["type3_text"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", type=2, file=file)
+        got["type2"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", within="W1", within_full=None, between=None,
+               within_covariates=None, between_covariates=None, observed=None, diff=None,
+               reverse_diff=False, type=3, white_adjust=True, detailed=True, return_aov=True,
+               file=file, post_hoc_test=True)
+        got["defaults"] = call_text()
+        report(type=3, file=file, wid="id", within="W1", dv="DV1", df=ezw_fd)
+        got["order"] = call_text()
+        report(ezw_fd, "DV1", "id", "W1", file=file)
+        got["positional"] = call_text()
+        report(df=ezw_fd, dv="DV1", wid="id", between="B1", observed="B1", file=file)
+        got["observed"] = call_text()
+        report(df=ezw_fd, dv=["DV1", "DV2"], wid="id", within=["W1", "W2"], type=2, file=file)
+        got["vectors"] = call_text()
+    assert got == expected.to_dict()
+
+
+##########################################################################################
+# More ez cases: NA in within_full cells, factor levels, empty and integer-literal types and
+# deparse()'s escapes in the call text (tests/reference/make_reference.R, "FACTORIAL ANOVA NA IN
+# WITHIN_FULL CELLS, EMPTY AND INTEGER-LITERAL TYPES, ESCAPED CALL TEXT")
+##########################################################################################
+EZV_CASES = {
+    # a within_full cell with no value: ez's mean() keeps the NA, and ez stops
+    "wfna_within_full": ("wfna", dict(dv="DV1", within="W1", within_full="W2")),
+    "wfna_within_full_mixed": ("wfna", dict(dv="DV1", within="W1", within_full="W2",
+                                            between="B1")),
+    "wfna_no_full": ("wfna", dict(dv="DV1", within="W1")),
+    "wfna_both": ("wfna", dict(dv="DV1", within=["W1", "W2"])),
+    "catdiff": ("catdiff", dict(dv="DV1", within="W1", diff="W2")),
+    "catdiff_reverse": ("catdiff", dict(dv="DV1", within="W1", diff="W2", reverse_diff=True)),
+    "catdiff_unused": ("catdiff_unused", dict(dv="DV1", within="W1", between="B2", diff="W2")),
+    "three_factors_unused": ("three", dict(dv=["DV1", "DV2"], within="W1",
+                                           between=["B1", "B2"])),
+    "one_level_used": ("onelevel", dict(dv="DV1", within=["W2", "W1"])),
+    "nonunique_two_between": ("nonunique2", dict(dv="DV1", within="W1", between=["B1", "B2"])),
+    "nonunique_numeric_between": ("nonunique_num", dict(dv="DV2", within="W2", between="B1")),
+    "type1_unbalanced_diff_mixed": ("fu2", dict(dv="DV1", within="W1", between="B1", diff="W2",
+                                                type=1)),
+    "type1_unbalanced_diff_between": ("fu2", dict(dv="DV1", between=["B1", "B2"], diff="W2",
+                                                  type=1, white_adjust=False)),
+    "type1_within_two": ("fd", dict(dv="DV1", within=["W1", "W2"], type=1)),
+    # a missing W1 counts as a value in R's unique(), so ez refactors W1 (and then stops)
+    "na_within": ("na_within", dict(dv="DV1", within="W1")),
+    # one participant in every between cell: car stops on the residual df before it reads type
+    "residual_df_0": ("one", dict(dv="DV1", between=["B1", "B2"])),
+    "residual_df_0_type1": ("one", dict(dv="DV1", between=["B1", "B2"], type=1)),
+    "residual_df_0_nan": ("one", dict(dv="DV1", between=["B1", "B2"], type=np.nan)),
+    "residual_df_0_null": ("one", dict(dv="DV1", between=["B1", "B2"], type=None)),
+    "residual_df_0_type4": ("one", dict(dv="DV1", between=["B1", "B2"], type=4)),
+}
+EZV_DESIGNS = {
+    "between2": ("fd", dict(dv="DV1", between=["B1", "B2"])),
+    "between2_unbalanced": ("fu", dict(dv="DV1", between=["B1", "B2"])),
+    "within2": ("fd", dict(dv="DV1", within=["W1", "W2"])),
+    "mixed2_unbalanced": ("fu", dict(dv="DV1", within="W1", between=["B1", "B2"])),
+}
+# "" is an empty argument in rwf's ez call (ezANOVA's default, type 2); R's parser warns on "3.0L"
+# and "3.5L"
+EZV_TYPES = {"empty": "", "space": " ", "na_complex": "NA_complex_", "integer_decimal": "3.0L",
+             "integer_fraction": "3.5L", "hex_integer": "0x3L", "minus_hex": "-0x3", "plus": "+3",
+             "exponent": ".3e1", "hex_dot": "0x.8p2", "false_text": "F", "zero_i": "0i",
+             "lower_null": "null", "nan": np.nan, "null": None}
+for _design, (_data, _kwargs) in EZV_DESIGNS.items():
+    for _name, _value in EZV_TYPES.items():
+        EZV_CASES[f"type_{_name}_{_design}"] = (_data, {**_kwargs, "type": _value})
+
+
+@pytest.fixture(scope="module")
+def ezv_data():
+    # as make_reference.R's ezv_data: R's factors with levels in another order or unused are
+    # pandas categoricals
+    fd = _load_reference("factorial_data")
+    fu = fd[~fd["id"].isin([1, 2, 14])]
+    wfna = fd.copy()
+    wfna.loc[(wfna["id"] == 3) & (wfna["W1"] == "A") & (wfna["W2"] == "D"), "DV1"] = np.nan
+    catdiff = fd[fd["W2"] != "F"].copy()
+    catdiff["W2"] = pd.Categorical(catdiff["W2"], categories=["E", "D"])
+    catdiff_unused = fd.copy()
+    catdiff_unused["W2"] = pd.Categorical(catdiff_unused["W2"], categories=["F", "E", "D"])
+    three = fd.copy()
+    three["id"] = pd.Categorical(three["id"], categories=sorted(three["id"].unique()) + [999])
+    three["W1"] = pd.Categorical(three["W1"], categories=["A", "B", "C", "Z"])
+    three["B1"] = pd.Categorical(three["B1"], categories=["G", "H", "I", "Q"])
+    onelevel = fd[fd["W1"] == "A"].copy()
+    onelevel["W1"] = pd.Categorical(onelevel["W1"], categories=["A", "B"])
+    # ids 1 to 4 in every B1 x B2 cell; ids 1 to 12 in every B1 cell, B1 as the numbers 1, 2, 10
+    nonunique2 = fd.copy()
+    nonunique2["id"] = nonunique2.groupby(["B1", "B2"])["id"].transform(
+        lambda x: pd.factorize(x)[0] + 1)
+    nonunique_num = fd.copy()
+    nonunique_num["id"] = nonunique_num.groupby("B1")["id"].transform(
+        lambda x: pd.factorize(x)[0] + 1)
+    nonunique_num["B1"] = nonunique_num["B1"].map({"G": 1, "H": 2, "I": 10})
+    na_within = fd.copy()
+    na_within["W1"] = na_within["W1"].astype(object)
+    na_within.loc[(na_within["id"] == 5) & (na_within["W1"] == "A"), "W1"] = np.nan
+    return {"fd": fd, "fu": fu, "fu2": fu[fu["W2"] != "F"], "wfna": wfna, "catdiff": catdiff,
+            "catdiff_unused": catdiff_unused[catdiff_unused["W2"] != "F"], "three": three,
+            "onelevel": onelevel, "nonunique2": nonunique2, "nonunique_num": nonunique_num,
+            "na_within": na_within, "one": fd[fd["id"].isin([1, 5, 9, 13, 17, 21, 25, 29, 33])]}
+
+
+def _conditions_more(data, kwargs):
+    """
+    The warnings in order, then the error, or the first and last Effect and F and the first
+    contrast and estimate.
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            result = anova.report_factorial_anova(df=data, wid="id", **kwargs)
+        except ValueError as error:
+            result = error
+    rows = [("warning", str(w.message), np.nan) for w in caught]
+    if isinstance(result, ValueError):
+        return rows + [("error", str(result), np.nan)]
+    omnibus, post_hoc = result["omnibus"], result["post_hoc"]
+    return rows + [("omnibus", omnibus["Effect"].iloc[0], omnibus["F"].iloc[0]),
+                   ("omnibus_last", omnibus["Effect"].iloc[-1], omnibus["F"].iloc[-1]),
+                   ("post_hoc", post_hoc["contrast"].iloc[0], post_hoc["estimate"].iloc[0])]
+
+
+@pytest.mark.parametrize("case", EZV_CASES)
+def test_more_ez_cases_as_in_r(ezv_data, reference, case):
+    expected = reference("report_factorial_anova_conditions_more")
+    expected = expected[expected["case"] == case]
+    data_name, kwargs = EZV_CASES[case]
+    got = _conditions_more(ezv_data[data_name], kwargs)
+    assert [(kind, text) for kind, text, _ in got] == list(zip(expected["kind"], expected["text"]))
+    np.testing.assert_allclose([value for _, _, value in got],
+                               expected["value"].to_numpy(dtype=float), rtol=1e-9)
+
+
+def test_more_ez_cases_cover_every_case_of_the_reference(reference):
+    assert set(reference("report_factorial_anova_conditions_more")["case"]) == set(EZV_CASES)
+
+
+def test_call_text_escapes_texts_and_shows_more_arguments_as_in_r(reference, tmp_path):
+    # R's deparse(match.call()): a backslash in a text is written twice, a single quote stays
+    import openpyxl
+    expected = reference("report_factorial_anova_call_texts_more").set_index("case")["call"]
+    # the names R's call texts give the data
+    ezv_fd = _load_reference("factorial_data")
+    ezv_fu = ezv_fd[~ezv_fd["id"].isin([1, 2, 14])]
+    ezv_catdiff = ezv_fd[ezv_fd["W2"] != "F"].copy()
+    ezv_catdiff["W2"] = pd.Categorical(ezv_catdiff["W2"], categories=["E", "D"])
+    file = str(tmp_path / "ezv_call")
+    report = anova.report_factorial_anova
+
+    def call_text(path=file):
+        text = openpyxl.load_workbook(f"{path}.xlsx")["call"]["B2"].value
+        return re.sub(r"file=[^,)]*", "file=FILE", text) if path == file else text
+
+    got = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        report(df=ezv_fd, dv="DV1", wid="id", within="W1", type=True, file=file)
+        got["type_true"] = call_text()
+        report(df=ezv_fd, dv="DV1", wid="id", between="B1", observed="B1", white_adjust=False,
+               detailed=False, return_aov=True, file=file, post_hoc_test=False)
+        got["flags"] = call_text()
+        report(df=ezv_catdiff, dv="DV1", wid="id", within="W1", diff="W2", reverse_diff=True,
+               file=file)
+        got["diff_reverse"] = call_text()
+        report(df=ezv_fd, dv="DV1", wid="id", within="W1", within_covariates=[], file=file)
+        got["empty_vector"] = call_text()
+        report(df=ezv_fd, dv="DV1", wid="id", within="W1", within_full="W2", file=file)
+        got["within_full"] = call_text()
+        report(df=ezv_fd, dv="DV1", wid="id", between="B1", type="0x2", file=file)
+        got["type_hex"] = call_text()
+        report(df=ezv_fu, dv="DV1", wid="id", between=["B1", "B2"], type="", file=file)
+        got["type_empty"] = call_text()
+        # "ezv\O'Brien": a file in the folder ezv on Windows, a file with a backslash elsewhere
+        (tmp_path / "ezv").mkdir()
+        path = f"{tmp_path}/ezv\\O'Brien"
+        report(df=ezv_fd, dv="DV1", wid="id", within="W1", file=path)
+        got["escaped_path"] = call_text(path).replace(str(tmp_path).replace("\\", "\\\\"), "TMP")
+    assert got == expected.to_dict()
+
+
+def test_type_texts_read_as_r_parses_them():
+    # an empty argument is ezANOVA's default, 2; R's parser names the constant without its sign
+    assert anova._ez_type("")[0] == 2 and anova._ez_type("\t")[0] == 2
+    assert np.isnan(anova._ez_type("NA_complex_")[0])
+    assert anova._r_literal_warning("-3.0L") == ("integer literal 3.0L contains unnecessary "
+                                                 "decimal point")
+    assert anova._r_literal_warning("3000000000L") == ("non-integer value 3000000000L qualified "
+                                                       "with L; using numeric value")
+    assert anova._r_literal_warning("0x3L") is None and anova._r_literal_warning("3L") is None

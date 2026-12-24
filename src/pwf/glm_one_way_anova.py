@@ -43,7 +43,8 @@ from itertools import combinations, product
 try:
     from ._ptukey import ptukey
     from ._r_random import get_rng
-    from ._rcompat import r_call_text, r_label, r_levels, r_qf, r_round, resolve_columns
+    from ._rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_qf, r_records_call,
+                           r_round, resolve_columns)
     from .explore_descriptives import compute_aggregate, compute_descriptives
     from .functions import _r_as_number
     from .functions_excel import excel_critical_value
@@ -55,7 +56,8 @@ try:
 except ImportError:
     from _ptukey import ptukey
     from _r_random import get_rng
-    from _rcompat import r_call_text, r_label, r_levels, r_qf, r_round, resolve_columns
+    from _rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_qf, r_records_call,
+                          r_round, resolve_columns)
     from explore_descriptives import compute_aggregate, compute_descriptives
     from functions import _r_as_number
     from functions_excel import excel_critical_value
@@ -892,6 +894,9 @@ def _mlm_univariate_tests(design, white_adjust, type=3):
     x, n = design.x, design.x.shape[0]
     xtx_inv = np.linalg.pinv(x.T @ x)
     df_error = n - np.linalg.matrix_rank(x)
+    if not design.within and df_error == 0:
+        # car::Anova.lm's first check (one participant in every between cell)
+        raise ValueError("residual df = 0")
     rows, sphericity = [], []
     for within_term in design.within_terms:
         z = design.y @ design.within_contrast(within_term) if design.within else design.y
@@ -1169,15 +1174,250 @@ _EZ_ANOVA_FAILED = ("The car::Anova() function used to compute results and assum
                     "assumption tests).")
 
 
-def _check_ez_design(testdata, wid, within, between, diffs):
+# car::Anova's match.arg(type), as R 4.6 writes it
+_CAR_TYPE_CHOICES = ("'arg' should be one of "
+                     "\u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
+# ez's warnings, word for word (ezANOVA_main), in the order ez gives them
+_EZ_REMOVED_SS = ('You have removed one or more Ss from the analysis. '
+                  'Refactoring "{}" for ANOVA.')
+_EZ_REMOVED_LEVELS = ('You have removed one or more levels from variable "{}". '
+                      'Refactoring for ANOVA.')
+_EZ_NONUNIQUE_WID = ("The column supplied as the wid variable contains non-unique values across "
+                     "levels of the supplied between-Ss variables. Automatically fixing this by "
+                     "generating unique wid labels.")
+_EZ_UNBALANCED = ("Data is unbalanced (unequal N per group). Make sure you specified a "
+                  "well-considered value for the type argument to ezANOVA().")
+_EZ_ANCOVA = ("Implementation of ANCOVA in this version of ez is experimental and not yet fully "
+              "validated. Also, note that ANCOVA is intended purely as a tool to increase "
+              "statistical power; ANCOVA can not eliminate confounds in the data. Specifically, "
+              "covariates should: (1) be uncorrelated with other predictors and (2) should have "
+              "effects on the DV that are independent of other predictors. Failure to meet these "
+              "conditions may dramatically increase the rate of false-positives.")
+_EZ_NUMERIC_COVARIATE = 'Covariate"{}" is numeric and will therefore be fit to a linear effect.'
+_EZ_WITHIN_FULL = ('Collapsing data to cell means first using variables supplied to "within_full", '
+                   'then collapsing the resulting means to means for the cells supplied to '
+                   '"within".')
+_EZ_CELL_MEANS = ('Collapsing data to cell means. *IF* the requested effects are a subset of the '
+                  'full design, you must use the "within_full" argument, else results may be '
+                  'inaccurate.')
+_EZ_DIFF = 'Collapsing "{}" to a difference score ("{}"-"{}") prior to computing statistics.'
+_EZ_TYPE1_UNBALANCED = ('Using "type==1" is highly questionable when data are unbalanced and there '
+                        'is more than one variable. Hopefully you are doing this for demonstration '
+                        'purposes only!')
+# texts that R reads as a missing value or NULL when rwf pastes type into the ez call it parses
+_R_NA_TEXTS = ("NA", "NaN", "NA_integer_", "NA_real_", "NA_character_", "NA_complex_")
+
+
+def _ez_type(type):
     """
-    The checks of ez::ezANOVA on the design that rwf can reach, with R's own messages and in R's
-    order: there is at least one within or between factor, and diff names one factor with exactly
-    two levels per participant that is not in within. (A diff that is not a column stops earlier,
-    when rwf selects the columns of the design.)
+    type as ez gets it from rwf, which pastes type into the ezANOVA call it parses: a number (TRUE
+    is 1, FALSE 0, an imaginary number complex), R's NA as a float NaN, R's NULL as None, or the
+    name of an object that R does not find.
+
+    Parameters:
+    type: The type given to report_factorial_anova: a number, a bool, None, a missing value, or a
+        text that R reads as code ("2", "2L", "0x2", "0x1.8", "0x1p1", "1i", "Inf", "TRUE", "NA",
+        "NaN", "NULL"; an empty text is an empty argument, so ezANOVA's default, 2; any other
+        text, such as "III", is the name of a missing object).
+
+    Returns:
+    tuple: (type, missing_object): missing_object is the text when R reads it as the name of an
+    object, else None.
+
+    Examples:
+    >>> _ez_type("0x3"), _ez_type("2L"), _ez_type("TRUE"), _ez_type("III")
+    ((3, None), (2, None), (1, None), (3, 'III'))
+    >>> _ez_type("NA")[0] != _ez_type("NA")[0], _ez_type("NULL"), _ez_type(" ")
+    (True, (None, None), (2, None))
+    """
+    missing_object = None
+    if isinstance(type, str):
+        literal = type.strip()
+        if not literal:
+            # rwf's call then has an empty "type=": R takes the default of ezANOVA's type, 2
+            type = 2
+        elif re.fullmatch(r"[+-]?((\d+\.?\d*|\.\d+)([eE][+-]?\d+)?L?|Inf)", literal):
+            type = float(literal.rstrip("L"))
+        elif re.fullmatch(r"[+-]?0[xX](?=\.?[0-9a-fA-F])[0-9a-fA-F]*\.?[0-9a-fA-F]*"
+                          r"([pP][+-]?\d+)?L?", literal):
+            # R's hexadecimal constants: "0x3", "0x1.8", "0x1p1"
+            type = float.fromhex(literal.rstrip("L"))
+        elif re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?i", literal):
+            # an imaginary number ("1i"): never 1, 2 or 3, so another type, as 4
+            type = complex(0, float(literal.rstrip("i")))
+        elif literal in ("TRUE", "T", "FALSE", "F"):
+            type = literal in ("TRUE", "T")
+        elif literal in _R_NA_TEXTS:
+            type = np.nan
+        elif literal == "NULL":
+            type = None
+        else:
+            missing_object, type = type, 3
+    elif type is not None and pd.isna(type):
+        type = np.nan  # pandas' NA or a NaN: R's NA
+    whole = type is not None and not isinstance(type, complex) and np.isfinite(type)
+    if whole and type == int(type):
+        type = int(type)  # TRUE is 1, as R's type != 1
+    return type, missing_object
+
+
+def _r_literal_warning(type):
+    """
+    The warning R's parser gives on an integer constant (a number with L) that has a decimal
+    point or is not a whole number of R's integer range, when rwf pastes type as a text into the
+    ezANOVA call it parses; None for other values.
+
+    Parameters:
+    type: The type given to report_factorial_anova.
+
+    Returns:
+    str or None: R's warning, word for word.
+
+    Examples:
+    >>> _r_literal_warning("3.0L")
+    'integer literal 3.0L contains unnecessary decimal point'
+    >>> _r_literal_warning("-3.5L")
+    'integer literal 3.5L contains decimal; using numeric value'
+    >>> _r_literal_warning("1e-1L"), _r_literal_warning("1.5e1L"), _r_literal_warning(3)
+    ('non-integer value 1e-1L qualified with L; using numeric value', None, None)
+    """
+    if not isinstance(type, str):
+        return None
+    # the sign is an operator of its own: R's warning names the constant without it
+    constant = re.fullmatch(r"[+-]?((\d+\.?\d*|\.\d+)([eE][+-]?\d+)?L)", type.strip())
+    if constant is None:
+        return None
+    text, dot, exponent = constant.group(1), "." in constant.group(2), constant.group(3)
+    value = float(text[:-1])
+    if not (abs(value) <= 2147483647 and value == int(value)):
+        if dot and not exponent:
+            return f"integer literal {text} contains decimal; using numeric value"
+        return f"non-integer value {text} qualified with L; using numeric value"
+    if dot and not exponent:
+        return f"integer literal {text} contains unnecessary decimal point"
+    return None
+
+
+def _check_car_residuals(design):
+    """
+    The first checks of car::Anova.lm, which ez's path for a between-only design reaches before
+    car reads type (match.arg): the residual degrees of freedom and the residual sum of squares.
+
+    Parameters:
+    design (_Design): A between-only design.
+
+    Returns:
+    None: raises car's error when the residual df is 0 or the residual sum of squares vanishes.
+
+    Examples:
+    >>> long = pd.DataFrame({"id": ["1", "2", "3", "4"], "B": ["a", "a", "b", "b"],
+    ...                      "y": [1.0, 2.0, 4.0, 3.0]})
+    >>> _check_car_residuals(_Design(long, "y", "id", [], ["B"]))
+    >>> _check_car_residuals(_Design(long.iloc[[0, 2]], "y", "id", [], ["B"]))
+    Traceback (most recent call last):
+    ...
+    ValueError: residual df = 0
+    """
+    x, y = design.x, design.y[:, 0]
+    if x.shape[0] - np.linalg.matrix_rank(x) == 0:
+        raise ValueError("residual df = 0")
+    residual = y - x @ (np.linalg.pinv(x) @ y)
+    if residual @ residual < np.sqrt(np.finfo(float).eps):
+        raise ValueError("residual sum of squares is 0 (within rounding error)")
+
+
+def _r_cell_means(data, by, column):
+    """
+    The mean of column in every cell of by, as ez's ddply() with R's mean(): a cell with a missing
+    value has a missing mean (pandas' mean would leave it out).
+
+    Parameters:
+    data (pandas.DataFrame): The data.
+    by (list): The columns that make the cells.
+    column (str): The column to average.
+
+    Returns:
+    pandas.DataFrame: one row per cell, sorted by the cells, with the columns of by and column.
+
+    Examples:
+    >>> d = pd.DataFrame({"id": [1, 1, 2, 2], "y": [1.0, np.nan, 2.0, 4.0]})
+    >>> _r_cell_means(d, ["id"], "y")["y"].tolist()
+    [nan, 3.0]
+    """
+    grouped = data.groupby(by, sort=True)[column]
+    return grouped.mean().mask(grouped.apply(lambda x: x.isna().any())).reset_index()
+
+
+def _ez_balanced(testdata, wid, between):
+    """
+    ez's balance check: the number of participants is the same in every cell of the between
+    factors that has participants (True without between factors).
+
+    Parameters:
+    testdata (pandas.DataFrame): The data, one row per participant and cell.
+    wid (str): Participant id column.
+    between (list): Between-subjects factor columns.
+
+    Returns:
+    bool: whether the design is balanced.
+
+    Examples:
+    >>> d = pd.DataFrame({"id": [1, 2, 3], "B": ["a", "a", "b"]})
+    >>> _ez_balanced(d, "id", ["B"]), _ez_balanced(d[d["id"] != 1], "id", ["B"])
+    (False, True)
+    """
+    if not between:
+        return True
+    participants = testdata[[wid] + between].drop_duplicates()
+    return participants.groupby(between, sort=False).size().nunique() == 1
+
+
+def _check_ez_design(within, between):
+    """
+    The first check of ez::ezANOVA on the design, with R's own message: there is at least one
+    within or between factor (_check_ez_diff has the checks of diff, which ez makes later).
+
+    Parameters:
+    within, between (list): Within- and between-subjects factor columns.
+
+    Returns:
+    None: raises R's error when both are empty.
+
+    Examples:
+    >>> _check_ez_design(["W"], [])
+    >>> _check_ez_design([], [])
+    Traceback (most recent call last):
+    ...
+    ValueError: is.null(within) & is.null(between)
+    You must specify at least one independent variable.
     """
     if not within and not between:
         raise ValueError("is.null(within) & is.null(between)\nYou must specify at least one independent variable.")
+
+
+def _check_ez_diff(testdata, wid, within, diffs):
+    """
+    ez::ezANOVA's checks of diff, with R's own messages and in R's order: diff names one factor
+    with exactly two levels per participant that is not in within. (A diff that is not a column
+    stops earlier, when rwf selects the columns of the design.)
+
+    Parameters:
+    testdata (pandas.DataFrame): The data, one row per participant and cell.
+    wid (str): Participant id column.
+    within (list): Within-subjects factor columns.
+    diffs (list): The diff column, in a list (empty without diff).
+
+    Returns:
+    None: raises R's error when diff is not a two-level within variable.
+
+    Examples:
+    >>> d = pd.DataFrame({"id": [1, 1, 2, 2], "D": ["a", "b", "a", "b"]})
+    >>> _check_ez_diff(d, "id", [], ["D"])
+    >>> _check_ez_diff(d, "id", ["D"], ["D"])
+    Traceback (most recent call last):
+    ...
+    ValueError: Variable supplied to "diff" ("D") does not appear to be a within variable.
+    """
     if diffs:
         if len(diffs) > 1:
             raise ValueError('Provide only one value to "diff".')
@@ -1192,13 +1432,42 @@ def _check_ez_design(testdata, wid, within, between, diffs):
             raise ValueError('The column passed as argument "diff" must have precisely 2 levels.')
 
 
-def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff):
-    """ez's diff: the second level of diff minus the first (levels reversed with reverse_diff), per cell."""
-    levels = r_levels(long[diff])
+def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff, order=None):
+    """
+    ez's diff: the second level of diff minus the first (levels reversed with reverse_diff), per
+    cell, with ez's warning that says which. order: the labels of each column in R's level order
+    (numbers sorted as numbers); without it the labels are sorted.
+
+    Parameters:
+    long (pandas.DataFrame): One row per participant and cell of the design, diff included.
+    dependent (str): The dependent variable.
+    wid (str): Participant id column.
+    within, between (list): Within- and between-subjects factor columns.
+    diff (str): The two-level column to collapse.
+    reverse_diff (bool): Subtract the second level from the first instead.
+    order (dict, optional): Labels of each column in R's level order.
+
+    Returns:
+    pandas.DataFrame: one row per participant and cell, the difference in dependent.
+
+    Examples:
+    >>> import warnings
+    >>> long = pd.DataFrame({"id": ["1", "1", "2", "2"], "D": ["10", "2", "10", "2"],
+    ...                      "y": [5.0, 3.0, 4.0, 1.0]})
+    >>> with warnings.catch_warnings(record=True) as caught:
+    ...     warnings.simplefilter("always")
+    ...     scores = _difference_scores(long, "y", "id", [], [], "D", False,
+    ...                                 order={"D": ["2", "10"]})
+    >>> scores["y"].tolist(), str(caught[0].message)
+    ([2.0, 3.0], 'Collapsing "D" to a difference score ("10"-"2") prior to computing statistics.')
+    """
+    present = set(long[diff])
+    levels = [v for v in order[diff] if v in present] if order else r_levels(long[diff])
     if reverse_diff:
         levels = levels[::-1]
     if len(long) != long[wid].nunique() * int(np.prod([long[f].nunique() for f in within])) * 2:
         raise ValueError("One or more cells is missing data. Try using ezDesign() to check your data.")
+    warnings.warn(_EZ_DIFF.format(diff, levels[1], levels[0]))
     wide = long.pivot_table(index=[wid] + within + between, columns=diff, values=dependent, aggfunc="first")
     wide = wide.reset_index()
     wide[dependent] = wide[levels[1]] - wide[levels[0]]
@@ -1206,6 +1475,7 @@ def _difference_scores(long, dependent, wid, within, between, diff, reverse_diff
         .reset_index(drop=True)
 
 
+@r_records_call
 def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=None, within_covariates=None,
                            between_covariates=None, observed=None, diff=None, reverse_diff=False, type=3,
                            white_adjust=True, detailed=True, return_aov=True, file=None, post_hoc_test=True):
@@ -1267,8 +1537,31 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     only) or, with within factors too, ez's "The car::Anova() function used to
     compute results ... seems to have failed" message, and so does pwf. A string
     is read as rwf reads it (it pastes type into the ezANOVA call it parses):
-    "4" (or "4L") is 4, "TRUE" is 1, and "III" stops with "object 'III' not
-    found". The titles of the Excel sheets show type as given.
+    "4" (or "4L", "0x4") is 4, "TRUE" is 1, and "III" stops with "object 'III' not
+    found". A missing type (NaN, "NA", "NaN") stops as in R with "missing value
+    where TRUE/FALSE needed", None (or "NULL", R's NULL) with "argument is of
+    length zero", but on a balanced between-only design with car's messages
+    ('arg' should be one of ..., 'arg' must be of length 1), after car's checks
+    of the residuals ("residual df = 0" with one participant per cell). An empty
+    text ("") is an empty argument in rwf's ez call, so ez's default, type 2;
+    "3.0L" gets R's parser warning ("integer literal 3.0L contains unnecessary
+    decimal point"). The titles of the Excel sheets show type as given, and the
+    call sheet the arguments as given, defaults that were given included (R's
+    match.call()), texts as deparse() writes them (a backslash twice).
+
+    Warnings: ez's warnings, with ez's words and in its order, once for every
+    dependent variable: factor (pandas categorical) columns with unused levels,
+    or columns with missing values ("You have removed one or more ..."), an id
+    that is in more than one group of
+    the between factors (ez then gives it a label for each group, such as "1 G"),
+    unbalanced between-subjects cells ("Data is unbalanced ..."), covariates
+    ("Implementation of ANCOVA ...", 'Covariate"X" is numeric ...'), within_full
+    or a factor covariate that splits the cells ("Collapsing data to cell means
+    ..."), diff ('Collapsing "W2" to a difference score ("E"-"D") ...', the
+    levels sorted as R sorts them, numbers as numbers), and type 1 on unbalanced
+    data with more than one factor. ez's errors come where ez gives them: a factor
+    with one level, a cell with no value (also a within_full cell with no value:
+    R's mean() keeps the NA), a missing within or between cell.
 
     Parameters:
     df (pandas.DataFrame): Long data, one row per observation.
@@ -1341,6 +1634,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     ...                             within="W1", diff="W2")
     >>> shutil.rmtree(folder)  # R removes its temporary folder when the session ends
     """
+    # the arguments as given, for the call sheet (R's match.call())
+    call_arguments = r_matched_call()
     # a single name may be given as a string, as in R (list("W1") would split it into letters)
     within, within_full, between = ([v] if isinstance(v, str) else list(v or []) for v in (within, within_full, between))
     observed = [observed] if isinstance(observed, str) else observed  # one name, not its letters
@@ -1349,20 +1644,12 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     # one name, a list of one name (as in R) or none; more than one stops in ez
     diffs = [] if diff is None else [diff] if isinstance(diff, str) else list(diff)
     diff_name = diffs[0] if len(diffs) == 1 else None
-    type_given = type  # rwf's title and call show type as given
-    missing_object = None
-    if isinstance(type, str):
-        # rwf pastes type into the ezANOVA call it parses: "2" (or "2L") is 2, "TRUE" (or "T") TRUE,
-        # "Inf" Inf, "III" a missing object, which stops R where ez first uses type
-        literal = type.strip()
-        if re.fullmatch(r"[+-]?((\d+\.?\d*|\.\d+)([eE][+-]?\d+)?L?|Inf)", literal):
-            type = float(literal.rstrip("L"))
-        elif literal in ("TRUE", "T", "FALSE", "F"):
-            type = literal in ("TRUE", "T")
-        else:
-            missing_object, type = type, 3
-    if np.isfinite(type) and type == int(type):
-        type = int(type)  # TRUE is 1, as R's type != 1
+    type_given = type  # rwf's title shows type as given
+    # rwf pastes type into the ezANOVA call it parses: "2" (or "2L", "0x2") is 2, "TRUE" (or "T")
+    # TRUE, "Inf" Inf, "NA" NA, "NULL" NULL, "III" a missing object, which stops R where ez first
+    # uses type
+    type, missing_object = _ez_type(type)
+    literal_warning = _r_literal_warning(type_given)
     if observed is not None and white_adjust:
         observed = None
     dvs = [dv] if isinstance(dv, str) else list(dv)
@@ -1384,32 +1671,93 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
     testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
-    _check_ez_design(testdata, wid, within, between, diffs)
+    _check_ez_design(within, between)
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
     # the rows of the descriptives follow the levels in R's order
     present = {c: set(testdata[c]) for c in factor_columns}
     in_order = testdata.astype({c: pd.CategoricalDtype([v for v in order[c] if v in present[c]])
                                 for c in factor_columns})
     descriptives = compute_aggregate(df=in_order, iv=factor_columns, file=None)
+    # ez refactors a factor whose number of values, a missing value counted as one, is not its
+    # number of levels: a pandas categorical with levels that are not in the data, or a column
+    # with missing values (R's as.factor() makes no level of NA)
+    refactored = [c for c in dict.fromkeys([wid] + within + between)
+                  if df[c].nunique() + df[c].isna().any()
+                  != (len(df[c].cat.categories) if isinstance(df[c].dtype, pd.CategoricalDtype)
+                      else df[c].nunique())]
+    # a participant in more than one cell of the between factors: ez gives them a label for each
+    # cell, the id and the levels as paste() writes them ("1 G")
+    ids = testdata[[wid] + between]
+    relabeled = bool(between) and ids.drop_duplicates()[wid].duplicated().any()
+    if relabeled:
+        testdata = testdata.assign(**{wid: ids.astype(str).agg(" ".join, axis=1)})
+    balanced = _ez_balanced(testdata, wid, between)
+    # the cells of ez's ANOVA: a factor covariate can split them, and ez then averages its levels
+    cells = list(dict.fromkeys([wid] + between + within + diffs))
 
     omnibus, effect_sizes, post_hoc, objects = [], [], [], {}
     for dependent in dvs:
+        # rwf parses its ez call once for each dependent variable (R's parser warns on a type such
+        # as "3.0L"), then ez gives its warnings and makes its checks, in ez's order
+        if literal_warning is not None:
+            warnings.warn(literal_warning)
+        if wid in refactored:
+            warnings.warn(_EZ_REMOVED_SS.format(wid))
+        for column in within + between:
+            if column in refactored:
+                warnings.warn(_EZ_REMOVED_LEVELS.format(column))
+            if testdata[column].nunique() == 1:
+                raise ValueError(f'"{column}" has only one level."')
+        if relabeled:
+            warnings.warn(_EZ_NONUNIQUE_WID)
+        if not balanced:
+            warnings.warn(_EZ_UNBALANCED)
+        _check_ez_diff(testdata, wid, within, diffs)
+        if within_covariates or between_covariates:
+            warnings.warn(_EZ_ANCOVA)
+        for covariate in between_covariates + within_covariates:
+            if covariate in numeric_covariates:
+                warnings.warn(_EZ_NUMERIC_COVARIATE.format(covariate))
         adjusted = (_adjust_for_covariates(testdata, dependent, wid, within, within_full, between, diffs,
                                            within_covariates, between_covariates, numeric_covariates)
                     if within_covariates or between_covariates else testdata)
-        # ez collapses over within_full (and diff) first, then over within
+        # ez collapses over within_full (and diff) first, then over within; its means keep NA (R's
+        # mean() without na.rm), so a within_full cell with no value makes the cell NA
         if within_full:
-            adjusted = adjusted.groupby(list(dict.fromkeys([wid] + between + within + within_full + diffs)),
-                                        sort=True)[dependent].mean().reset_index()
-        long = adjusted.groupby(list(dict.fromkeys([wid] + between + within + diffs)),
-                                sort=True)[dependent].mean().reset_index()
+            warnings.warn(_EZ_WITHIN_FULL)
+            full_cells = list(dict.fromkeys([wid] + between + within + within_full + diffs))
+            adjusted = _r_cell_means(adjusted, full_cells, dependent)
+        elif testdata.groupby(cells).size().max() > 1:
+            warnings.warn(_EZ_CELL_MEANS)
+        long = _r_cell_means(adjusted, cells, dependent)
+        if long[dependent].isna().any():
+            raise ValueError("One or more cells returned NA when aggregated to a mean. "
+                             "Check your data.")
+        # every participant in every within cell (diff: _difference_scores), every cell of the
+        # between factors
+        n_cells = int(np.prod([long[f].nunique() for f in within]))
+        complete = len(long) == long[wid].nunique() * n_cells
+        crossed = not between or (len(long[between].drop_duplicates())
+                                  == int(np.prod([long[f].nunique() for f in between])))
+        if (not diff_name and not complete) or not crossed:
+            raise ValueError("One or more cells is missing data. "
+                             "Try using ezDesign() to check your data.")
         if diff_name:
-            long = _difference_scores(long, dependent, wid, within, between, diff_name, reverse_diff)
+            long = _difference_scores(long, dependent, wid, within, between, diff_name,
+                                      reverse_diff, order=order)
         design = _Design(long, dependent, wid, within, between, order=order)
-        counts = pd.Series(list(zip(*[design.between_codes[f] for f in between]))).value_counts() if between else None
-        balanced = counts is None or counts.nunique() == 1
         if missing_object is not None:
             raise ValueError(f"object '{missing_object}' not found")
+        if type is None or np.isnan(type):
+            # R's NULL or NA: ez's first if () on type stops, but a balanced between-only design
+            # reaches car's match.arg(type) first
+            if between and not within and balanced:
+                _check_car_residuals(design)
+                raise ValueError("'arg' must be of length 1" if type is None else _CAR_TYPE_CHOICES)
+            raise ValueError("argument is of length zero" if type is None
+                             else "missing value where TRUE/FALSE needed")
+        if type == 1 and not balanced and (len(between) > 1 or within):
+            warnings.warn(_EZ_TYPE1_UNBALANCED)
         if type == 1 and not within and diff_name:
             # a diff on a within covariate leaves only rounding noise: ez has reached car's residual check
             # (balanced: before its match.arg) or, unbalanced, aov's strata table, which then fails in R's
@@ -1419,13 +1767,15 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
                 raise ValueError("residual sum of squares is 0 (within rounding error)" if balanced
                                  else "incorrect number of dimensions")
         if type == 1 and not within and balanced:
-            # R: car::Anova has no type 1, and ez's match.arg(type) stops
-            raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, \u201c2\u201d, \u201c3\u201d")
+            # R: car::Anova has no type 1, and ez's match.arg(type) stops, after car's checks of
+            # the residuals
+            _check_car_residuals(design)
+            raise ValueError(_CAR_TYPE_CHOICES)
         if type != 1 and between and type not in (2, 3):
             # car::Anova's match.arg(type); on a design with within factors ez's try() catches it
             if not within:
-                raise ValueError("'arg' should be one of \u201cII\u201d, \u201cIII\u201d, "
-                                 "\u201c2\u201d, \u201c3\u201d")
+                _check_car_residuals(design)
+                raise ValueError(_CAR_TYPE_CHOICES)
             raise ValueError(_EZ_ANOVA_FAILED)
         if type == 1:
             sphericity = pd.DataFrame()
@@ -1517,15 +1867,12 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
             if len(post_hoc) and post_hoc_test:
                 excel_critical_value(post_hoc, writer, sheet="post hoc", critical={"p.value": "<0.05"})
             excel_critical_value(descriptives, writer, sheet="descriptives")
-            # rwf's call_string: the call as R deparses it, quotes and spaces removed (defaults left out)
-            call = r_call_text("report_factorial_anova", [
-                ("df", df), ("dv", dv), ("wid", wid), ("within", within), ("within_full", within_full),
-                ("between", between), ("within_covariates", within_covariates),
-                ("between_covariates", between_covariates), ("observed", observed), ("diff", diff),
-                ("reverse_diff", reverse_diff or None), ("type", type_given if type != 3 else None),
-                ("white.adjust", None if white_adjust else False), ("detailed", None if detailed else False),
-                ("return_aov", None if return_aov else False), ("file", file),
-                ("post_hoc_test", None if post_hoc_test else False)], inspect.currentframe().f_back)
+            # rwf's call_string: R's deparse(match.call()), quotes and spaces removed: the arguments
+            # as given, defaults that were given included
+            call = r_call_text("report_factorial_anova",
+                               [("white.adjust" if name == "white_adjust" else name, value)
+                                for name, value in (call_arguments or {}).items()],
+                               inspect.currentframe().f_back, as_given=True)
             excel_critical_value(pd.DataFrame({"call": [call]}), writer, sheet="call")
     return result
 ##########################################################################################

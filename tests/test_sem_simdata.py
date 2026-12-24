@@ -3,7 +3,9 @@ simulate_data against lavaan::simulateData: the population moments, the data dra
 rest of the arguments. References: tests/reference/sem_simdata_*.csv (section "SEM MULTI-GROUP, HIGHER-ORDER
 FACTORS AND SIMULATED DATA" of make_reference.R) and sem_simdata_extra_* (section "SIMULATE DATA DEFAULTS",
 run with the reference BLAS/LAPACK: the df branch of simulate_cfa_fit draws with MASS::mvrnorm, whose numbers depend on
-the eigenvector signs of the LAPACK in use).
+the eigenvector signs of the LAPACK in use), and sem_simdata_options_* (sections "SIMULATE DATA
+OPTIONS": empirical, skewness and kurtosis, ov.var, standardized and thresholds, and "SIMULATE DATA
+ORDERED MEANS, STANDARDIZED VARIANCES AND OV.VAR COVARIANCES").
 """
 import warnings
 
@@ -183,3 +185,243 @@ def test_edge_models_match_lavaan(reference, case):
     result = _quiet(EDGE[case], sample_nobs=60, seed=9, model_type="cfa", orthogonal=case == "edge_orthogonal")
     assert list(result.columns) == list(expected.columns)
     np.testing.assert_allclose(result.to_numpy(), expected.to_numpy(), rtol=0, atol=1e-10)
+
+
+##########################################################################################
+# simulateData OPTIONS: empirical, skewness and kurtosis, ov.var, thresholds
+##########################################################################################
+# Same cases as sim_options_cases in tests/reference/make_reference.R (section "SIMULATE DATA
+# OPTIONS")
+OPTIONS_A = "F =~ 1*x1 + 0.8*x2 + 0.6*x3"
+OPTIONS_B = "y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2; y ~~ 0.8*y"
+OPTIONS_C = "F =~ 1*a1 + 0.7*a2 + 0.5*a3; G =~ 1*b1 + 0.6*b2; G ~ 0.4*F; a1 ~ 0.3*1; b2 ~ -0.2*1"
+OPTIONS_D = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 ~~ 0.3*x2; F ~~ 1.5*F"
+OPTIONS_T = ("F =~ 1*x1 + 0.8*x2 + 0.6*x3 + 0.7*x4; x1 | -0.5*t1 + 0.5*t2; x2 | t1; "
+             "x3 | 1*t2 + -1*t1")
+OPTIONS = {
+    "empirical_a": (OPTIONS_A, {"sample_nobs": 50, "seed": 1, "empirical": True}),
+    "empirical_b": (OPTIONS_B, {"sample_nobs": 200, "seed": 2026, "empirical": True}),
+    "empirical_c": (OPTIONS_C, {"sample_nobs": 100, "seed": 7, "empirical": True}),
+    "empirical_groups": (OPTIONS_A, {"sample_nobs": [30, 20], "seed": 5, "empirical": True}),
+    "skew_kurt_a": (OPTIONS_A, {"sample_nobs": 50, "seed": 1, "skewness": 1, "kurtosis": 2}),
+    "skew_kurt_c": (OPTIONS_C, {"sample_nobs": 100, "seed": 7, "skewness": [0, 1, 2, -1, 0.5],
+                                "kurtosis": [1, 3, 8, 2, 0]}),
+    "skew_only_b": (OPTIONS_B, {"sample_nobs": 80, "seed": 3, "skewness": 1.5}),
+    "kurt_only_b": (OPTIONS_B, {"sample_nobs": 80, "seed": 3, "kurtosis": 4}),
+    "skew_kurt_groups": (OPTIONS_D, {"sample_nobs": [40, 30], "seed": 8, "skewness": 0.5,
+                                     "kurtosis": 1}),
+    "ov_var_a": (OPTIONS_A, {"sample_nobs": 50, "seed": 1, "ov_var": [4, 9, 0.25]}),
+    "ov_var_b": (OPTIONS_B, {"sample_nobs": 60, "seed": 2, "ov_var": [2, 3, 0.5]}),
+    "ov_var_c": (OPTIONS_C, {"sample_nobs": 40, "seed": 7, "ov_var": [1, 2, 3, 4, 5]}),
+    "ov_var_d": (OPTIONS_D, {"sample_nobs": 40, "seed": 6, "ov_var": [2, 3, 4]}),
+    "thresholds": (OPTIONS_T, {"sample_nobs": 60, "seed": 4}),
+    "thresholds_uncentered": (OPTIONS_T, {"sample_nobs": 60, "seed": 4, "ordered_center": False}),
+    "thresholds_empirical": (OPTIONS_T, {"sample_nobs": 80, "seed": 12, "empirical": True}),
+    "thresholds_skew_kurt": (OPTIONS_T, {"sample_nobs": 80, "seed": 13, "skewness": 1,
+                                         "kurtosis": 3}),
+    # sim_options_more
+    "standardized_chain": ("y1 ~ 0.5*x; y2 ~ 0.4*y1",
+                           {"sample_nobs": 50, "seed": 21, "standardized": True}),
+    "standardized_latent": ("F =~ x1 + x2; G =~ y1 + 0.5*y2; G ~ 0.6*F; z ~ 0.3*G + 0.2*F",
+                            {"sample_nobs": 50, "seed": 22, "standardized": True}),
+    "standardized_user_variance": ("F =~ x1 + x2 + x3; x1 ~~ 0.2*x1",
+                                   {"sample_nobs": 50, "seed": 23, "standardized": True}),
+    "standardized_covariance": ("y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2",
+                                {"sample_nobs": 50, "seed": 24, "standardized": True}),
+    "standardized_large": ("F =~ 1.2*x1 + 0.8*x2 + x3; y ~ 1.1*F",
+                           {"sample_nobs": 50, "seed": 25, "standardized": True}),
+    "standardized_predictor_variance": ("y ~ 0.5*x + 0.3*w; x ~~ 2*x; w ~~ 0.5*x",
+                                        {"sample_nobs": 50, "seed": 28, "standardized": True}),
+    "standardized_latent_variance": ("F =~ x1 + x2; F ~~ 1.5*F",
+                                     {"sample_nobs": 50, "seed": 29, "standardized": True}),
+    "standardized_outcome_variance": ("F =~ x1 + x2; G =~ y1 + y2; G ~ 0.5*F; G ~~ 0.5*G",
+                                      {"sample_nobs": 50, "seed": 30, "standardized": True}),
+    "standardized_higher": ("F1 =~ a1 + a2; F2 =~ b1 + b2; H =~ 0.8*F1 + 0.6*F2; a1 ~ 0.5*1",
+                            {"sample_nobs": 50, "seed": 31, "standardized": True}),
+    "standardized_ov_var_sem": ("F =~ x1 + 0.5*x2 + 0.6*x3; G =~ y1 + y2; G ~ 0.4*F; "
+                                "y3 ~ 0.3*G + 0.2*z",
+                                {"sample_nobs": 50, "seed": 32, "standardized": True,
+                                 "ov_var": [2, 3, 4, 5, 6, 7, 8]}),
+    "standardized_ov_var_covariance": ("y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2",
+                                       {"sample_nobs": 50, "seed": 33, "standardized": True,
+                                        "ov_var": [2, 3, 0.5]}),
+    "standardized_ov_var_indicators": ("F =~ x1 + x2 + 0.5*x3; x1 ~~ 0.3*x2; x2 ~ 0.2*1",
+                                       {"sample_nobs": 50, "seed": 34, "standardized": True,
+                                        "ov_var": [4, 2, 1]}),
+    "standardized_thresholds": ("F =~ x1 + x2 + 0.5*x3; x1 | 0*t1 + 0.5*t2; y ~ 0.4*F; "
+                                "x2 | 1.5*t1",
+                                {"sample_nobs": 60, "seed": 35, "standardized": True}),
+    "standardized_large_thresholds": ("F =~ 1.3*x1 + x2; x1 | 0*t1; y ~ 0.4*x1",
+                                      {"sample_nobs": 60, "seed": 36, "standardized": True}),
+    "ordered_outcome": ("y ~ 0.5*x; y | 0.2*t1", {"sample_nobs": 60, "seed": 26}),
+    "ordered_regressed_indicator": ("F =~ x1 + x2 + x3; x1 ~ 0.4*z; x1 | 0*t1 + 0.8*t2",
+                                    {"sample_nobs": 60, "seed": 27}),
+    "ordered_ov_var": ("F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 | -0.5*t1 + 0.5*t2",
+                       {"sample_nobs": 40, "seed": 3, "ov_var": [4, 9, 0.25]}),
+}
+
+
+@pytest.mark.parametrize("case", OPTIONS)
+def test_options_match_lavaan_under_seed(reference, case):
+    """
+    The draws are R's. With skewness or kurtosis the Fleishman coefficients and intermediate
+    correlations are lavaan's nlminb results, which stop within about 1e-9 of the roots pwf solves
+    for, so those data agree to 1e-7; the others (an SVD and matrix products in another
+    BLAS/LAPACK) to 1e-12.
+    """
+    model, arguments = OPTIONS[case]
+    expected = reference(f"sem_simdata_options_{case}")
+    result = _quiet(model, **arguments)
+    assert list(result.columns) == list(expected.columns)
+    nonnormal = "skewness" in arguments or "kurtosis" in arguments
+    np.testing.assert_allclose(result.to_numpy(dtype=float), expected.to_numpy(dtype=float), rtol=0,
+                               atol=1e-7 if nonnormal else 1e-12)
+
+
+def test_empirical_cov_matches_lavaan_and_the_model(reference):
+    expected = reference("sem_simdata_options_empirical_cov")
+    result = _sem.simulate_data(OPTIONS_C, sample_nobs=100, seed=3, empirical=True,
+                                return_type="cov")
+    np.testing.assert_allclose(result.to_numpy(), expected.to_numpy(), rtol=0, atol=1e-12)
+    # the sample covariance matrix (divisor n) and the means are the model's
+    observed, sigma, mu = _sem._simulate_population(OPTIONS_C)
+    data = _sem.simulate_data(OPTIONS_C, sample_nobs=100, seed=3, empirical=True)
+    np.testing.assert_allclose(data.cov().to_numpy() * 99 / 100, sigma, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(data.mean().to_numpy(), mu, rtol=0, atol=1e-12)
+
+
+def test_fleishman_coefficients_match_lavaan(reference):
+    """lavaan's nlminb (from b = 1, c = d = 0) and pwf's root agree to 2e-7; both warn where there
+    is no root."""
+    expected = reference("sem_simdata_options_fleishman")
+    for row in expected.itertuples():
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            coefficients = _sem._fleishman(row.skewness, row.kurtosis)
+        np.testing.assert_allclose(coefficients, [row.a, row.b, row.c, row.d], rtol=0, atol=2e-7)
+        assert bool(caught) == row.warned, (row.skewness, row.kurtosis)
+
+
+def test_intermediate_correlations_match_lavaan(reference):
+    expected = reference("sem_simdata_options_icov")
+    for row in expected.itertuples():
+        first = _sem._fleishman(row.skewness_1, row.kurtosis_1)[1:]
+        second = _sem._fleishman(row.skewness_2, row.kurtosis_2)[1:]
+        rho = _sem._intermediate_correlation(first, second, row.r)
+        np.testing.assert_allclose(rho, row.rho, rtol=0, atol=1e-7)
+
+
+def test_ov_var_rescales_the_population_moments():
+    """ov.var reads the values in the standardized metric: the variances become ov_var."""
+    observed, sigma, mu = _sem._simulate_population(
+        "F =~ 0.8*x1 + 0.6*x2; x1 ~~ 0.36*x1; x2 ~~ 0.64*x2", ov_var=[4, 9])
+    np.testing.assert_allclose(np.diag(sigma), [4.0, 9.0], rtol=0, atol=1e-14)
+    np.testing.assert_allclose(sigma[0, 1], 0.48 * 2 * 3, rtol=0, atol=1e-14)
+
+
+def test_zero_skewness_and_kurtosis_are_normal_data():
+    normal = _sem.simulate_data(OPTIONS_A, sample_nobs=30, seed=2)
+    zero = _sem.simulate_data(OPTIONS_A, sample_nobs=30, seed=2, skewness=0, kurtosis=[0, 0, 0])
+    pd.testing.assert_frame_equal(normal, zero)
+
+
+@pytest.mark.parametrize("case", [case for case in OPTIONS
+                                  if case.startswith(("standardized", "ordered"))])
+def test_option_warnings_are_lavaans(reference, case):
+    """lavaan's warnings of standardized = TRUE, and lav_mvrnorm's for a matrix that is not
+    positive semidefinite."""
+    expected = reference("sem_simdata_options_warnings", keep_default_na=False)["warning"]
+    expected = sorted(text.split(": ", 1)[1].split("(): ", 1)[1] for text in expected
+                      if text.startswith(f"{case}: ") and text != f"{case}: ")
+    model, arguments = OPTIONS[case]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        _sem.simulate_data(model, **arguments)
+    assert sorted(str(w.message) for w in caught) == expected
+
+
+def test_unported_options_and_combinations_are_refused():
+    with pytest.raises(ValueError, match="empirical"):
+        _sem.simulate_data(OPTIONS_A, seed=1, empirical=True, skewness=1)
+    with pytest.raises(ValueError, match="ov_var"):
+        _sem.simulate_data(OPTIONS_A, seed=1, ov_var=[1, 2])
+    with pytest.raises(ValueError, match="skewness has wrong length"):
+        _sem.simulate_data(OPTIONS_A, seed=1, skewness=[1, 2])
+    # lavaan's bug, copied: Vale-Maurelli with one observed variable stops ("subscript out of
+    # bounds")
+    with pytest.raises(IndexError, match="subscript out of bounds"):
+        _sem.simulate_data("x ~ 0.5*1", seed=3, skewness=1, kurtosis=2)
+
+
+# Same cases as sim_extra_cases in tests/reference/make_reference.R (section "SIMULATE DATA ORDERED
+# MEANS, STANDARDIZED VARIANCES AND OV.VAR COVARIANCES")
+OPTIONS_EXTRA = {
+    "covariance_order": ("x1 ~~ 0.2*x2; x3 ~~ 0.5*x1; x4 ~ 1*1; x5 ~~ 0.3*x3",
+                         {"sample_nobs": 20, "seed": 89}),
+    "ov_var_covariance_order": ("x1 ~~ 0.2*x2; x3 ~~ 0.5*x1; x4 ~ 1*1; x5 ~~ 0.3*x3",
+                                {"sample_nobs": 20, "seed": 90, "ov_var": [1, 2, 3, 4, 5]}),
+    "ov_var_observed_latent": ("F =~ 1*x1 + 0.8*x2; x3 ~~ 0.3*F",
+                               {"sample_nobs": 30, "seed": 82, "ov_var": [1, 2, 3]}),
+    "ov_var_predictor_latent": ("y ~ 0.5*x; x ~~ 0.4*F; F =~ 1*a + 0.7*b",
+                                {"sample_nobs": 30, "seed": 88, "ov_var": [2, 3, 4, 5]}),
+    "standardized_ov_var_covariance_only": ("F =~ x1 + x2 + x3; z ~~ 2*z; z ~~ 0.3*x1",
+                                            {"sample_nobs": 30, "seed": 77, "standardized": True,
+                                             "ov_var": [1, 2, 3, 4]}),
+    "ordered_latent_mean_uncentered": ("F =~ 1*x1 + 0.8*x2 + 0.6*x3; F ~ 0.5*1; x1 | 0*t1 + 1*t2",
+                                       {"sample_nobs": 50, "seed": 44, "ordered_center": False}),
+    "ordered_intercept_uncentered": ("F =~ 1*x1 + 0.8*x2; x1 ~ 0.5*1; x1 | 0*t1",
+                                     {"sample_nobs": 40, "seed": 49, "ordered_center": False}),
+    "ordered_mediator_uncentered": ("y ~ 0.5*x + 2*1; y | 0*t1; z ~ 0.4*y",
+                                    {"sample_nobs": 40, "seed": 74, "ordered_center": False}),
+    "ordered_exogenous": ("y ~ 0.5*x + 0.3*w; x | 0.2*t1; w | 0*t1",
+                          {"sample_nobs": 60, "seed": 46}),
+    "ordered_variances": ("y ~ 0.5*x + 0.3*w; x ~~ 2*x; w ~~ 0.5*w; x | 0*t1; w | 0*t1",
+                          {"sample_nobs": 60, "seed": 45}),
+    "standardized_covariance_only": ("F =~ x1 + x2 + x3; z ~~ 2*z; z ~~ 0.3*x1",
+                                     {"sample_nobs": 30, "seed": 67, "standardized": True}),
+    "standardized_latent_covariance": ("F =~ x1 + x2 + x3; F ~~ 0.3*z; z ~~ 2*z",
+                                       {"sample_nobs": 30, "seed": 75, "standardized": True}),
+    "standardized_intercept_only": ("F =~ x1 + x2 + x3; z ~ 0.5*1; z ~~ 2*z",
+                                    {"sample_nobs": 30, "seed": 76, "standardized": True}),
+}
+
+
+@pytest.mark.parametrize("case", OPTIONS_EXTRA)
+def test_ordered_means_standardized_variances_and_ov_var_covariances_match_lavaan(reference, case):
+    """
+    lav_model_mu gives an ordered variable mean 0 (seen with ordered_center=False), even when an
+    outcome of it has the mean of its latent response; standardized sets the variance of an
+    observed variable only in covariances or intercepts to 1; ov_var leaves a covariance of an
+    observed and a latent variable as it is; variables only in covariances come in lavaan's order
+    (after lav_pt_covariance_reorder). With lavaan's warnings.
+    """
+    model, arguments = OPTIONS_EXTRA[case]
+    expected = reference(f"sem_simdata_options_{case}")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = _sem.simulate_data(model, **arguments)
+    assert list(result.columns) == list(expected.columns)
+    np.testing.assert_allclose(result.to_numpy(dtype=float), expected.to_numpy(dtype=float), rtol=0,
+                               atol=1e-12)
+    warned = reference("sem_simdata_options_extra_warnings", keep_default_na=False)["warning"]
+    warned = [text.split(": ", 1)[1].split("(): ", 1)[1] for text in warned
+              if text.startswith(f"{case}: ") and text != f"{case}: "]
+    assert [str(w.message) for w in caught] == warned
+
+
+def test_one_variable_vale_maurelli_checks_the_lengths_first():
+    """lavaan checks the lengths of skewness and kurtosis, then finds the Fleishman coefficients
+    (warning where there is no root), and only then stops ("subscript out of bounds")."""
+    with pytest.raises(ValueError, match="skewness has wrong length"):
+        _sem.simulate_data("x ~ 0.5*1", sample_nobs=5, seed=3, skewness=[1, 2])
+    with pytest.warns(UserWarning, match="did not converge"):
+        with pytest.raises(IndexError, match="subscript out of bounds"):
+            _sem.simulate_data("x ~ 0.5*1", sample_nobs=5, seed=3, skewness=1.5)
+
+
+def test_equal_thresholds_stop_as_cut(reference):
+    expected = reference("sem_simdata_options_extra_errors")
+    row = expected.iloc[0]
+    assert row["case"] == "ordered_equal_thresholds"
+    with pytest.raises(ValueError, match=row["error"]):
+        _sem.simulate_data("F =~ 1*x1 + 0.8*x2; x1 | 0*t1 + 0*t2", sample_nobs=30, seed=48)

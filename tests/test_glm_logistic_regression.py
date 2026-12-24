@@ -1,3 +1,5 @@
+import warnings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -494,3 +496,81 @@ def test_report_logistic_intercept_only_names_match_rwf(capsys):
     assert list(result["scores"].columns) == [
         "case", "weights", "prior_weights", "linear_predictors", "effects", "fitted", "residuals",
         "standardized_residuals", "student_residuals", "(Intercept)", "dffits", "hatvalues"]
+
+
+# small_quasi_* of make_reference.R: rwf::report_logistic(glm(case ~ education, quasi)) and
+# glm(age ~ education + parity, quasi(link = "log")); a Gaussian fit with scale="X2" is R's quasi
+SMALL_QUASI = {"identity": ("case ~ education", sm.families.Gaussian()),
+               "log": ("age ~ education + parity",
+                       sm.families.Gaussian(link=sm.families.links.Log()))}
+
+
+@pytest.mark.parametrize("case", list(SMALL_QUASI))
+def test_report_logistic_quasi_family_matches_rwf(reference, case, capsys):
+    """R names the family quasi in the call (with its link when it is not identity), AIC NA."""
+    formula, family = SMALL_QUASI[case]
+    small_infert = _load_reference("infert")
+    model = smf.glm(formula, data=small_infert, family=family).fit(scale="X2")
+    result = glm_logistic_regression.report_logistic(model, fast=True)
+    name = f"small_quasi_{case}"
+    assert_frame_matches(result["logistic_output"], reference(f"{name}_logistic_output"),
+                         "logistic_output")
+    assert_frame_matches(result["model_call"],
+                         reference(f"{name}_model_call", keep_default_na=False), "model_call")
+    assert np.isnan(result["logistic_output"]["AIC"].iloc[0])
+    coefficients = result["coefficients"].rename_axis("term").reset_index()
+    assert_frame_matches(coefficients, reference(f"{name}_coefficients"), "coefficients")
+    assert_frame_matches(result["scores"].reset_index(drop=True), reference(f"{name}_scores"),
+                         "scores", rtol=1e-6, atol=1e-8)
+    # the default scale is R's gaussian: its name in the call and an AIC
+    gaussian = glm_logistic_regression.report_logistic(model.model.fit(), fast=True)
+    assert "family=gaussian" in gaussian["model_call"]["call"].iloc[0]
+    assert np.isfinite(gaussian["logistic_output"]["AIC"].iloc[0])
+
+
+# small2_glm_start_errors of make_reference.R: glm()'s errors for responses that the starting values
+# of gaussian() and quasi (a Gaussian fit with scale="X2") cannot use; "" where R fits the model
+SMALL2_LINKS = {"log": sm.families.links.Log(), "inverse": sm.families.links.InversePower(),
+                "identity": sm.families.links.Identity()}
+SMALL2_GLM = {"gaussian_log_zero": ("case", "log", None),
+              "gaussian_inverse_zero": ("case", "inverse", None),
+              "gaussian_log_negative": ("negative", "log", None),
+              "quasi_log_zero": ("case", "log", "X2"),
+              "quasi_log_negative": ("negative", "log", "X2"),
+              "quasi_log_zero_negative": ("zero_negative", "log", "X2"),
+              "quasi_inverse_zero": ("case", "inverse", "X2"),
+              "quasi_inverse_negative": ("negative", "inverse", "X2"),
+              "quasi_identity_zero_negative": ("zero_negative", "identity", "X2")}
+
+
+# _r_glm has no step halving of R's glm.fit, which this fit needs (eta crosses 0)
+SMALL2_NO_HALVING = pytest.mark.xfail(strict=True, raises=ValueError,
+                                      reason="_r_glm has no step halving of R's glm.fit")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param(case, marks=SMALL2_NO_HALVING) if case == "quasi_inverse_negative" else case
+    for case in SMALL2_GLM])
+def test_report_logistic_stops_as_glm_for_starting_values(case, capsys):
+    expected = _load_reference("small2_glm_start_errors", keep_default_na=False)
+    expected = expected.set_index("case").loc[case, "error"]
+    data = _load_reference("infert")
+    data["zero_negative"] = data["spontaneous"] - 1
+    data["negative"] = np.where(data["spontaneous"] == 0, -1, data["spontaneous"])
+    response, link, scale = SMALL2_GLM[case]
+    family = sm.families.Gaussian(link=SMALL2_LINKS[link])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if response == "negative" and link == "log":  # statsmodels cannot fit it either
+            with pytest.raises(ValueError, match="estimation infeasible"):
+                smf.glm(f"{response} ~ education", data=data, family=family).fit(scale=scale)
+            assert expected
+            return
+        model = smf.glm(f"{response} ~ education", data=data, family=family).fit(scale=scale)
+        if expected:
+            with pytest.raises(ValueError) as failure:
+                glm_logistic_regression.report_logistic(model, fast=True)
+            assert str(failure.value) == expected
+        else:
+            result = glm_logistic_regression.report_logistic(model, fast=True)
+            assert np.isnan(result["logistic_output"]["AIC"].iloc[0])

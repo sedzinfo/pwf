@@ -1,0 +1,2 @@
+"call"
+"glm(formula=age~education+parity,family=quasi(link=""log""),,data=small_infert)"

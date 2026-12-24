@@ -348,8 +348,10 @@ def test_item_checks_need_the_number_of_cases_or_a_cut(check_models):
 
 
 # psych's fa(): optim's L-BFGS-B stops where R's own BLAS noise moves it (R on OpenBLAS against the
-# reference BLAS: uls 4e-11, ml 7e-10, ols 3e-8); the other methods agree to 1e-11 or better
-PARALLEL_ATOL = {"uls": 1e-9, "ml": 1e-8, "ols": 1e-6}
+# reference BLAS: uls 4e-11, ml 7e-10, ols 3e-8; pwf on a Linux CI runner: ols 1.5e-6; pwf on
+# Windows: minres 7.5e-10 in complete_lecuyer_4's fa_random, the same with R's cor() in place of
+# np.corrcoef, so the fit moves, not the correlations); the other methods agree to 1e-11 or better
+PARALLEL_ATOL = {"uls": 1e-9, "ml": 1e-8, "ols": 1e-5, "minres": 1e-9}
 
 
 @pytest.fixture

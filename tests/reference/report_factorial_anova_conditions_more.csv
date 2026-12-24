@@ -1,0 +1,224 @@
+"case","kind","text","value"
+"wfna_within_full","warning","Collapsing data to cell means first using variables supplied to ""within_full"", then collapsing the resulting means to means for the cells supplied to ""within"".",NA
+"wfna_within_full","error","One or more cells returned NA when aggregated to a mean. Check your data.",NA
+"wfna_within_full_mixed","warning","Collapsing data to cell means first using variables supplied to ""within_full"", then collapsing the resulting means to means for the cells supplied to ""within"".",NA
+"wfna_within_full_mixed","error","One or more cells returned NA when aggregated to a mean. Check your data.",NA
+"wfna_no_full","omnibus","W1",100.525165912394
+"wfna_no_full","omnibus_last","(Intercept)",8820.37973044505
+"wfna_no_full","post_hoc","A - B",-0.883018518518517
+"wfna_both","error","One or more cells returned NA when aggregated to a mean. Check your data.",NA
+"catdiff","warning","Collapsing ""W2"" to a difference score (""D""-""E"") prior to computing statistics.",NA
+"catdiff","omnibus","W1",0.867174925592723
+"catdiff","omnibus_last","(Intercept)",6.24729192473508
+"catdiff","post_hoc","A - B",0.121222222222223
+"catdiff_reverse","warning","Collapsing ""W2"" to a difference score (""E""-""D"") prior to computing statistics.",NA
+"catdiff_reverse","omnibus","W1",0.867174925592723
+"catdiff_reverse","omnibus_last","(Intercept)",6.24729192473508
+"catdiff_reverse","post_hoc","A - B",-0.121222222222223
+"catdiff_unused","warning","Collapsing ""W2"" to a difference score (""D""-""E"") prior to computing statistics.",NA
+"catdiff_unused","omnibus","W1",0.899401330509432
+"catdiff_unused","omnibus_last","B2",0.865836282469845
+"catdiff_unused","post_hoc","A - B",0.121222222222223
+"three_factors_unused","warning","You have removed one or more Ss from the analysis. Refactoring ""id"" for ANOVA.",NA
+"three_factors_unused","warning","You have removed one or more levels from variable ""W1"". Refactoring for ANOVA.",NA
+"three_factors_unused","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA
+"three_factors_unused","warning","You have removed one or more Ss from the analysis. Refactoring ""id"" for ANOVA.",NA
+"three_factors_unused","warning","You have removed one or more levels from variable ""W1"". Refactoring for ANOVA.",NA
+"three_factors_unused","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA
+"three_factors_unused","omnibus","W1",94.5528326991506
+"three_factors_unused","omnibus_last","B1:B2",0.733264442375693
+"three_factors_unused","post_hoc","A - B",-0.87198148148148
+"one_level_used","warning","You have removed one or more levels from variable ""W1"". Refactoring for ANOVA.",NA
+"one_level_used","error","""W1"" has only one level.""",NA
+"nonunique_two_between","warning","The column supplied as the wid variable contains non-unique values across levels of the supplied between-Ss variables. Automatically fixing this by generating unique wid labels.",NA
+"nonunique_two_between","omnibus","W1",94.5528326991516
+"nonunique_two_between","omnibus_last","B1:B2",1.59513487208793
+"nonunique_two_between","post_hoc","A - B",-0.87198148148148
+"nonunique_numeric_between","warning","The column supplied as the wid variable contains non-unique values across levels of the supplied between-Ss variables. Automatically fixing this by generating unique wid labels.",NA
+"nonunique_numeric_between","omnibus","W2",14.8280725533516
+"nonunique_numeric_between","omnibus_last","B1",0.176045049788206
+"nonunique_numeric_between","post_hoc","D - E",-0.0314814814814805
+"type1_unbalanced_diff_mixed","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type1_unbalanced_diff_mixed","warning","Collapsing ""W2"" to a difference score (""E""-""D"") prior to computing statistics.",NA
+"type1_unbalanced_diff_mixed","warning","Using ""type==1"" is highly questionable when data are unbalanced and there is more than one variable. Hopefully you are doing this for demonstration purposes only!",NA
+"type1_unbalanced_diff_mixed","omnibus","B1",0.85271433678226
+"type1_unbalanced_diff_mixed","omnibus_last","B1:W1",1.76920938291732
+"type1_unbalanced_diff_mixed","post_hoc","A - B",-0.239904040404042
+"type1_unbalanced_diff_between","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type1_unbalanced_diff_between","warning","Collapsing ""W2"" to a difference score (""E""-""D"") prior to computing statistics.",NA
+"type1_unbalanced_diff_between","warning","Using ""type==1"" is highly questionable when data are unbalanced and there is more than one variable. Hopefully you are doing this for demonstration purposes only!",NA
+"type1_unbalanced_diff_between","omnibus","B1",0.778916524324942
+"type1_unbalanced_diff_between","omnibus_last","B1:B2",0.738883459205748
+"type1_unbalanced_diff_between","post_hoc","G - H",0.20737037037037
+"type1_within_two","omnibus","W1",99.5042616428869
+"type1_within_two","omnibus_last","W1:W2",0.495927886353475
+"type1_within_two","post_hoc","A - B",-0.871981481481482
+"na_within","warning","You have removed one or more levels from variable ""W1"". Refactoring for ANOVA.",NA
+"na_within","error","One or more cells is missing data. Try using ezDesign() to check your data.",NA
+"residual_df_0","error","residual df = 0",NA
+"residual_df_0_type1","error","residual df = 0",NA
+"residual_df_0_nan","error","residual df = 0",NA
+"residual_df_0_null","error","residual df = 0",NA
+"residual_df_0_type4","error","residual df = 0",NA
+"type_empty_between2","omnibus","B1",87.7360008720802
+"type_empty_between2","omnibus_last","B1:B2",1.1288547322424
+"type_empty_between2","post_hoc","G - H",-1.02957407407407
+"type_space_between2","omnibus","B1",87.7360008720802
+"type_space_between2","omnibus_last","B1:B2",1.1288547322424
+"type_space_between2","post_hoc","G - H",-1.02957407407407
+"type_na_complex_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_integer_decimal_between2","warning","integer literal 3.0L contains unnecessary decimal point",NA
+"type_integer_decimal_between2","omnibus","(Intercept)",42258.5228225422
+"type_integer_decimal_between2","omnibus_last","B1:B2",1.1288547322424
+"type_integer_decimal_between2","post_hoc","G - H",-1.02957407407407
+"type_integer_fraction_between2","warning","integer literal 3.5L contains decimal; using numeric value",NA
+"type_integer_fraction_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_hex_integer_between2","omnibus","(Intercept)",42258.5228225422
+"type_hex_integer_between2","omnibus_last","B1:B2",1.1288547322424
+"type_hex_integer_between2","post_hoc","G - H",-1.02957407407407
+"type_minus_hex_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_plus_between2","omnibus","(Intercept)",42258.5228225422
+"type_plus_between2","omnibus_last","B1:B2",1.1288547322424
+"type_plus_between2","post_hoc","G - H",-1.02957407407407
+"type_exponent_between2","omnibus","(Intercept)",42258.5228225422
+"type_exponent_between2","omnibus_last","B1:B2",1.1288547322424
+"type_exponent_between2","post_hoc","G - H",-1.02957407407407
+"type_hex_dot_between2","omnibus","B1",87.7360008720802
+"type_hex_dot_between2","omnibus_last","B1:B2",1.1288547322424
+"type_hex_dot_between2","post_hoc","G - H",-1.02957407407407
+"type_false_text_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_zero_i_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_lower_null_between2","error","object 'null' not found",NA
+"type_nan_between2","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_null_between2","error","'arg' must be of length 1",NA
+"type_empty_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_empty_between2_unbalanced","omnibus","B1",89.9403127725563
+"type_empty_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_empty_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_space_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_space_between2_unbalanced","omnibus","B1",89.9403127725563
+"type_space_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_space_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_na_complex_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_na_complex_between2_unbalanced","error","missing value where TRUE/FALSE needed",NA
+"type_integer_decimal_between2_unbalanced","warning","integer literal 3.0L contains unnecessary decimal point",NA
+"type_integer_decimal_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_integer_decimal_between2_unbalanced","omnibus","(Intercept)",39664.366918561
+"type_integer_decimal_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_integer_decimal_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_integer_fraction_between2_unbalanced","warning","integer literal 3.5L contains decimal; using numeric value",NA
+"type_integer_fraction_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_integer_fraction_between2_unbalanced","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_hex_integer_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_hex_integer_between2_unbalanced","omnibus","(Intercept)",39664.366918561
+"type_hex_integer_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_hex_integer_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_minus_hex_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_minus_hex_between2_unbalanced","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_plus_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_plus_between2_unbalanced","omnibus","(Intercept)",39664.366918561
+"type_plus_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_plus_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_exponent_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_exponent_between2_unbalanced","omnibus","(Intercept)",39664.366918561
+"type_exponent_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_exponent_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_hex_dot_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_hex_dot_between2_unbalanced","omnibus","B1",89.9403127725563
+"type_hex_dot_between2_unbalanced","omnibus_last","B1:B2",1.39638504237008
+"type_hex_dot_between2_unbalanced","post_hoc","G - H",-0.92541975308642
+"type_false_text_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_false_text_between2_unbalanced","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_zero_i_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_zero_i_between2_unbalanced","error","'arg' should be one of “II”, “III”, “2”, “3”",NA
+"type_lower_null_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_lower_null_between2_unbalanced","error","object 'null' not found",NA
+"type_nan_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_nan_between2_unbalanced","error","missing value where TRUE/FALSE needed",NA
+"type_null_between2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_null_between2_unbalanced","error","argument is of length zero",NA
+"type_empty_within2","omnibus","W1",99.5042616428872
+"type_empty_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_empty_within2","post_hoc","A - B",-0.871981481481482
+"type_space_within2","omnibus","W1",99.5042616428872
+"type_space_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_space_within2","post_hoc","A - B",-0.871981481481482
+"type_na_complex_within2","error","missing value where TRUE/FALSE needed",NA
+"type_integer_decimal_within2","warning","integer literal 3.0L contains unnecessary decimal point",NA
+"type_integer_decimal_within2","omnibus","W1",99.5042616428872
+"type_integer_decimal_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_integer_decimal_within2","post_hoc","A - B",-0.871981481481482
+"type_integer_fraction_within2","warning","integer literal 3.5L contains decimal; using numeric value",NA
+"type_integer_fraction_within2","omnibus","W1",99.5042616428872
+"type_integer_fraction_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_integer_fraction_within2","post_hoc","A - B",-0.871981481481482
+"type_hex_integer_within2","omnibus","W1",99.5042616428872
+"type_hex_integer_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_hex_integer_within2","post_hoc","A - B",-0.871981481481482
+"type_minus_hex_within2","omnibus","W1",99.5042616428872
+"type_minus_hex_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_minus_hex_within2","post_hoc","A - B",-0.871981481481482
+"type_plus_within2","omnibus","W1",99.5042616428872
+"type_plus_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_plus_within2","post_hoc","A - B",-0.871981481481482
+"type_exponent_within2","omnibus","W1",99.5042616428872
+"type_exponent_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_exponent_within2","post_hoc","A - B",-0.871981481481482
+"type_hex_dot_within2","omnibus","W1",99.5042616428872
+"type_hex_dot_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_hex_dot_within2","post_hoc","A - B",-0.871981481481482
+"type_false_text_within2","omnibus","W1",99.5042616428872
+"type_false_text_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_false_text_within2","post_hoc","A - B",-0.871981481481482
+"type_zero_i_within2","omnibus","W1",99.5042616428872
+"type_zero_i_within2","omnibus_last","(Intercept)",8746.61061262989
+"type_zero_i_within2","post_hoc","A - B",-0.871981481481482
+"type_lower_null_within2","error","object 'null' not found",NA
+"type_nan_within2","error","missing value where TRUE/FALSE needed",NA
+"type_null_within2","error","argument is of length zero",NA
+"type_empty_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_empty_mixed2_unbalanced","omnibus","W1",91.4867906475131
+"type_empty_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_empty_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_space_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_space_mixed2_unbalanced","omnibus","W1",91.4867906475131
+"type_space_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_space_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_na_complex_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_na_complex_mixed2_unbalanced","error","missing value where TRUE/FALSE needed",NA
+"type_integer_decimal_mixed2_unbalanced","warning","integer literal 3.0L contains unnecessary decimal point",NA
+"type_integer_decimal_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_integer_decimal_mixed2_unbalanced","omnibus","W1",92.5475863658165
+"type_integer_decimal_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_integer_decimal_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_integer_fraction_mixed2_unbalanced","warning","integer literal 3.5L contains decimal; using numeric value",NA
+"type_integer_fraction_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_integer_fraction_mixed2_unbalanced","error","The car::Anova() function used to compute results and assumption tests seems to have failed. Most commonly this is because you have too few subjects relative to the number of cells in the within-Ss design. It is possible that trying the ANOVA again with ""type=1"" may yield results (but definitely no assumption tests).",NA
+"type_hex_integer_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_hex_integer_mixed2_unbalanced","omnibus","W1",92.5475863658165
+"type_hex_integer_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_hex_integer_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_minus_hex_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_minus_hex_mixed2_unbalanced","error","The car::Anova() function used to compute results and assumption tests seems to have failed. Most commonly this is because you have too few subjects relative to the number of cells in the within-Ss design. It is possible that trying the ANOVA again with ""type=1"" may yield results (but definitely no assumption tests).",NA
+"type_plus_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_plus_mixed2_unbalanced","omnibus","W1",92.5475863658165
+"type_plus_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_plus_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_exponent_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_exponent_mixed2_unbalanced","omnibus","W1",92.5475863658165
+"type_exponent_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_exponent_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_hex_dot_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_hex_dot_mixed2_unbalanced","omnibus","W1",91.4867906475131
+"type_hex_dot_mixed2_unbalanced","omnibus_last","B1:B2",2.17758750152641
+"type_hex_dot_mixed2_unbalanced","post_hoc","A - B",-0.87596913580247
+"type_false_text_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_false_text_mixed2_unbalanced","error","The car::Anova() function used to compute results and assumption tests seems to have failed. Most commonly this is because you have too few subjects relative to the number of cells in the within-Ss design. It is possible that trying the ANOVA again with ""type=1"" may yield results (but definitely no assumption tests).",NA
+"type_zero_i_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_zero_i_mixed2_unbalanced","error","The car::Anova() function used to compute results and assumption tests seems to have failed. Most commonly this is because you have too few subjects relative to the number of cells in the within-Ss design. It is possible that trying the ANOVA again with ""type=1"" may yield results (but definitely no assumption tests).",NA
+"type_lower_null_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_lower_null_mixed2_unbalanced","error","object 'null' not found",NA
+"type_nan_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_nan_mixed2_unbalanced","error","missing value where TRUE/FALSE needed",NA
+"type_null_mixed2_unbalanced","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA
+"type_null_mixed2_unbalanced","error","argument is of length zero",NA

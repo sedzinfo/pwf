@@ -458,3 +458,113 @@ def test_principal_rot_mat_and_r_scores_match_psych(case, inputs):
     else:
         assert model.rot_mat is None
     np.testing.assert_allclose(model.r_scores.to_numpy(), blocks["r_scores"], atol=ATOL)
+
+
+# small_principal_errors of make_reference.R: R's errors ("" for none) of psych::principal(x, 2,
+# scores = value) for raw data and for its correlation matrix, and of principal(x, 2, rotate,
+# oblique.scores = value)
+SMALL_VALUES = {"foo": "foo", "TRUE": "TRUE", "yes": "yes", "NA": pd.NA, "NaN": np.nan,
+                "c(TRUE, FALSE)": [True, False], "1": 1, "0": 0, "2.5": 2.5, "logical(0)": [],
+                "NULL": None}
+
+
+def _principal_error(*args, **kwargs):
+    try:
+        _quiet(_efa.principal, *args, **kwargs)
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
+@pytest.mark.parametrize("label", list(SMALL_VALUES))
+def test_principal_checks_scores_and_oblique_scores_as_psych(label):
+    """psych tests scores with if (scores) for raw data and then scores && raw, and oblique.scores
+    with !is.null(Phi) && oblique.scores: R's errors for values these do not take."""
+    expected = _load_reference("small_principal_errors", keep_default_na=False)
+    expected = expected.set_index("value").loc[label]
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    value = SMALL_VALUES[label]
+    assert _principal_error(x, nfactors=2, scores=value) == expected["scores_raw"]
+    assert _principal_error(x.corr(), nfactors=2, scores=value) == expected["scores_matrix"]
+    for rotate in ("oblimin", "varimax"):
+        error = _principal_error(x, nfactors=2, rotate=rotate, oblique_scores=value)
+        assert error == expected[f"oblique_{rotate}"], rotate
+
+
+# small_principal_arguments of make_reference.R: R's errors ("" for none) of psych::principal(x,
+# nfactors = 1 or 2, ...) for values of rotate and nfactors that its if () tests do not take
+SMALL_ARGUMENTS = {"rotate_NULL": {"rotate": None}, "rotate_NA": {"rotate": pd.NA},
+                   "rotate_two": {"rotate": ["varimax", "none"]}, "rotate_foo": {"rotate": "foo"},
+                   "rotate_empty": {"rotate": []}, "nfactors_NULL": {"nfactors": None},
+                   "nfactors_NA": {"nfactors": pd.NA}, "nfactors_two": {"nfactors": [2, 3]},
+                   "nfactors_6": {"nfactors": 6}, "nfactors_0": {"nfactors": 0},
+                   "nfactors_TRUE": {"nfactors": True}}
+
+
+@pytest.mark.parametrize("case", list(SMALL_ARGUMENTS))
+def test_principal_checks_rotate_and_nfactors_as_psych(case):
+    expected = _load_reference("small_principal_arguments", keep_default_na=False)
+    expected = expected.set_index("case").loc[case]
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    for nfactors in (1, 2):
+        arguments = {"nfactors": nfactors, **SMALL_ARGUMENTS[case]}
+        assert _principal_error(x, **arguments) == expected[f"nfactors_{nfactors}"], nfactors
+
+
+def test_principal_takes_r_numbers_for_nfactors():
+    """R's numbers are doubles and TRUE is 1: principal(x, 2.0) is principal(x, 2)."""
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    for value, same in ((2.0, 2), (True, 1), (np.float64(3), 3)):
+        got, expected = (_quiet(_efa.principal, x, nfactors=v) for v in (value, same))
+        pd.testing.assert_frame_equal(got.loadings, expected.loadings)
+
+
+# small2_principal_n_obs of make_reference.R: R's errors ("" for none) of psych::principal(r, 2,
+# n.obs = value) for a correlation matrix (psych's factor.stats reads n.obs), the n.obs it keeps,
+# and the errors for raw data (n.obs is replaced by the number of rows) and with
+# oblique.scores = "foo" (n.obs is read first)
+SMALL2_N_OBS = {"100_text": "100", "foo": "foo", "c(NA, 100)": [pd.NA, 100],
+                "c(100, NA)": [100, pd.NA], "TRUE": True, "NA": pd.NA, "NaN": np.nan, "-3": -3,
+                "list(100)": {"a": 100}, "100L": 100, "numeric(0)": [], "c(a, b)": ["a", "b"],
+                "list(100, 200)": {"a": 100, "b": 200}, "c(100)": [100]}
+
+
+@pytest.mark.parametrize("label", list(SMALL2_N_OBS))
+def test_principal_checks_n_obs_as_psych(label):
+    expected = _load_reference("small2_principal_n_obs", keep_default_na=False)
+    expected = expected.set_index("value").loc[label]
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    value = SMALL2_N_OBS[label]
+    assert _principal_error(x.corr(), nfactors=2, n_obs=value) == expected["matrix"]
+    if not expected["matrix"]:
+        model = _quiet(_efa.principal, x.corr(), nfactors=2, n_obs=value)
+        if expected["matrix_n_obs"] == "NA":
+            assert np.isnan(model.n_obs)
+        else:
+            assert model.n_obs == float(expected["matrix_n_obs"])
+    assert _principal_error(x, nfactors=2, n_obs=value) == expected["raw"]
+    error = _principal_error(x.corr(), nfactors=2, rotate="oblimin", oblique_scores="foo",
+                             n_obs=value)
+    assert error == expected["oblimin_foo"]
+
+
+def test_factor_stats_for_small_n_obs_as_psych():
+    """small2_factor_stats of make_reference.R: psych's factor.stats with n.obs of 1 or less runs
+    (R's division by zero is Inf or NaN), and its chisq stays negative in RMSEA, BIC and SABIC (only
+    STATISTIC is 0). principal() drops RMSEA, TLI, CFI, BIC and SABIC, as psych's, so
+    _factor_stats() is called on its loadings."""
+    expected = _load_reference("small2_factor_stats")
+    x = _load_reference("infert")[["age", "parity", "induced", "case", "spontaneous"]]
+    loadings = _quiet(_efa.principal, x.corr(), nfactors=2).loadings
+    for _, row in expected.iterrows():
+        model = _efa.FAResult()
+        model.loadings = loadings
+        values = loadings.to_numpy()
+        _efa._factor_stats(model, x.corr().to_numpy(), values @ values.T, 2, row["n_obs"], None,
+                           0.05)
+        got = {"STATISTIC": model.STATISTIC, "PVAL": model.PVAL, "CFI": model.CFI, "TLI": model.TLI,
+               "RMSEA": model.RMSEA["RMSEA"], "lower": model.RMSEA["lower"],
+               "upper": model.RMSEA["upper"], "BIC": model.BIC, "SABIC": model.SABIC}
+        for name, value in got.items():
+            np.testing.assert_allclose(float(value), row[name], rtol=1e-6, atol=1e-12,
+                                       err_msg=f"n_obs {row['n_obs']}: {name}")

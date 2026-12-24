@@ -1,0 +1,129 @@
+"case","rotation","error","cell","loading"
+"w4x2_t3x2","pstT","non-conformable arrays",1,NA
+"w4x2_t3x2","pstT","non-conformable arrays",2,NA
+"w4x2_t3x2","pstT","non-conformable arrays",3,NA
+"w4x2_t3x2","pstT","non-conformable arrays",4,NA
+"w4x2_t3x2","pstT","non-conformable arrays",5,NA
+"w4x2_t3x2","pstT","non-conformable arrays",6,NA
+"w4x2_t3x2","pstT","non-conformable arrays",7,NA
+"w4x2_t3x2","pstT","non-conformable arrays",8,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",1,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",2,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",3,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",4,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",5,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",6,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",7,NA
+"w4x2_t3x2","pstQ","non-conformable arrays",8,NA
+"w3x2_t3x2","pstT","non-conformable arrays",1,NA
+"w3x2_t3x2","pstT","non-conformable arrays",2,NA
+"w3x2_t3x2","pstT","non-conformable arrays",3,NA
+"w3x2_t3x2","pstT","non-conformable arrays",4,NA
+"w3x2_t3x2","pstT","non-conformable arrays",5,NA
+"w3x2_t3x2","pstT","non-conformable arrays",6,NA
+"w3x2_t3x2","pstT","non-conformable arrays",7,NA
+"w3x2_t3x2","pstT","non-conformable arrays",8,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",1,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",2,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",3,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",4,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",5,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",6,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",7,NA
+"w3x2_t3x2","pstQ","non-conformable arrays",8,NA
+"w4x3_t4x3","pstT","non-conformable arrays",1,NA
+"w4x3_t4x3","pstT","non-conformable arrays",2,NA
+"w4x3_t4x3","pstT","non-conformable arrays",3,NA
+"w4x3_t4x3","pstT","non-conformable arrays",4,NA
+"w4x3_t4x3","pstT","non-conformable arrays",5,NA
+"w4x3_t4x3","pstT","non-conformable arrays",6,NA
+"w4x3_t4x3","pstT","non-conformable arrays",7,NA
+"w4x3_t4x3","pstT","non-conformable arrays",8,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",1,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",2,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",3,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",4,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",5,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",6,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",7,NA
+"w4x3_t4x3","pstQ","non-conformable arrays",8,NA
+"w4x2_t1x2","pstT","non-conformable arrays",1,NA
+"w4x2_t1x2","pstT","non-conformable arrays",2,NA
+"w4x2_t1x2","pstT","non-conformable arrays",3,NA
+"w4x2_t1x2","pstT","non-conformable arrays",4,NA
+"w4x2_t1x2","pstT","non-conformable arrays",5,NA
+"w4x2_t1x2","pstT","non-conformable arrays",6,NA
+"w4x2_t1x2","pstT","non-conformable arrays",7,NA
+"w4x2_t1x2","pstT","non-conformable arrays",8,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",1,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",2,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",3,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",4,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",5,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",6,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",7,NA
+"w4x2_t1x2","pstQ","non-conformable arrays",8,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",1,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",2,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",3,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",4,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",5,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",6,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",7,NA
+"w4x2_t9","pstT","dims [product 8] do not match the length of object [9]",8,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",1,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",2,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",3,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",4,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",5,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",6,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",7,NA
+"w4x2_t9","pstQ","dims [product 8] do not match the length of object [9]",8,NA
+"w4x2_t2","pstT","",1,"0.85059981563343579"
+"w4x2_t2","pstT","",2,"0.78020969467404988"
+"w4x2_t2","pstT","",3,"0.44847516647980118"
+"w4x2_t2","pstT","",4,"0.32581616407344283"
+"w4x2_t2","pstT","",5,"0.08049815926072601"
+"w4x2_t2","pstT","",6,"0.20315716166708442"
+"w4x2_t2","pstT","",7,"-0.63942945275527818"
+"w4x2_t2","pstT","",8,"-0.70981957371466398"
+"w4x2_t2","pstQ","",1,"0.90177121777383817"
+"w4x2_t2","pstQ","",2,"0.85650728740231563"
+"w4x2_t2","pstQ","",3,"0.32064356175655861"
+"w4x2_t2","pstQ","",4,"0.17725967233018919"
+"w4x2_t2","pstQ","",5,"0.20326914242811928"
+"w4x2_t2","pstQ","",6,"0.32275723751047897"
+"w4x2_t2","pstQ","",7,"-0.61154912475897638"
+"w4x2_t2","pstQ","",8,"-0.70281992114697966"
+"w4x2_t3","pstT","",1,"0.85346226983934048"
+"w4x2_t3","pstT","",2,"0.7889744969738669"
+"w4x2_t3","pstT","",3,"0.41761391782152801"
+"w4x2_t3","pstT","",4,"0.29175158369868137"
+"w4x2_t3","pstT","",5,"0.040026915452988032"
+"w4x2_t3","pstT","",6,"0.16588924957583476"
+"w4x2_t3","pstT","",7,"-0.65999895124291985"
+"w4x2_t3","pstT","",8,"-0.72448672410839332"
+"w4x2_t3","pstQ","",1,"0.8532090513592363"
+"w4x2_t3","pstQ","",2,"0.78778590686961314"
+"w4x2_t3","pstQ","",3,"0.42252285743248796"
+"w4x2_t3","pstQ","",4,"0.29713173195336462"
+"w4x2_t3","pstQ","",5,"0.035686389119451517"
+"w4x2_t3","pstQ","",6,"0.16188508533260729"
+"w4x2_t3","pstQ","",7,"-0.66216709011305264"
+"w4x2_t3","pstQ","",8,"-0.72601856823166"
+"w8_t4x2","pstT","",1,"0.84943952538582945"
+"w8_t4x2","pstT","",2,"0.80511232269284283"
+"w8_t4x2","pstT","",3,"0.31094702559809528"
+"w8_t4x2","pstT","",4,"0.17665220402475657"
+"w8_t4x2","pstT","",5,"-0.091937439121920983"
+"w8_t4x2","pstT","",6,"0.042357382451417847"
+"w8_t4x2","pstT","",7,"-0.71645791730686981"
+"w8_t4x2","pstT","",8,"-0.76078511999985632"
+"w8_t4x2","pstQ","",1,"0.86416234720412244"
+"w8_t4x2","pstQ","",2,"0.84502098521614966"
+"w8_t4x2","pstQ","",3,"0.1794873947733216"
+"w8_t4x2","pstQ","",4,"0.031067587094377846"
+"w8_t4x2","pstQ","",5,"0.031431421661477277"
+"w8_t4x2","pstQ","",6,"0.16543168853374329"
+"w8_t4x2","pstQ","",7,"-0.70368945972090446"
+"w8_t4x2","pstQ","",8,"-0.7703134758740211"

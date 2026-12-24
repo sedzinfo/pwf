@@ -6,6 +6,9 @@ labels, make.names(), factor levels, grDevices color ramps, R's t and F
 quantiles and lm.influence().
 """
 import collections
+import contextvars
+import functools
+import inspect
 import math
 import re
 import unicodedata
@@ -13,6 +16,11 @@ import warnings
 
 import numpy as np
 import pandas as pd
+
+try:
+    from . import _ldouble as _ld  # R's long double on every platform
+except ImportError:
+    import _ldouble as _ld
 
 
 def resolve_columns(df, columns=None):
@@ -131,6 +139,39 @@ def _sort_key(value):
     if isinstance(value, str):
         return (1, r_collate_key(value))
     return (0, value, ())
+
+
+def r_data_matrix(frame):
+    """
+    R's data.matrix(frame), as a float array: numbers stay as they are (also those of an object
+    column, R's numeric column), a logical column becomes 0 and 1, a factor (categorical) the
+    positions of its values among its levels (unused levels counted, as as.integer() of a factor)
+    and text the codes of factor(text), whose levels are sorted as R sorts them (r_levels:
+    a < A < b < B); numbers among text are R's text of them (as.character(): 2.0 is "2"). A
+    missing value stays missing (NaN).
+    """
+    columns = []
+    for name in frame.columns:
+        column = frame[name]
+        observed = column.dropna()
+        if isinstance(column.dtype, pd.CategoricalDtype):
+            codes = column.cat.codes.to_numpy(dtype=float) + 1  # pandas' code of NA is -1
+            codes[codes == 0] = np.nan
+        elif len(observed) and all(isinstance(v, (bool, np.bool_)) for v in observed):
+            # a logical column, also with missing values (TRUE, FALSE and NA)
+            codes = np.array([np.nan if r_is_na(v) else float(v) for v in column])
+        elif pd.api.types.is_numeric_dtype(column):
+            codes = column.to_numpy(dtype=float, na_value=np.nan)
+        elif all(isinstance(v, (bool, int, float, np.bool_, np.number)) for v in observed):
+            # numbers of an object column (a frame filled a row at a time has them): R's numeric
+            # column, whose numbers data.matrix() keeps (TRUE among them is 1)
+            codes = np.array([np.nan if r_is_na(v) else float(v) for v in column])
+        else:  # text: as.integer(factor(text)), its numbers as R's text of them
+            text = pd.Series(r_strings(column)[1], index=column.index, dtype=object)
+            position = {level: i + 1.0 for i, level in enumerate(r_levels(text))}
+            codes = np.array([np.nan if r_is_na(v) else position[v] for v in text])
+        columns.append(codes)
+    return np.column_stack(columns) if columns else np.empty((len(frame), 0))
 
 
 def r_match_arg(arg, choices):
@@ -1425,12 +1466,90 @@ def r_boxplot_stats(x, coef=1.5):
     return {"stats": five, "n": n, "conf": five[2] + np.array([-1.58, 1.58]) * iqr / np.sqrt(n), "out": x[out]}
 
 
-def r_call_text(function, arguments, frame=None):
+_MATCHED_CALL = contextvars.ContextVar("pwf_matched_call", default=None)
+
+
+def r_records_call(function):
+    """
+    Decorator that keeps, while function runs, the arguments its caller gave (by name, in the
+    order of the signature, defaults left out unless given): what R's match.call() keeps, which
+    rwf writes on its "call" sheets. r_matched_call() returns them.
+
+    Parameters:
+    function (callable): The function whose calls are recorded.
+
+    Returns:
+    callable: function, recording its calls.
+
+    Examples:
+    >>> @r_records_call
+    ... def f(x, type=3, file=None):
+    ...     return r_matched_call()
+    >>> f(1, type=3)
+    {'x': 1, 'type': 3}
+    """
+    signature = inspect.signature(function)
+
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        token = _MATCHED_CALL.set(dict(signature.bind(*args, **kwargs).arguments))
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _MATCHED_CALL.reset(token)
+    return wrapper
+
+
+def r_matched_call():
+    """
+    The arguments given to the innermost running call of a function decorated with
+    r_records_call(), by name; None outside such a call.
+
+    Returns:
+    dict or None: argument names and the values given.
+
+    Examples:
+    >>> r_matched_call() is None
+    True
+    """
+    return _MATCHED_CALL.get()
+
+
+# R's deparse() of a string (encodeString()): the escapes of backslashes, quotes and control
+# characters
+_R_DEPARSE_ESCAPES = str.maketrans({"\\": "\\\\", '"': '\\"', "\n": "\\n", "\t": "\\t",
+                                    "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f": "\\f",
+                                    "\v": "\\v"})
+
+
+def r_call_text(function, arguments, frame=None, as_given=False):
     """
     rwf's call text: R's deparse(match.call()) with quotes and spaces removed,
     built from the arguments that were given, (name, value) pairs in order.
-    None and empty lists are left out; a data frame is written by the name it has in frame's
-    callers ("df" when not found); lists are c(...), dicts list(...).
+    None and empty lists are left out, unless as_given is True: then the arguments are the ones
+    the caller gave (r_matched_call()) and all are written, None as NULL, as match.call() keeps
+    them. A data frame is written by the name it has in frame's
+    callers ("df" when not found); lists are c(...), dicts list(...); texts with deparse()'s
+    escapes (a backslash is written twice), single quotes kept.
+
+    Parameters:
+    function (str): The name of the R function.
+    arguments (list): (name, value) pairs, in the order of R's formals.
+    frame (frame, optional): The frame whose callers name the data frames.
+    as_given (bool, optional): Write every argument, None as NULL. Defaults to False.
+
+    Returns:
+    str: the call text.
+
+    Examples:
+    >>> r_call_text("f", [("x", ["a", "b"]), ("type", None), ("file", "out")])
+    'f(x=c(a,b),file=out)'
+    >>> r_call_text("f", [("x", "a"), ("type", None)], as_given=True)
+    'f(x=a,type=NULL)'
+    >>> r_call_text("f", [("file", "C:/out/O'Brien")])
+    "f(file=C:/out/O'Brien)"
+    >>> r_call_text("f", [("file", chr(92).join(["C:", "out"]))]).count(chr(92))
+    2
     """
     def name_of(value):
         caller = frame
@@ -1450,13 +1569,20 @@ def r_call_text(function, arguments, frame=None):
         if isinstance(value, (list, tuple, np.ndarray, pd.Index, pd.Series)):
             values = list(value)
             return text(values[0]) if len(values) == 1 else "c(" + ",".join(text(v) for v in values) + ")"
+        if isinstance(value, str):
+            # deparse() escapes backslashes, quotes and control characters: a Windows path
+            # "C:\out" is written C:\\out; its quotes then go, as rwf removes them
+            return value.translate(_R_DEPARSE_ESCAPES)
         return r_label(value)
 
     def given(value):
-        return value is not None and not (isinstance(value, (list, tuple, dict)) and len(value) == 0)
+        empty = isinstance(value, (list, tuple, dict)) and len(value) == 0
+        return as_given or (value is not None and not empty)
 
-    parts = [f"{name}={text(value)}" for name, value in arguments if given(value)]
-    return f"{function}({','.join(parts)})".replace(" ", "").replace('"', "").replace("'", "")
+    parts = [f"{name}={'NULL' if value is None else text(value)}"
+             for name, value in arguments if given(value)]
+    # rwf removes the spaces and the double quotes, not single quotes ("O'Brien")
+    return f"{function}({','.join(parts)})".replace(" ", "").replace('"', "")
 
 
 def r_deparse_call(function, arguments, cutoff=60):
@@ -2146,19 +2272,45 @@ def theme_bw(base_size=11, base_family=None):
                     strip_background=element_rect(fill="#D9D9D9", color="#333333")))
 
 
+# long double cells of one block of rows in _r_block_sum: the emulated long double (Windows) takes
+# one vector step per row, so a step covers all the columns, and blocks of rows bound the memory;
+# blocks that stay in the processor's cache are the fastest (10000 x 50: 4.7 s, with 10^6 cells 6 s)
+_COV_CELLS = 65_536
+
+
 def _r_seq_sum(values):
-    """sum += values[k] in order, in long double: np.sum adds pairwise, np.cumsum in order."""
-    values = np.asarray(values, dtype=np.longdouble)
-    return np.cumsum(values)[-1] if values.size else np.longdouble(0)
+    """
+    sum += values[k] in order down each column, in R's long double: values are long doubles made by
+    _ldouble (doubles would be added in double on Windows); np.sum adds pairwise, R in order.
+    """
+    return _ld.seq_sum(values, axis=0)
+
+
+def _r_block_sum(n, width, terms):
+    """
+    _r_seq_sum of an n x width long double matrix that terms(start, stop) makes a block of rows at
+    a time (rows start:stop), so that one block is in memory at a time: the sums of a block start
+    the next one, as R's sums go on down the rows.
+    """
+    rows = max(16, _COV_CELLS // max(1, width))
+    total = _r_seq_sum(terms(0, min(n, rows)))
+    for start in range(rows, n, rows):
+        total = _r_seq_sum(_ld.concatenate([total[None], terms(start, min(n, start + rows))]))
+    return total
 
 
 def _r_cov_mean(values):
-    """cov.c's MEAN: the long double mean, refined by a second pass when finite, as a double."""
-    values = np.asarray(values, dtype=np.longdouble)
-    mean = _r_seq_sum(values) / values.size
-    if np.isfinite(float(mean)):
-        mean = mean + _r_seq_sum(values - mean) / values.size
-    return float(mean)
+    """
+    cov.c's MEAN of each column: the long double mean, refined by a second pass when finite, as a
+    double.
+    """
+    values = np.asarray(values, dtype=float)
+    n = values.shape[0]
+    vl = _ld.array(values)
+    mean = _r_seq_sum(vl) / n
+    first = np.asarray(_ld.to_double(mean), dtype=float)
+    refined = np.asarray(_ld.to_double(mean + _r_seq_sum(vl - mean) / n), dtype=float)
+    return np.where(np.isfinite(first), refined, first)
 
 
 def _r_clamp(value):
@@ -2179,38 +2331,142 @@ def _r_cov_sd(values, means, missing, n1):
     or for Kendall (means None) sqrtl of the number of unequal pairs; as doubles.
     """
     sd = np.full(values.shape[1], np.nan)
-    for k in range(values.shape[1]):
-        if missing[k]:
-            continue
-        if means is None:
-            total = np.longdouble(_r_kendall_sum(values[:, k], values[:, k]))
-        else:
-            centered = values[:, k].astype(np.longdouble) - means[k]  # in long double (gcc)
-            total = _r_seq_sum(centered * centered) / n1
-        sd[k] = float(np.sqrt(total))
+    keep = np.flatnonzero(~np.asarray(missing, dtype=bool))
+    if keep.size == 0:
+        return sd
+    if means is None:
+        total = _ld.array([_r_kendall_sum(values[:, k], values[:, k]) for k in keep])
+    else:
+        # (xx[k] - xxm) * (xx[k] - xxm): the mean is a double, the differences long double
+        centered = _ld.array(values[:, keep]) - np.asarray(means, dtype=float)[keep]
+        total = _r_seq_sum(centered * centered) / n1
+    sd[keep] = _ld.to_double(_ld.sqrt(total))
     return sd
 
 
-def _r_cov_pairwise_cell(a, b, cor):
-    """One cell of cov.c's COV_PAIRWISE_BODY (Pearson): the rows where both are present."""
-    keep = ~(np.isnan(a) | np.isnan(b))
-    nobs = int(keep.sum())
-    if nobs < 2:
-        return np.nan
-    a = a[keep].astype(np.longdouble)
-    b = b[keep].astype(np.longdouble)
-    xm = a - _r_seq_sum(a) / nobs
-    ym = b - _r_seq_sum(b) / nobs
-    n1 = nobs - 1
-    total = _r_seq_sum(xm * ym)
+def _r_pairwise_cells(x, y, cor=True, i=None, j=None):
+    """
+    Cells of R's cov(use = "pairwise") / cor(use = "pairwise") (stats/src/cov.c, COV_PAIRWISE_BODY),
+    column i[k] of x with column j[k] of y (column k of each when i and j are None): the rows where
+    both are present, the means and sums in long double (_ldouble: R's 80-bit type on every
+    platform), added in order as R does (np.sum adds pairwise), the sums of squares divided by
+    n - 1, the correlation clamped to [-1, 1] and NA for a constant variable. All the pairs at
+    once, a block of rows at a time (_r_block_sum); pairs of two columns without NA share their
+    columns' sums (_r_pairwise_complete), the others have their own (_r_pairwise_missing). Returns
+    covariances, correlations and whether R's "the standard deviation is zero" applies, one value
+    per pair.
+    """
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    i = np.arange(x.shape[1]) if i is None else np.asarray(i)
+    j = np.arange(y.shape[1]) if j is None else np.asarray(j)
+    complete = ~np.isnan(x).any(axis=0)[i] & ~np.isnan(y).any(axis=0)[j]
+    cov, value = np.full(len(i), np.nan), np.full(len(i), np.nan)
+    zero = np.zeros(len(i), dtype=bool)
+    for pairs, sums in ((complete, _r_pairwise_complete), (~complete, _r_pairwise_missing)):
+        k = np.flatnonzero(pairs)
+        if k.size:
+            cov[k], value[k], zero[k] = _r_pairwise_finish(*sums(x, y, cor, i[k], j[k]), cor=cor)
+    return cov, value, zero
+
+
+def _r_pairwise_finish(cross, xsd, ysd, nobs, cor):
+    """
+    The cells of _r_pairwise_cells from its long double sums: the covariance cross / (n - 1) and the
+    correlation (cross / (n - 1)) / (sqrtl(xsd / (n - 1)) * sqrtl(ysd / (n - 1))) clamped to
+    [-1, 1], NA for fewer than two rows or a constant variable, as doubles; and where a variable
+    is constant.
+    """
+    n1 = np.maximum(nobs - 1, 1).astype(float)
+    few = nobs < 2
+    cov = np.where(few, np.nan, _ld.to_double(cross / n1))
     if not cor:
-        return float(total / n1)
-    xsd = _r_seq_sum(xm * xm)
-    ysd = _r_seq_sum(ym * ym)
-    if xsd == 0 or ysd == 0:
-        return np.nan
-    total = total / n1 / (np.sqrt(xsd / n1) * np.sqrt(ysd / n1))
-    return float(_r_clamp(total))
+        return cov, np.full(len(nobs), np.nan), np.zeros(len(nobs), dtype=bool)
+    zero = ~few & ((xsd == 0) | (ysd == 0))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        value = _ld.to_double((cross / n1) / (_ld.sqrt(xsd / n1) * _ld.sqrt(ysd / n1)))
+    # cov.c clamps in long double; rounding to double can't cross 1, so clamping after is the same
+    value = np.where(few | zero, np.nan, np.clip(value, -1.0, 1.0))
+    return cov, value, zero
+
+
+def _r_pairwise_complete(x, y, cor, i, j):
+    """
+    The long double sums of _r_pairwise_cells for pairs of two columns without NA: a column's mean
+    (the long double sum / n), its deviations and its sum of squares serve all its pairs, and only
+    the cross products are a pair's own. Returns the sums of the cross products, the sums of
+    squares of x and of y (None without cor) and the numbers of rows.
+    """
+    if x is y:
+        columns, index = np.unique(np.concatenate([i, j]), return_inverse=True)
+        z, ix, jy = x[:, columns], index[:len(i)], index[len(i):]
+    else:
+        columns_x, ix = np.unique(i, return_inverse=True)
+        columns_y, jy = np.unique(j, return_inverse=True)
+        z, jy = np.concatenate([x[:, columns_x], y[:, columns_y]], axis=1), jy + len(columns_x)
+    n, m = z.shape
+
+    def values(start, stop):
+        """The columns' values in rows start:stop as long doubles."""
+        return _ld.array(z[start:stop])
+
+    mean = _r_block_sum(n, m, values) / max(n, 1)
+
+    def products(start, stop):
+        """(xx[k] - xmean) * (yy[k] - ymean) of each pair and, for cor, each column's squares."""
+        d = _ld.array(z[start:stop]) - mean
+        cross = d[:, ix] * d[:, jy]
+        return _ld.concatenate([cross, d * d], axis=1) if cor else cross
+
+    sums = _r_block_sum(n, len(ix) + (m if cor else 0), products)
+    nobs = np.full(len(ix), n)
+    if not cor:
+        return sums, None, None, nobs
+    squares = sums[len(ix):]
+    return sums[:len(ix)], squares[ix], squares[jy], nobs
+
+
+def _r_pairwise_missing(x, y, cor, i, j):
+    """
+    The long double sums of _r_pairwise_cells for pairs with an NA: each pair's means over the rows
+    where both values are present, then its sums of cross products and, for cor, of squares (None
+    without cor). Returns them and the numbers of rows.
+    """
+    n, p = x.shape[0], len(i)
+
+    def present(start, stop):
+        """The pairs in rows start:stop, 0 where either value is missing, and where both are."""
+        a, b = x[start:stop][:, i], y[start:stop][:, j]
+        both = ~np.isnan(a) & ~np.isnan(b)
+        return np.where(both, a, 0.0), np.where(both, b, 0.0), both
+
+    rows = max(16, 16 * _COV_CELLS // max(1, p))  # counting needs no long doubles
+    nobs = np.zeros(p, dtype=int)
+    for start in range(0, n, rows):
+        nobs += present(start, start + rows)[2].sum(axis=0)
+    divisor = np.maximum(nobs, 1).astype(float)
+
+    def values(start, stop):
+        """The values of x and of y, side by side, as long doubles."""
+        return _ld.array(np.concatenate(present(start, stop)[:2], axis=1))
+
+    means = _r_block_sum(n, 2 * p, values) / np.concatenate([divisor, divisor])
+
+    def deviations(start, stop):
+        """xx[k] - xmean and yy[k] - ymean in long double, 0 where either value is missing."""
+        a, b, both = present(start, stop)
+        return (_ld.where(both, _ld.array(a) - means[:p], 0.0),
+                _ld.where(both, _ld.array(b) - means[p:], 0.0))
+
+    def products(start, stop):
+        """The cross products and, for cor, the squares of x and of y, side by side."""
+        xm, ym = deviations(start, stop)
+        return _ld.concatenate([xm * ym, xm * xm, ym * ym], axis=1) if cor else xm * ym
+
+    if not cor:
+        return _r_block_sum(n, p, products), None, None, nobs
+    sums = _r_block_sum(n, 3 * p, products)
+    return sums[:p], sums[p:2 * p], sums[2 * p:], nobs
 
 
 def r_cov(x, y=None, use="everything", cor=False, kendall=False):
@@ -2233,14 +2489,15 @@ def r_cov(x, y=None, use="everything", cor=False, kendall=False):
       differences here are long double, as R built with gcc on x86-64 computes them.
     - kendall: the sums of sign(x[k] - x[l]) * sign(y[k] - y[l]) over all k and l (integers,
       exact), cor divided as above.
-    Correlations are clamped to [-1, 1] and NA for a constant column. Sums run in R's order
-    (np.cumsum, not the pairwise np.sum).
+    Correlations are clamped to [-1, 1] and NA for a constant column. Sums run in R's order, not
+    numpy's pairwise order.
 
-    Long double is R's LDOUBLE, the 80-bit x87 type on x86-64 Linux (numpy.longdouble there).
-    On Windows numpy (built with MSVC) makes numpy.longdouble a 64-bit double, while R for
-    Windows (built with gcc) keeps the 80-bit type: there this function adds in double, and its
-    last bits can differ from R's by an ulp or so. Differences that small matter only where a
-    later step depends on the last bit, such as the signs of eigenvectors in MASS::mvrnorm.
+    Long double is R's LDOUBLE, the 80-bit x87 type, which R for Windows (built with gcc) keeps
+    too. _ldouble computes in it on every platform: numpy's longdouble where it is that type
+    (x86-64 Linux), else an emulation, so the results equal R's on Windows as well. The emulation
+    takes one vector step per row, so a large matrix takes seconds there: 10000 rows and 50
+    columns about five. The last bit matters where a later step depends on it, such as the signs
+    of eigenvectors in MASS::mvrnorm.
 
     Parameters:
     x (array-like): Numeric matrix (rows are observations).
@@ -2260,18 +2517,19 @@ def r_cov(x, y=None, use="everything", cor=False, kendall=False):
     other = x if y is None else np.atleast_2d(np.asarray(y, dtype=float).T).T
     p, q = x.shape[1], other.shape[1]
     out = np.full((p, q), np.nan)
+    # the cells cov.c computes: j <= i without y (mirrored at the end), else all of them
+    rows, cols = np.tril_indices(p) if y is None else np.indices((p, q)).reshape(2, -1)
     if use == "pairwise":
         if kendall:
             raise ValueError("r_cov: kendall with use = 'pairwise' is not ported")
-        for i in range(p):
-            for j in range(i + 1 if y is None else q):
-                out[i, j] = _r_cov_pairwise_cell(x[:, i], other[:, j], cor)
-                if y is None:
-                    out[j, i] = out[i, j]
+        cov, value, _ = _r_pairwise_cells(x, other, cor, rows, cols)
+        out[rows, cols] = value if cor else cov
+        if y is None:
+            out[cols, rows] = out[rows, cols]
         return out
     if use == "complete":
-        rows = ~(np.isnan(x).any(axis=1) | np.isnan(other).any(axis=1))
-        x, other = x[rows], other[rows]
+        complete = ~(np.isnan(x).any(axis=1) | np.isnan(other).any(axis=1))
+        x, other = x[complete], other[complete]
         missing_x, missing_y = np.zeros(p, dtype=bool), np.zeros(q, dtype=bool)
     else:
         missing_x, missing_y = np.isnan(x).any(axis=0), np.isnan(other).any(axis=0)
@@ -2279,22 +2537,32 @@ def r_cov(x, y=None, use="everything", cor=False, kendall=False):
     if n <= 1:
         return out
     n1 = n - 1
-    if not kendall:
-        mean_x = [_r_cov_mean(x[:, i]) for i in range(p)]
-        mean_y = mean_x if y is None else [_r_cov_mean(other[:, j]) for j in range(q)]
-    for i in range(p):
-        for j in range(i + 1 if y is None else q):
-            if missing_x[i] or missing_y[j]:
-                continue
-            if kendall:
-                out[i, j] = _r_kendall_sum(x[:, i], other[:, j])
-            else:
-                # (LDOUBLE)(xx[k] - xxm) * (yy[k] - yym), the differences in long double (gcc)
-                products = ((x[:, i].astype(np.longdouble) - mean_x[i])
-                            * (other[:, j].astype(np.longdouble) - mean_y[j]))
-                out[i, j] = float(_r_seq_sum(products) / n1)
-            if y is None:
-                out[j, i] = out[i, j]
+    present = ~(missing_x[rows] | missing_y[cols])
+    rows, cols = rows[present], cols[present]
+    if kendall:
+        for i, j in zip(rows, cols):
+            out[i, j] = _r_kendall_sum(x[:, i], other[:, j])
+    else:
+        # a column with an NA gets no result: 0 in its place keeps the sums of the others fast
+        x = np.where(missing_x, 0.0, x)
+        mean_x = np.full(p, np.nan)
+        mean_x[~missing_x] = _r_cov_mean(x[:, ~missing_x])
+        dx = _ld.array(x) - np.where(missing_x, 0.0, mean_x)
+        if y is None:
+            mean_y, dy = mean_x, dx
+        else:
+            other = np.where(missing_y, 0.0, other)
+            mean_y = np.full(q, np.nan)
+            mean_y[~missing_y] = _r_cov_mean(other[:, ~missing_y])
+            dy = _ld.array(other) - np.where(missing_y, 0.0, mean_y)
+
+        def products(start, stop):
+            """(xx[k] - xxm) * (yy[k] - yym): the means are doubles, the differences long double."""
+            return dx[start:stop][:, rows] * dy[start:stop][:, cols]
+
+        out[rows, cols] = _ld.to_double(_r_block_sum(n, len(rows), products) / n1)
+    if y is None:
+        out[cols, rows] = out[rows, cols]
     if not cor:
         return out
     if y is None:

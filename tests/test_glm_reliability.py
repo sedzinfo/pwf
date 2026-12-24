@@ -266,6 +266,24 @@ def test_report_alpha_workbook_matches_rwf(reference, tmp_path):
     assert_workbook_matches(f"{file}.xlsx", REFERENCE_DIR / "report_alpha_workbook.xlsx", skip=("call",))
 
 
+def test_report_alpha_closes_its_workbook_once(reference, tmp_path):
+    """report_alpha saved its workbook and then closed it, so xlsxwriter warned "Calling close() on
+    already closed file."; now it closes it once, with no warning about the file, and the workbook
+    keeps rwf's sheets."""
+    import contextlib
+    import io
+    import openpyxl
+    file = str(tmp_path / "alpha")
+    pwf.set_seed(1)
+    with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        glm_reliability.report_alpha(reference("lavaan_data"), key={"E": ALPHA_KEY["E"]}, n_iter=2,
+                                     file=file)
+    assert [str(w.message) for w in caught if "close" in str(w.message)] == []
+    assert openpyxl.load_workbook(f"{file}.xlsx").sheetnames == [
+        "total statistics", "bootstrap", "item statistics", "if dropped", "call"]
+
+
 def test_report_alpha_comments_the_bootstrap_percentiles(reference, tmp_path):
     """The bootstrap workbook after set.seed(1) equals rwf's (report_alpha_workbook_boot.xlsx), draws included. Its
     comments call the 2.5th, 50th and 97.5th percentiles of the bootstrap alphas the bounds of a 95% interval and

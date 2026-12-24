@@ -187,9 +187,11 @@ class LongDouble:
         ah, al, bh, bl = np.broadcast_arrays(self.hi, self.lo, other.hi, other.lo)
         with np.errstate(invalid="ignore", over="ignore"):
             p, e = _two_prod(ah, bh)
-            c1, d1 = _two_prod(ah, bl)
-            c2, d2 = _two_prod(al, bh)
-            s, t = _fast_two_sum(p, (e + c1 + c2) + (d1 + d2 + al * bl))
+            # |al| and |bl| are at most 2^-53 of ah and bh, so ah * bl and al * bh rounded to
+            # double are off by 2^-106 of p, and the tail by 2^-102 of p at most: 2^-38 of an
+            # ulp, far inside _round64's 2^-28 (their exact errors, as two_prod gives them, would
+            # change nothing)
+            s, t = _fast_two_sum(p, e + (ah * bl + al * bh) + al * bl)
             finite = np.isfinite(p)
         def exact(positions):
             return [_round_fraction(_fraction(ah, al, i) * _fraction(bh, bl, i)) for i in positions]
@@ -271,25 +273,36 @@ def _sqrt(a):
     return LongDouble(*_round64(np.where(regular, s, s1), np.where(regular, t, 0.0), exact, s1))
 
 
+def _lowest_bit(parts):
+    """The lowest e with a bit 2^e set in one of the nonzero finite doubles parts, or None."""
+    nonzero = parts[parts != 0]
+    if nonzero.size == 0:
+        return None
+    mantissa, exponent = np.frexp(nonzero)
+    integer = np.abs(mantissa * 2.0 ** 53).astype(np.int64)
+    return int((np.frexp((integer & -integer).astype(float))[1] - 1 + exponent - 53).min())
+
+
 def _exact_sum(a, axis):
     """
     a's sum along axis when no partial sum can round (all parts multiples of 2^g with a total of
     absolute values below 2^(g + 62)), as integers; else None. Data of integers or halves added
-    in order then cost one pass instead of one per row.
+    in order then cost one pass instead of one per row. g is at most the lowest bit of any part,
+    so a look at the first parts rules out most other sums before the full pass.
     """
-    parts = np.stack([a.hi, a.lo])
-    if not np.all(np.isfinite(parts)):
+    with np.errstate(invalid="ignore", over="ignore"):
+        bound = np.max(np.sum(np.abs(a.hi) + np.abs(a.lo), axis=axis), initial=0.0) * (1 + 1e-9)
+    if not np.isfinite(bound):  # a NaN or Inf, or a sum beyond the double range
         return None
-    nonzero = parts[parts != 0]
-    if nonzero.size == 0:
+    if bound == 0:
         return LongDouble(np.sum(a.hi, axis=axis))
-    mantissa, exponent = np.frexp(nonzero)
-    integer = np.abs(mantissa * 2.0 ** 53).astype(np.int64)
-    lowest = np.frexp((integer & -integer).astype(float))[1] - 1 + exponent - 53
-    g = int(lowest.min())
-    bound = np.max(np.sum(np.abs(a.hi) + np.abs(a.lo), axis=axis)) * (1 + 1e-9)
-    if bound >= 2.0 ** (g + 62):
-        return None
+    first = _lowest_bit(np.concatenate([a.hi.flat[:64], a.lo.flat[:64]]))
+    with np.errstate(over="ignore"):  # 2^(g + 62) beyond the double range is Inf
+        if first is not None and bound >= np.ldexp(1.0, first + 62):
+            return None
+        g = _lowest_bit(np.concatenate([a.hi.ravel(), a.lo.ravel()]))
+        if bound >= np.ldexp(1.0, g + 62):
+            return None
     total = (np.ldexp(a.hi, -g).astype(np.int64).sum(axis=axis)
              + np.ldexp(a.lo, -g).astype(np.int64).sum(axis=axis))
     hi = total.astype(float)
@@ -329,7 +342,11 @@ def seq_sum(values, axis=0):
     if total is None:
         hi, lo = np.moveaxis(values.hi, axis, 0), np.moveaxis(values.lo, axis, 0)
         if np.all(np.isfinite(hi)) and np.sum(np.abs(hi)) < 1e300:
-            total = _finite_seq_sum(hi, lo)
+            pair = _scalar_seq_sum(hi.ravel(), lo.ravel()) if hi[0].size == 1 else None
+            if pair is None:
+                total = _finite_seq_sum(hi, lo)
+            else:  # one column
+                total = LongDouble(np.full(hi.shape[1:], pair[0]), np.full(hi.shape[1:], pair[1]))
         else:
             total = LongDouble(hi[0], lo[0])
             for k in range(1, hi.shape[0]):
@@ -340,8 +357,12 @@ def seq_sum(values, axis=0):
 def _finite_seq_sum(hi, lo):
     """
     seq_sum's loop for finite terms whose sums can't overflow: LongDouble.__add__ and _round64
-    without their checks for NaN, Inf and zero (frexp(0) is 0, so a zero rounds to itself).
+    without their checks for NaN, Inf and zero (frexp(0) is 0, so a zero rounds to itself). The
+    sums are kept as arrays of at least one dimension: the exact rounding writes into them, which
+    a numpy scalar (the sum of 1-D terms) would ignore.
     """
+    shape = hi.shape[1:]
+    hi, lo = hi.reshape(hi.shape[0], math.prod(shape)), lo.reshape(lo.shape[0], math.prod(shape))
     s_hi, s_lo = hi[0].copy(), lo[0].copy()
     for k in range(1, hi.shape[0]):
         bh, bl = hi[k], lo[k]
@@ -366,11 +387,82 @@ def _finite_seq_sum(hi, lo):
         new_hi = s + r
         new_lo = r - (new_hi - s)
         if near.any():  # within 2^-28 of an ulp from a midpoint: round the exact sum
-            for position in np.flatnonzero(near):
+            positions = np.flatnonzero(near)
+            # where s + e is the exact sum, rint() above already rounded it correctly (ties to
+            # even); only the others need the exact rational sum
+            exact_dd = _dd_sum_is_exact(s_hi.flat[positions], s_lo.flat[positions],
+                                        bh.flat[positions], bl.flat[positions])
+            for position in positions[~exact_dd]:
                 exact = _fraction(s_hi, s_lo, position) + _fraction(bh, bl, position)
                 new_hi.flat[position], new_lo.flat[position] = _round_fraction(exact)
         s_hi, s_lo = new_hi, new_lo
-    return LongDouble(s_hi, s_lo)
+    return LongDouble(s_hi.reshape(shape), s_lo.reshape(shape))
+
+
+def _scalar_seq_sum(hi, lo):
+    """
+    _finite_seq_sum for one column, in Python floats: the same IEEE double operations, which for
+    one value per step take a fraction of numpy's time. Returns (hi, lo) of the sum, or None when
+    a step leaves the double range (an ulp below the smallest double), where the caller's numpy
+    loop gives its own results.
+    """
+    s_hi, s_lo = float(hi[0]), float(lo[0])
+    limit = 0.5 - 2.0 ** -28
+    try:
+        for bh, bl in zip(hi[1:].tolist(), lo[1:].tolist()):
+            s = s_hi + bh
+            bb = s - s_hi
+            e = (s_hi - (s - bb)) + (bh - bb)
+            t = s_lo + bl
+            bb = t - s_lo
+            f = (s_lo - (t - bb)) + (bl - bb)
+            e = e + t
+            u = s + e
+            e = e - (u - s)
+            e = e + f
+            s = u + e
+            e = e - (s - u)
+            mantissa, exponent = math.frexp(s)
+            ulp = math.ldexp(1.0, exponent - 64 - (abs(mantissa) == 0.5 and e * s < 0))
+            q = e / ulp
+            r = round(q)  # half to even, as np.rint
+            near = abs(q - r) > limit
+            r = r * ulp
+            new_hi = s + r
+            new_lo = r - (new_hi - s)
+            if near and not _dd_sum_is_exact(s_hi, s_lo, bh, bl):
+                exact = Fraction(s_hi) + Fraction(s_lo) + Fraction(bh) + Fraction(bl)
+                new_hi, new_lo = _round_fraction(exact)
+            s_hi, s_lo = new_hi, new_lo
+    except (ZeroDivisionError, OverflowError, ValueError):
+        return None
+    return s_hi, s_lo
+
+
+def _dd_sum_is_exact(ah, al, bh, bl):
+    """
+    Whether _finite_seq_sum's double-double sum of (ah, al) and (bh, bl) is exact: its two rounded
+    additions (e + t and e + f) lose nothing and its two fast_two_sum steps meet their condition
+    (the first term at least as large as the second, or zero). Then s + e is the exact sum. For
+    arrays or Python floats alike.
+    """
+    s = ah + bh
+    bb = s - ah
+    e = (ah - (s - bb)) + (bh - bb)
+    t = al + bl
+    bb = t - al
+    f = (al - (t - bb)) + (bl - bb)
+    x = e + t
+    bb = x - e
+    exact = ((e - (x - bb)) + (t - bb)) == 0
+    exact &= (abs(s) >= abs(x)) | (s == 0)
+    u = s + x
+    e = x - (u - s)
+    y = e + f
+    bb = y - e
+    exact &= ((e - (y - bb)) + (f - bb)) == 0
+    exact &= (abs(u) >= abs(y)) | (u == 0)
+    return exact
 
 
 def to_double(value):

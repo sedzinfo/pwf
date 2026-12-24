@@ -93,9 +93,69 @@ def vgq_target(loadings, target):
     return np.nansum(difference ** 2), gradient
 
 
+def _r_elementwise(operation, x, y, names):
+    """
+    R's x * y or x - y (operation) as GPArotation's vgQ.pst computes them. Two matrices must have
+    the same dimensions, else R stops with "non-conformable arrays" (pwf adds the dimensions, as
+    _non_conformable() does). A vector runs down the columns of a matrix and may not be longer
+    than it; two vectors run to the longer length. As R, a length that is not a multiple of the
+    shorter one gives a warning, and a vector of length zero gives a vector of length zero.
+
+    Parameters:
+    operation (callable): np.multiply or np.subtract.
+    x, y (array-like): A matrix (2-D) or a vector (a number or 1-D).
+    names (tuple of str): The names of x and y in GPArotation's code, for the message.
+
+    Returns:
+    numpy.ndarray: The matrix, or the vector when both are vectors.
+
+    Examples:
+    >>> _r_elementwise(np.multiply, np.ones((2, 2)), [1, 2], ("W", "Target"))
+    array([[1., 1.],
+           [2., 2.]])
+    """
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if x.ndim == 2 and y.ndim == 2:
+        if x.shape != y.shape:
+            expression = f"{names[0]} {_SYMBOLS[operation]} {names[1]}"
+            sizes = (f"{names[0]} is {x.shape[0]} x {x.shape[1]}, "
+                     f"{names[1]} {y.shape[0]} x {y.shape[1]}")
+            raise ValueError(f"non-conformable arrays (GPArotation's {expression}: {sizes})")
+        return operation(x, y)
+    if (x.ndim < 2 and x.size == 0) or (y.ndim < 2 and y.size == 0):
+        return np.zeros(0)  # R: matrix(1, 4, 2) * numeric(0) is numeric(0)
+    if x.ndim == 2 or y.ndim == 2:
+        matrix, vector = (x, y) if x.ndim == 2 else (y, x)
+        if vector.size > matrix.size:
+            raise ValueError(f"dims [product {matrix.size}] do not match the length of object "
+                             f"[{vector.size}]")
+        shape = matrix.shape
+    else:
+        shape = (max(x.size, y.size),) if x.size and y.size else (0,)
+    n = int(np.prod(shape))
+    if n and (n % max(x.size, 1) or n % max(y.size, 1)):
+        _warnings.warn("longer object length is not a multiple of shorter object length")
+    x, y = (np.resize(v.ravel(order="F"), n).reshape(shape, order="F") for v in (x, y))
+    return operation(x, y)
+
+
+_SYMBOLS = {np.multiply: "*", np.subtract: "-"}
+
+
 def vgq_pst(loadings, w, target):
-    """GPArotation::vgQ.pst: partially specified target, only the cells with weight W are fitted."""
-    weighted = w * loadings - w * target
+    """
+    GPArotation::vgQ.pst: partially specified target, only the cells with weight W are fitted. As
+    GPArotation's Btilde <- W * Target and W * L - Btilde, W and Target must be matrices of the
+    loadings' shape, or vectors that R recycles down their columns. A W or Target of length zero
+    stops with R's "non-conformable arguments". R computes W * L - Btilde twice, for Gq and for f,
+    so a recycling warning of that expression comes twice, as here.
+    """
+    btilde = _r_elementwise(np.multiply, w, target, ("W", "Target"))
+    for _ in range(2):  # R: Gq = 2 * (W * L - Btilde), then f = sum((W * L - Btilde)^2)
+        fitted = _r_elementwise(np.multiply, w, loadings, ("W", "L"))
+        weighted = _r_elementwise(np.subtract, fitted, btilde, ("W * L", "Btilde"))
+    if weighted.size == 0:  # R: Gq is numeric(0); GPForth's crossprod(A, Gq) stops (GPFoblq's %*%)
+        raise ValueError("non-conformable arguments")
     return np.sum(weighted ** 2), 2 * weighted
 
 
@@ -170,6 +230,8 @@ def gp_forth(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
     loadings = a @ t
     f, gq = criterion(loadings, **criterion_args)
     g = a.T @ gq
+    # R: VgQt <- do.call(vgQfun, ...) at the same L, so the criterion's warnings come twice here too
+    criterion(loadings, **criterion_args)
     rows = []
     s = np.inf
     iteration = 0
@@ -245,6 +307,8 @@ def gp_foblq(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
     loadings = a @ t_inv.T
     f, gq = criterion(loadings, **criterion_args)
     g = -(loadings.T @ gq @ t_inv).T
+    # R: VgQt <- do.call(vgQfun, ...) at the same L, so the criterion's warnings come twice here too
+    criterion(loadings, **criterion_args)
     rows = []
     s = np.inf
     iteration = 0
@@ -347,6 +411,8 @@ def pst_t(a, w=None, target=None, tmat=None, normalize=False, eps=1e-5, maxit=20
         a (np.ndarray): unrotated loadings.
         w (np.ndarray): weights, same shape as a (1 where the target is specified, 0 where it is free).
         target (np.ndarray): target values; must not hold NaN (GPArotation multiplies W * Target).
+            As in GPArotation, a W or Target matrix of another shape stops with "non-conformable
+            arrays" (see vgq_pst()).
         tmat, normalize, eps, maxit, fwindow: as gp_forth().
 
     Returns:
@@ -368,7 +434,8 @@ def pst_q(a, w=None, target=None, tmat=None, normalize=False, eps=1e-5, maxit=20
     Args:
         a (np.ndarray): unrotated loadings.
         w (np.ndarray): weights, same shape as a (1 where the target is specified, 0 where it is free).
-        target (np.ndarray): target values; must not hold NaN.
+        target (np.ndarray): target values; must not hold NaN. As in GPArotation, a W or Target
+            matrix of another shape stops with "non-conformable arrays" (see vgq_pst()).
         tmat, normalize, eps, maxit, fwindow: as gp_foblq().
 
     Returns:

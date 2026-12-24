@@ -36,6 +36,28 @@ def test_plot_multiplot_layout_cells_follow_rwf(plots):
     assert _bounds(page) == [[0.0, 0.5, 0.5, 0.5], [0.5, 0.0, 0.5, 0.5]]
 
 
+def test_plot_multiplot_takes_seaborn_grids(plots):
+    """plot_scatterplot's JointGrids (simulate_cfa_fit's plots) go into a page as the other plots
+    do, as in rwf's example plot_multiplot(plotlist = result[[2]][1:2], cols = 2); the grids keep
+    their size."""
+    import matplotlib.pyplot as plt
+
+    from pwf.glm_linear_regression import plot_scatterplot
+    data = pd.DataFrame({"observations": [50, 150, 250, 350], "cfi": [0.9, 0.95, 0.97, 0.99],
+                         "rmsea": [0.08, 0.05, 0.04, 0.02]})
+    combinations = pd.DataFrame({"x": ["observations", "observations"], "y": ["cfi", "rmsea"]})
+    grids = list(plot_scatterplot(df=data, combinations=combinations).values())
+    assert all(type(grid).__name__ == "JointGrid" for grid in grids)
+    sizes = [grid.figure.get_size_inches().tolist() for grid in grids]
+    pages = plot_multiplot(plotlist=grids, cols=2)
+    assert len(pages) == 1 and _bounds(pages[0]) == [[0.0, 0.0, 0.5, 1.0], [0.5, 0.0, 0.5, 1.0]]
+    assert all(np.ptp(ax.images[0].get_array()) > 0 for ax in pages[0].axes)  # the grids were drawn
+    assert [grid.figure.get_size_inches().tolist() for grid in grids] == sizes
+    pages = plot_multiplot(grids[0], plots[0], cols=2)  # with a plotnine plot on the same page
+    assert len(pages[0].axes) == 2
+    plt.close("all")
+
+
 def test_plot_duplicate_y_axis_copies_p2s_axis():
     """rwf pastes p2's left y axis (ticks, labels, title) to the right of p1's panel, in a column of its own
     before the legend: the copy keeps the heights p2's ticks have in p2's panel."""

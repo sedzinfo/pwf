@@ -36,6 +36,7 @@ except ImportError:
     from _rcompat import gg_linewidth, gg_point, theme_bw
 
 try:
+    from . import _ldouble as _ld  # R's long double on every platform
     from ._rcompat import (gg_text_size, r_abbreviate, r_cov, r_label, r_make_names, r_optimize,
                            r_p_adjust, r_round, r_match_alternative, r_qt, r_scale_fill_gradient2)
     from .functions import change_data_type
@@ -43,6 +44,7 @@ try:
     from .functions_plot import plot_multiplot, report_pdf
     from .glm_linear_regression import plot_scatterplot
 except ImportError:
+    import _ldouble as _ld
     from _rcompat import (gg_text_size, r_abbreviate, r_cov, r_label, r_make_names, r_optimize,
                           r_p_adjust, r_round, r_match_alternative, r_qt, r_scale_fill_gradient2)
     from functions import change_data_type
@@ -660,20 +662,34 @@ def _wtd_table(x, y, weight):
     columns are the values each whole column takes, so a value unseen in the pair still has its row.
     """
     rows, columns = np.unique(x[~np.isnan(x)]), np.unique(y[~np.isnan(y)])
-    # R's sum() adds in long double
-    table = np.zeros((len(rows), len(columns)), dtype=np.longdouble)
     keep = ~(np.isnan(x) | np.isnan(y) | np.isnan(weight))
-    cells = (np.searchsorted(rows, x[keep]), np.searchsorted(columns, y[keep]))
-    np.add.at(table, cells, weight[keep])
-    return table.astype(float)
+    cells = np.searchsorted(rows, x[keep]) * len(columns) + np.searchsorted(columns, y[keep])
+    # each cell's sum(): its weights in the order of the cases, added in long double, side by side
+    # in the columns of a matrix (a cell's other rows are exact zeros, which change no sum)
+    order = np.argsort(cells, kind="stable")
+    cells, weights = cells[order], weight[keep][order]
+    counts = np.bincount(cells, minlength=len(rows) * len(columns))
+    first = np.cumsum(counts) - counts
+    padded = np.zeros((int(counts.max()) if counts.size else 0, counts.size))
+    padded[np.arange(cells.size) - first[cells], cells] = weights
+    sums = _ld.to_double(_ld.seq_sum(_ld.array(padded), axis=0))
+    return np.asarray(sums, dtype=float).reshape(len(rows), len(columns))
 
 
 def _r_weighted_mean(x, weight):
-    """weighted.mean(x, weight, na.rm = TRUE): cases with a missing x are dropped."""
+    """
+    weighted.mean(x, weight, na.rm = TRUE): cases with a missing x are dropped, then
+    sum((x * w)[w != 0]) / sum(w), each sum() in long double (_ldouble) rounded to double, the
+    division in double.
+    """
     keep = ~np.isnan(x)
     x, weight = x[keep], weight[keep]
-    total = np.sum((x * weight)[weight != 0], dtype=np.longdouble)
-    return float(total / np.sum(weight, dtype=np.longdouble))
+
+    def r_sum(values):
+        return np.float64(_ld.to_double(_ld.seq_sum(_ld.array(values))))
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return r_sum((x * weight)[weight != 0]) / r_sum(weight)
 
 
 def _cor_smooth(r, eig_tol=1e-12):
@@ -838,6 +854,11 @@ def tetrachoric(x, y=None, correct=0.5, smooth=True, global_=True, weight=None, 
     rho is found by a port of R's optimize(), as psych does, so values
     agree with psych to about 1e-11.
 
+    As psych 2.6.9 (psych:::tetra.mat ends with cat("\\n")), the correlations
+    of items, with or without y, print a blank line once they are computed;
+    a table or an error prints nothing. polychoric() prints no blank line
+    (only its message for a table), as psych's.
+
     x can also be a 2 x 2 table of counts or proportions (a 2 x 2 numpy
     array, R's matrix), the four cells as a vector (filled by column, as
     R's matrix(x, 2, 2)), or the two marginal proportions and their joint
@@ -885,7 +906,9 @@ def tetrachoric(x, y=None, correct=0.5, smooth=True, global_=True, weight=None, 
     _check_kept_items(data, kept, y, "subscript out of bounds")
     data = kept
     if y is not None:
-        return _tetrachoric_xy(data, y, correct)
+        result = _tetrachoric_xy(data, y, correct)
+        print()  # psych's tetra.mat ends with flush(stdout()); cat("\n")
+        return result
     names = list(data.columns)
     values = (data - data.min()).to_numpy(dtype=float)
     if np.nanmax(values) > 1:
@@ -910,6 +933,7 @@ def tetrachoric(x, y=None, correct=0.5, smooth=True, global_=True, weight=None, 
         warnings.warn("some correlations are missing, smoothing turned off")
     elif smooth:
         rho = _cor_smooth(rho)
+    print()  # psych's tetra.mat ends with flush(stdout()); cat("\n")
     return {"rho": pd.DataFrame(rho, index=names, columns=names), "tau": pd.Series(tau, index=names),
             "n_obs": len(data)}
 

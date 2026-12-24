@@ -10,7 +10,8 @@ native lavaan port (_ordinal.py: thresholds, polychoric correlations,
 ULSMV / WLSMV estimation with labels and linear constraints), which
 reproduces thurstonianIRT::fit_TIRT_lavaan's lavaan fit
 (tests/test_glm_irt_t.py); fit_tirt fits such a model from its lavaan
-syntax. No R is needed.
+syntax. check_heywood also screens a cfa or sem of continuous data
+(_sem.py), as rwf's example screens lavaan's cfa. No R is needed.
 
 Renamed parameters: any R parameter named `lambda` is `lambda_` here,
 since `lambda` is a reserved word in Python.
@@ -947,32 +948,54 @@ def check_heywood(fit_model, verbose=True):
     scaling factors (~*~), standardized loadings or correlations beyond
     +-1, standard errors above 10, and non-convergence.
 
-    The standardized values (est.std) are the std.all column of
-    parameter_estimates(); their pvalue column is the unstandardized test
-    (lavaan's standardizedSolution tests the standardized values).
+    For a model of continuous data (pwf's cfa and sem, as lavaan's), the
+    estimates are lavaan's parameterEstimates and the standardized values
+    its standardizedSolution, whose standard errors, z and p values test
+    the standardized values (delta method). For a model of ordinal data
+    (fit_tirt, _ordinal.OrdinalSEM) the standardized values (est.std) are
+    the std.all column of parameter_estimates(), and their pvalue column is
+    the unstandardized test.
 
     Parameters:
-    fit_model: A model fitted with pwf's native lavaan (fit_tirt, _ordinal.OrdinalSEM).
+    fit_model: A model fitted with pwf's native lavaan: cfa or sem of continuous data, or
+        fit_tirt (_ordinal.OrdinalSEM).
     verbose (bool, optional): Print each problem found and a summary. Defaults to True.
 
     Returns:
     dict: has_issues (bool), issues (dict of DataFrames or a message) and converged (bool).
 
     Examples:
-    rwf's example screens lavaan's cfa of HolzingerSwineford1939; check_heywood takes only the
-    models of pwf's native lavaan for ordinal data, so this one screens the Thurstonian IRT model
-    of extract_tirt_params' example.
+    rwf's example screens lavaan's cfa of HolzingerSwineford1939, which pwf does not ship;
+    this one screens the same model on data simulated from it.
 
-    >>> from pwf.datasets import data_path, load_dataset
-    >>> triplets = load_dataset("tirt_triplets")
-    >>> model = data_path("tirt_lavaan_model.txt").read_text(encoding="utf-8")
-    >>> fit = fit_tirt(model, triplets)
+    >>> from pwf._sem import cfa, simulate_data
+    >>> population = '''
+    ...   visual  =~ 1*x1 + 0.6*x2 + 0.7*x3
+    ...   textual =~ 1*x4 + 1.1*x5 + 0.9*x6
+    ...   speed   =~ 1*x7 + 1.2*x8 + 1.0*x9
+    ... '''
+    >>> data = simulate_data(model=population, sample_nobs=301, seed=1)
+    >>> # Example model
+    >>> HS_model = '''
+    ...   visual  =~ x1 + x2 + x3
+    ...   textual =~ x4 + x5 + x6
+    ...   speed   =~ x7 + x8 + x9
+    ... '''
+    >>> fit = cfa(HS_model, data=data)
+    >>> # Verbose diagnostic output
     >>> chk = check_heywood(fit, verbose=True)
+    >>> # Programmatic use
     >>> check_heywood(fit, verbose=True)
     """
     fit = _fit_of(fit_model)
-    params = fit.parameter_estimates(standardized=True)
-    std = params.rename(columns={"std.all": "est.std"})
+    if hasattr(fit, "standardized_solution"):  # continuous data: as lavaan's two functions
+        params = fit.parameter_estimates()  # lavaan's parameterEstimates() has no R2 or std columns
+        params = params[params["op"] != "r2"].drop(columns=["std.lv", "std.all", "std.nox"],
+                                                   errors="ignore")
+        std = fit.standardized_solution()
+    else:
+        params = fit.parameter_estimates(standardized=True)
+        std = params.rename(columns={"std.all": "est.std"})
     issues = {}
 
     def report(name, rows, title, columns):

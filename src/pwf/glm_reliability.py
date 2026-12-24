@@ -92,12 +92,12 @@ except ImportError:
 
 try:
     from . import _ldouble as _ld  # R's long double on every platform
-    from ._rcompat import (_sort_key, r_call_text, r_label, r_make_names, r_quantile7, r_round,
-                           r_sqrt)
+    from ._rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_make_names,
+                           r_quantile7, r_round, r_sqrt)
 except ImportError:
     import _ldouble as _ld
-    from _rcompat import (_sort_key, r_call_text, r_label, r_make_names, r_quantile7, r_round,
-                          r_sqrt)
+    from _rcompat import (_r_pairwise_cells, _sort_key, r_call_text, r_label, r_make_names,
+                          r_quantile7, r_round, r_sqrt)
 ##########################################################################################
 # ALPHA (raw Cronbach's alpha from a covariance matrix)
 ##########################################################################################
@@ -388,44 +388,6 @@ def _r_cov2cor(V):
     return r
 
 
-def _r_pairwise_cells(x, y, cor=True):
-    """
-    Cells of R's cov(use = "pairwise") / cor(use = "pairwise") (stats/src/cov.c, COV_PAIRWISE_BODY),
-    column k of x with column k of y: the rows where both are present, the means and sums in long
-    double (_ldouble: R's 80-bit type on every platform), added in order as R does (np.sum adds
-    pairwise), the sums of squares divided by n - 1, the correlation clamped to [-1, 1] and NA for a
-    constant variable. All the pairs at once: the rows a pair leaves out add exact zeros, which
-    leave a long double sum as it is. Returns covariances, correlations and whether R's "the
-    standard deviation is zero" applies, one value per column.
-    """
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    both = ~np.isnan(x) & ~np.isnan(y)
-    nobs = both.sum(axis=0)
-    xl = _ld.array(np.where(both, x, 0.0))
-    yl = _ld.array(np.where(both, y, 0.0))
-    divisor = np.maximum(nobs, 1).astype(float)
-    xm = _ld.where(both, xl - _ld.seq_sum(xl) / divisor, 0.0)
-    ym = _ld.where(both, yl - _ld.seq_sum(yl) / divisor, 0.0)
-    n1 = np.maximum(nobs - 1, 1).astype(float)
-    few = nobs < 2
-    if not cor:
-        cov = _ld.to_double(_ld.seq_sum(xm * ym) / n1)
-        no_cor = np.full(x.shape[1], np.nan)
-        return np.where(few, np.nan, cov), no_cor, np.zeros(x.shape[1], dtype=bool)
-    # one sequential pass for the three sums: cross products, then the squares of x and of y
-    sums = _ld.seq_sum(_ld.concatenate([xm * ym, xm * xm, ym * ym], axis=1))
-    p = x.shape[1]
-    cross, xsd, ysd = sums[:p], sums[p:2 * p], sums[2 * p:]
-    cov = np.where(few, np.nan, _ld.to_double(cross / n1))
-    zero = ~few & ((xsd == 0) | (ysd == 0))
-    with np.errstate(invalid="ignore", divide="ignore"):
-        value = _ld.to_double((cross / n1) / (_ld.sqrt(xsd / n1) * _ld.sqrt(ysd / n1)))
-    # cov.c clamps in long double; rounding to double can't cross 1, so clamping after is the same
-    value = np.where(few | zero, np.nan, np.clip(value, -1.0, 1.0))
-    return cov, value, zero
-
-
 def _r_pair(x, y, cor=True):
     """
     One cell of R's cov(use = "pairwise") / cor(use = "pairwise") (see _r_pairwise_cells). Returns
@@ -443,7 +405,7 @@ def _r_cov_cor(a, cor=True):
     a = np.asarray(a, dtype=float)
     p = a.shape[1]
     rows, cols = np.tril_indices(p)
-    cov, value, zero = _r_pairwise_cells(a[:, rows], a[:, cols], cor)
+    cov, value, zero = _r_pairwise_cells(a, a, cor, rows, cols)
     C = np.full((p, p), np.nan)
     R = np.full((p, p), np.nan)
     C[rows, cols] = C[cols, rows] = cov
@@ -454,6 +416,44 @@ def _r_cov_cor(a, cor=True):
 def _r_pairwise(x):
     """cov and cor of a data frame, as R's use = "pairwise" gives them, and the "standard deviation is zero" flag."""
     return _r_cov_cor(x.to_numpy(dtype=float))
+
+
+# cells (rows x item pairs x draws) of one long double pass of the bootstrap: the emulated long
+# double (Windows) costs one vector step per row, so many draws share a pass; this bounds its memory
+_BOOT_CELLS = 4_000_000
+
+
+def _r_boot_covs(values, draws):
+    """
+    cov(x[draw, ], use = "pairwise") of each draw (row indices of values), each equal to
+    _r_cov_cor(values[draw], cor=False)[0]: the draws side by side and the pairs of all of them in
+    one _r_pairwise_cells call, whose sums run pair by pair, so a pair's result does not depend
+    on the others.
+
+    Parameters:
+    values (numpy.ndarray): Items, one column each (NaN for a missing answer).
+    draws (list): Row indices (0-based) of each bootstrap sample, all of the same length.
+
+    Returns:
+    list: One covariance matrix (numpy.ndarray) per draw.
+
+    Examples:
+    >>> values = np.array([[1.0, 2.0], [2.0, 3.0], [4.0, 3.0]])
+    >>> _r_boot_covs(values, [np.array([0, 1, 2]), np.array([2, 2, 0])])
+    """
+    p = values.shape[1]
+    rows, cols = np.tril_indices(p)
+    pairs = len(rows)
+    x = np.concatenate([values[d] for d in draws], axis=1)
+    shift = np.repeat(np.arange(len(draws)) * p, pairs)  # draw k's columns start at k * p
+    cov = _r_pairwise_cells(x, x, False, np.tile(rows, len(draws)) + shift,
+                            np.tile(cols, len(draws)) + shift)[0]
+    covs = []
+    for k in range(len(draws)):
+        C = np.full((p, p), np.nan)
+        C[rows, cols] = C[cols, rows] = cov[k * pairs:(k + 1) * pairs]
+        covs.append(C)
+    return covs
 
 
 def _r_mean(v):
@@ -994,8 +994,9 @@ def _psych_alpha(df, cumulative=False, n_iter=1, check_keys=False):
     sd_total = _r_sd(total_scores)
     # cor(total, x, use = "pairwise")
     values = x.to_numpy(dtype=float)
-    totals = np.repeat(total_scores.to_numpy()[:, None], nvar, axis=1)
-    _, raw_r, zero = _r_pairwise_cells(totals, values)
+    totals = total_scores.to_numpy(dtype=float)[:, None]
+    items = np.arange(values.shape[1])
+    _, raw_r, zero = _r_pairwise_cells(totals, values, True, np.zeros_like(items), items)
     if zero.any():
         _r_warn("the standard deviation is zero")
 
@@ -1049,13 +1050,27 @@ def _psych_alpha(df, cumulative=False, n_iter=1, check_keys=False):
     boot_ci = None
     if n_iter > 1:
         boot_rows = []
-        for _ in range(n_iter):
-            xi = x.iloc[get_rng().sample_int(nsub, replace=True) - 1]  # x[sample.int(nsub, replace = TRUE), ]
-            Ci = _r_cov_cor(xi.to_numpy(dtype=float), cor=False)[0]
-            s = _alpha_stats(Ci, _r_cov2cor(Ci))  # psych: R <- cov2cor(C), the diagonal 1 even for a constant item
-            boot_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
-                               "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"], "Unidim": s["GF1"],
-                               "Goodfit": s["GF1_off"], "var.r": s["var_r"], "median.r": s["med_r"]})
+        values = x.to_numpy(dtype=float)
+        per_pass = max(1, _BOOT_CELLS // max(1, nsub * nvar * (nvar + 1) // 2))
+        for start in range(0, n_iter, per_pass):
+            # psych draws a sample and computes its statistics, draw after draw; no statistic draws
+            # random numbers, so the draws of a pass come first and their covariances share one
+            # long double pass (_r_boot_covs)
+            state = get_rng().random_seed
+            draws = [get_rng().sample_int(nsub, replace=True) - 1  # x[sample.int(nsub, replace = TRUE), ]
+                     for _ in range(min(per_pass, n_iter - start))]
+            for k, Ci in enumerate(_r_boot_covs(values, draws)):
+                try:
+                    s = _alpha_stats(Ci, _r_cov2cor(Ci))  # psych: R <- cov2cor(C), the diagonal 1 even for a constant item
+                except Exception:
+                    # R stops at this draw: leave its generator where R leaves it
+                    get_rng().random_seed = state
+                    for _ in range(k + 1):
+                        get_rng().sample_int(nsub, replace=True)
+                    raise
+                boot_rows.append({"raw_alpha": s["raw"], "std.alpha": s["std"], "G6(smc)": s["G6"],
+                                   "average_r": s["av_r"], "s/n": s["sn"], "ase": s["Q"], "Unidim": s["GF1"],
+                                   "Goodfit": s["GF1_off"], "var.r": s["var_r"], "median.r": s["med_r"]})
         boot = pd.DataFrame(boot_rows)
         if boot["raw_alpha"].isna().any():
             raise ValueError("missing values and NaN's not allowed if 'na.rm' is FALSE")  # quantile()
@@ -1276,8 +1291,7 @@ def report_alpha(df, key=None, questions=None, reverse=None, mini=None, maxi=Non
             writer.sheets["if dropped"].conditional_format(row, raw_alpha_column, row, raw_alpha_column,
                                                            {"type": "formula", "criteria": rule, "format": alpha_rise})
         excel_critical_value(call, writer, sheet="call")
-        writer._save()
-        writer.close()
+        writer.close()  # saves the workbook, once: a _save() before it closed the file twice
 
     return {"result_total": result_total, "result_boot": result_boot,
             "result_item_statistics": result_item_statistics, "result_dropped": result_dropped}

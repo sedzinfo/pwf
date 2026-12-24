@@ -1,0 +1,14 @@
+"fn","predictor","outcome"
+"k_fold","colour","'data' has class 'character' and length 20.
+  'data' accepts either a numeric matrix or a single filename."
+"k_fold","size","'data' has class 'character' and length 20.
+  'data' accepts either a numeric matrix or a single filename."
+"k_fold","flag","ok"
+"k_fold","x","ok"
+"k_sample","colour","'data' has class 'character' and length 15.
+  'data' accepts either a numeric matrix or a single filename."
+"k_sample","size","'data' has class 'character' and length 15.
+  'data' accepts either a numeric matrix or a single filename."
+"k_sample","flag","ok"
+"k_sample","x","ok"
+"k_fold_two_rows","colour","src/data/file_iterator.cc:27: Check failed: name_args.size() == 2 (1 vs. 2) : URI parameter `format` is required for loading text data: filename?format=csv"

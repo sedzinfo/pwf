@@ -216,3 +216,70 @@ def test_report_xgboost_multi_class_gblinear_fails_as_rwf(reference):
     test = pd.read_csv(REFERENCE_DIR / "xgb_iris_multi_test.csv")
     with pytest.raises(ValueError, match=r"factor level \[4\] is duplicated"):
         ml_xgboost.report_xgboost(booster, validation_data=test, label="y", file=None)
+
+
+def _data_matrix_validation(reference):
+    """The validation rows of the data.matrix() case of make_reference.R, with R's column types:
+    size a factor with an unused level, colour text and flag logical (both with missing values), x
+    numbers."""
+    data = reference("xgb_data_matrix_data")
+    data["size"] = pd.Categorical(data["size"], categories=["small", "medium", "large", "huge"])
+    return data.iloc[160:].reset_index(drop=True)
+
+
+def test_report_xgboost_scores_factors_text_and_logicals_as_rwf(reference):
+    """rwf's report_xgboost scores validation_data through data.matrix(): a factor by its levels
+    (an unused one counted), text by the levels R sorts (a < A < b < B), a logical as 0 and 1,
+    missing values missing. The model was trained in R on data.matrix() of the same columns; a text
+    column failed with a ValueError."""
+    from pwf import _rcompat
+    validation = _data_matrix_validation(reference)
+    assert pd.api.types.is_string_dtype(validation["colour"]) and validation["flag"].dtype == object
+    features = ["size", "colour", "flag", "x"]
+    codes = reference("report_xgboost_data_matrix_codes").to_numpy(dtype=float)
+    np.testing.assert_array_equal(_rcompat.r_data_matrix(validation[features]), codes)
+    booster = xgb.Booster(model_file=str(REFERENCE_DIR / "xgb_data_matrix.json"))
+    report = ml_xgboost.report_xgboost(booster, validation_data=validation, label="y", file=None)
+    names = reference("report_xgboost_data_matrix_feature_names")["feature"].tolist()
+    assert report["feature_names"] == names
+    predicted = reference("report_xgboost_data_matrix_predicted")
+    np.testing.assert_array_equal(report["observed"], predicted["observed"])
+    # predictions are float32 in xgboost
+    np.testing.assert_allclose(report["predicted"], predicted["predicted"], rtol=1e-6)
+    assert_matches_reference(report["result"]["validation_metrics"],
+                             reference("report_xgboost_data_matrix_validation_metrics"), rtol=1e-6)
+    performance = report["plots"]["performance"]
+    assert_matches_reference(performance["cut_performance"],
+                             reference("report_xgboost_data_matrix_cut_performance"), rtol=1e-6)
+    confusion = reference("report_xgboost_data_matrix_confusion_matrix", dtype=str,
+                          keep_default_na=False)
+    table = performance["confusion_matrix"]
+    assert table.index.tolist() == confusion["row"].tolist()
+    assert table.columns.tolist() == confusion.columns[1:].tolist()
+    assert table.to_numpy().tolist() == confusion.iloc[:, 1:].to_numpy().tolist()
+
+
+def test_r_data_matrix_follows_r():
+    """R's data.matrix() of the other column types: numbers as they are (pandas' missing integers
+    too), a logical column without missing values (numpy bools) 0 and 1, a categorical with every
+    value missing NaN, no columns an empty matrix."""
+    from pwf import _rcompat
+    frame = pd.DataFrame({"n": pd.array([1, None, 3], dtype="Int64"), "b": [True, False, True],
+                          "c": pd.Categorical([None, None, None], categories=["x", "y"]),
+                          "t": ["Zeta", "alpha", "Alpha"]})
+    expected = [[1, 1, np.nan, 3], [np.nan, 0, np.nan, 1], [3, 1, np.nan, 2]]
+    np.testing.assert_array_equal(_rcompat.r_data_matrix(frame), expected)
+    assert _rcompat.r_data_matrix(frame[[]]).shape == (3, 0)
+
+
+def test_r_data_matrix_keeps_the_numbers_of_object_columns(reference):
+    """pandas' object columns as the R columns they stand for: numbers (an object column, as a frame
+    filled a row at a time has) stay numbers, as in R's numeric column, and numbers among text are
+    R's text of them, sorted with it ("10" < "2" < "2.5" < "a" < "TRUE"). The numbers of an object
+    column were the ranks of their values, which report_xgboost then scored."""
+    from pwf import _rcompat
+    frame = pd.DataFrame({"num": pd.Series([0.5, 10, None, 2.25, -3, 1e6], dtype=object),
+                          "int": pd.Series([3, None, 1, 2, 10, 7], dtype=object),
+                          "mixed": [2, 10, "a", 2.5, None, True]})
+    expected = reference("data_matrix_object_columns").to_numpy(dtype=float)
+    np.testing.assert_array_equal(_rcompat.r_data_matrix(frame), expected)

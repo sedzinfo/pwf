@@ -10,7 +10,8 @@ Deviations from the R originals, by design:
     matplotlib Figures isn't reliably supported, so rasterizing (still
     "place a fully-rendered object into a page region", just via a
     pixel buffer instead of a grid viewport) is the robust option.
-    Works with both plotnine ggplot objects and matplotlib Figures.
+    Works with plotnine ggplot objects, matplotlib Figures and seaborn
+    grids (JointGrid, FacetGrid, PairGrid).
   - plot_hinvert_title_grob is dropped entirely — it's pure grid/gtable
     grob-manipulation plumbing (mirroring a title grob's internal width
     layout) with no meaning outside R's grid graphics system.
@@ -35,8 +36,9 @@ from matplotlib.backends.backend_pdf import PdfPages
 ##########################################################################################
 def _plot_to_array(p, dpi=150, size=None):
     """
-    Rasterize a plotnine ggplot or composition, or a matplotlib Figure, to an RGB(A) array, drawn at size
-    (width, height) in inches when given (R draws each plot into its viewport's size).
+    Rasterize a plotnine ggplot or composition, a matplotlib Figure or a seaborn grid (JointGrid,
+    FacetGrid, PairGrid: its figure) to an RGB(A) array, drawn at size (width, height) in inches
+    when given (R draws each plot into its viewport's size).
     """
     from plotnine import ggplot
     buf = io.BytesIO()
@@ -48,12 +50,13 @@ def _plot_to_array(p, dpi=150, size=None):
         if size is not None:
             figure.set_size_inches(*size)
         figure.savefig(buf, format="png", dpi=dpi)
-    elif hasattr(p, "savefig"):  # matplotlib Figure
-        old_size = p.get_size_inches()
+    elif hasattr(p, "savefig"):  # a matplotlib Figure, or a seaborn grid (it has a savefig too)
+        figure = p if hasattr(p, "set_size_inches") else p.figure
+        old_size = figure.get_size_inches()
         if size is not None:
-            p.set_size_inches(*size)
-        p.savefig(buf, format="png", dpi=dpi)
-        p.set_size_inches(*old_size)
+            figure.set_size_inches(*size)
+        figure.savefig(buf, format="png", dpi=dpi)
+        figure.set_size_inches(*old_size)
     else:
         raise TypeError(f"Unsupported plot type: {type(p)!r}")
     buf.seek(0)
@@ -62,9 +65,10 @@ def _plot_to_array(p, dpi=150, size=None):
 
 def plot_multiplot(*plots, plotlist=None, cols=2, layout=None):
     """
-    Arrange multiple plots (plotnine ggplot objects and/or matplotlib
-    Figures) in a grid layout, paginated if there are more plots than
-    fit in one layout (port of rwf::plot_multiplot).
+    Arrange multiple plots (plotnine ggplot objects, matplotlib Figures
+    and/or seaborn grids such as plot_scatterplot's JointGrids) in a grid
+    layout, paginated if there are more plots than fit in one layout (port
+    of rwf::plot_multiplot).
 
     Parameters:
     *plots: Plot objects passed directly.

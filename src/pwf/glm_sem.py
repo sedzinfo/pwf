@@ -514,9 +514,7 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     against sample size)].
 
     Examples:
-    rwf's example; the files go into a new temporary folder (rwf: R's temporary folder). The
-    scatter plots are seaborn JointGrids, which plot_multiplot does not take yet, so their
-    figures are passed.
+    rwf's example; the files go into a new temporary folder (rwf: R's temporary folder).
 
     >>> import os, shutil, tempfile
     >>> from pwf._sem import simulate_data
@@ -528,7 +526,7 @@ def simulate_cfa_fit(model_sim=None, model=None, df=None, minnobs=50, maxnobs=10
     >>> # from known population parameters
     >>> result = simulate_cfa_fit(model_sim=model_sim, model=model,
     ...                           minnobs=50, maxnobs=1000, stepping=100, file=file)
-    >>> plot_multiplot(plotlist=[plot.figure for plot in list(result[1].values())[:2]], cols=2)
+    >>> plot_multiplot(plotlist=list(result[1].values())[:2], cols=2)
     >>> # from the means and covariance matrix of observed data
     >>> df = simulate_data(model=model_sim, model_type="cfa", return_type="data.frame",
     ...                    sample_nobs=1000)

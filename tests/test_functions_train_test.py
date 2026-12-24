@@ -287,3 +287,70 @@ def test_k_fold_k_sample_failures_match_rwf(reference, load_data, capsys):
             assert message.startswith(row["message"]) if row["class"] == "subscriptOutOfBoundsError" \
                 else message == row["message"], case
         assert capsys.readouterr().out.count("Fold Cases") == row["printed_folds"], case
+
+
+def test_k_fold_codes_text_predictors_as_rwf(reference):
+    """k_fold's xgboost matrices are data.matrix() of each training and test set, as rwf's: text by
+    the levels R sorts in that set (a < A < b < B, where Python's sort puts the capitals first), a
+    logical as 0 and 1."""
+    import pwf
+    data = reference("k_fold_data_matrix_data")
+    pwf.set_seed(6)  # as set.seed(6) before rwf's k_fold: the same folds
+    result = functions_train_test.k_fold(df=data, model_formula="y ~ colour + flag + x", k=4)
+    expected = reference("k_fold_data_matrix_codes")
+    for (part, fold), codes in expected.groupby(["part", "fold"], sort=False):
+        matrix = result["xgb"][fold][part].get_data().toarray()
+        codes = codes[["colour", "flag", "x"]].to_numpy(dtype=np.float32)  # xgboost keeps float32
+        np.testing.assert_array_equal(matrix, codes)
+
+
+def test_k_fold_and_k_sample_fail_on_one_text_predictor_as_rwf(reference, capsys):
+    """An rwf bug, copied: with one predictor rwf's train[, predictors] is a vector, which
+    data.matrix() turns into a character matrix for text or a factor, and xgb.DMatrix stops with
+    R's message (the training set's rows in it); one logical or numeric predictor works. A training
+    set of one row is one text, which xgb.DMatrix takes as a file name (xgboost's error)."""
+    import pwf
+    from xgboost.core import XGBoostError
+    data = reference("k_fold_one_predictor_data")
+    data["size"] = pd.Categorical(data["size"], categories=["s", "m", "l"])
+    expected = reference("k_fold_one_predictor_outcomes")
+    for row in expected.itertuples():
+        pwf.set_seed(8)
+        if row.fn == "k_fold_two_rows":
+            with pytest.raises(XGBoostError) as error:
+                functions_train_test.k_fold(df=data.iloc[:2], model_formula="y ~ colour", k=2)
+            assert str(error.value) == row.outcome
+            continue
+        function = getattr(functions_train_test, row.fn)
+        arguments = {"k": 3} if row.fn == "k_fold" else {}
+        if row.outcome == "ok":
+            function(df=data, model_formula=f"y ~ {row.predictor}", **arguments)
+        else:
+            with pytest.raises(ValueError) as error:
+                function(df=data, model_formula=f"y ~ {row.predictor}", **arguments)
+            assert str(error.value) == row.outcome
+    capsys.readouterr()
+
+
+def test_k_fold_and_k_sample_matrices_have_rwf_feature_names(reference, capsys):
+    """rwf's data.matrix() of two or more predictors keeps their names, so the xgboost matrices of
+    k_fold and k_sample, and the models trained on them, have the predictors' names in the
+    formula's order; one predictor is a vector, whose matrix has none. pwf's matrices had no names,
+    so their models named the features f0, f1, ..."""
+    import pwf
+    data = reference("k_fold_feature_names_data")
+    expected = reference("k_fold_feature_names", keep_default_na=False)  # "NULL" stays text
+    for formula, rows in expected.groupby("formula", sort=False):
+        pwf.set_seed(8)
+        fold = functions_train_test.k_fold(df=data, model_formula=formula, k=3)["xgb"]["f1"]
+        pwf.set_seed(8)
+        sample = functions_train_test.k_sample(df=data, model_formula=formula)["xgb"]
+        sample = next(iter(sample.values()))
+        matrices = {"k_fold_train": fold["train"], "k_fold_test": fold["test"],
+                    "k_sample_train": sample["train"], "k_sample_test": sample["test"],
+                    "k_sample_validation": sample["validation"]}
+        for row in rows.itertuples():
+            names = matrices[row.matrix].feature_names
+            names = ";".join(names) if names else "NULL"
+            assert names == row.feature_names, (formula, row.matrix)
+    capsys.readouterr()

@@ -48,11 +48,13 @@ import pandas as pd
 from scipy import optimize, stats
 
 try:
+    from . import _ldouble as _ld  # R's long double on every platform
     from ._rcompat import r_round, r_uniroot, r_label, r_deparse_call
     from ._lbfgsb import r_optim_lbfgsb
     from ._gparotation import rotate_psych, ROTATE_VALUES as _GP_ROTATIONS
     from ._factor_scores import factor_scores, _cor_smooth, _fsi, _pinv
 except ImportError:
+    import _ldouble as _ld
     from _rcompat import r_round, r_uniroot, r_label, r_deparse_call
     from _lbfgsb import r_optim_lbfgsb
     from _gparotation import rotate_psych, ROTATE_VALUES as _GP_ROTATIONS
@@ -531,13 +533,18 @@ def _rotate(loadings, rotate, target=None, n_rotations=20):
 
 
 def _r_mean(x):
-    """R's mean() of doubles: the sum in long double, divided, then refined by the mean of the deviations."""
-    x = np.asarray(x, dtype=np.longdouble)
+    """
+    R's mean() of doubles (summary.c): the long double sum (_ldouble, added in order), divided, then
+    refined by the mean of the deviations when finite.
+    """
+    x = np.asarray(x, dtype=float).ravel()
     if x.size == 0:
         return np.nan
-    total = np.sum(x, dtype=np.longdouble) / x.size
-    total += np.sum(x - total, dtype=np.longdouble) / x.size
-    return float(total)
+    xl = _ld.array(x)
+    total = _ld.seq_sum(xl) / x.size
+    if np.isfinite(_ld.to_double(total)):
+        total = total + _ld.seq_sum(xl - total) / x.size
+    return float(_ld.to_double(total))
 
 
 def r_harmonic_mean(x):
@@ -674,8 +681,17 @@ def _records_call(function, formals):
                     return name_of(value)
                 if isinstance(value, str):
                     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+                if isinstance(value, (list, tuple)) and not value:  # R's logical(0)
+                    return "logical(0)"
+                if isinstance(value, (list, tuple)) and all(np.ndim(v) == 0 for v in value):
+                    # a vector, as R's c(TRUE, FALSE)
+                    return "c(" + ", ".join(text(v) for v in value) + ")"
                 if isinstance(value, (list, tuple)):  # TargetQ's list(<matrix>)
                     return "list(" + ", ".join(text(v) for v in value) + ")"
+                if value is pd.NA:
+                    return "NA"
+                if isinstance(value, (float, np.floating)) and np.isnan(value):
+                    return "NaN"
                 return r_label(value)
 
             given = {_R_NAMES.get(k, k): v for k, v in signature.bind(*args, **kwargs).arguments.items()
@@ -955,6 +971,149 @@ def _stats_promax(x, m=4):
 
 _PRINCIPAL_ORTHOGONAL = ("varimax", "quartimax", "bentlerT", "geominT", "equamax", "Promax", "promax")
 _PRINCIPAL_OBLIQUE = ("oblimin", "quartimin", "simplimax", "geominQ", "bentlerQ")
+_R_TRUE_STRINGS = ("T", "True", "TRUE", "true")
+_R_FALSE_STRINGS = ("F", "False", "FALSE", "false")
+
+
+def _r_logical_parts(value):
+    """
+    The R vector a Python argument stands for, as R's tests of a condition see it: its type ("NULL",
+    "logical", "numeric", "character" or "list"), its length and its first element as R's
+    asLogical() reads it (True, False or None for NA). None is R's NULL, pd.NA a logical NA, a float
+    NaN a numeric NA, a dict an R list; lists, tuples and arrays are vectors.
+
+    Parameters:
+    value: The argument.
+
+    Returns:
+    tuple: type, length and the first element as a logical.
+
+    Examples:
+    >>> _r_logical_parts("TRUE")
+    ('character', 1, True)
+    """
+    if value is None:
+        return "NULL", 0, None
+    if isinstance(value, dict):
+        return "list", len(value), None
+    items = list(np.ravel(np.asarray(value, dtype=object))) if np.ndim(value) else [value]
+    if not items:
+        return "logical", 0, None
+    first = items[0]
+    if all(isinstance(item, str) for item in items):
+        logical = True if first in _R_TRUE_STRINGS else False if first in _R_FALSE_STRINGS else None
+        return "character", len(items), logical
+    if first is pd.NA:
+        return "logical", len(items), None
+    if isinstance(first, (bool, np.bool_)):
+        return "logical", len(items), bool(first)
+    if isinstance(first, (int, float, np.integer, np.floating)):
+        return "numeric", len(items), None if np.isnan(first) else bool(first != 0)
+    return "list", len(items), None
+
+
+def _r_if(value):
+    """
+    R's test of if (value) (asLogicalNoNA): True or False, or R's error for a vector of another
+    length, a missing value or a value that is not logical.
+
+    Parameters:
+    value: The condition (see _r_logical_parts()).
+
+    Returns:
+    bool: The condition.
+
+    Examples:
+    >>> _r_if(1)
+    True
+    """
+    kind, length, logical = _r_logical_parts(value)
+    if length > 1:
+        raise ValueError("the condition has length > 1")
+    if length == 0:
+        raise ValueError("argument is of length zero")
+    if logical is None:
+        raise ValueError("missing value where TRUE/FALSE needed" if kind == "logical"
+                         else "argument is not interpretable as logical")
+    return logical
+
+
+def _r_test(value, test):
+    """
+    R's comparison of an argument with a value, element by element (as nfactors > 0 or rotate !=
+    "none"), for _r_if(): an empty list for NULL or an empty vector, pd.NA for a missing element
+    (pd.NA or a float NaN, R's NA).
+
+    Parameters:
+    value: The argument: None, a value or a list of values.
+    test (callable): The comparison of one element that is not missing.
+
+    Returns:
+    bool, pd.NA or list: The result, a list for a vector of another length than one.
+
+    Examples:
+    >>> _r_test([2, 3], lambda v: v > 0)
+    [True, True]
+    """
+    if value is None:
+        return []
+    items = list(np.ravel(np.asarray(value, dtype=object))) if np.ndim(value) else [value]
+    results = [pd.NA if item is pd.NA or (isinstance(item, (float, np.floating)) and np.isnan(item))
+               else bool(test(item)) for item in items]
+    return results[0] if len(results) == 1 else results
+
+
+def _r_and_operand(value, operand):
+    """
+    One operand of R's x && y (R 4.3 and later): True, False or None (NA), or R's error for a
+    value that is not a logical or numeric vector or that is longer than one.
+
+    Parameters:
+    value: The operand (see _r_logical_parts()).
+    operand (str): "x" or "y", for R's message.
+
+    Returns:
+    bool or None: The operand as a logical; None for NA and for a vector of length zero.
+
+    Examples:
+    >>> _r_and_operand(0, "x")
+    False
+    """
+    kind, length, logical = _r_logical_parts(value)
+    if kind in ("NULL", "character", "list"):
+        raise ValueError(f"invalid '{operand}' type in 'x && y'")
+    if length > 1:
+        raise ValueError(f"'length = {length}' in coercion to 'logical(1)'")
+    return logical
+
+
+def _r_n_obs(n_obs):
+    """
+    psych::factor.stats' reading of the n.obs of a correlation matrix: a number, NaN for R's NA
+    (None, pd.NA or a float NaN), or R's error for a value that is not a number or a logical (a
+    text or an R list, a dict) or a vector of another length than one.
+
+    Parameters:
+    n_obs: The number of cases (see _r_logical_parts()).
+
+    Returns:
+    float: The number of cases; NaN when it is missing.
+
+    Examples:
+    >>> _r_n_obs(True)
+    1.0
+    """
+    if n_obs is None:
+        return np.nan
+    kind, length, _ = _r_logical_parts(n_obs)
+    if kind in ("character", "list"):
+        raise ValueError("non-numeric argument to binary operator")
+    if length == 0:
+        raise ValueError("argument is of length zero")
+    if length > 1:
+        raise ValueError("the condition has length > 1")
+    value = np.ravel(np.asarray(n_obs, dtype=object))[0] if np.ndim(n_obs) else n_obs
+    return np.nan if value is pd.NA else float(value)
 
 
 @_records_call("psych::principal", _PRINCIPAL_FORMALS)
@@ -969,15 +1128,21 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     Parameters:
     data (pandas.DataFrame or numpy.ndarray): Raw data (correlations are computed pairwise), or a correlation or
         covariance matrix (see fa()).
-    nfactors (int, optional): Number of components; 0 or less means all. Defaults to 1.
+    nfactors (int, optional): Number of components; 0 or less means all; more than the variables
+        stops with R's "subscript out of bounds". Defaults to 1.
     rotate (str, optional): "varimax" (psych's default and stats::varimax), "none", "quartimax", "bentlerT",
         "geominT", "equamax", "Promax", "promax" (stats::promax here, unlike fa()), "oblimin", "quartimin",
         "simplimax", "geominQ" or "bentlerQ". As psych, "Varimax" and unknown names are not rotated (with its message,
         components PC1, PC2, ...); the components are RC1, ... after an orthogonal rotation and TC1, ... after an
         oblique one. psych's other rotations are not ported.
     n_obs (int, optional): Number of cases of a matrix; ignored for raw data. Without it n_obs is NaN (see fa()).
+        As psych's factor.stats reads it, a text, a dict or a vector of another length than one
+        stops with R's error, such as "non-numeric argument to binary operator" for n_obs="100".
     scores (bool, optional): Compute the component scores of raw data. Defaults to True.
     oblique_scores (bool, optional): Structure = loadings @ Phi for an oblique rotation. Defaults to True.
+        As psych tests them (if (scores) for raw data, then scores && raw, and !is.null(Phi) &&
+        oblique.scores), scores and oblique_scores must be one logical value or number: other values
+        stop with R's errors, such as "argument is not interpretable as logical" for scores="foo".
 
     Returns:
     FAResult: values (the eigenvalues of the correlation matrix), loadings, Structure, Phi, communality (of the
@@ -990,13 +1155,14 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     >>> model.loadings
     """
     matrix_input = is_matrix_input(data)
+    if not matrix_input:
+        _r_if(scores)  # psych: if (scores) first, for raw data only
     if matrix_input and not isinstance(data, pd.DataFrame):
         data = pd.DataFrame(np.asarray(data), columns=[f"V{i + 1}" for i in range(np.asarray(data).shape[1])])
     data = pd.DataFrame(data).apply(pd.to_numeric, errors="coerce")
     names = list(data.columns)
     if matrix_input:
-        r = _cov2cor(data.to_numpy(dtype=float))
-        n_obs = np.nan if n_obs is None else float(n_obs)
+        r = _cov2cor(data.to_numpy(dtype=float))  # n_obs is read later, as psych's factor.stats
     else:
         r = data.corr().to_numpy()
         n_obs = len(data)
@@ -1008,7 +1174,12 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     eigenvalues = values.copy()
     values = np.where(values < np.finfo(float).eps, np.finfo(float).eps, values)
     loadings = vectors * np.sqrt(values)
-    if nfactors > 0:
+    if _r_if(_r_test(nfactors, lambda v: v > 0)):  # psych: if (nfactors > 0)
+        if (isinstance(nfactors, (bool, np.bool_, float, np.floating))
+                and float(nfactors).is_integer()):
+            nfactors = int(nfactors)  # R's numbers: TRUE is 1, 2.0 is 2
+        if nfactors > n:  # psych: loadings[, 1:nfactors]
+            raise ValueError("subscript out of bounds")
         loadings = loadings[:, :nfactors]
     else:
         nfactors = n
@@ -1022,7 +1193,8 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
         loadings = -loadings
     columns = [f"PC{i + 1}" for i in range(nfactors)]
     phi = rot_mat = None
-    if rotate != "none" and nfactors > 1:
+    # psych: if (rotate != "none"), whatever nfactors is
+    if _r_if(_r_test(rotate, lambda v: not isinstance(v, str) or v != "none")) and nfactors > 1:
         if rotate in _PRINCIPAL_ORTHOGONAL:
             columns = [f"RC{i + 1}" for i in range(nfactors)]
             if rotate == "varimax":
@@ -1064,7 +1236,14 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     out = FAResult()
     out.loadings = pd.DataFrame(loadings, index=names, columns=columns)
     out.Phi = None if phi is None else pd.DataFrame(phi, index=columns, columns=columns)
-    structure = loadings @ phi if (phi is not None and oblique_scores) else loadings
+    if matrix_input:  # psych: factor.stats(r, loadings, Phi, n.obs) comes before oblique.scores
+        n_obs = _r_n_obs(n_obs)
+    oblique = False
+    if phi is not None:  # psych: if (!is.null(Phi) && oblique.scores)
+        oblique = _r_and_operand(oblique_scores, "y")
+        if oblique is None:
+            raise ValueError("missing value where TRUE/FALSE needed")
+    structure = loadings @ phi if oblique else loadings
     out.Structure = pd.DataFrame(structure, index=names, columns=columns)
     out.r = pd.DataFrame(r, index=names, columns=names)
     out.values = eigenvalues
@@ -1088,7 +1267,12 @@ def principal(data, nfactors=1, rotate="varimax", n_obs=None, scores=True, obliq
     f = loadings if phi is None else loadings @ phi
     out.weights = pd.DataFrame(np.linalg.pinv(r) @ f, index=names, columns=columns)
     out.scores = None
-    if scores and not matrix_input:
+    raw_scores = _r_and_operand(scores, "x")  # psych: if (scores && raw)
+    if raw_scores is not False and matrix_input:
+        raw_scores = False
+    if raw_scores is None:
+        raise ValueError("missing value where TRUE/FALSE needed")
+    if raw_scores:
         out.weights = pd.DataFrame(_solve(r, structure), index=names, columns=columns)
         standardized = (data - data.mean()) / data.std(ddof=1)
         out.scores = pd.DataFrame(standardized.to_numpy() @ out.weights.to_numpy(), columns=columns,
@@ -1170,16 +1354,18 @@ def fa_values(r, fm="minres", nfactors=1, smc=True):
     return np.linalg.eigvalsh(reduced)[::-1]
 
 
+@np.errstate(divide="ignore", invalid="ignore")
 def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
     """
     psych:::fa.stats (factor.stats) of a solution of any method: model is the reproduced correlation matrix
     (the diagonal is ignored). With np_obs (the counts of pairs of raw data) the residual statistics weight each
     residual by its count and use the harmonic mean of the counts; without it (a matrix) they use n_obs. A
     missing n_obs (NaN) leaves STATISTIC, RMSEA, TLI, CFI, BIC, SABIC and null_chisq as None (psych's NULL),
-    PVAL, chi, EPVAL, EBIC and ESABIC as NaN.
+    PVAL, chi, EPVAL, EBIC and ESABIC as NaN. As in R, a division by zero (n_obs of 1 or less)
+    gives Inf or NaN, not an error.
     """
     n = r.shape[0]
-    n_obs = np.nan if n_obs is None else float(n_obs)
+    n_obs = np.nan if n_obs is None else np.float64(n_obs)  # numpy's x / 0 is Inf or NaN, as R's
     known = not np.isnan(n_obs)
     residual = r - model
     out.residual = pd.DataFrame(residual, index=out.loadings.index, columns=out.loadings.index)
@@ -1227,7 +1413,8 @@ def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
     if not known:
         return
     nm = (n_obs - 1) - (2 * n + 5) / 6 - (2 * nfactors) / 3
-    chisq = max(objective * nm, 0)
+    raw_chisq = objective * nm  # psych's chisq: only STATISTIC is set to 0 when it is negative
+    chisq = max(raw_chisq, 0)
     out.STATISTIC = chisq
     out.PVAL = stats.chi2.sf(chisq, dof) if dof > 0 else np.nan
     with np.errstate(divide="ignore", invalid="ignore"):  # R's Fm / 0 is Inf or NaN
@@ -1235,11 +1422,12 @@ def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
     m0 = f0 * 2 / (n * (n - 1))
     out.null_chisq = f0 * ((n_obs - 1) - (2 * n + 5) / 6)
     out.TLI = (m0 - mm) / (m0 - 1 / nm)
-    out.CFI = (max(out.null_chisq - out.null_dof, 0) - max(chisq - dof, 0)) / max(out.null_chisq - out.null_dof, 0)
+    out.CFI = (np.float64(max(out.null_chisq - out.null_dof, 0) - max(raw_chisq - dof, 0))
+               / np.float64(max(out.null_chisq - out.null_dof, 0)))
     if dof > 0:  # psych reports no RMSEA, BIC and SABIC for a model without degrees of freedom
-        rmsea = np.sqrt(max(chisq / (dof * n_obs) - 1 / (n_obs - 1), 0))
+        rmsea = np.sqrt(max(raw_chisq / (dof * n_obs) - 1 / (n_obs - 1), 0))
         tail = alpha / 2
-        bound = max(n_obs, chisq) + 2 * n_obs
+        bound = max(n_obs, raw_chisq) + 2 * n_obs
 
         def ncp_root(probability):
             # uniroot(..., c(0, max)) with R's default tol; psych's try() turns a failure into NA
@@ -1258,8 +1446,8 @@ def _factor_stats(out, r, model, nfactors, n_obs, np_obs, alpha):
         if not np.isnan(lower) and lower > rmsea:
             lower = np.nan
         out.RMSEA = pd.Series({"RMSEA": rmsea, "lower": lower, "upper": upper, "confidence": 1 - alpha})
-        out.BIC = chisq - dof * np.log(n_obs)
-        out.SABIC = chisq - dof * np.log((n_obs + 2) / 24)
+        out.BIC = raw_chisq - dof * np.log(n_obs)
+        out.SABIC = raw_chisq - dof * np.log((n_obs + 2) / 24)
 
 
 def fa_sort(loadings):

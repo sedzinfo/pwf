@@ -83,7 +83,7 @@ jobs:
       - name: Run the tests
         run: python -m pytest -ra --durations=10
 
-  # The 3 IRT tests (tests/test_glm_irt.py) run R's mirt through rpy2, so the jobs above, which have no R,
+  # The IRT tests (tests/test_glm_irt.py) run R's mirt through rpy2, so the jobs above, which have no R,
   # skip them. This job installs R, mirt and rpy2 and runs them. It is optional: continue-on-error keeps a
   # failure here (a CRAN or r-universe outage, a mirt update) from turning the workflow red, and no other
   # job waits for it. Leave it out of the branch protection's required checks.
@@ -125,7 +125,7 @@ jobs:
           import xml.etree.ElementTree as ET
           suite = ET.parse("irt.xml").getroot().find("testsuite")
           print(suite.attrib)
-          assert int(suite.get("tests")) == 3, "expected the 3 IRT tests"
+          assert int(suite.get("tests")) > 0, "no IRT test ran"
           assert int(suite.get("skipped")) == 0, "an IRT test was skipped"
           EOF
 

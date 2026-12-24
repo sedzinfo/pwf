@@ -1,0 +1,3 @@
+# The tests compare pwf with these files byte for byte, as R wrote them. Without this line, git for
+# Windows (core.autocrlf=true) checks them out with CRLF, also inside quoted values, and tests fail.
+tests/reference/** -text

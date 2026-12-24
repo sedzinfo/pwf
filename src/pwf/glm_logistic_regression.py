@@ -3,7 +3,8 @@
 Python port of R rwf::GLM_LOGISTIC_REGRESSION.R.
 
 report_logistic matches rwf (tests/test_glm_logistic_regression.py, on
-binomial, poisson and gaussian models): the statsmodels formula GLM is
+binomial, poisson, gaussian, quasibinomial, quasipoisson and quasi
+models; the quasi ones are fits with scale="X2"): the statsmodels formula GLM is
 refitted as R's glm.fit (R's starting values, IRLS convergence rule, term
 order and coefficient names), because R keeps the working weights, QR,
 effects and therefore hat values, dfbeta, dffits and studentized
@@ -166,7 +167,10 @@ def _r_family(model):
     R's name of a statsmodels GLM family and its deviance contributions,
     starting values and AIC. A Binomial or Poisson fit with an estimated
     scale (fit(scale="X2") or "dev") is R's quasibinomial or quasipoisson;
-    fit(scale=1) is the binomial or poisson itself.
+    fit(scale=1) is the binomial or poisson itself. A Gaussian fit with
+    scale="X2" (or "dev") is R's quasi family (quasi(link = "identity",
+    variance = "constant"), the same fit), whose AIC is NA; with the
+    default scale it is R's gaussian.
     """
     family = model.model.family
     name = {"Binomial": "binomial", "Poisson": "poisson", "Gaussian": "gaussian", "Gamma": "Gamma",
@@ -176,7 +180,7 @@ def _r_family(model):
     scale = getattr(model.model, "scaletype", None)  # fit(scale=): None, 1.0, "x2" or "dev"
     if name in ("binomial", "poisson") and isinstance(scale, float) and scale not in (0, 1):
         raise ValueError("a fixed scale other than 1 has no glm() counterpart")
-    quasi = name in ("binomial", "poisson") and isinstance(scale, str)
+    quasi = name in ("binomial", "poisson", "gaussian") and isinstance(scale, str)
 
     def ylogy(a, b):
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -218,7 +222,10 @@ def _r_family(model):
         dispersion = dev / np.sum(w)
         return np.sum(w) * (np.log(dispersion * 2 * np.pi) + 1) + 3 * np.sum(np.log(y) * w) + 2
 
-    return {"name": "quasi" + name if quasi else name, "family": family, "dev_resids": dev_resids,
+    # quasi(variance = "constant") has the deviance residuals and starting values (mustart = y)
+    # of gaussian(), but not its checks of them (_r_start_error())
+    r_name = ("quasi" if name == "gaussian" else "quasi" + name) if quasi else name
+    return {"name": r_name, "family": family, "dev_resids": dev_resids,
             "mustart": mustart, "aic": aic,
             "estimates_dispersion": quasi or name not in ("binomial", "poisson")}
 
@@ -233,7 +240,7 @@ def _family_text(model, name):
             "Log": "log", "Identity": "identity", "InversePower": "inverse", "Sqrt": "sqrt",
             "InverseSquared": "1/mu^2"}.get(type(model.model.family.link).__name__)
     default = {"binomial": "logit", "quasibinomial": "logit", "poisson": "log",
-               "quasipoisson": "log",
+               "quasipoisson": "log", "quasi": "identity",
                "gaussian": "identity", "Gamma": "inverse", "inverse.gaussian": "1/mu^2"}.get(name)
     if link is None or link == default:
         return name
@@ -333,6 +340,39 @@ def _r_mu_eta(link, eta):
     return link.inverse_deriv(eta)
 
 
+def _r_start_error(name, link, y):
+    """
+    R's glm() error for a response that the starting values of gaussian() or quasi (mustart = y)
+    cannot use, or None. gaussian()'s initialize (a log link and a response of 0 or less, an inverse
+    link and a response of 0) and quasi's valideta (an inverse link and a response of 0) stop with
+    "cannot find valid starting values: please specify some"; with quasi's log link, a negative
+    response makes d(mu)/d(eta) NaN and a response of 0 the working response infinite in the first
+    iteration of glm.fit.
+
+    Parameters:
+    name (str): R's family name; only "gaussian" and "quasi" are checked.
+    link (str or None): R's link name, such as "log" or "inverse".
+    y (numpy.ndarray): The response.
+
+    Returns:
+    str or None: R's error message, None when R fits the model.
+
+    Examples:
+    >>> _r_start_error("quasi", "log", np.array([0.0, 1.0]))
+    "NA/NaN/Inf in 'y'"
+    """
+    if name not in ("gaussian", "quasi"):
+        return None
+    if (link == "log" and name == "gaussian" and np.any(y <= 0)) or (
+            link == "inverse" and np.any(y == 0)):
+        return "cannot find valid starting values: please specify some"
+    if link == "log" and np.any(y < 0):
+        return "NAs in d(mu)/d(eta)"
+    if link == "log" and np.any(y == 0):
+        return "NA/NaN/Inf in 'y'"
+    return None
+
+
 def _r_glm(model, epsilon=1e-8, maxit=25):
     """
     The statsmodels formula GLM refitted as R's glm.fit: model-matrix
@@ -361,6 +401,10 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     link = family["family"].link
     has_intercept = bool(terms) and len(terms[0].factors) == 0
 
+    r_link = {"Log": "log", "InversePower": "inverse"}.get(type(link).__name__)
+    message = _r_start_error(family["name"], r_link, y)
+    if message:  # R's glm() stops before it has a model to report
+        raise ValueError(message)
     mu = family["mustart"](y, prior)
     eta = link(mu)
     mu = _r_linkinv(link, eta)
@@ -545,7 +589,11 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
 
     Parameters:
     model (statsmodels GLMResultsWrapper): GLM fitted with statsmodels.formula.api.glm(...).fit()
-        (binomial, poisson, gaussian, Gamma or inverse Gaussian family).
+        (binomial, poisson, gaussian, Gamma or inverse Gaussian family). R's quasibinomial,
+        quasipoisson and quasi (identity link and constant variance by default) are a Binomial,
+        Poisson or Gaussian fit with fit(scale="X2"): as in R, their AIC is NA. A gaussian or quasi
+        model whose response R's glm() cannot start from (such as a log link and a response of 0)
+        stops with glm()'s error.
     validation_data (pandas.DataFrame, optional): Data for the confusion and separability results. Defaults to None.
     file (str, optional): Output filename without extension. Defaults to None.
     title (str, optional): Title of the plots. Defaults to "".
@@ -559,11 +607,9 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     model_call (rwf's result), plus cmatrix and confusion_performance.
 
     Examples:
-    rwf's example, without its two models of R's quasi family (identity link, constant variance):
-    a statsmodels Gaussian fit is the same model, but report_logistic reads it as R's gaussian
-    family (its name and AIC), not as quasi. R's quasibinomial and quasipoisson are a Binomial and
-    a Poisson fit with scale="X2". The reports with a file go into a new temporary folder (rwf: R's
-    temporary folder).
+    rwf's example. R's quasi family (identity link, constant variance) is a Gaussian fit with
+    scale="X2", and R's quasibinomial and quasipoisson a Binomial and a Poisson fit with
+    scale="X2". The reports with a file go into a new temporary folder (rwf: R's temporary folder).
 
     >>> import os, shutil, tempfile
     >>> import statsmodels.api as sm
@@ -575,17 +621,20 @@ def report_logistic(model, validation_data=None, file=None, title="", w=10, h=10
     >>> modelcategoricalpredictor0 = glm("case ~ education", families.Binomial())
     >>> modelcategoricalpredictor1 = glm("case ~ education", families.Gaussian())
     >>> modelcategoricalpredictor4 = glm("case ~ education", families.Poisson())
+    >>> modelcategoricalpredictor5 = glm("case ~ education", families.Gaussian(), scale="X2")
     >>> modelcategoricalpredictor6 = glm("case ~ education", families.Binomial(), scale="X2")
     >>> modelcategoricalpredictor7 = glm("case ~ education", families.Poisson(), scale="X2")
     >>> modelcontinuouspredictor0 = glm("case ~ stratum", families.Binomial())
     >>> modeltwopredictors0 = glm("case ~ education + stratum", families.Binomial())
     >>> modeltwopredictors1 = glm("case ~ education + stratum", families.Gaussian())
     >>> modeltwopredictors4 = glm("case ~ education + stratum", families.Poisson())
+    >>> modeltwopredictors5 = glm("case ~ education + stratum", families.Gaussian(), scale="X2")
     >>> modeltwopredictors6 = glm("case ~ education + stratum", families.Binomial(), scale="X2")
     >>> modeltwopredictors7 = glm("case ~ education + stratum", families.Poisson(), scale="X2")
     >>> report_logistic(model=modelcategoricalpredictor0)
     >>> report_logistic(model=modelcategoricalpredictor1)
     >>> report_logistic(model=modelcategoricalpredictor4)
+    >>> report_logistic(model=modelcategoricalpredictor5)
     >>> report_logistic(model=modelcategoricalpredictor6)
     >>> report_logistic(model=modelcategoricalpredictor7)
     >>> report_logistic(model=modelcontinuouspredictor0)

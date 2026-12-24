@@ -10,6 +10,9 @@
 ##########################################################################################
 suppressPackageStartupMessages(library(rwf))
 grDevices::pdf(NULL)  # rwf's plot_* functions print their plots; draw them nowhere, not into Rplots.pdf
+# Rscript on Windows starts with useFancyQuotes = FALSE, R on Linux (where the references were made) with
+# TRUE: the texts of match.arg() and dQuote() need the curly quotes of Linux
+options(useFancyQuotes = TRUE)
 
 script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
 out_dir <- dirname(normalizePath(sub("^--file=", "", script_arg)))
@@ -5314,3 +5317,856 @@ ref("r_cov_results", do.call(rbind, lapply(names(cov_cases), function(case) {
   values <- cov_cases[[case]]
   data.frame(case = case, nrow = nrow(values), value = sprintf("%a", c(values)))
 })))
+##########################################################################################
+# REPORT XGBOOST: FACTOR, TEXT AND LOGICAL COLUMNS OF VALIDATION DATA (data.matrix)
+##########################################################################################
+# self-contained; rwf's report_xgboost turns validation_data into numbers with data.matrix(), as
+# k_fold does for training: a factor by its levels (an unused level counted), text by the sorted
+# levels of factor() (R's order: a < A < b < B), a logical as 0 and 1, missing values missing.
+# The model is trained on data.matrix() of the same columns and saved as xgboost JSON
+set.seed(3)
+dm_n <- 240
+dm_data <- data.frame(
+  size = factor(sample(c("small", "medium", "large"), dm_n, replace = TRUE),
+                levels = c("small", "medium", "large", "huge")),
+  colour = sample(c("b", "B", "a", "A", "c"), dm_n, replace = TRUE),
+  flag = sample(c(TRUE, FALSE, NA), dm_n, replace = TRUE),
+  x = round(stats::rnorm(dm_n), 2),
+  stringsAsFactors = FALSE
+)
+dm_colour <- c(a = 0, A = 1, b = 2, B = 0.5, c = 1.5)
+dm_data$y <- as.integer(as.integer(dm_data$size) + dm_colour[dm_data$colour] + dm_data$x +
+                          ifelse(is.na(dm_data$flag), 0.5, dm_data$flag) + stats::rnorm(dm_n) > 3.5)
+dm_data$colour[c(5, 17)] <- NA
+dm_data$size[c(8, 230)] <- NA
+dm_features <- c("size", "colour", "flag", "x")
+dm_train <- dm_data[1:160, ]
+dm_validation <- dm_data[161:dm_n, ]
+utils::write.csv(dm_data, file.path(out_dir, "xgb_data_matrix_data.csv"), row.names = FALSE)
+model <- xgboost::xgb.train(
+  params = list(objective = "binary:logistic", nthread = 1, max_depth = 3, eta = 0.3),
+  data = xgboost::xgb.DMatrix(data.matrix(dm_train[, dm_features]), label = dm_train$y), nrounds = 10
+)
+xgboost::xgb.save(model, file.path(out_dir, "xgb_data_matrix.json"))
+report <- report_xgboost(model = model, validation_data = dm_validation, label = "y", file = NULL)
+ref("report_xgboost_data_matrix_codes", data.frame(data.matrix(dm_validation[, dm_features])))
+ref("report_xgboost_data_matrix_predicted", data.frame(observed = report$observed, predicted = report$predicted))
+ref("report_xgboost_data_matrix_validation_metrics", report$result$validation_metrics)
+ref("report_xgboost_data_matrix_cut_performance", report$plots$performance$cut_performance)
+ref("report_xgboost_data_matrix_confusion_matrix",
+    data.frame(row = rownames(report$plots$performance$confusion_matrix),
+               report$plots$performance$confusion_matrix, check.names = FALSE))
+ref("report_xgboost_data_matrix_feature_names", data.frame(feature = report$feature_names))
+##########################################################################################
+# CHECK HEYWOOD ON CONTINUOUS CFAS (lavaan's cfa, as rwf's example)
+##########################################################################################
+# self-contained; rwf's example screens lavaan's cfa of HolzingerSwineford1939 (no issues). The second
+# data set has the covariance matrix of a three-factor model (MASS::mvrnorm(empirical = TRUE)) with a
+# standardized loading of sqrt(1.28) for x1 (its residual variance negative) and factors B and C
+# correlated 1.05, so the fit has a negative variance, a standardized loading above 1 and a
+# correlation above 1 (lavaan warns of both)
+heywood_hs <- lavaan::HolzingerSwineford1939[, paste0("x", 1:9)]
+utils::write.csv(heywood_hs, file.path(out_dir, "check_heywood_hs_data.csv"), row.names = FALSE)
+heywood_lambda <- matrix(0, 9, 3, dimnames = list(paste0("x", 1:9), c("A", "B", "C")))
+heywood_lambda[1:3, 1] <- sqrt(c(1.28, 0.5, 0.5))
+heywood_lambda[4:6, 2] <- 0.7
+heywood_lambda[7:9, 3] <- 0.7
+heywood_sigma <- heywood_lambda %*% matrix(c(1, 0.5, 0.5, 0.5, 1, 1.05, 0.5, 1.05, 1), 3) %*% t(heywood_lambda)
+diag(heywood_sigma) <- 1
+set.seed(4)
+heywood_data <- as.data.frame(MASS::mvrnorm(n = 200, mu = rep(0, 9), Sigma = heywood_sigma, empirical = TRUE))
+utils::write.csv(heywood_data, file.path(out_dir, "check_heywood_cfa_data.csv"), row.names = FALSE)
+heywood_cases <- list(
+  hs = list(model = "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6\nspeed =~ x7 + x8 + x9", data = heywood_hs),
+  cfa = list(model = "A =~ x1 + x2 + x3\nB =~ x4 + x5 + x6\nC =~ x7 + x8 + x9", data = heywood_data)
+)
+for (case in names(heywood_cases)) {
+  heywood_fit <- suppressWarnings(lavaan::cfa(heywood_cases[[case]]$model, data = heywood_cases[[case]]$data))
+  heywood <- check_heywood(heywood_fit, verbose = FALSE)
+  ref(paste0("check_heywood_", case, "_standardized_solution"), lavaan::standardizedSolution(heywood_fit))
+  ref(paste0("check_heywood_", case, "_summary"), data.frame(
+    item = c("has_issues", "converged", names(heywood$issues)),
+    value = c(heywood$has_issues, heywood$converged, vapply(heywood$issues, NROW, integer(1)))
+  ))
+  for (issue in names(heywood$issues)) {
+    ref(paste0("check_heywood_", case, "_", issue),
+        data.frame(row = rownames(heywood$issues[[issue]]), heywood$issues[[issue]], check.names = FALSE))
+  }
+}
+##########################################################################################
+# K FOLD: TEXT PREDICTORS IN THE XGBOOST MATRICES (data.matrix)
+##########################################################################################
+# self-contained; k_fold builds its xgboost matrices with data.matrix() of each training and test
+# set: text by the levels R sorts in that set (a < A < b < B), a logical as 0 and 1
+set.seed(5)
+kf_data <- data.frame(
+  colour = sample(c("b", "B", "a", "A"), 40, replace = TRUE),
+  flag = sample(c(TRUE, FALSE), 40, replace = TRUE),
+  x = round(stats::rnorm(40), 2),
+  y = round(stats::rnorm(40), 2),
+  stringsAsFactors = FALSE
+)
+ref("k_fold_data_matrix_data", kf_data)
+set.seed(6)
+kf <- k_fold(df = kf_data, model_formula = y ~ colour + flag + x, k = 4)
+ref("k_fold_data_matrix_codes", do.call(rbind, lapply(c("train", "test"), function(part) {
+  do.call(rbind, lapply(names(kf$f[[part]]), function(fold) {
+    data.frame(part = part, fold = fold, data.matrix(kf$f[[part]][[fold]][, kf$predictors]))
+  }))
+})))
+##########################################################################################
+# K FOLD AND K SAMPLE: ONE TEXT OR FACTOR PREDICTOR (an rwf bug)
+##########################################################################################
+# self-contained; with one predictor train[, predictors] is a vector, which data.matrix() turns
+# into a character matrix for text or a factor, so xgb.DMatrix stops (rwf has no drop = FALSE);
+# one logical or numeric predictor works. A training set of one row is one text, which
+# xgb.DMatrix takes as a file name (xgboost's time stamp cut off)
+set.seed(7)
+one_data <- data.frame(
+  colour = sample(c("b", "B", "a", "A"), 30, replace = TRUE),
+  size = factor(sample(c("s", "m", "l"), 30, replace = TRUE), levels = c("s", "m", "l")),
+  flag = sample(c(TRUE, FALSE), 30, replace = TRUE),
+  x = round(stats::rnorm(30), 2),
+  y = round(stats::rnorm(30), 2),
+  stringsAsFactors = FALSE
+)
+ref("k_fold_one_predictor_data", one_data)
+one_rows <- list()
+for (fn in c("k_fold", "k_sample")) {
+  for (predictor in c("colour", "size", "flag", "x")) {
+    set.seed(8)
+    one_formula <- stats::as.formula(paste("y ~", predictor))
+    one_outcome <- tryCatch({
+      utils::capture.output(if (fn == "k_fold") {
+        k_fold(df = one_data, model_formula = one_formula, k = 3)
+      } else {
+        k_sample(df = one_data, model_formula = one_formula)
+      })
+      "ok"
+    }, error = function(e) conditionMessage(e))
+    one_rows[[length(one_rows) + 1]] <- data.frame(fn = fn, predictor = predictor, outcome = one_outcome)
+  }
+}
+set.seed(8)
+one_outcome <- tryCatch({
+  utils::capture.output(k_fold(df = one_data[1:2, ], model_formula = y ~ colour, k = 2))
+  "ok"
+}, error = function(e) sub("^\\[[0-9:]+\\] ", "", conditionMessage(e)))
+one_rows[[length(one_rows) + 1]] <- data.frame(fn = "k_fold_two_rows", predictor = "colour", outcome = one_outcome)
+ref("k_fold_one_predictor_outcomes", do.call(rbind, one_rows))
+##########################################################################################
+# DATA MATRIX: NUMBERS AND TEXT OF PANDAS' OBJECT COLUMNS (R's numeric and character columns)
+##########################################################################################
+# self-contained; pandas' object columns have no R type of their own: one of numbers is R's
+# numeric column, whose numbers data.matrix() keeps, and one of text and numbers R's character
+# column, whose numbers are as.character()'s text ("2", "10", "2.5", "TRUE"), sorted with the text
+ref("data_matrix_object_columns", data.frame(data.matrix(data.frame(
+  num = c(0.5, 10, NA, 2.25, -3, 1e6),
+  int = c(3L, NA, 1L, 2L, 10L, 7L),
+  mixed = c("2", "10", "a", "2.5", NA, "TRUE"),
+  stringsAsFactors = FALSE
+))))
+##########################################################################################
+# K FOLD AND K SAMPLE: FEATURE NAMES OF THE XGBOOST MATRICES
+##########################################################################################
+# self-contained; data.matrix() of two or more predictors keeps their names, so the xgboost
+# matrices of k_fold and k_sample (and the models trained on them) have the predictors' names; one
+# predictor is a vector, whose matrix has none
+set.seed(2)
+names_data <- data.frame(a = round(stats::rnorm(30), 2), b = round(stats::rnorm(30), 2),
+                         flag = sample(c(TRUE, FALSE), 30, replace = TRUE))
+names_data$y <- round(names_data$a + stats::rnorm(30), 2)
+ref("k_fold_feature_names_data", names_data)
+names_rows <- list()
+for (names_formula in c("y ~ a + b", "y ~ b + flag + a", "y ~ a")) {
+  set.seed(8)
+  utils::capture.output(names_fold <- k_fold(df = names_data, model_formula = stats::as.formula(names_formula), k = 3))
+  set.seed(8)
+  utils::capture.output(names_sample <- k_sample(df = names_data, model_formula = stats::as.formula(names_formula)))
+  names_matrices <- list(
+    k_fold_train = names_fold$xgb$f1$train, k_fold_test = names_fold$xgb$f1$test,
+    k_sample_train = names_sample$xgb[[1]]$train, k_sample_test = names_sample$xgb[[1]]$test,
+    k_sample_validation = names_sample$xgb[[1]]$validation
+  )
+  for (names_matrix in names(names_matrices)) {
+    names_columns <- colnames(names_matrices[[names_matrix]])
+    names_rows[[length(names_rows) + 1]] <- data.frame(
+      formula = names_formula, matrix = names_matrix,
+      feature_names = if (is.null(names_columns)) "NULL" else paste(names_columns, collapse = ";")
+    )
+  }
+}
+ref("k_fold_feature_names", do.call(rbind, names_rows))
+##########################################################################################
+# FACTORIAL ANOVA WARNINGS, TYPE VALUES AND CALL TEXT (ez's warnings, NA, NULL and hexadecimal types)
+##########################################################################################
+# rwf::report_factorial_anova() on designs that are only between, only within or mixed, balanced and not, with diff,
+# within_full, covariates, factors with unused levels or one level, ids repeated across the between groups, missing
+# cells and a cell with no value: ez's warnings in the order R gives them, then the error, or
+# the first Effect and F of the omnibus table and the first contrast and estimate of the post hoc table. Then type
+# given as NA, NaN, NULL and as texts that R reads as code ("NA", "NULL", "0x3", "0x1p1", "1i") on five designs. W2N is W2
+# as the numbers 10 (D) and 2 (E): R sorts its levels as numbers, so diff = "W2N" is 10 - 2. Then the text of the call
+# sheet, with the arguments as given (R's match.call(): defaults given included), its file left out.
+ezw_read <- function(name) utils::read.csv(file.path(out_dir, paste0(name, ".csv")), stringsAsFactors = FALSE)
+ezw_fd <- ezw_read("factorial_data")
+ezw_fu <- ezw_fd[!ezw_fd$id %in% c(1, 2, 14), ]
+ezw_fd2 <- ezw_fd[ezw_fd$W2 != "F", ]
+ezw_fd2$W2N <- ifelse(ezw_fd2$W2 == "D", 10, 2)
+ezw_fu2 <- ezw_fu[ezw_fu$W2 != "F", ]
+ezw_cov <- ezw_read("anova_covariate_data")
+ezw_mixed <- ezw_read("anova_mixed_data")
+ezw_factors <- ezw_fd
+for (ezw_column in c("id", "B1", "W1")) ezw_factors[[ezw_column]] <- factor(ezw_factors[[ezw_column]])
+# nonunique: participants 2, 5 and 8 of B1 "H" get the ids 1, 4 and 7 of B1 "G" (ez gives them new labels); na_cell:
+# participant 3 has no DV1 in W1 "A"
+ezw_nonunique <- ezw_fd
+ezw_moved <- ezw_nonunique$B1 == "H" & ezw_nonunique$id <= 6
+ezw_nonunique$id[ezw_moved] <- ezw_nonunique$id[ezw_moved] - 1
+ezw_na_cell <- ezw_fd
+ezw_na_cell$DV1[ezw_na_cell$id == 3 & ezw_na_cell$W1 == "A"] <- NA
+ezw_data <- list(
+  fd = ezw_fd, fu = ezw_fu, fd2 = ezw_fd2, fu2 = ezw_fu2, cov = ezw_cov, mixed = ezw_mixed,
+  factors_unbalanced = ezw_factors[!ezw_factors$id %in% c(1, 2, 14), ],
+  factors_dropped = ezw_factors[ezw_factors$B1 != "I" & ezw_factors$W1 != "C", ],
+  nonunique = ezw_nonunique, na_cell = ezw_na_cell,
+  missing_cell = ezw_fd[!(ezw_fd$id == 3 & ezw_fd$W1 == "A"), ],
+  missing_between = ezw_fd[!(ezw_fd$B1 == "G" & ezw_fd$B2 == "J"), ],
+  one_level_w = ezw_fd[ezw_fd$W1 == "A", ], one_level_b = ezw_fd[ezw_fd$B1 == "G", ]
+)
+ezw_conditions <- function(case, data, args) {
+  rows <- list()
+  result <- tryCatch(
+    withCallingHandlers(do.call(report_factorial_anova, c(list(df = ezw_data[[data]], wid = "id"), args)),
+      warning = function(w) {
+        rows[[length(rows) + 1]] <<- data.frame(case = case, kind = "warning", text = conditionMessage(w), value = NA)
+        invokeRestart("muffleWarning")
+      },
+      message = function(m) invokeRestart("muffleMessage")
+    ),
+    error = function(e) e
+  )
+  if (inherits(result, "error")) {
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "error", text = conditionMessage(result), value = NA)
+  } else {
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "omnibus", text = result$omnibus$Effect[1],
+                                           value = result$omnibus$F[1])
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "post_hoc", text = result$post_hoc$contrast[1],
+                                           value = result$post_hoc$estimate[1])
+  }
+  do.call(rbind, rows)
+}
+ezw_cases <- list(
+  between_balanced = list("fd", list(dv = "DV1", between = c("B1", "B2"))),
+  between_unbalanced = list("fu", list(dv = "DV1", between = c("B1", "B2"))),
+  between_unbalanced_two_dv = list("fu", list(dv = c("DV1", "DV2"), between = "B1")),
+  within_on_unbalanced = list("fu", list(dv = "DV1", within = "W1")),
+  mixed_unbalanced = list("fu", list(dv = "DV1", within = "W1", between = "B1")),
+  mixed_unbalanced_type2 = list("fu", list(dv = "DV1", within = "W1", between = "B1", type = 2)),
+  type1_unbalanced_two_between = list("fu", list(dv = "DV1", between = c("B1", "B2"), type = 1,
+                                                 white.adjust = FALSE)),
+  type1_unbalanced_one_between = list("fu", list(dv = "DV1", between = "B1", type = 1)),
+  type1_unbalanced_mixed = list("fu", list(dv = "DV1", within = "W1", between = "B1", type = 1)),
+  diff_within = list("fd2", list(dv = "DV1", within = "W1", diff = "W2")),
+  diff_within_reverse = list("fd2", list(dv = "DV1", within = "W1", diff = "W2", reverse_diff = TRUE)),
+  diff_within_full = list("fd2", list(dv = "DV1", within = "W1", within_full = "W2", diff = "W2")),
+  diff_numeric_levels = list("fd2", list(dv = "DV1", within = "W1", diff = "W2N")),
+  diff_mixed_unbalanced_two_dv = list("fu2", list(dv = c("DV1", "DV2"), within = "W1", between = "B1",
+                                                  diff = "W2")),
+  diff_between_only = list("fd2", list(dv = "DV1", between = "B1", diff = "W2")),
+  diff_between_only_unbalanced = list("fu2", list(dv = "DV1", between = "B1", diff = "W2")),
+  diff_in_within_unbalanced = list("fu2", list(dv = "DV1", within = c("W1", "W2"), between = "B1", diff = "W2")),
+  within_full = list("fd", list(dv = "DV1", within = "W1", within_full = "W2")),
+  within_full_same = list("fd", list(dv = "DV1", within = c("W1", "W2"), within_full = c("W1", "W2"))),
+  cov_between_numeric = list("cov", list(dv = "DV", within = "W", between = "B", between_covariates = "X")),
+  cov_both = list("cov", list(dv = "DV", within = "W", between = "B", within_covariates = "Z",
+                              between_covariates = "X", type = 2)),
+  cov_numeric_and_factor = list("cov", list(dv = "DV", within = "W", between = "B", between_covariates = c("X", "BC"))),
+  cov_factor_within = list("mixed", list(dv = "DV", within = "W", within_covariates = "WC")),
+  cov_diff = list("cov", list(dv = "DV", within = "W", between = "B", within_covariates = "Z", diff = "D")),
+  factors_unbalanced = list("factors_unbalanced", list(dv = "DV1", between = "B1")),
+  factors_dropped = list("factors_dropped", list(dv = "DV1", within = "W1", between = "B1")),
+  nonunique_between = list("nonunique", list(dv = "DV1", between = "B1")),
+  nonunique_mixed = list("nonunique", list(dv = c("DV1", "DV2"), within = "W1", between = "B1")),
+  na_cell = list("na_cell", list(dv = "DV1", within = "W1")),
+  missing_within_cell = list("missing_cell", list(dv = "DV1", within = "W1")),
+  missing_within_cell_mixed = list("missing_cell", list(dv = "DV1", within = "W1", between = "B1")),
+  missing_between_cell = list("missing_between", list(dv = "DV1", between = c("B1", "B2"))),
+  missing_between_cell_mixed = list("missing_between", list(dv = "DV1", within = "W1", between = c("B1", "B2"))),
+  one_level_within = list("one_level_w", list(dv = "DV1", within = "W1")),
+  one_level_between = list("one_level_b", list(dv = "DV1", between = "B1")),
+  one_level_between_mixed = list("one_level_b", list(dv = "DV1", within = "W1", between = "B1"))
+)
+ezw_designs <- list(
+  within = list("fd", list(dv = "DV1", within = "W1")),
+  between = list("fd", list(dv = "DV1", between = "B1")),
+  between_unbalanced = list("fu", list(dv = "DV1", between = "B1")),
+  mixed = list("fd", list(dv = "DV1", within = "W1", between = "B1")),
+  mixed_unbalanced = list("fu", list(dv = "DV1", within = "W1", between = "B1"))
+)
+ezw_types <- list(nan_text = "NaN", na_text = "NA", nan = NaN, na = NA, na_integer_text = "NA_integer_",
+                  null_text = "NULL", null = NULL, hex3 = "0x3", hex1 = "0x1", hex2_upper_l = "0X2L",
+                  hexfloat2 = "0x1p1", hex_a = "0xA", hex_fraction = "0x1.8", imaginary = "1i")
+for (ezw_design in names(ezw_designs)) {
+  for (ezw_type in names(ezw_types)) {
+    ezw_args <- ezw_designs[[ezw_design]][[2]]
+    ezw_args["type"] <- list(ezw_types[[ezw_type]])
+    ezw_cases[[paste0("type_", ezw_type, "_", ezw_design)]] <- list(ezw_designs[[ezw_design]][[1]], ezw_args)
+  }
+}
+ref("report_factorial_anova_conditions", do.call(rbind, lapply(names(ezw_cases), function(case) {
+  ezw_conditions(case, ezw_cases[[case]][[1]], ezw_cases[[case]][[2]])
+})))
+ezw_file <- file.path(tempdir(), "ezw_call")
+ezw_call_text <- function(call) {
+  suppressWarnings(suppressMessages(eval(call)))
+  text <- openxlsx::read.xlsx(paste0(ezw_file, ".xlsx"), sheet = "call")$call
+  sub("file=[^,)]*", "file=FILE", text)
+}
+ezw_calls <- list(
+  default = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", file = ezw_file)),
+  type3 = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", type = 3, file = ezw_file)),
+  type3_integer = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", type = 3L,
+                                               file = ezw_file)),
+  type3_text = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", type = "3",
+                                            file = ezw_file)),
+  type2 = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", type = 2, file = ezw_file)),
+  defaults = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", within = "W1", within_full = NULL,
+                                          between = NULL, within_covariates = NULL, between_covariates = NULL,
+                                          observed = NULL, diff = NULL, reverse_diff = FALSE, type = 3,
+                                          white.adjust = TRUE, detailed = TRUE, return_aov = TRUE, file = ezw_file,
+                                          post_hoc_test = TRUE)),
+  order = quote(report_factorial_anova(type = 3, file = ezw_file, wid = "id", within = "W1", dv = "DV1", df = ezw_fd)),
+  positional = quote(report_factorial_anova(ezw_fd, "DV1", "id", "W1", file = ezw_file)),
+  observed = quote(report_factorial_anova(df = ezw_fd, dv = "DV1", wid = "id", between = "B1", observed = "B1",
+                                          file = ezw_file)),
+  vectors = quote(report_factorial_anova(df = ezw_fd, dv = c("DV1", "DV2"), wid = "id", within = c("W1", "W2"),
+                                         type = 2, file = ezw_file))
+)
+ref("report_factorial_anova_call_texts",
+    data.frame(case = names(ezw_calls), call = vapply(ezw_calls, ezw_call_text, character(1)), row.names = NULL))
+##########################################################################################
+# FACTORIAL ANOVA NA IN WITHIN_FULL CELLS, EMPTY AND INTEGER-LITERAL TYPES, ESCAPED CALL TEXT
+##########################################################################################
+# More rwf::report_factorial_anova() cases: a within_full cell with no value (ez's mean() keeps the NA, so the cell of
+# within is NA and ez stops); diff on a factor whose levels are in another order or have one level unused; factor id,
+# within and between columns with unused levels, a factor with only one level used; ids repeated in every between cell,
+# also with a numeric between factor; type 1 on unbalanced data with diff. Then type given as texts that R reads as code
+# on four designs: "" and " " (an empty argument: ezANOVA's default, type 2), "NA_complex_", "3.0L" (R's parser warns),
+# "0x3L", "-0x3", "+3", ".3e1", "0x.8p2", "F", "0i", "null", NaN and NULL. As the section before: the warnings, then the
+# error or the first and last Effect and F and the first contrast and estimate. Then call texts: type TRUE, flags given,
+# diff with reverse_diff, an empty vector, within_full, a hexadecimal and an empty type, and a file path with a backslash
+# and a single quote, which deparse() writes with the backslash doubled (the temporary folder written TMP).
+ezv_fd <- utils::read.csv(file.path(out_dir, "factorial_data.csv"), stringsAsFactors = FALSE)
+ezv_fu <- ezv_fd[!ezv_fd$id %in% c(1, 2, 14), ]
+ezv_wfna <- ezv_fd
+ezv_wfna$DV1[ezv_wfna$id == 3 & ezv_wfna$W1 == "A" & ezv_wfna$W2 == "D"] <- NA
+ezv_catdiff <- ezv_fd[ezv_fd$W2 != "F", ]
+ezv_catdiff$W2 <- factor(ezv_catdiff$W2, levels = c("E", "D"))
+ezv_catdiff_unused <- ezv_fd
+ezv_catdiff_unused$W2 <- factor(ezv_catdiff_unused$W2, levels = c("F", "E", "D"))
+ezv_catdiff_unused <- ezv_catdiff_unused[ezv_catdiff_unused$W2 != "F", ]
+ezv_three <- ezv_fd
+ezv_three$id <- factor(ezv_three$id, levels = c(sort(unique(ezv_three$id)), 999))
+ezv_three$W1 <- factor(ezv_three$W1, levels = c("A", "B", "C", "Z"))
+ezv_three$B1 <- factor(ezv_three$B1, levels = c("G", "H", "I", "Q"))
+ezv_onelevel <- ezv_fd[ezv_fd$W1 == "A", ]
+ezv_onelevel$W1 <- factor(ezv_onelevel$W1, levels = c("A", "B"))
+# ids 1 to 4 in every B1 x B2 cell; ids 1 to 12 in every B1 cell, B1 as the numbers 1, 2 and 10
+ezv_nonunique2 <- ezv_fd
+ezv_nonunique2$id <- stats::ave(ezv_nonunique2$id, ezv_nonunique2$B1, ezv_nonunique2$B2,
+                                FUN = function(x) match(x, unique(x)))
+ezv_nonunique_num <- ezv_fd
+ezv_nonunique_num$id <- stats::ave(ezv_nonunique_num$id, ezv_nonunique_num$B1, FUN = function(x) match(x, unique(x)))
+ezv_nonunique_num$B1 <- unname(c(G = 1, H = 2, I = 10)[ezv_nonunique_num$B1])
+# na_within: the rows of participant 5 in W1 "A" have no W1 (unique() counts the NA, so ez refactors W1); one: one
+# participant in every B1 x B2 cell, so car stops on the residual df before it reads type
+ezv_na_within <- ezv_fd
+ezv_na_within$W1[ezv_na_within$id == 5 & ezv_na_within$W1 == "A"] <- NA
+ezv_data <- list(
+  fd = ezv_fd, fu = ezv_fu, fu2 = ezv_fu[ezv_fu$W2 != "F", ], wfna = ezv_wfna, catdiff = ezv_catdiff,
+  catdiff_unused = ezv_catdiff_unused, three = ezv_three, onelevel = ezv_onelevel, nonunique2 = ezv_nonunique2,
+  nonunique_num = ezv_nonunique_num, na_within = ezv_na_within,
+  one = ezv_fd[ezv_fd$id %in% c(1, 5, 9, 13, 17, 21, 25, 29, 33), ]
+)
+ezv_conditions <- function(case, data, args) {
+  rows <- list()
+  result <- tryCatch(
+    withCallingHandlers(do.call(report_factorial_anova, c(list(df = ezv_data[[data]], wid = "id"), args)),
+      warning = function(w) {
+        rows[[length(rows) + 1]] <<- data.frame(case = case, kind = "warning", text = conditionMessage(w), value = NA)
+        invokeRestart("muffleWarning")
+      },
+      message = function(m) invokeRestart("muffleMessage")
+    ),
+    error = function(e) e
+  )
+  if (inherits(result, "error")) {
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "error", text = conditionMessage(result), value = NA)
+  } else {
+    last <- nrow(result$omnibus)
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = c("omnibus", "omnibus_last", "post_hoc"),
+                                           text = c(result$omnibus$Effect[c(1, last)], result$post_hoc$contrast[1]),
+                                           value = c(result$omnibus$F[c(1, last)], result$post_hoc$estimate[1]))
+  }
+  do.call(rbind, rows)
+}
+ezv_cases <- list(
+  wfna_within_full = list("wfna", list(dv = "DV1", within = "W1", within_full = "W2")),
+  wfna_within_full_mixed = list("wfna", list(dv = "DV1", within = "W1", within_full = "W2", between = "B1")),
+  wfna_no_full = list("wfna", list(dv = "DV1", within = "W1")),
+  wfna_both = list("wfna", list(dv = "DV1", within = c("W1", "W2"))),
+  catdiff = list("catdiff", list(dv = "DV1", within = "W1", diff = "W2")),
+  catdiff_reverse = list("catdiff", list(dv = "DV1", within = "W1", diff = "W2", reverse_diff = TRUE)),
+  catdiff_unused = list("catdiff_unused", list(dv = "DV1", within = "W1", between = "B2", diff = "W2")),
+  three_factors_unused = list("three", list(dv = c("DV1", "DV2"), within = "W1", between = c("B1", "B2"))),
+  one_level_used = list("onelevel", list(dv = "DV1", within = c("W2", "W1"))),
+  nonunique_two_between = list("nonunique2", list(dv = "DV1", within = "W1", between = c("B1", "B2"))),
+  nonunique_numeric_between = list("nonunique_num", list(dv = "DV2", within = "W2", between = "B1")),
+  type1_unbalanced_diff_mixed = list("fu2", list(dv = "DV1", within = "W1", between = "B1", diff = "W2", type = 1)),
+  type1_unbalanced_diff_between = list("fu2", list(dv = "DV1", between = c("B1", "B2"), diff = "W2", type = 1,
+                                                   white.adjust = FALSE)),
+  type1_within_two = list("fd", list(dv = "DV1", within = c("W1", "W2"), type = 1)),
+  na_within = list("na_within", list(dv = "DV1", within = "W1")),
+  residual_df_0 = list("one", list(dv = "DV1", between = c("B1", "B2"))),
+  residual_df_0_type1 = list("one", list(dv = "DV1", between = c("B1", "B2"), type = 1)),
+  residual_df_0_nan = list("one", list(dv = "DV1", between = c("B1", "B2"), type = NaN)),
+  residual_df_0_null = list("one", list(dv = "DV1", between = c("B1", "B2"), type = NULL)),
+  residual_df_0_type4 = list("one", list(dv = "DV1", between = c("B1", "B2"), type = 4))
+)
+ezv_designs <- list(
+  between2 = list("fd", list(dv = "DV1", between = c("B1", "B2"))),
+  between2_unbalanced = list("fu", list(dv = "DV1", between = c("B1", "B2"))),
+  within2 = list("fd", list(dv = "DV1", within = c("W1", "W2"))),
+  mixed2_unbalanced = list("fu", list(dv = "DV1", within = "W1", between = c("B1", "B2")))
+)
+ezv_types <- list(empty = "", space = " ", na_complex = "NA_complex_", integer_decimal = "3.0L",
+                  integer_fraction = "3.5L", hex_integer = "0x3L", minus_hex = "-0x3", plus = "+3", exponent = ".3e1",
+                  hex_dot = "0x.8p2", false_text = "F", zero_i = "0i", lower_null = "null", nan = NaN, null = NULL)
+for (ezv_design in names(ezv_designs)) {
+  for (ezv_type in names(ezv_types)) {
+    ezv_args <- ezv_designs[[ezv_design]][[2]]
+    ezv_args["type"] <- list(ezv_types[[ezv_type]])
+    ezv_cases[[paste0("type_", ezv_type, "_", ezv_design)]] <- list(ezv_designs[[ezv_design]][[1]], ezv_args)
+  }
+}
+ref("report_factorial_anova_conditions_more", do.call(rbind, lapply(names(ezv_cases), function(case) {
+  ezv_conditions(case, ezv_cases[[case]][[1]], ezv_cases[[case]][[2]])
+})))
+# the path with a backslash: a file "ezv\O'Brien" in the temporary folder on Linux, "O'Brien" in its folder ezv on
+# Windows
+ezv_folder <- file.path(tempdir(), "ezv")
+dir.create(ezv_folder, showWarnings = FALSE)
+ezv_file <- file.path(tempdir(), "ezv_call")
+ezv_path <- paste0(tempdir(), "/ezv\\O'Brien")
+ezv_call_text <- function(call, file = ezv_file) {
+  suppressWarnings(suppressMessages(eval(call)))
+  text <- openxlsx::read.xlsx(paste0(file, ".xlsx"), sheet = "call")$call
+  sub(gsub(" ", "", gsub("\\", "\\\\", tempdir(), fixed = TRUE)), "TMP", sub("file=ezv_file", "file=FILE", text),
+      fixed = TRUE)
+}
+ezv_calls <- list(
+  type_true = quote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id", within = "W1", type = TRUE,
+                                           file = ezv_file)),
+  flags = quote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id", between = "B1", observed = "B1",
+                                       white.adjust = FALSE, detailed = FALSE, return_aov = TRUE, file = ezv_file,
+                                       post_hoc_test = FALSE)),
+  diff_reverse = quote(report_factorial_anova(df = ezv_catdiff, dv = "DV1", wid = "id", within = "W1", diff = "W2",
+                                              reverse_diff = TRUE, file = ezv_file)),
+  empty_vector = quote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id", within = "W1",
+                                              within_covariates = c(), file = ezv_file)),
+  within_full = quote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id", within = "W1", within_full = "W2",
+                                             file = ezv_file)),
+  type_hex = quote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id", between = "B1", type = "0x2",
+                                          file = ezv_file)),
+  type_empty = quote(report_factorial_anova(df = ezv_fu, dv = "DV1", wid = "id", between = c("B1", "B2"), type = "",
+                                            file = ezv_file))
+)
+ezv_texts <- vapply(ezv_calls, ezv_call_text, character(1))
+# match.call() keeps the path as a text only when the call has the text itself
+ezv_texts["escaped_path"] <- ezv_call_text(bquote(report_factorial_anova(df = ezv_fd, dv = "DV1", wid = "id",
+                                                                         within = "W1", file = .(ezv_path))),
+                                           file = ezv_path)
+ref("report_factorial_anova_call_texts_more", data.frame(case = names(ezv_texts), call = unname(ezv_texts)))
+##########################################################################################
+# SMALL DIFFERENCES: QUASI FAMILY, WORD LENGTH TYPES, BLANK LINE OF TETRACHORIC, CHECKS OF PRINCIPAL AND PST
+##########################################################################################
+# rwf::report_logistic of glm(family = quasi) (AIC NA, the call's family), the column classes of
+# rwf::stat_word_char, what psych::tetrachoric and polychoric print on stdout, psych::principal's
+# errors for values of scores and oblique.scores, and GPArotation::pstT/pstQ's errors for W and
+# Target of other shapes. Built from tests/reference/infert.csv and literal data only.
+small_infert <- utils::read.csv(file.path(out_dir, "infert.csv"), stringsAsFactors = FALSE)
+small_quasi <- list(
+  identity = glm(case ~ education, family = quasi, data = small_infert),
+  log = glm(age ~ education + parity, family = quasi(link = "log"), data = small_infert)
+)
+for (case in names(small_quasi)) {
+  utils::capture.output(small_result <- suppressWarnings(rwf::report_logistic(model = small_quasi[[case]])))
+  for (part in c("logistic_output", "model_call", "scores")) {
+    ref(paste0("small_quasi_", case, "_", part), small_result[[part]])
+  }
+  ref(paste0("small_quasi_", case, "_coefficients"),
+      data.frame(term = rownames(small_result$coefficients), small_result$coefficients, check.names = FALSE))
+}
+small_text <- "There are many variations of passages of Lorem Ipsum available,
+but the majority have suffered alteration in some form, by injected humour,
+or randomised words which don't look even slightly believable."
+small_texts <- list(example = small_text, missing_and_number = c(NA, "1234"), with_missing = c(small_text, NA),
+                    with_empty = c(small_text, ""), all_missing = c(NA, NA), empty = "")
+ref("small_stat_word_char_classes", do.call(rbind, lapply(names(small_texts), function(case) {
+  result <- suppressWarnings(rwf::stat_word_char(small_texts[[case]]))
+  data.frame(case = case, column = names(result), class = vapply(result, class, ""),
+             has_na = vapply(result, function(x) anyNA(x), TRUE))
+})))
+small_d <- data.frame(
+  a = c(0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1),
+  b = c(0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0),
+  c = c(1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1)
+)
+small_p <- data.frame(
+  p1 = c(1, 2, 3, 4, 2, 3, 1, 4, 3, 2, 1, 2, 3, 4, 4, 3, 2, 1, 2, 3),
+  p2 = c(2, 2, 3, 4, 1, 3, 1, 3, 4, 2, 1, 1, 3, 4, 3, 3, 2, 2, 2, 4),
+  p3 = c(1, 3, 2, 4, 2, 4, 1, 4, 3, 1, 2, 2, 4, 3, 4, 2, 1, 1, 3, 3)
+)
+small_stdout <- list(
+  tetrachoric_items = quote(psych::tetrachoric(small_d)),
+  tetrachoric_weight = quote(psych::tetrachoric(small_d, weight = rep(1:2, 10))),
+  tetrachoric_y = quote(psych::tetrachoric(small_d[, 1:2], y = small_d[, 3, drop = FALSE])),
+  tetrachoric_table = quote(psych::tetrachoric(matrix(c(10, 20, 30, 40), 2, 2))),
+  tetrachoric_cells = quote(psych::tetrachoric(c(10, 20, 30, 40))),
+  tetrachoric_not_dichotomous = quote(psych::tetrachoric(small_p)),
+  polychoric_items = quote(psych::polychoric(small_p)),
+  polychoric_dichotomous = quote(psych::polychoric(small_d)),
+  polychoric_y = quote(psych::polychoric(small_p[, 1:2], y = small_p[, 3, drop = FALSE])),
+  polychoric_table = quote(psych::polychoric(matrix(c(10, 20, 30, 40), 2, 2)))
+)
+ref("small_choric_stdout", do.call(rbind, lapply(names(small_stdout), function(case) {
+  error <- ""
+  out <- tryCatch(utils::capture.output(invisible(suppressWarnings(suppressMessages(eval(small_stdout[[case]]))))),
+                  error = function(e) {
+                    error <<- conditionMessage(e)
+                    character(0)
+                  })
+  data.frame(case = case, lines = length(out), text = paste(out, collapse = "\n"), error = error)
+})))
+small_x <- small_infert[, c("age", "parity", "induced", "case", "spontaneous")]
+small_values <- list("foo", "TRUE", "yes", NA, NaN, c(TRUE, FALSE), 1, 0, 2.5, logical(0), NULL)
+small_labels <- c("foo", "TRUE", "yes", "NA", "NaN", "c(TRUE, FALSE)", "1", "0", "2.5", "logical(0)", "NULL")
+small_error <- function(expr) tryCatch({
+  force(expr)
+  ""
+}, error = function(e) conditionMessage(e))
+ref("small_principal_errors", do.call(rbind, lapply(seq_along(small_values), function(i) {
+  v <- small_values[i]  # a list of one value, so that NULL stays an argument
+  data.frame(
+    value = small_labels[i],
+    scores_raw = small_error(do.call(psych::principal, c(list(small_x, nfactors = 2), scores = v))),
+    scores_matrix = small_error(do.call(psych::principal, c(list(cor(small_x), nfactors = 2), scores = v))),
+    oblique_oblimin = small_error(do.call(psych::principal, c(list(small_x, nfactors = 2, rotate = "oblimin"),
+                                                              oblique.scores = v))),
+    oblique_varimax = small_error(do.call(psych::principal, c(list(small_x, nfactors = 2, rotate = "varimax"),
+                                                              oblique.scores = v)))
+  )
+})))
+small_arguments <- list(
+  rotate_NULL = list(rotate = NULL), rotate_NA = list(rotate = NA), rotate_two = list(rotate = c("varimax", "none")),
+  rotate_foo = list(rotate = "foo"), rotate_empty = list(rotate = character(0)), nfactors_NULL = list(nfactors = NULL),
+  nfactors_NA = list(nfactors = NA), nfactors_two = list(nfactors = c(2, 3)), nfactors_6 = list(nfactors = 6),
+  nfactors_0 = list(nfactors = 0), nfactors_TRUE = list(nfactors = TRUE)
+)
+ref("small_principal_arguments", do.call(rbind, lapply(names(small_arguments), function(case) {
+  data.frame(case = case, nfactors_1 = small_error(utils::capture.output(suppressMessages(
+    do.call(psych::principal, c(list(small_x), utils::modifyList(list(nfactors = 1), small_arguments[[case]],
+                                                                  keep.null = TRUE))))
+  )), nfactors_2 = small_error(utils::capture.output(suppressMessages(
+    do.call(psych::principal, c(list(small_x), utils::modifyList(list(nfactors = 2), small_arguments[[case]],
+                                                                  keep.null = TRUE))))
+  )))
+})))
+small_a <- matrix(c(.8, .7, .6, .5, .3, .4, -.5, -.6), 4, 2)
+small_w <- matrix(c(0, 0, 1, 1, 1, 1, 0, 0), 4, 2)
+small_pst <- list(
+  w4x2_t3x2 = list(small_w, matrix(0, 3, 2)), w3x2_t3x2 = list(small_w[1:3, ], matrix(0, 3, 2)),
+  w4x3_t4x3 = list(cbind(small_w, 1), matrix(0, 4, 3)), w4x2_t1x2 = list(small_w, matrix(0, 1, 2)),
+  w4x2_t9 = list(small_w, rep(0, 9)), w4x2_t2 = list(small_w, c(.5, 0)), w4x2_t3 = list(small_w, c(.5, 0, .2)),
+  w8_t4x2 = list(c(small_w), matrix(.1, 4, 2))
+)
+ref("small_pst_errors", do.call(rbind, lapply(names(small_pst), function(case) {
+  g <- small_pst[[case]]
+  out <- lapply(c("pstT", "pstQ"), function(f) {
+    rotation <- NULL
+    error <- small_error(rotation <- suppressWarnings(getExportedValue("GPArotation", f)(small_a, W = g[[1]],
+                                                                                       Target = g[[2]])))
+    loadings <- if (is.null(rotation)) rep(NA, 8) else sprintf("%.17g", c(unclass(rotation$loadings)))
+    data.frame(case = case, rotation = f, error = error, cell = 1:8, loading = loadings)
+  })
+  do.call(rbind, out)
+})))
+##########################################################################################
+# SMALL DIFFERENCES 2: N.OBS OF PRINCIPAL, FACTOR.STATS, EMPTY W OR TARGET OF PST, GLM STARTING VALUES
+##########################################################################################
+# psych::principal's errors ("" for none) for values of n.obs with a correlation matrix (psych::factor.stats uses
+# it) and with raw data (psych replaces it by the number of rows), psych::factor.stats for small n.obs,
+# GPArotation::pstT/pstQ's errors for a W or a Target of length zero, and glm()'s errors for responses that the
+# starting values of gaussian() and quasi cannot use. Built from tests/reference/infert.csv and literal data only.
+small2_x <- utils::read.csv(file.path(out_dir, "infert.csv"),
+                            stringsAsFactors = FALSE)[, c("age", "parity", "induced", "case", "spontaneous")]
+small2_error <- function(expr) tryCatch({
+  force(expr)
+  ""
+}, error = function(e) conditionMessage(e))
+small2_values <- list("100", "foo", NA_character_, c(NA, 100), c(100, NA), TRUE, NA, NaN, -3, list(100), 100L,
+                      numeric(0), c("a", "b"), list(100, 200), c(100))
+small2_labels <- c("100_text", "foo", "NA_character", "c(NA, 100)", "c(100, NA)", "TRUE", "NA", "NaN", "-3",
+                   "list(100)", "100L", "numeric(0)", "c(a, b)", "list(100, 200)", "c(100)")
+ref("small2_principal_n_obs", do.call(rbind, lapply(seq_along(small2_values), function(i) {
+  v <- small2_values[i]  # a list of one value
+  matrix_result <- NULL
+  matrix_error <- small2_error(matrix_result <- suppressWarnings(suppressMessages(
+    do.call(psych::principal, c(list(cor(small2_x), nfactors = 2), n.obs = v))
+  )))
+  data.frame(
+    value = small2_labels[i],
+    matrix = matrix_error,
+    matrix_n_obs = if (is.null(matrix_result)) NA else as.numeric(matrix_result$n.obs),
+    raw = small2_error(suppressWarnings(suppressMessages(
+      do.call(psych::principal, c(list(small2_x, nfactors = 2), n.obs = v))
+    ))),
+    oblimin_foo = small2_error(suppressWarnings(suppressMessages(
+      do.call(psych::principal, c(list(cor(small2_x), nfactors = 2, rotate = "oblimin", oblique.scores = "foo"),
+                                  n.obs = v))
+    )))
+  )
+})))
+small2_a <- matrix(c(.8, .7, .6, .5, .3, .4, -.5, -.6), 4, 2)
+small2_w <- matrix(c(0, 0, 1, 1, 1, 1, 0, 0), 4, 2)
+small2_pst <- list(
+  t_empty = list(small2_w, numeric(0)), w_empty = list(numeric(0), matrix(0, 4, 2)),
+  both_empty = list(numeric(0), numeric(0)), w3_t_empty = list(c(1, 0, 1), numeric(0))
+)
+# with the warnings in order ("|" between them): vgQ.pst computes W * L - Btilde twice, for Gq and for f
+ref("small2_pst_empty", do.call(rbind, lapply(names(small2_pst), function(case) {
+  g <- small2_pst[[case]]
+  do.call(rbind, lapply(c("pstT", "pstQ"), function(f) {
+    seen <- character(0)
+    error <- small2_error(withCallingHandlers(
+      getExportedValue("GPArotation", f)(small2_a, W = g[[1]], Target = g[[2]]),
+      warning = function(w) {
+        seen <<- c(seen, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    ))
+    data.frame(case = case, rotation = f, error = error, warnings = paste(seen, collapse = "|"))
+  }))
+})))
+# psych::factor.stats of the two components of the correlation matrix for small values of n.obs: its chisq is
+# negative, and only STATISTIC is set to 0 (RMSEA, BIC and SABIC use the negative value); pwf's principal()
+# calls the same statistics with alpha = .05
+small2_loadings <- suppressMessages(psych::principal(cor(small2_x), nfactors = 2))$loadings
+ref("small2_factor_stats", do.call(rbind, lapply(c(248, 5, 2, 1, 0, -3), function(v) {
+  s <- suppressWarnings(psych::factor.stats(cor(small2_x), small2_loadings, n.obs = v, alpha = .05, fm = "pc"))
+  data.frame(n_obs = v, STATISTIC = s$STATISTIC, PVAL = s$PVAL, CFI = s$CFI, TLI = s$TLI,
+             RMSEA = s$RMSEA[["RMSEA"]], lower = s$RMSEA[["lower"]], upper = s$RMSEA[["upper"]], BIC = s$BIC,
+             SABIC = s$SABIC)
+})))
+# glm()'s errors for responses that the starting values of gaussian() and quasi cannot use: R stops before it has
+# a model for rwf::report_logistic
+small2_infert <- utils::read.csv(file.path(out_dir, "infert.csv"), stringsAsFactors = FALSE)
+small2_infert$zero_negative <- small2_infert$spontaneous - 1  # -1, 0 and 1
+small2_infert$negative <- ifelse(small2_infert$spontaneous == 0, -1, small2_infert$spontaneous)  # -1, 1 and 2
+small2_glm <- list(
+  gaussian_log_zero = list("case", gaussian(link = "log")),
+  gaussian_inverse_zero = list("case", gaussian(link = "inverse")),
+  gaussian_log_negative = list("negative", gaussian(link = "log")),
+  quasi_log_zero = list("case", quasi(link = "log")),
+  quasi_log_negative = list("negative", quasi(link = "log")),
+  quasi_log_zero_negative = list("zero_negative", quasi(link = "log")),
+  quasi_inverse_zero = list("case", quasi(link = "inverse")),
+  quasi_inverse_negative = list("negative", quasi(link = "inverse")),
+  quasi_identity_zero_negative = list("zero_negative", quasi)
+)
+ref("small2_glm_start_errors", do.call(rbind, lapply(names(small2_glm), function(case) {
+  g <- small2_glm[[case]]
+  data.frame(case = case, error = small2_error(suppressWarnings(
+    glm(stats::as.formula(paste(g[[1]], "~ education")), family = g[[2]], data = small2_infert)
+  )))
+})))
+##########################################################################################
+# SIMULATE DATA OPTIONS (empirical, skewness and kurtosis, ov.var, standardized, thresholds)
+##########################################################################################
+# lavaan::simulateData with empirical = TRUE (lav_mvrnorm's centered, rotated and scaled draws), skewness and
+# kurtosis (Vale-Maurelli: Fleishman coefficients and intermediate correlations, both from nlminb), ov.var
+# (lav_unstandardize_ov) and threshold lines (ordered indicators, cut after centering unless ordered.center =
+# FALSE). The Fleishman coefficients come from lavaan's own inner functions, taken from the body of
+# lav_data_valemaurelli1983, with whether lavaan warns ("did not converge, or it did not find the roots").
+sim_options_a <- "F =~ 1*x1 + 0.8*x2 + 0.6*x3"
+sim_options_b <- "y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2; y ~~ 0.8*y"
+sim_options_c <- "F =~ 1*a1 + 0.7*a2 + 0.5*a3; G =~ 1*b1 + 0.6*b2; G ~ 0.4*F; a1 ~ 0.3*1; b2 ~ -0.2*1"
+sim_options_d <- "F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 ~~ 0.3*x2; F ~~ 1.5*F"
+sim_options_t <- "F =~ 1*x1 + 0.8*x2 + 0.6*x3 + 0.7*x4; x1 | -0.5*t1 + 0.5*t2; x2 | t1; x3 | 1*t2 + -1*t1"
+sim_options_cases <- list(
+  empirical_a = list(model = sim_options_a, sample.nobs = 50, seed = 1, empirical = TRUE),
+  empirical_b = list(model = sim_options_b, sample.nobs = 200, seed = 2026, empirical = TRUE),
+  empirical_c = list(model = sim_options_c, sample.nobs = 100, seed = 7, empirical = TRUE),
+  empirical_groups = list(model = sim_options_a, sample.nobs = c(30, 20), seed = 5, empirical = TRUE),
+  skew_kurt_a = list(model = sim_options_a, sample.nobs = 50, seed = 1, skewness = 1, kurtosis = 2),
+  skew_kurt_c = list(model = sim_options_c, sample.nobs = 100, seed = 7, skewness = c(0, 1, 2, -1, 0.5),
+                     kurtosis = c(1, 3, 8, 2, 0)),
+  skew_only_b = list(model = sim_options_b, sample.nobs = 80, seed = 3, skewness = 1.5),
+  kurt_only_b = list(model = sim_options_b, sample.nobs = 80, seed = 3, kurtosis = 4),
+  skew_kurt_groups = list(model = sim_options_d, sample.nobs = c(40, 30), seed = 8, skewness = 0.5, kurtosis = 1),
+  ov_var_a = list(model = sim_options_a, sample.nobs = 50, seed = 1, ov.var = c(4, 9, 0.25)),
+  ov_var_b = list(model = sim_options_b, sample.nobs = 60, seed = 2, ov.var = c(2, 3, 0.5)),
+  ov_var_c = list(model = sim_options_c, sample.nobs = 40, seed = 7, ov.var = c(1, 2, 3, 4, 5)),
+  ov_var_d = list(model = sim_options_d, sample.nobs = 40, seed = 6, ov.var = c(2, 3, 4)),
+  thresholds = list(model = sim_options_t, sample.nobs = 60, seed = 4),
+  thresholds_uncentered = list(model = sim_options_t, sample.nobs = 60, seed = 4, ordered.center = FALSE),
+  thresholds_empirical = list(model = sim_options_t, sample.nobs = 80, seed = 12, empirical = TRUE),
+  thresholds_skew_kurt = list(model = sim_options_t, sample.nobs = 80, seed = 13, skewness = 1, kurtosis = 3)
+)
+for (case in names(sim_options_cases)) {
+  sim_options_data <- suppressWarnings(do.call(lavaan::simulateData, sim_options_cases[[case]]))
+  ref(paste0("sem_simdata_options_", case), sim_options_data)
+}
+ref("sem_simdata_options_empirical_cov", lavaan::simulateData(sim_options_c, sample.nobs = 100, seed = 3,
+                                                              empirical = TRUE, return.type = "cov"))
+sim_options_vm <- new.env(parent = asNamespace("lavaan"))
+eval(body(lavaan:::lav_data_valemaurelli1983)[[2]], sim_options_vm)  # fleishman1978_abcd
+eval(body(lavaan:::lav_data_valemaurelli1983)[[3]], sim_options_vm)  # get_icov
+sim_options_grid <- expand.grid(skewness = c(0, 0.5, 1, 1.5, 2, -1), kurtosis = c(0, 1, 2, 3, 4, 8))
+sim_options_grid <- do.call(rbind, lapply(seq_len(nrow(sim_options_grid)), function(i) {
+  warned <- FALSE
+  coefficients <- withCallingHandlers(
+    sim_options_vm$fleishman1978_abcd(skewness = sim_options_grid$skewness[i],
+                                      kurtosis = sim_options_grid$kurtosis[i]),
+    warning = function(w) {
+      warned <<- TRUE
+      invokeRestart("muffleWarning")
+    })
+  data.frame(skewness = sim_options_grid$skewness[i], kurtosis = sim_options_grid$kurtosis[i],
+             a = coefficients[1], b = coefficients[2], c = coefficients[3], d = coefficients[4], warned = warned)
+}))
+ref("sem_simdata_options_fleishman", sim_options_grid)
+sim_options_icov <- expand.grid(first = 1:3, second = 1:3, r = c(-0.6, 0.2, 0.5, 0.8))
+sim_options_coef <- rbind(sim_options_vm$fleishman1978_abcd(1, 2), sim_options_vm$fleishman1978_abcd(0, 4),
+                          sim_options_vm$fleishman1978_abcd(-0.5, 1))
+sim_options_icov$skewness_1 <- c(1, 0, -0.5)[sim_options_icov$first]
+sim_options_icov$kurtosis_1 <- c(2, 4, 1)[sim_options_icov$first]
+sim_options_icov$skewness_2 <- c(1, 0, -0.5)[sim_options_icov$second]
+sim_options_icov$kurtosis_2 <- c(2, 4, 1)[sim_options_icov$second]
+sim_options_icov$rho <- vapply(seq_len(nrow(sim_options_icov)), function(i) {
+  one <- sim_options_coef[sim_options_icov$first[i], ]
+  two <- sim_options_coef[sim_options_icov$second[i], ]
+  sim_options_vm$get_icov(one[2], one[3], one[4], two[2], two[3], two[4], r = sim_options_icov$r[i])
+}, numeric(1))
+ref("sem_simdata_options_icov", sim_options_icov[, c("skewness_1", "kurtosis_1", "skewness_2", "kurtosis_2", "r",
+                                                     "rho")])
+# standardized = TRUE (unspecified loadings 0.7, the residual variances of the observed variables from a fit with
+# correlation = TRUE, negative ones set to 1), ordered variables in regressions, and ov.var with thresholds (the
+# delta parameterization makes x1's residual variance negative: lavaan warns that sigma is not positive
+# semidefinite); with the warnings lavaan gives
+sim_options_more <- list(
+  standardized_chain = list(model = "y1 ~ 0.5*x; y2 ~ 0.4*y1", sample.nobs = 50, seed = 21, standardized = TRUE),
+  standardized_latent = list(model = "F =~ x1 + x2; G =~ y1 + 0.5*y2; G ~ 0.6*F; z ~ 0.3*G + 0.2*F",
+                             sample.nobs = 50, seed = 22, standardized = TRUE),
+  standardized_user_variance = list(model = "F =~ x1 + x2 + x3; x1 ~~ 0.2*x1", sample.nobs = 50, seed = 23,
+                                    standardized = TRUE),
+  standardized_covariance = list(model = "y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2", sample.nobs = 50, seed = 24,
+                                 standardized = TRUE),
+  standardized_large = list(model = "F =~ 1.2*x1 + 0.8*x2 + x3; y ~ 1.1*F", sample.nobs = 50, seed = 25,
+                            standardized = TRUE),
+  # predictors and latent variables keep their variances; lavaan warns about those of outcomes and of
+  # latent variables that are outcomes or indicators, and about those of observed variables
+  standardized_predictor_variance = list(model = "y ~ 0.5*x + 0.3*w; x ~~ 2*x; w ~~ 0.5*x", sample.nobs = 50,
+                                         seed = 28, standardized = TRUE),
+  standardized_latent_variance = list(model = "F =~ x1 + x2; F ~~ 1.5*F", sample.nobs = 50, seed = 29,
+                                      standardized = TRUE),
+  standardized_outcome_variance = list(model = "F =~ x1 + x2; G =~ y1 + y2; G ~ 0.5*F; G ~~ 0.5*G",
+                                       sample.nobs = 50, seed = 30, standardized = TRUE),
+  standardized_higher = list(model = "F1 =~ a1 + a2; F2 =~ b1 + b2; H =~ 0.8*F1 + 0.6*F2; a1 ~ 0.5*1",
+                             sample.nobs = 50, seed = 31, standardized = TRUE),
+  # standardized, then rescaled by ov.var
+  standardized_ov_var_sem = list(model = "F =~ x1 + 0.5*x2 + 0.6*x3; G =~ y1 + y2; G ~ 0.4*F; y3 ~ 0.3*G + 0.2*z",
+                                 sample.nobs = 50, seed = 32, standardized = TRUE, ov.var = c(2, 3, 4, 5, 6, 7, 8)),
+  standardized_ov_var_covariance = list(model = "y ~ 0.5*x1 + 0.3*x2; x1 ~~ 0.4*x2", sample.nobs = 50, seed = 33,
+                                        standardized = TRUE, ov.var = c(2, 3, 0.5)),
+  standardized_ov_var_indicators = list(model = "F =~ x1 + x2 + 0.5*x3; x1 ~~ 0.3*x2; x2 ~ 0.2*1",
+                                        sample.nobs = 50, seed = 34, standardized = TRUE, ov.var = c(4, 2, 1)),
+  # standardized with ordered variables: the delta parameterization keeps their residual variances, also a
+  # negative one (x1 of standardized_large_thresholds)
+  standardized_thresholds = list(model = "F =~ x1 + x2 + 0.5*x3; x1 | 0*t1 + 0.5*t2; y ~ 0.4*F; x2 | 1.5*t1",
+                                 sample.nobs = 60, seed = 35, standardized = TRUE),
+  standardized_large_thresholds = list(model = "F =~ 1.3*x1 + x2; x1 | 0*t1; y ~ 0.4*x1", sample.nobs = 60,
+                                       seed = 36, standardized = TRUE),
+  ordered_outcome = list(model = "y ~ 0.5*x; y | 0.2*t1", sample.nobs = 60, seed = 26),
+  ordered_regressed_indicator = list(model = "F =~ x1 + x2 + x3; x1 ~ 0.4*z; x1 | 0*t1 + 0.8*t2",
+                                     sample.nobs = 60, seed = 27),
+  ordered_ov_var = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 | -0.5*t1 + 0.5*t2", sample.nobs = 40,
+                        seed = 3, ov.var = c(4, 9, 0.25))
+)
+sim_options_warnings <- character(0)
+for (case in names(sim_options_more)) {
+  sim_options_warned <- character(0)
+  sim_options_data <- withCallingHandlers(do.call(lavaan::simulateData, sim_options_more[[case]]),
+                                          warning = function(w) {
+                                            sim_options_warned <<- c(sim_options_warned, conditionMessage(w))
+                                            invokeRestart("muffleWarning")
+                                          })
+  ref(paste0("sem_simdata_options_", case), sim_options_data)
+  sim_options_warnings <- c(sim_options_warnings, paste0(case, ": ", gsub("\\s+", " ", trimws(sim_options_warned))))
+}
+ref("sem_simdata_options_warnings", data.frame(warning = sim_options_warnings))
+##########################################################################################
+# SIMULATE DATA ORDERED MEANS, STANDARDIZED VARIANCES AND OV.VAR COVARIANCES
+##########################################################################################
+# lavaan::simulateData with ordered variables whose latent responses have a mean (a latent mean, an intercept, or
+# the intercept of an ordered mediator): lav_model_mu gives an ordered variable mean 0, which shows with
+# ordered.center = FALSE; thresholds of exogenous predictors and variances of ordered variables (both warn);
+# standardized = TRUE with an observed variable only in covariances or intercepts, whose variance the fit with
+# correlation = TRUE sets to 1; and ov.var with a covariance written observed ~~ latent, which lavaanify turns into
+# latent ~~ observed, so that lav_unstandardize_ov leaves it as it is. Variables only in covariances take the order
+# of the statements after lav_pt_covariance_reorder (which swaps x3 ~~ x1 into x1 ~~ x3), also the order of ov.var.
+# With the warnings lavaan gives.
+sim_extra_cases <- list(
+  covariance_order = list(model = "x1 ~~ 0.2*x2; x3 ~~ 0.5*x1; x4 ~ 1*1; x5 ~~ 0.3*x3", sample.nobs = 20, seed = 89),
+  ov_var_covariance_order = list(model = "x1 ~~ 0.2*x2; x3 ~~ 0.5*x1; x4 ~ 1*1; x5 ~~ 0.3*x3", sample.nobs = 20,
+                                 seed = 90, ov.var = c(1, 2, 3, 4, 5)),
+  ov_var_observed_latent = list(model = "F =~ 1*x1 + 0.8*x2; x3 ~~ 0.3*F", sample.nobs = 30, seed = 82,
+                                ov.var = c(1, 2, 3)),
+  ov_var_predictor_latent = list(model = "y ~ 0.5*x; x ~~ 0.4*F; F =~ 1*a + 0.7*b", sample.nobs = 30, seed = 88,
+                                 ov.var = c(2, 3, 4, 5)),
+  standardized_ov_var_covariance_only = list(model = "F =~ x1 + x2 + x3; z ~~ 2*z; z ~~ 0.3*x1", sample.nobs = 30,
+                                             seed = 77, standardized = TRUE, ov.var = c(1, 2, 3, 4)),
+  ordered_latent_mean_uncentered = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; F ~ 0.5*1; x1 | 0*t1 + 1*t2",
+                                        sample.nobs = 50, seed = 44, ordered.center = FALSE),
+  ordered_intercept_uncentered = list(model = "F =~ 1*x1 + 0.8*x2; x1 ~ 0.5*1; x1 | 0*t1", sample.nobs = 40,
+                                      seed = 49, ordered.center = FALSE),
+  ordered_mediator_uncentered = list(model = "y ~ 0.5*x + 2*1; y | 0*t1; z ~ 0.4*y", sample.nobs = 40, seed = 74,
+                                     ordered.center = FALSE),
+  ordered_exogenous = list(model = "y ~ 0.5*x + 0.3*w; x | 0.2*t1; w | 0*t1", sample.nobs = 60, seed = 46),
+  ordered_variances = list(model = "y ~ 0.5*x + 0.3*w; x ~~ 2*x; w ~~ 0.5*w; x | 0*t1; w | 0*t1",
+                           sample.nobs = 60, seed = 45),
+  standardized_covariance_only = list(model = "F =~ x1 + x2 + x3; z ~~ 2*z; z ~~ 0.3*x1", sample.nobs = 30,
+                                      seed = 67, standardized = TRUE),
+  standardized_latent_covariance = list(model = "F =~ x1 + x2 + x3; F ~~ 0.3*z; z ~~ 2*z", sample.nobs = 30,
+                                        seed = 75, standardized = TRUE),
+  standardized_intercept_only = list(model = "F =~ x1 + x2 + x3; z ~ 0.5*1; z ~~ 2*z", sample.nobs = 30,
+                                     seed = 76, standardized = TRUE)
+)
+sim_extra_warnings <- character(0)
+for (case in names(sim_extra_cases)) {
+  sim_extra_warned <- character(0)
+  sim_extra_data <- withCallingHandlers(do.call(lavaan::simulateData, sim_extra_cases[[case]]),
+                                        warning = function(w) {
+                                          sim_extra_warned <<- c(sim_extra_warned, conditionMessage(w))
+                                          invokeRestart("muffleWarning")
+                                        })
+  ref(paste0("sem_simdata_options_", case), sim_extra_data)
+  sim_extra_warnings <- c(sim_extra_warnings, paste0(case, ": ", gsub("\\s+", " ", trimws(sim_extra_warned))))
+}
+ref("sem_simdata_options_extra_warnings", data.frame(warning = sim_extra_warnings))
+# equal thresholds stop in cut()
+ref("sem_simdata_options_extra_errors", data.frame(
+  case = "ordered_equal_thresholds",
+  error = tryCatch(lavaan::simulateData("F =~ 1*x1 + 0.8*x2; x1 | 0*t1 + 0*t2", sample.nobs = 30, seed = 48),
+                   error = function(e) conditionMessage(e))
+))

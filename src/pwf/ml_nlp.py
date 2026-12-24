@@ -414,7 +414,11 @@ def stat_word_char(text, dictionary=None):
     pandas.DataFrame: One row per text with words, mean_char, sd_char,
     max_char, min_char, spell_error. As in rwf, the statistics words of R's
     hunspell::en_stats (EN_STATS) count as spelled correctly. A missing text
-    gives words 1, the lengths missing and spell_error 0, as in rwf.
+    gives words 1, the lengths missing and spell_error 0, as in rwf. words,
+    max_char, min_char and spell_error are integers, as R's nchar() counts;
+    as in R, max_char and min_char become floats when a text has no words
+    (R's max() of nothing is -Inf, its min() Inf), and, as pandas has no
+    integer NA, when a text is missing (R: an integer NA).
 
     Examples:
     >>> text = ("There are many variations of passages of Lorem Ipsum available,\\n"
@@ -422,7 +426,7 @@ def stat_word_char(text, dictionary=None):
     ...         "or randomised words which don't look even slightly believable.")
     >>> stat_word_char(text)
        words  mean_char   sd_char  max_char  min_char  spell_error
-    0     32    5.21875  2.802469      10.0       1.0            4
+    0     32    5.21875  2.802469        10         1            4
     """
     checker = _hunspell_dictionary(dictionary)
     rows = []
@@ -438,8 +442,9 @@ def stat_word_char(text, dictionary=None):
             "words": len(words),
             "mean_char": float(lengths.mean()) if len(lengths) else np.nan,
             "sd_char": float(lengths.std(ddof=1)) if len(lengths) > 1 else np.nan,
-            "max_char": float(lengths.max()) if len(lengths) else -np.inf,
-            "min_char": float(lengths.min()) if len(lengths) else np.inf,
+            # R: max() and min() of nchar()'s integers are integers, of nothing -Inf and Inf
+            "max_char": int(lengths.max()) if len(lengths) else -np.inf,
+            "min_char": int(lengths.min()) if len(lengths) else np.inf,
             "spell_error": len(misspelled),
         })
     return pd.DataFrame(rows)

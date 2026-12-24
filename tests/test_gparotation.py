@@ -3,6 +3,8 @@ Tests of src/pwf/_gparotation.py against R: GPArotation's targetT/targetQ/pstT/p
 psych's bifactor/biquartimin/varimin/TargetQ/target.rot, and psych::fa(rotate = <each>) on the same unrotated loadings.
 References: tests/reference/gparotation_*.csv (section "GPA ROTATIONS" of make_reference.R).
 """
+import warnings
+
 import numpy as np
 import pytest
 
@@ -280,3 +282,62 @@ def test_target_with_a_rotation_that_has_no_target_raises_like_psych(inputs, rot
     a = inputs["bfi_3"]["unrotated"]
     with pytest.raises(TypeError, match="unused argument"):
         gp.rotate_psych(a, rotate, target=inputs["bfi_3"]["target_full"])
+
+
+# small_pst_errors of make_reference.R: GPArotation::pstT and pstQ with W and Target of other shapes
+# (R's errors), and with vectors that R recycles down the columns (the loadings)
+SMALL_A = np.array([[.8, .3], [.7, .4], [.6, -.5], [.5, -.6]])
+SMALL_W = np.array([[0, 1], [0, 1], [1, 0], [1, 0]], dtype=float)
+SMALL_PST = {
+    "w4x2_t3x2": (SMALL_W, np.zeros((3, 2))), "w3x2_t3x2": (SMALL_W[:3], np.zeros((3, 2))),
+    "w4x3_t4x3": (np.column_stack([SMALL_W, np.ones(4)]), np.zeros((4, 3))),
+    "w4x2_t1x2": (SMALL_W, np.zeros((1, 2))), "w4x2_t9": (SMALL_W, np.zeros(9)),
+    "w4x2_t2": (SMALL_W, np.array([.5, 0])), "w4x2_t3": (SMALL_W, np.array([.5, 0, .2])),
+    "w8_t4x2": (SMALL_W.ravel(order="F"), np.full((4, 2), .1)),
+}
+
+
+@pytest.mark.parametrize("case", list(SMALL_PST))
+@pytest.mark.parametrize("rotation", ("pstT", "pstQ"))
+def test_pst_checks_w_and_target_as_gparotation(case, rotation):
+    expected = _load_reference("small_pst_errors", keep_default_na=False)
+    expected = expected[(expected["case"] == case) & (expected["rotation"] == rotation)]
+    w, target = SMALL_PST[case]
+    function = gp.pst_t if rotation == "pstT" else gp.pst_q
+    message = expected["error"].iloc[0]
+    if message:
+        with pytest.raises(ValueError) as failure:
+            function(SMALL_A, w, target)
+        assert str(failure.value).startswith(message)
+        return
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = function(SMALL_A, w, target)
+    # R warns that 8 is not a multiple of 3 when it recycles the Target of three values
+    assert any("not a multiple" in str(item.message) for item in caught) == (case == "w4x2_t3")
+    np.testing.assert_allclose(result.loadings.ravel(order="F"), expected["loading"].astype(float),
+                               atol=1e-6)
+
+
+# small2_pst_empty of make_reference.R: a W or Target of length zero makes GPArotation's gradient
+# numeric(0), and GPForth's crossprod(A, Gq) (GPFoblq's t(L) %*% Gq) stops
+SMALL2_PST = {"t_empty": (SMALL_W, np.zeros(0)), "w_empty": (np.zeros(0), np.zeros((4, 2))),
+              "both_empty": (np.zeros(0), np.zeros(0)),
+              "w3_t_empty": (np.array([1., 0, 1]), np.zeros(0))}
+
+
+@pytest.mark.parametrize("case", list(SMALL2_PST))
+@pytest.mark.parametrize("rotation", ("pstT", "pstQ"))
+def test_pst_stops_for_w_or_target_of_length_zero_as_gparotation(case, rotation):
+    expected = _load_reference("small2_pst_empty", keep_default_na=False)
+    rows = (expected["case"] == case) & (expected["rotation"] == rotation)
+    expected = expected[rows].iloc[0]
+    w, target = SMALL2_PST[case]
+    function = gp.pst_t if rotation == "pstT" else gp.pst_q
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(ValueError) as failure:
+            function(SMALL_A, w, target)
+    assert str(failure.value) == expected["error"]
+    # R's warnings in order: w3_t_empty recycles W over the 8 loadings in W * L, twice
+    assert "|".join(str(item.message) for item in caught) == expected["warnings"]

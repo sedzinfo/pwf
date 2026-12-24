@@ -36,14 +36,14 @@ try:  # plotnine's theme_bw with ggplot2's left-aligned title
 except ImportError:
     from _rcompat import theme_bw
 try:
-    from ._rcompat import gg_linewidth, gg_point, r_number
+    from ._rcompat import gg_linewidth, gg_point, r_data_matrix, r_number
     from .functions_excel import excel_confusion_matrix, excel_critical_value
     from .functions_plot import report_pdf
     from .functions_strings import str_aes
     from .functions_train_test import result_confusion_performance
     from .glm_linear_regression import plot_scatterplot
 except ImportError:
-    from _rcompat import gg_linewidth, gg_point, r_number
+    from _rcompat import gg_linewidth, gg_point, r_data_matrix, r_number
     from functions_excel import excel_confusion_matrix, excel_critical_value
     from functions_plot import report_pdf
     from functions_strings import str_aes
@@ -310,10 +310,12 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     Parameters:
     model (xgboost.Booster or XGBModel): The model.
     validation_data (pandas.DataFrame, optional): Data with the model's
-        features and the label column. For a model trained on a matrix
-        without column names, its columns other than label are the
-        predictors, in the training order, and there must be as many as the
-        model has features; without validation_data, such a model's
+        features and the label column. As R's data.matrix(), a factor
+        (categorical) column becomes its codes, a text column the codes of
+        its sorted levels and a logical column 0 and 1. For a model trained
+        on a matrix without column names, its columns other than label are
+        the predictors, in the training order, and there must be as many as
+        the model has features; without validation_data, such a model's
         features are named f0, f1, ..., as xgboost names them.
     label (str, optional): Outcome column of validation_data.
     file (str, optional): Output filename without extension; None writes
@@ -338,8 +340,6 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     Examples:
     rwf's example. R's MASS::Boston is not shipped by pwf, so the regression model uses
     df_insurance; the files go into a new temporary folder (rwf: R's temporary folder).
-    report_xgboost does not yet turn a factor of validation_data into its codes, as R's
-    data.matrix does, so the example does that for education (as k_fold does for training).
 
     >>> import os, shutil, tempfile
     >>> import xgboost
@@ -360,9 +360,8 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
     ...     {}, fold["train"], num_boost_round=20,
     ...     evals=[(d, name) for name, d in fold["watchlist"].items()],
     ...     evals_result=evals_regression)
-    >>> validation = train_test_classification["f"]["test"]["f1"]
-    >>> validation = validation.assign(education=validation["education"].cat.codes + 1)
-    >>> report_xgboost(model=xgb_classification, validation_data=validation,
+    >>> report_xgboost(model=xgb_classification,
+    ...                validation_data=train_test_classification["f"]["test"]["f1"],
     ...                label=train_test_classification["outcome"],
     ...                file=os.path.join(folder, "Classification"),
     ...                evals_result=evals_classification)
@@ -401,7 +400,8 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
         if missing:
             raise ValueError("validation_data is missing required features: " + ", ".join(missing))
         observed = validation_data[label].to_numpy()
-        matrix = xgb.DMatrix(validation_data[feature_names].to_numpy(dtype=float),
+        # R's data.matrix(): factors and text become their codes, logicals 0 and 1
+        matrix = xgb.DMatrix(r_data_matrix(validation_data[feature_names]),
                              feature_names=feature_names if booster.feature_names else None)
         # R's predict() stops at the best iteration of a model trained with early stopping; Booster.predict uses all
         best = int(booster.attr("best_iteration")) if booster.attr("best_iteration") is not None else None

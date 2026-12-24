@@ -36,6 +36,19 @@ def test_emulation_gives_the_x87_results():
     assert _ldouble.to_double(one) == 1.0
 
 
+def test_sums_of_one_column_round_near_ties_exactly():
+    """(1 + 2^-60) + (2^-64 + 2^-127) lies just above a rounding midpoint, and the double-double
+    sum loses the 2^-127, so the exact rounding gives 1 + 9 * 2^-63: for one column (1-D terms, as
+    in R's sum()) as for several. The sum of 1-D terms was a numpy scalar, which ignored the exact
+    result, so the tie went to even: 1 + 8 * 2^-63."""
+    hi, lo = np.array([1.0, 2.0 ** -64]), np.array([2.0 ** -60, 2.0 ** -127])
+    expected = ("0x1.0000000000000p+0", "0x1.2000000000000p-60")
+    assert _hex(_ldouble.seq_sum(LD(hi, lo))) == expected
+    assert _hex(_ldouble._finite_seq_sum(hi, lo)) == expected
+    both = _ldouble.seq_sum(LD(np.column_stack([hi, hi]), np.column_stack([lo, lo])))
+    assert [_hex(both[k]) for k in range(2)] == [expected] * 2
+
+
 def test_emulation_keeps_nan_inf_and_signed_zeros():
     a = LD(np.array([np.nan, np.inf, 1.0, -0.0, 0.0]))
     b = LD(np.array([1.0, 1.0, 0.0, 3.0, -2.0]))

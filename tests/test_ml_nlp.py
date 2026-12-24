@@ -155,3 +155,28 @@ def test_clear_text_keeps_pandas_missing_values():
     assert ml_nlp.clear_text(texts) == ["ab", pd.NA]
     assert ml_nlp.clear_stopwords(texts) == ["ab", pd.NA]
     assert ml_nlp.clear_text(pd.NA) == [pd.NA]
+
+
+def test_stat_word_char_column_types_as_rwf(reference):
+    """small_stat_word_char_classes of make_reference.R: R's integer columns are integers here, its
+    numeric columns floats; an integer column with NA is a float column (pandas has no integer
+    NA)."""
+    text = ("There are many variations of passages of Lorem Ipsum available,\n"
+            "but the majority have suffered alteration in some form, by injected humour,\n"
+            "or randomised words which don't look even slightly believable.")
+    texts = {"example": text, "missing_and_number": [None, "1234"], "with_missing": [text, None],
+             "with_empty": [text, ""], "all_missing": [None, None], "empty": ""}
+    expected = reference("small_stat_word_char_classes")
+    for case, value in texts.items():
+        try:
+            result = ml_nlp.stat_word_char(value)
+        except FileNotFoundError:
+            pytest.skip("no hunspell en_US dictionary on this machine")
+        rows = expected[expected["case"] == case]
+        assert list(result.columns) == rows["column"].tolist()
+        for _, row in rows.iterrows():
+            kind = result[row["column"]].dtype.kind
+            if row["class"] == "integer" and not row["has_na"]:
+                assert kind == "i", (case, row["column"])
+            else:
+                assert kind == "f", (case, row["column"])

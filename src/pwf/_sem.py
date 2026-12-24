@@ -74,9 +74,11 @@ import pandas as pd
 from scipy import optimize, stats
 
 try:
+    from . import _ldouble as _ld  # R's long double on every platform
     from ._ordinal import _NAME, _linear, _parse_term
     from ._rcompat import r_deparse_call, r_optim_bfgs, r_uniroot
 except ImportError:
+    import _ldouble as _ld
     from _ordinal import _NAME, _linear, _parse_term
     from _rcompat import r_deparse_call, r_optim_bfgs, r_uniroot
 
@@ -1604,6 +1606,56 @@ class SEMFit:
             table = table.drop(columns="std.nox")  # lavaan has the column only with fixed predictors
         return table
 
+    def standardized_solution(self, level=0.95):
+        """
+        lavaan::standardizedSolution(fit) (type "std.all") of the rows of the parameter table:
+        est.std (the std.all column of parameter_estimates()) with delta-method standard errors,
+        sqrt(diag(J V J')), where J holds the derivatives of every row's est.std by the free
+        parameters (central differences; lavaan takes complex steps) and V is vcov. As lavaan's, a
+        negative variance there gives no standard error and one below eps^(1/4) is 0, with no z and
+        p value; p is 2 * (1 - pnorm(|z|)). A label column follows rhs when the model has labels;
+        the index is lavaan's row numbers.
+        """
+        theta = np.array([prm.value for prm in self.free], dtype=float)
+        sigma = self.sigma
+
+        def standardized():
+            self.sigma = self.implied()
+            return np.array([self._standardized(prm)[1] for prm in self.table], dtype=float)
+
+        try:
+            est_std = standardized()
+            jacobian = np.zeros((len(self.table), len(theta)))
+            for k in range(len(theta)):
+                step = 1e-6 * max(1.0, abs(theta[k]))
+                up, down = theta.copy(), theta.copy()
+                up[k] += step
+                down[k] -= step
+                self._all_matrices(up)
+                high = standardized()
+                self._all_matrices(down)
+                low = standardized()
+                jacobian[:, k] = (high - low) / (2 * step)
+        finally:
+            self._all_matrices(theta)
+            self.sigma = sigma
+        with np.errstate(invalid="ignore"):
+            variances = np.einsum("ik,kl,il->i", jacobian, self.vcov, jacobian)
+            se = np.sqrt(np.where(variances < 0, np.nan, variances))
+        se[se < np.finfo(float).eps ** 0.25] = 0.0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z = np.where(se == 0, np.nan, est_std / np.where(se == 0, 1.0, se))
+        z_crit = stats.norm.ppf(1 - (1 - level) / 2)
+        table = pd.DataFrame({
+            "lhs": [prm.lhs for prm in self.table], "op": [prm.op for prm in self.table],
+            "rhs": [prm.rhs for prm in self.table], "label": [prm.label for prm in self.table],
+            "est.std": est_std, "se": se, "z": z, "pvalue": 2 * (1 - stats.norm.cdf(np.abs(z))),
+            "ci.lower": est_std - z_crit * se, "ci.upper": est_std + z_crit * se},
+            index=range(1, len(self.table) + 1))
+        if not any(prm.label for prm in self.table):
+            table = table.drop(columns="label")  # lavaan has it only when the model has labels
+        return table
+
     def _simple_bounds(self):
         """The simple bounds (lavaan's lower and upper of the table): {row: [bound, ...]}."""
         bounds = {}
@@ -2541,11 +2593,52 @@ def _lavaan_call(kind, frame, model, data, std_lv, missing, meanstructure, fixed
     return [line.replace(" ", "") for line in r_deparse_call("lavaan::lavaan", arguments)]
 
 
-def _simulate_population(model):
+def _simulate_thresholds(model):
+    """
+    Splits the threshold lines ("x1 | -0.5*t1 + 0.5*t2") off lavaan syntax, as lavaan::simulateData
+    reads them: the rest of the syntax and, for each ordered variable, its thresholds sorted (a
+    threshold without a value is 0, lavaan's default for every unspecified parameter). Equal
+    thresholds of a variable stop with R's cut() error ("'breaks' are not unique").
+
+    Parameters:
+    model (str): lavaan syntax.
+
+    Returns:
+    tuple: The syntax without threshold lines (str) and a dict {variable: sorted thresholds}.
+
+    Examples:
+    >>> _simulate_thresholds("F =~ 1*x1 + 0.8*x2; x1 | 0.5*t2 + -0.5*t1")
+    ('F =~ 1*x1 + 0.8*x2', {'x1': [-0.5, 0.5]})
+    """
+    kept, thresholds = [], {}
+    for raw in re.split(r"[;\n]", model):
+        line = raw.split("#")[0].strip()
+        if "|" not in line:
+            if line:
+                kept.append(line)
+            continue
+        name, terms = (part.strip() for part in line.split("|", 1))
+        if not re.fullmatch(_NAME, name):
+            raise ValueError(f"invalid variable name {name!r}")
+        values = []
+        for term in terms.split("+"):
+            threshold, fixed = _parse_term(term.strip())[:2]
+            if not re.fullmatch(r"t[0-9]+", threshold):
+                raise ValueError(f"cannot read the threshold {term.strip()!r}")
+            values.append(0.0 if fixed is None else fixed)
+        thresholds[name] = sorted(thresholds.get(name, []) + values)
+        if len(set(thresholds[name])) < len(thresholds[name]):  # R's cut() stops
+            raise ValueError("'breaks' are not unique")
+    return "; ".join(kept), thresholds
+
+
+def _simulate_population(model, ov_var=None, ordered=(), standardized=False, residuals=None,
+                         found=None):
     """
     The population moments lavaan::simulateData draws from, for lavaan syntax with values: names of the
     observed variables (lavaan's order: indicators, outcomes, predictors, then variables only in covariances or
-    intercepts), their covariance matrix and their mean vector.
+    intercepts, those in covariances as lav_pt_covariance_reorder writes the statements, the
+    variable that comes first on the left), their covariance matrix and their mean vector.
 
     Unspecified parameters take the defaults of lav_data_simulate_sl: loadings and variances 1,
     regressions 0 (with lavaan's warning), covariances and intercepts 0. Observed variables in
@@ -2554,7 +2647,59 @@ def _simulate_population(model):
     as in lavaan's LISREL representation, so Sigma = Lambda (I - B)^-1 Psi (I - B)^-T Lambda' +
     Theta and mu = nu + Lambda (I - B)^-1 alpha. An indicator may be regressed or covary with other
     variables then (a dummy whose factor loading is in B).
+
+    ov_var (one variance per observed variable, in the order returned) rescales the values as
+    lavaan's lav_unstandardize_ov(cov.std = TRUE) does, with s_j the square root of the variance of
+    observed variable j: a loading on j times s_j, a regression of j times s_j and on j divided by
+    s_j, the (residual) variance of j times s_j^2, the intercept of j times s_j, and a covariance
+    of observed variables j and k times \\sqrt{|\\theta_{jj}| |\\theta_{kk}|}, the rescaled
+    (residual) variances: the covariance is read as a correlation. A covariance of an observed
+    and a latent variable stays as it is (lavaanify writes it latent ~~ observed, which
+    lav_unstandardize_ov leaves alone).
+
+    Ordered variables (those with thresholds) have lavaan's delta parameterization with delta 1:
+    their residual variance is 1 minus the rest of their implied variance, so that it is 1, and
+    their mean is 0, as lav_model_mu gives it (their thresholds take its place). lavaan's warnings
+    about thresholds of exogenous predictors and about variances of ordered variables (ignored)
+    come too.
+
+    standardized is lavaan's standardized = TRUE: unspecified loadings are 0.7, and the residual
+    variance of every observed variable but the predictors (indicators, outcomes and variables
+    only in covariances or intercepts) is 1 minus the rest of its implied variance when all of
+    them have variance 1 (lavaan fits the model with correlation = TRUE); a negative one becomes
+    1. Predictors and latent variables keep their variances. lavaan warns about loadings or
+    regressions of 1 or more and about residual variances in the syntax. With ov_var too, the
+    standardized values are rescaled, as lavaan does.
+
+    Parameters:
+    model (str): lavaan syntax with values, without threshold lines.
+    ov_var (array-like, optional): lavaan's ov.var. Defaults to None (no rescaling).
+    ordered (iterable of str, optional): The ordered variables. Defaults to ().
+    standardized (bool, optional): lavaan's standardized. Defaults to False.
+    residuals (dict, optional): Residual variances {variable: value} of observed variables that
+        replace the model's before ov_var rescales them (the standardized ones). Defaults to None.
+    found (dict, optional): A dict that receives the residual variances standardized sets.
+        Defaults to None.
+
+    Returns:
+    tuple: The names of the observed variables, their covariance matrix and their means.
+
+    Examples:
+    >>> _simulate_population("F =~ 1*x1 + 0.5*x2", ov_var=[4, 1])[1]
+    array([[8.  , 1.  ],
+           [1.  , 1.25]])
+    >>> _simulate_population("F =~ x1 + 0.5*x2", standardized=True)[1]
+    array([[1.  , 0.35],
+           [0.35, 1.  ]])
     """
+    if standardized and ov_var is not None and residuals is None:
+        # lavaan standardizes first; lav_unstandardize_ov then rescales the standardized values
+        residuals = {}
+        _simulate_population(model, ordered=ordered, standardized=True, found=residuals)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the warnings came already
+            return _simulate_population(model, ov_var=ov_var, ordered=ordered, standardized=True,
+                                        residuals=residuals)
     statements = _parse(model)[0]
     latent = list(dict.fromkeys(s["lhs"] for s in statements if s["op"] == "=~"))
     indicators = [v for v in dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~") if v not in latent]
@@ -2563,9 +2708,30 @@ def _simulate_population(model):
     ov_x = [v for v in dict.fromkeys(s["rhs"] for s in regressions)
             if v not in latent and v not in indicators and v not in ov_y]
     covariances = [s for s in statements if s["op"] == "~~"]
-    named = [s["lhs"] for s in covariances] + [s["rhs"] for s in covariances]
-    named += [s["lhs"] for s in statements if s["op"] == "~1"]
+    intercepts = [s["lhs"] for s in statements if s["op"] == "~1"]
+    named = [s["lhs"] for s in covariances] + [s["rhs"] for s in covariances] + intercepts
     observed = list(dict.fromkeys(indicators + ov_y + ov_x + [v for v in named if v not in latent]))
+    # lav_pt_covariance_reorder: a covariance whose left variable comes after its right one
+    # (latent variables first, then the observed ones in this order) is swapped, and the variables
+    # only in covariances take the order of the swapped statements
+    rank = {v: i for i, v in enumerate(latent + observed)}
+    pairs = [(s["lhs"], s["rhs"]) if rank[s["lhs"]] <= rank[s["rhs"]] else (s["rhs"], s["lhs"])
+             for s in covariances]
+    swapped = [pair[0] for pair in pairs] + [pair[1] for pair in pairs] + intercepts
+    observed = list(dict.fromkeys(indicators + ov_y + ov_x
+                                  + [v for v in swapped if v not in latent]))
+    # lavaan's warnings about ordered variables: thresholds of exogenous predictors (lavaan's ov.x,
+    # predictors in no ~~ or ~1 statement), then variances, which the delta parameterization ignores
+    exogenous = [v for v in ov_x if v in ordered and v not in named]
+    if exogenous:
+        warnings.warn("thresholds are defined for exogenous variables: "
+                      + ", ".join(f'"{v}"' for v in exogenous))
+    ignored = list(dict.fromkeys(s["lhs"] for s in covariances
+                                 if s["lhs"] == s["rhs"] and s["lhs"] in ordered))
+    if ignored:
+        warnings.warn('variances of ordered variables are ignored when parameterization = "Delta"; '
+                      'please remove them from the model syntax or use parameterization = "Theta"; '
+                      f"variables involved are: {' '.join(ignored)}")
     # the dummies: every observed variable that is no indicator, the indicators in regressions, and
     # then those covarying with a latent variable or a dummy (until none is added)
     dummy = {v for v in observed if v not in indicators}
@@ -2583,18 +2749,33 @@ def _simulate_population(model):
     m, p = len(eta), len(observed)
     lam, theta, psi, beta = np.zeros((p, m)), np.zeros((p, p)), np.zeros((m, m)), np.zeros((m, m))
     nu, alpha = np.zeros(p), np.zeros(m)
+    if ov_var is None:
+        sd = {}
+    else:  # lav_unstandardize_ov: the square roots of ov.var, in the order of the observed
+        # variables
+        ov_var = np.atleast_1d(np.asarray(ov_var, dtype=float))
+        if ov_var.size != p:
+            raise ValueError(f"ov_var needs one variance for each of the {p} observed variables "
+                             f"({', '.join(observed)})")
+        sd = dict(zip(observed, np.sqrt(ov_var)))
+
+    def variance(v, value):  # an observed variable's (residual) variance is rescaled by sd^2
+        return value * sd[v] * sd[v] if v in sd else value
+
     for v in dummies:
         lam[ov[v], lv[v]] = 1.0
     for v in indicators:
         if v not in dummy:
-            theta[ov[v], ov[v]] = 1.0
+            theta[ov[v], ov[v]] = variance(v, 1.0)
     for v in eta:  # every variance not given is 1
-        psi[lv[v], lv[v]] = 1.0
+        psi[lv[v], lv[v]] = variance(v, 1.0)
     unspecified_regression = False
+    covariances_of_observed = []
     for s in statements:
         lhs, op, rhs, fixed = s["lhs"], s["op"], s["rhs"], s["fixed"]
         if op == "=~":
-            value = 1.0 if fixed is None else fixed
+            value = (0.7 if standardized else 1.0) if fixed is None else fixed
+            value = value * sd[rhs] if rhs in sd else value
             if rhs in lv:  # a latent variable or a dummy on the right (a higher-order factor)
                 beta[lv[rhs], lv[lhs]] = value
             else:
@@ -2602,42 +2783,297 @@ def _simulate_population(model):
         elif op == "~":
             if fixed is None:
                 unspecified_regression = True
-            beta[lv[lhs], lv[rhs]] = 0.0 if fixed is None else fixed
+            value = 0.0 if fixed is None else fixed
+            value = value * sd[lhs] if lhs in sd else value
+            beta[lv[lhs], lv[rhs]] = value / sd[rhs] if rhs in sd else value
         elif op == "~1":
             value = 0.0 if fixed is None else fixed
+            value = value * sd[lhs] if lhs in sd else value
             if lhs in lv:
                 alpha[lv[lhs]] = value
             else:
                 nu[ov[lhs]] = value
-        elif lhs in lv:  # both are latent variables or dummies
-            if fixed is not None or lhs == rhs:
-                psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = 1.0 if fixed is None else fixed
-        elif fixed is not None or lhs == rhs:  # two indicators
-            theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = 1.0 if fixed is None else fixed
+        elif lhs == rhs:
+            value = variance(lhs, 1.0 if fixed is None else fixed)
+            if lhs in lv:
+                psi[lv[lhs], lv[lhs]] = value
+            else:
+                theta[ov[lhs], ov[lhs]] = value
+        elif fixed is not None:
+            if lhs in sd and rhs in sd:
+                # read as a correlation: rescaled after every variance is known
+                covariances_of_observed.append((lhs, rhs, fixed))
+            elif lhs in lv:  # both are latent variables or dummies (a covariance of an observed
+                # and a latent variable is not rescaled: lavaanify puts the latent one on the left)
+                psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = fixed
+            else:  # two indicators
+                theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = fixed
+    for v, value in (residuals or {}).items():  # the standardized residual variances, rescaled
+        if v in lv:
+            psi[lv[v], lv[v]] = variance(v, value)
+        else:
+            theta[ov[v], ov[v]] = variance(v, value)
+    for lhs, rhs, fixed in covariances_of_observed:
+        residual = [psi[lv[v], lv[v]] if v in lv else theta[ov[v], ov[v]] for v in (lhs, rhs)]
+        value = fixed * np.sqrt(abs(residual[0])) * np.sqrt(abs(residual[1]))
+        if lhs in lv:
+            psi[lv[lhs], lv[rhs]] = psi[lv[rhs], lv[lhs]] = value
+        else:
+            theta[ov[lhs], ov[rhs]] = theta[ov[rhs], ov[lhs]] = value
     if unspecified_regression:
         warnings.warn("some regression coefficients are unspecified and will be set to zero")
+    if standardized:
+        if any(s["op"] == "=~" and s["fixed"] is not None and s["fixed"] >= 1 for s in statements):
+            warnings.warn("standardized=TRUE but factor loadings are >= 1.0")
+        if any(s["op"] == "~" and s["fixed"] is not None and s["fixed"] >= 1 for s in statements):
+            warnings.warn("standardized=TRUE but regression coefficients are >= 1.0")
+        # lavaan's lv.x: latent variables that are neither outcomes nor indicators
+        lv_x = set(latent) - {s["lhs"] for s in regressions} - {
+            s["rhs"] for s in statements if s["op"] == "=~"}
+        if any(s["op"] == "~~" and s["lhs"] == s["rhs"] and s["lhs"] not in lv_x
+               for s in statements):
+            warnings.warn("if residual variances are specified, please use standardized=FALSE")
+    for v in ordered:
+        if v not in ov:
+            raise NotImplementedError(f"thresholds of {v!r}, which is in no other statement")
     c = np.linalg.inv(np.eye(m) - beta)
+    lam_c = lam @ c
+    # the residual variances that make the variances 1: of the ordered variables (the delta
+    # parameterization, delta 1) or, standardized, of the indicators and outcomes (predictors keep
+    # their variances); recomputed until those of the variables they depend on are final (the
+    # model is recursive)
+    if standardized and residuals is None:
+        # every observed variable but the predictors: lavaan's fit with correlation = TRUE resets
+        # the variances of variables only in covariances or intercepts too
+        targets = [v for v in observed if v not in ov_x or v in ordered]
+    else:
+        targets = [v for v in observed if v in ordered]
+    place = {v: (psi, lv[v]) if v in lv else (theta, ov[v]) for v in targets}
+    for _ in range(len(targets) + 1):
+        changed = False
+        for v in targets:
+            matrix, k = place[v]
+            old = matrix[k, k]
+            matrix[k, k] = 0.0
+            row = lam_c[ov[v]]
+            matrix[k, k] = 1.0 - (row @ psi @ row + theta[ov[v], ov[v]])
+            changed = changed or matrix[k, k] != old
+        if not changed:
+            break
+    if standardized and residuals is None:  # lavaan sets a negative (or not finite) one to 1
+        for v in targets:
+            matrix, k = place[v]
+            # (the delta parameterization keeps the one of an ordered variable)
+            if v not in ordered and (not np.isfinite(matrix[k, k]) or matrix[k, k] < 0):
+                matrix[k, k] = 1.0
+            if found is not None:
+                found[v] = matrix[k, k]
     sigma = lam @ c @ psi @ c.T @ lam.T + theta
     mu = nu + lam @ c @ alpha
+    for v in ordered:  # lav_model_mu: the mean of an ordered variable is 0 (its thresholds)
+        mu[ov[v]] = 0.0
     return observed, (sigma + sigma.T) / 2, mu
 
 
-def _lav_mvrnorm(n, mu, sigma, rng):
+def _lav_mvrnorm(n, mu, sigma, rng, empirical=False):
     """
     lavaan's lav_mvrnorm (method "eigen") on R's generator: matrix(rnorm(n * p), n, p) %*% R + mu, the matrix
     filled by column, R the symmetric square root of sigma from its eigen decomposition.
+
+    With empirical, lav_mvrnorm(empirical = TRUE): the draws are centered (colMeans, a long
+    double sum as R's), rotated onto their right singular vectors (svd(x, nu = 0)$v, LAPACK's
+    dgesdd as R's) and scaled to sum of squares n - 1 (R's scale(), a long double sum), so that
+    their sample covariance (divisor n - 1) is exactly sigma.
+
+    Parameters:
+    n (int): Number of rows.
+    mu (numpy.ndarray): Means.
+    sigma (numpy.ndarray): Covariance matrix.
+    rng: pwf's R generator (get_rng()).
+    empirical (bool, optional): lavaan's empirical. Defaults to False.
+
+    Returns:
+    numpy.ndarray: n x p draws.
+
+    Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)
+    >>> x = _lav_mvrnorm(20, np.zeros(2), np.array([[1.0, 0.5], [0.5, 1.0]]), pwf.get_rng(), True)
+    >>> np.round(np.cov(x, rowvar=False), 12)
+    array([[1. , 0.5],
+           [0.5, 1. ]])
     """
     p = len(mu)
     values, vectors = np.linalg.eigh(sigma)
+    if not np.all(values >= -1e-06 * abs(values[-1])):  # lavaan's tol = 1e-6
+        warnings.warn("sigma is numerically not positive semidefinite.")
     root = vectors @ (vectors.T * np.sqrt(np.maximum(values, 0.0))[:, None])
     z = rng.rnorm(n * p).reshape((n, p), order="F")
+    if empirical:
+        z = z - _ld.to_double(_ld.seq_sum(_ld.array(z), axis=0) / n)
+        z = z @ np.linalg.svd(z, full_matrices=False)[2].T  # R: dgesdd, jobz = "S"
+        z = z / np.sqrt(_ld.to_double(_ld.seq_sum(_ld.array(z * z), axis=0)) / max(1, n - 1))
     return z @ root.T + mu
 
 
-def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_type="sem", return_type="data.frame"):
+def _fleishman(skewness, kurtosis):
     """
-    Normal data from a model with fixed values: R's lavaan::simulateData(model, model.type, return.type,
-    sample.nobs, orthogonal, seed) with lavaan's defaults. Every parameter the syntax gives no value is
+    Fleishman's (1978) coefficients a, b, c, d of y = a + b z + c z^2 + d z^3 (z standard normal)
+    with mean 0, variance 1 and the given skewness and excess kurtosis, as lavaan's
+    lav_data_valemaurelli1983 finds them: the least squares solution of
+    \\deqn{b^2 + 6bd + 2c^2 + 15d^2 = 1,}
+    \\deqn{2c(b^2 + 24bd + 105d^2 + 2) = \\gamma_1,}
+    \\deqn{24[bd + c^2(1 + b^2 + 28bd) + d^2(12 + 48bd + 141c^2 + 225d^2)] = \\gamma_2,}
+    from b = 1, c = d = 0, and a = -c. lavaan minimizes the sum of squares with nlminb, which stops
+    within about 1e-9 of the root; pwf solves to the root (scipy's Levenberg-Marquardt, then
+    Newton steps). Where no root exists both end in the same local minimum of the sum of squares,
+    with lavaan's warning.
+
+    Parameters:
+    skewness (float): Skewness.
+    kurtosis (float): Excess kurtosis.
+
+    Returns:
+    numpy.ndarray: a, b, c and d.
+
+    Examples:
+    >>> np.round(_fleishman(1, 2), 6)
+    array([-0.147211,  0.904758,  0.147211,  0.023861])
+    """
+    def equations(x):
+        b, c, d = x
+        return np.array([
+            b * b + 6 * b * d + 2 * c * c + 15 * d * d - 1,
+            2 * c * (b * b + 24 * b * d + 105 * d * d + 2) - skewness,
+            24 * (b * d + c * c * (1 + b * b + 28 * b * d)
+                  + d * d * (12 + 48 * b * d + 141 * c * c + 225 * d * d)) - kurtosis])
+
+    def jacobian(x):
+        b, c, d = x
+        return np.array([
+            [2 * b + 6 * d, 4 * c, 6 * b + 30 * d],
+            [2 * c * (2 * b + 24 * d), 2 * (b * b + 24 * b * d + 105 * d * d + 2),
+             2 * c * (24 * b + 210 * d)],
+            [24 * (d + c * c * (2 * b + 28 * d) + 48 * d ** 3),
+             24 * (2 * c * (1 + b * b + 28 * b * d) + 282 * c * d * d),
+             24 * (b + 28 * b * c * c + 2 * d * (12 + 48 * b * d + 141 * c * c + 225 * d * d)
+                   + d * d * (48 * b + 450 * d))]])
+
+    fit = optimize.least_squares(equations, np.array([1.0, 0.0, 0.0]), jac=jacobian, method="lm",
+                                 xtol=1e-15, ftol=1e-15, gtol=1e-15, max_nfev=10000)
+    x = fit.x
+    if np.sum(equations(x) ** 2) < 1e-10:  # a root: Newton steps to the last bits
+        for _ in range(5):
+            step = np.linalg.solve(jacobian(x), equations(x))
+            x = x - step
+            if np.all(np.abs(step) <= 1e-16 * np.maximum(np.abs(x), 1.0)):
+                break
+    if np.sum(equations(x) ** 2) > 1e-05:
+        warnings.warn("lav_data_valemaurelli1983 method did not converge, or it did not find the "
+                      "roots")
+    b, c, d = x
+    return np.array([-c, b, c, d])
+
+
+def _intermediate_correlation(first, second, r):
+    """
+    Vale and Maurelli's (1983) intermediate correlation rho of two standard normals whose Fleishman
+    transforms (coefficients b, c, d of each) correlate r: the root of
+    \\deqn{\\rho(b_1 b_2 + 3 b_1 d_2 + 3 d_1 b_2 + 9 d_1 d_2) + 2 \\rho^2 c_1 c_2
+    + 6 \\rho^3 d_1 d_2 = r}
+    near r (lavaan's nlminb from start r; pwf's Newton steps, or least squares where there is no
+    root, with lavaan's warning).
+
+    Parameters:
+    first (array-like): b, c and d of the first variable.
+    second (array-like): b, c and d of the second variable.
+    r (float): The correlation of the transformed variables.
+
+    Returns:
+    float: The correlation of the normal variables.
+
+    Examples:
+    >>> round(float(_intermediate_correlation([1.0, 0.0, 0.0], [1.0, 0.0, 0.0], 0.5)), 12)
+    0.5
+    """
+    b1, c1, d1 = first
+    b2, c2, d2 = second
+    linear = b1 * b2 + 3 * b1 * d2 + 3 * d1 * b2 + 9 * d1 * d2
+    square, cube = 2 * c1 * c2, 6 * d1 * d2
+    fit = optimize.least_squares(
+        lambda x: [x[0] * linear + x[0] ** 2 * square + x[0] ** 3 * cube - r], np.array([r]),
+        method="lm", xtol=1e-15, ftol=1e-15, gtol=1e-15)
+    rho = fit.x[0]
+    for _ in range(5):
+        slope = linear + 2 * rho * square + 3 * rho * rho * cube
+        if slope == 0:
+            break
+        rho -= (rho * linear + rho * rho * square + rho ** 3 * cube - r) / slope
+    if (rho * linear + rho * rho * square + rho ** 3 * cube - r) ** 2 > 1e-05:
+        warnings.warn("no convergence")
+    return float(rho)
+
+
+def _vale_maurelli(n, cor, skewness, kurtosis, rng):
+    """
+    lavaan's lav_data_valemaurelli1983: n rows of nonnormal data with correlation matrix cor and the
+    given skewness and excess kurtosis (one value, or one per variable; None for 0). Each
+    variable is the Fleishman transform a + b z + c z^2 + d z^3 of a normal z, and the normals,
+    drawn with lav_mvrnorm, have the intermediate correlations. With one variable it stops, as
+    lavaan's does ("subscript out of bounds").
+
+    Parameters:
+    n (int): Number of rows.
+    cor (numpy.ndarray): Correlation matrix.
+    skewness (float, array-like or None): Skewness.
+    kurtosis (float, array-like or None): Excess kurtosis.
+    rng: pwf's R generator (get_rng()).
+
+    Returns:
+    numpy.ndarray: n x p data.
+
+    Examples:
+    >>> import pwf
+    >>> pwf.set_seed(1)
+    >>> _vale_maurelli(3, np.array([[1.0, 0.5], [0.5, 1.0]]), 1, 2, pwf.get_rng()).shape
+    (3, 2)
+    """
+    nvar = cor.shape[0]
+    moments = []
+    for name, value in (("skewness", skewness), ("kurtosis", kurtosis)):
+        value = np.zeros(nvar) if value is None else np.atleast_1d(np.asarray(value, dtype=float))
+        if value.size not in (1, nvar):
+            raise ValueError(f"{name} has wrong length")
+        moments.append(np.broadcast_to(value, (nvar,)))
+    table = np.array([_fleishman(moments[0][i], moments[1][i]) for i in range(nvar)])
+    if nvar == 1:  # lavaan's for (j in 1:(nvar - 1L)) runs j = 1, 0 and reads cor_1[2, 1], after
+        # it checked the lengths and found the Fleishman coefficients
+        raise IndexError("subscript out of bounds (lavaan's Vale-Maurelli needs two variables)")
+    icor = np.eye(nvar)
+    for j in range(nvar - 1):
+        for i in range(j + 1, nvar):
+            if cor[i, j] != 0:
+                icor[i, j] = icor[j, i] = _intermediate_correlation(table[i, 1:], table[j, 1:],
+                                                                    cor[i, j])
+    z = _lav_mvrnorm(n, np.zeros(nvar), icor, rng)
+    return table[:, 0] + table[:, 1] * z + table[:, 2] * z * z + table[:, 3] * z * z * z
+
+
+def _r_cov2cor(v):
+    """R's cov2cor: sqrt(1/diag(V)) on both sides, the diagonal set to 1."""
+    scale = np.sqrt(1 / np.diag(v))
+    r = scale[:, None] * v * scale[None, :]
+    np.fill_diagonal(r, 1.0)
+    return r
+
+
+def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_type="sem",
+                  return_type="data.frame", ov_var=None, skewness=None, kurtosis=None,
+                  empirical=False, standardized=False, ordered_center=True):
+    """
+    Data from a model with fixed values: R's lavaan::simulateData(model, model.type,
+    return.type, sample.nobs, orthogonal, seed, ov.var, skewness, kurtosis, empirical,
+    ordered.center) with lavaan's defaults. Every parameter the syntax gives no value is
     1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept,
     so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are
     written. Observed variables, indicators too, may be regressed on each other and on latent
@@ -2647,8 +3083,17 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal
     simulateData(..., seed = seed) and the generator is left in R's state.
 
-    Not supported (lavaan's skewness, kurtosis, ov.var, standardized, empirical, mass, ordered variables with
-    thresholds, multilevel models and return.fit): a TypeError, or NotImplementedError for the syntax.
+    Threshold lines ("x1 | -0.5*t1 + 0.5*t2") make a variable ordered, as in lavaan: its
+    residual variance makes its variance 1 (the delta parameterization), its mean is 0, and its
+    normal draws, centered on their mean (ordered_center), are cut at the sorted thresholds into
+    1, 2, ..., K + 1.
+    skewness and kurtosis draw nonnormal data with the method of Vale and Maurelli (1983), as
+    lavaan's lav_data_valemaurelli1983 (see _fleishman: lavaan's nlminb stops within about 1e-9 of
+    the Fleishman coefficients, so these data agree with R's to about 1e-8, not to the last bit).
+    standardized and ov_var change the population moments (see _simulate_population).
+
+    Not supported: lavaan's mass, group-specific c(...) values, multilevel models and return.fit
+    (a TypeError or NotImplementedError).
 
     Parameters:
     model (str): lavaan syntax with fixed values, e.g. "F =~ 1*x1 + 0.8*x2 + 0.5*x3".
@@ -2664,6 +3109,21 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     return_type (str, optional): "data.frame" (a DataFrame), "matrix" (a DataFrame of the same values, R's
         matrix with column names; a list of them with several groups, as R's list) or "cov" (the
         sample covariance matrix, divisor n - 1, of each group). Defaults to "data.frame".
+    ov_var (array-like, optional): R's ov.var: the variances of the observed variables, one per
+        column in the order of the columns. The values of the model are then read in the
+        standardized metric and rescaled as lavaan's lav_unstandardize_ov (see
+        _simulate_population). Defaults to None.
+    skewness (float or array-like, optional): R's skewness, one value or one per column. Defaults to
+        None (0).
+    kurtosis (float or array-like, optional): R's kurtosis (excess kurtosis), one value or one per
+        column. Defaults to None (0).
+    empirical (bool, optional): R's empirical: the sample covariance matrix (divisor n) and means
+        of each group are exactly the model's. Not with nonzero skewness or kurtosis. Defaults to
+        False.
+    standardized (bool, optional): R's standardized: unspecified loadings are 0.7 and the
+        residual variances make the variance of every indicator and outcome 1. Defaults to False.
+    ordered_center (bool, optional): R's ordered.center: center the normal draws of an ordered
+        variable on their mean before cutting them at the thresholds. Defaults to True.
 
     Returns:
     pandas.DataFrame or list: One column per observed variable (and group), or the covariance
@@ -2677,6 +3137,15 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
     (['x1', 'x2', 'x3'], (200, 3))
     >>> simulate_data("y ~ 0.5*x", sample_nobs=5, seed=1).columns.tolist()
     ['y', 'x']
+    >>> data = simulate_data("F =~ 1*x1 + 0.8*x2", sample_nobs=50, seed=1, empirical=True)
+    >>> np.round(data.cov().to_numpy() * 49 / 50, 12)
+    array([[2.  , 0.8 ],
+           [0.8 , 1.64]])
+    >>> data = simulate_data("F =~ 1*x1 + 0.8*x2", sample_nobs=50, seed=1, skewness=1, kurtosis=2)
+    >>> data = simulate_data("F =~ 1*x1 + 0.8*x2; x1 | -0.5*t1 + 0.5*t2", sample_nobs=50, seed=1)
+    >>> sorted(data["x1"].unique().tolist())
+    [1.0, 2.0, 3.0]
+    >>> data = simulate_data("F =~ 1*x1 + 0.8*x2", sample_nobs=50, seed=1, ov_var=[4, 9])
     """
     if model_type not in ("sem", "cfa", "growth"):
         raise ValueError('model_type must be "sem", "cfa" or "growth"')
@@ -2686,11 +3155,37 @@ def simulate_data(model, sample_nobs=500, orthogonal=False, seed=None, model_typ
         from ._r_random import get_rng, set_seed
     except ImportError:
         from _r_random import get_rng, set_seed
+    # lav_data_simulate_sl: all-zero skewness or kurtosis is none
+    if skewness is not None and np.all(np.asarray(skewness, dtype=float) == 0):
+        skewness = None
+    if kurtosis is not None and np.all(np.asarray(kurtosis, dtype=float) == 0):
+        kurtosis = None
+    if empirical and (skewness is not None or kurtosis is not None):
+        raise ValueError("empirical = TRUE is not supported when nonzero skewness or kurtosis "
+                         "values are provided")
     if seed is not None:
         set_seed(seed)
     groups = [int(n) for n in np.atleast_1d(sample_nobs)]
-    observed, sigma, mu = _simulate_population(model)
-    parts = [pd.DataFrame(_lav_mvrnorm(n, mu, sigma, get_rng()), columns=observed) for n in groups]
+    model, thresholds = _simulate_thresholds(model)
+    observed, sigma, mu = _simulate_population(model, ov_var=ov_var, ordered=list(thresholds),
+                                               standardized=standardized)
+    parts = []
+    for n in groups:
+        cov_1 = sigma * n / (n - 1) if empirical else sigma
+        if skewness is None and kurtosis is None:
+            x = _lav_mvrnorm(n, mu, cov_1, get_rng(), empirical=empirical)
+        else:  # R: scale(z, center = FALSE, scale = 1/sqrt(diag(cov_1))), then + mu
+            z = _vale_maurelli(n, _r_cov2cor(cov_1), skewness, kurtosis, get_rng())
+            x = z / (1 / np.sqrt(np.diag(cov_1))) + mu
+        for name, values in thresholds.items():  # as.integer(cut(x, c(-Inf, thresholds, Inf)))
+            column = x[:, observed.index(name)]
+            if ordered_center:  # R's mean(): a long double sum, refined by the residuals' mean
+                total = _ld.seq_sum(_ld.array(column)) / n
+                total = total + _ld.seq_sum(_ld.array(column) - total) / n
+                column = column - float(_ld.to_double(total))
+            x[:, observed.index(name)] = 1.0 + np.searchsorted(np.asarray(values), column,
+                                                               side="left")
+        parts.append(pd.DataFrame(x, columns=observed))
     if return_type == "cov":
         covariances = [part.cov() for part in parts]
         return covariances[0] if len(parts) == 1 else covariances
