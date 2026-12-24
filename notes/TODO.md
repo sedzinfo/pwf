@@ -22,7 +22,7 @@ The list below is what still differs from rwf, in a suggested order.
   second round (multi-group SEM, psych's random starts, ordinal regressions, mixlm designs, glm.fit, ez's
   missing values, R's pt and pnf) and the third (ez's covariate levels and relabeled ids, lavaan's `c(...)`
   group values in `simulate_data` and in fits, the robust measures of restricted thresholds) are the last
-  sections of `notes/handoff_2026-12-24.md`; what came after your commit 029fda9 is uncommitted.
+  sections of `notes/handoff_2026-12-24.md`; all of it is in your commits, the last 90675c9.
 - `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
   `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
   A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
@@ -151,6 +151,17 @@ The list below is what still differs from rwf, in a suggested order.
     HolzingerSwineford1939)? Seed the examples where rwf sets none, so pages do not change at every rebuild?
     Add R's expected output to the 196 examples without it, so a doctest run of `src/` passes? Stop
     `show_undrawn_plots` drawing ggplots an example only assigns? Empty `docs/` before each build (section 6)?
+
+## 0a. Help site (24/12 night)
+
+- [ ] GitHub Pages is off for pwf, so the README's link <https://sedzinfo.github.io/pwf/> gives a 404: turn it
+  on (Settings, Pages, "Deploy from a branch", main, `/docs`)? It needs your OK (others see it).
+- [ ] Articles: the site has an Articles menu and `site/articles/` since 24/12 night (see `site/README.md`),
+  where rwf's 23 articles come in Python. `GLM_HLR` is ported; the other 22 are being ported. They reach
+  `docs/` with the next `make site`.
+- [ ] The plotnine plots of the reference pages in `docs/` are half as wide as they should be (385 px for 7 in;
+  Quarto gives plotnine half the fig-dpi for a retina image). `site/_prelude.py` writes them at full width
+  since 24/12 night, which takes a `make site` with `--fresh` (the freeze cache keeps the old images).
 
 ## 0. Handoff 21/12 (start here, at home)
 

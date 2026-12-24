@@ -1,0 +1,10 @@
+# Options of every article in this folder (rwf's articles set the same in a hidden knitr chunk):
+# the code runs in Python with pwf, warnings and messages are not shown, and plots are 7 x 6 inches.
+jupyter: python3
+execute:
+  warning: false
+format:
+  html:
+    fig-width: 7
+    fig-height: 6
+    fig-align: center

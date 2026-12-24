@@ -169,7 +169,7 @@ hunspell package from CRAN.
 The docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them
 as a website with [pdoc](https://pdoc.dev): `make docs` (writes docs/) or `make docs-serve`.
 
-The help pages, one per function with its examples run, are at <https://sedzinfo.github.io/pwf/> (built with `make site`; see [site/README.md](site/README.md)).
+The help pages, one per function with its examples run, and the articles, rwf's articles with pwf's code, are at <https://sedzinfo.github.io/pwf/> (built with `make site`; see [site/README.md](site/README.md)).
 
 ## Acknowledgments
 

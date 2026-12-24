@@ -3,8 +3,9 @@
 A pkgdown-like website for pwf, built with [quartodoc](https://machow.github.io/quartodoc/) and
 [Quarto](https://quarto.org). It has the home page (`README.md`), a reference index grouped like rwf's
 and one page per function: signature, description, arguments, return value and examples, with each
-example run when the site is built and its real output (text, tables, plots) shown under the code.
-The build writes the site to `docs/` at the repository root, which GitHub Pages serves.
+example run when the site is built and its real output (text, tables, plots) shown under the code,
+and the articles: rwf's articles with pwf's code (see Articles below). The build writes the site to
+`docs/` at the repository root, which GitHub Pages serves.
 
 ## Build it
 
@@ -64,12 +65,39 @@ the build: its page shows the error where the output would be.
    each page, so a change to the function's code (not only to its docstring) re-runs its page. A change
    in a function that the example merely calls does not: use `--fresh` after such changes.
 
+## Articles
+
+`site/articles/<NAME>.qmd` is the Python version of rwf's `rwf/vignettes/articles/<NAME>.rmd`: the same
+text, data and steps, with pwf's functions in place of rwf's, so the numbers on the page are rwf's
+(R is right where they differ). The Articles menu of the navbar (`_quarto.yml`) and `articles/index.qmd`,
+a listing of their titles and descriptions, link them: a new article needs a line in that menu.
+
+- `articles/_metadata.yml` holds the options of every article, as rwf's articles set them: warnings
+  hidden, plots 7 x 6 inches. Quarto ignores a cell's own `fig-width` and `fig-height` with Jupyter: where
+  an rwf chunk sets `fig.width` or `fig.height`, a hidden cell `figure_size(8, 3)` before the cell sizes
+  its plots (matplotlib and plotnine), and the next cell is back to 7 x 6. A chunk's `fig.alt` becomes
+  the cell's `#| fig-alt:`.
+- An article starts with the hidden cell `%run _setup.py` (a temporary working folder, every expression
+  of a cell shown, wide pandas tables) and ends with the hidden cell `remove_work_folder()`.
+- Its first visible code imports what it uses (`from pwf.glm_hlr import report_hlr`), so a reader can
+  copy the code and run it. rwf's datasets come from `pwf.datasets.load_dataset()`, R's from
+  statsmodels' `get_rdataset()` (the Rdatasets collection: it needs the internet when the article runs).
+  Where Rdatasets does not hold R's data as R has it (`get_rdataset("CO2")` gives the Mauna Loa series,
+  not R's CO2; lavaan's HolzingerSwineford1939 is missing), `articles/data/<name>.csv` holds it as R
+  wrote it (`write.csv(..., row.names = FALSE)`), and the article reads it by name
+  (`pd.read_csv("CO2.csv")`): `_setup.py` copies `data/` into the working folder.
+- `build.py` runs the articles with the reference pages; their results go into the same freeze cache
+  (`_freeze/articles/`), and a cell that fails is listed at the end of the build.
+- One article alone: `QUARTO_PYTHON=$(which python) quarto render site/articles/GLM_HLR.qmd` (writes
+  `docs/articles/GLM_HLR.html`; the links to the other pages are checked only by a full build).
+
 ## What is committed
 
 | path | committed | why |
 | --- | --- | --- |
 | `docs/` | yes | the built site, which GitHub Pages serves (set Pages to "Deploy from a branch", folder `/docs`) |
 | `site/_quarto.yml`, `build.py`, `pwf_renderer.py`, `pwf_docstrings.py`, `_prelude.py`, `sections.yml`, `styles.css`, `README.md` | yes | the sources of the site |
+| `site/articles/` | yes | the articles (`.qmd`), their options and their set-up cell |
 | `site/reference/`, `site/index.md`, `site/_sidebar.yml`, `site/objects.json` | no | generated from the docstrings and README.md at every build |
 | `site/_freeze/`, `site/.quarto/` | no | Quarto's caches, large and rebuilt on demand |
 

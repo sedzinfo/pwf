@@ -85,8 +85,14 @@ from pwf import set_seed, get_rng
 # break Quarto's own protocol with the kernel, so pwf_renderer.py puts a hidden cell that calls
 # show_undrawn_plots() after every example cell.
 try:
+    import plotnine
     from plotnine import ggplot
     from IPython.display import display
+
+    # plotnine's plots as matplotlib's: PNG at the site's fig-dpi (Quarto gives plotnine half of it for a
+    # retina image, which the page shows at half the width of a matplotlib plot)
+    plotnine.options.figure_format = "png"
+    plotnine.options.dpi = plt.rcParams["figure.dpi"]
 
     _drawn = set()  # ids of the plots that the example has drawn, one way or another
 

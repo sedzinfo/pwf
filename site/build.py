@@ -4,8 +4,8 @@
 2. writes one reference page per function with quartodoc (pwf_renderer.py makes the examples run),
    and one per dataset from pwf.datasets.DATASET_DOCS,
 3. copies README.md to the home page,
-4. renders the site with Quarto into docs/ and
-5. lists the examples that failed.
+4. renders the site with Quarto into docs/, with the articles of site/articles, and
+5. lists the examples and articles that failed.
 See README.md in this folder.
 """
 import argparse
@@ -185,7 +185,8 @@ def write_home():
 
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, text)
     text = text.replace("\n## Documentation\n", "\n## Documentation\n\n"
-                        "This site is the help pages: one page per function, with its examples run when the site is built.\n", 1)
+                        "This site is the help pages, one page per function with its examples run when the site is built, "
+                        "and the articles (the Articles menu).\n", 1)
     (SITE / "index.md").write_text(text, encoding="utf-8")
 
 
@@ -194,7 +195,7 @@ def is_frozen(page):
     import hashlib
     import json
 
-    stored = SITE / "_freeze" / "reference" / page.stem / "execute-results" / "html.json"
+    stored = SITE / "_freeze" / page.parent.name / page.stem / "execute-results" / "html.json"
     try:
         return json.loads(stored.read_text())["hash"] == hashlib.md5(page.read_bytes()).hexdigest()
     except (OSError, KeyError, ValueError):
@@ -202,7 +203,7 @@ def is_frozen(page):
 
 
 def run_pages(jobs):
-    """Run the examples of the pages that changed, several pages at a time.
+    """Run the examples of the pages and the code of the articles that changed, several pages at a time.
 
     quarto render of the whole project runs the pages one after the other, and every page starts its
     own Python kernel, which takes seconds. So the pages are rendered here in parallel first; their
@@ -211,7 +212,7 @@ def run_pages(jobs):
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    pages = sorted((SITE / "reference").glob("*.qmd"))
+    pages = sorted((SITE / "reference").glob("*.qmd")) + sorted((SITE / "articles").glob("*.qmd"))
     pages = [p for p in pages if p.name != "index.qmd" and not is_frozen(p)]
     print(f"{len(pages)} pages have to run their examples")
 
@@ -234,16 +235,16 @@ def run_pages(jobs):
 
 
 def failed_examples():
-    """Reference pages whose HTML holds an error output, with the error text."""
+    """Reference pages and articles whose HTML holds an error output, with the error text."""
     failing = []
-    for page in sorted((DOCS / "reference").glob("*.html")):
+    for page in sorted((DOCS / "reference").glob("*.html")) + sorted((DOCS / "articles").glob("*.html")):
         html = page.read_text(encoding="utf-8")
         for block in re.findall(r'<div class="cell-output cell-output-error">(.*?)</div>\s*</div>', html, flags=re.S):
             text = re.sub(r"<[^>]+>", "", block)
             text = re.sub(r"\x1b\[[0-9;]*m", "", text)
             lines = [l.strip() for l in text.splitlines() if l.strip()]
             error = next((l for l in reversed(lines) if re.match(r"^[A-Za-z_.]*(Error|Exception|Warning)\b", l)), lines[-1] if lines else "?")
-            failing.append((page.stem, error))
+            failing.append((page.stem if page.parent.name == "reference" else f"articles/{page.stem}", error))
             break
     return failing
 
@@ -276,15 +277,16 @@ def main():
             if p.name != "index.qmd" and p.name not in data_pages]
     cells = sum(p.read_text().count("#| error: true") for p in qmds)
     with_examples = sum("#| error: true" in p.read_text() for p in qmds)
-    print(f"\nsite built in {DOCS} in {time.time() - start:.0f} s: {pages} function pages, "
+    articles = [p for p in (SITE / "articles").glob("*.qmd") if p.name != "index.qmd"]
+    print(f"\nsite built in {DOCS} in {time.time() - start:.0f} s: {len(articles)} articles, {pages} function pages, "
           f"{with_examples} with examples ({cells} example blocks), {pages - with_examples} without:")
     print("  " + ", ".join(sorted(p.stem for p in qmds if "#| error: true" not in p.read_text())))
     if failing:
-        print(f"{len(failing)} example(s) failed:")
+        print(f"{len(failing)} page(s) with an error:")
         for page, error in failing:
             print(f"  {page}: {error}")
     else:
-        print("all examples ran")
+        print("all examples and articles ran")
     return 0
 
 

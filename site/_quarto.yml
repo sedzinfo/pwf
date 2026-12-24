@@ -7,6 +7,7 @@ project:
   render:
     - index.md
     - reference/*.qmd
+    - articles/*.qmd
 
 website:
   title: "pwf"
@@ -19,6 +20,15 @@ website:
         href: index.md
       - text: "Reference"
         href: reference/index.qmd
+      # one line per article of site/articles, in the order of rwf's articles menu (the index page lists
+      # them with their descriptions)
+      - text: "Articles"
+        menu:
+          - text: "All articles"
+            href: articles/index.qmd
+          - text: "---"
+          - text: "Hierarchical linear regression"
+            href: articles/GLM_HLR.qmd
     right:
       - text: "rwf"
         href: https://sedzinfo.github.io/rwf/
