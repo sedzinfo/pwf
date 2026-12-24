@@ -20,17 +20,17 @@ import functools
 import itertools
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import special, stats
 from scipy.stats import levene, bartlett
 try:
     from ._rcompat import (r_label as _level_label, r_levels as _factor_levels,
-                           r_match_alternative, r_qt, r_uniroot,
+                           r_match_alternative, r_mean, r_pt, r_qt, r_sum, r_uniroot, r_var,
                            resolve_columns as _resolve_columns)
     from .functions_excel import report_dataframe
     from .functions_statistical import compute_adjustment
 except ImportError:
     from _rcompat import (r_label as _level_label, r_levels as _factor_levels,
-                          r_match_alternative, r_qt, r_uniroot,
+                          r_match_alternative, r_mean, r_pt, r_qt, r_sum, r_uniroot, r_var,
                           resolve_columns as _resolve_columns)
     from functions_excel import report_dataframe
     from functions_statistical import compute_adjustment
@@ -51,7 +51,11 @@ def _parse_formula(formula):
 
 
 def _t_test_two_sample(x, y, alternative="two.sided", mu=0, var_equal=False, conf_level=0.95):
-    """Two-sample stats::t.test(x, y, ...): statistic, df, p, conf_int, method."""
+    """
+    Two-sample stats::t.test(x, y, ...): statistic, df, p, conf_int, method. The means and
+    variances are R's (long double sums, r_mean and r_var); with var_equal a group of one adds no
+    variance, as in R.
+    """
     nx, ny = len(x), len(y)
     # R's checks and error texts
     if var_equal and (nx < 1 or ny < 1 or nx + ny < 3):
@@ -60,11 +64,16 @@ def _t_test_two_sample(x, y, alternative="two.sided", mu=0, var_equal=False, con
         raise ValueError("not enough 'x' observations")
     if not var_equal and ny < 2:
         raise ValueError("not enough 'y' observations")
-    mx, my = np.mean(x), np.mean(y)
-    vx, vy = np.var(x, ddof=1), np.var(y, ddof=1)
+    mx, my = r_mean(x), r_mean(y)
+    vx, vy = r_var(x), r_var(y)
     if var_equal:
         df = nx + ny - 2
-        v = ((nx - 1) * vx + (ny - 1) * vy) / df
+        v = 0.0
+        if nx > 1:
+            v = v + (nx - 1) * vx
+        if ny > 1:
+            v = v + (ny - 1) * vy
+        v = v / df
         stderr = np.sqrt(v * (1 / nx + 1 / ny))
     else:
         stderrx, stderry = np.sqrt(vx / nx), np.sqrt(vy / ny)
@@ -74,13 +83,13 @@ def _t_test_two_sample(x, y, alternative="two.sided", mu=0, var_equal=False, con
         raise ValueError("data are essentially constant")
     tstat = (mx - my - mu) / stderr
     if alternative == "less":
-        p = stats.t.cdf(tstat, df)
+        p = r_pt(tstat, df)
         cint = (-np.inf, tstat + r_qt(conf_level, df))
     elif alternative == "greater":
-        p = stats.t.sf(tstat, df)
+        p = r_pt(tstat, df, lower_tail=False)
         cint = (tstat - r_qt(conf_level, df), np.inf)
     else:
-        p = 2 * stats.t.cdf(-abs(tstat), df)
+        p = 2 * r_pt(-abs(tstat), df)
         q = r_qt(1 - (1 - conf_level) / 2, df)
         cint = (tstat - q, tstat + q)
     cint = tuple(mu + c * stderr for c in cint)
@@ -279,6 +288,42 @@ def _wilcox_test_two_sample(x, y, alternative="two.sided", mu=0, exact=None, cor
     return {"statistic": statistic, "p_value": p, "conf_int": cint, "method": method}
 
 
+def _r_bartlett(x, y):
+    """
+    R's stats::bartlett.test(dv ~ group) for two groups: K-squared from R's var() and sum() (long
+    double) and its chi-square p value with k - 1 = 1 degree of freedom. A constant group gives
+    K-squared Inf (p 0) without a warning, as in R. The p value is erfc(sqrt(K / 2)), the upper
+    tail of a chi-square with 1 degree of freedom: within a few ulp of R's pchisq, where scipy's
+    chi2.sf was up to 140 ulp off.
+
+    Parameters:
+    x (numpy.ndarray): The values of the first group.
+    y (numpy.ndarray): The values of the second group.
+
+    Returns:
+    tuple: K-squared and its p value.
+
+    Examples:
+    >>> k_squared, p = _r_bartlett(np.array([1.0, 2.0, 4.0]), np.array([2.0, 3.0, 3.5, 5.0, 9.0]))
+    >>> print(round(float(k_squared), 6), round(float(p), 6))
+    0.644573 0.42206
+    """
+    groups = [x, y]
+    n_i = np.array([len(group) for group in groups], dtype=float)
+    if np.any(n_i < 2):
+        raise ValueError("there must be at least 2 observations in each group")
+    v_i = np.array([r_var(group) for group in groups])
+    n_i = n_i - 1
+    k = len(groups)
+    n = r_sum(n_i)
+    v = r_sum(n_i * v_i) / n
+    with np.errstate(divide="ignore", invalid="ignore"):
+        statistic = ((n * np.log(v) - r_sum(n_i * np.log(v_i)))
+                     / (1 + (r_sum(1 / n_i) - 1 / n) / (3 * (k - 1))))
+    # a K-squared that rounds below 0 has p 1, as pchisq gives
+    return statistic, special.erfc(np.sqrt(np.maximum(statistic, 0) / 2))
+
+
 def _group_values(df, dv, iv, levels):
     values = df.loc[df[iv] == levels[0], dv].astype(float).to_numpy()
     other = df.loc[df[iv] == levels[1], dv].astype(float).to_numpy()
@@ -297,14 +342,14 @@ def _pairwise_report(df, dv, iv, run_test, file, comment, sheet="t test"):
             for f1, f2 in itertools.combinations(levels, 2):
                 x, y = _group_values(complete, dependent, independent, (f1, f2))
                 n1, n2 = len(x), len(y)
-                mean1, mean2 = x.mean(), y.mean()
-                sd1, sd2 = x.std(ddof=1), y.std(ddof=1)
+                mean1, mean2 = r_mean(x), r_mean(y)
+                sd1, sd2 = np.sqrt(r_var(x)), np.sqrt(r_var(y))
                 sd_pooled = np.sqrt((sd1 ** 2 + sd2 ** 2) / 2)
                 cohen_d = abs(mean2 - mean1) / sd_pooled
                 test_columns, r = run_test(x, y, cohen_d)
                 if min(n1, n2) < 2:  # R's bartlett.test, run after the test as in rwf
                     raise ValueError("there must be at least 2 observations in each group")
-                k_squared, p_bartlett = bartlett(x, y)
+                k_squared, p_bartlett = _r_bartlett(x, y)
                 rows.append({"DV": dependent, "IV": independent,
                              "level1": _level_label(f1), "level2": _level_label(f2),
                              "n1": n1, "n2": n2, **test_columns,
@@ -346,8 +391,8 @@ def compute_cohens_d(formula, data):
     if len(levels) != 2:
         raise ValueError("grouping factor must have exactly 2 levels")
     x, y = _group_values(data, dv, group, levels)
-    sd_pooled = np.sqrt((x.std(ddof=1) ** 2 + y.std(ddof=1) ** 2) / 2)
-    return float(abs(x.mean() - y.mean()) / sd_pooled)
+    sd_pooled = np.sqrt((np.sqrt(r_var(x)) ** 2 + np.sqrt(r_var(y)) ** 2) / 2)  # R's sd()
+    return float(abs(r_mean(x) - r_mean(y)) / sd_pooled)
 ##########################################################################################
 # T TEST
 ##########################################################################################

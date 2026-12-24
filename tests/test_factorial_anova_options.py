@@ -780,3 +780,46 @@ def test_type_texts_read_as_r_parses_them():
     assert anova._r_literal_warning("3000000000L") == ("non-integer value 3000000000L qualified "
                                                        "with L; using numeric value")
     assert anova._r_literal_warning("0x3L") is None and anova._r_literal_warning("3L") is None
+
+
+# factorial_missing_between of make_reference.R: plyr keeps a missing between value as a group of
+# its own, so one row of B1 NA gives participant 1 a second label and a missing cell, and a
+# participant whose B1 is all NA counts in ez's balance check; the mixed design then stops in aov(),
+# while the lm of a between-only design leaves the participant out
+@pytest.mark.parametrize("case", ["mixed_all", "mixed_one_row", "between_all", "between_extra"])
+def test_missing_between_value_as_ez(case):
+    expected = _load_reference("factorial_missing_between")
+    expected = expected[expected["case"] == case]
+    data = _load_reference("factorial_data")
+    if case == "mixed_all":
+        data.loc[data["id"] == 1, "B1"] = np.nan
+    elif case == "mixed_one_row":
+        data.loc[0, "B1"] = np.nan
+    else:
+        data = data[(data["W1"] == "A") & (data["W2"] == "D")]
+        if case == "between_all":
+            data.loc[data["id"] == 1, "B1"] = np.nan
+        else:
+            data = pd.concat([data, data.iloc[[0]].assign(id=99, B1=np.nan)])
+    mixed = case.startswith("mixed")
+    design = dict(within="W1", between="B1") if mixed else dict(between=["B1", "B2"])
+    errors = expected.loc[expected["kind"] == "error", "text"].tolist()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if errors:
+            with pytest.raises(ValueError) as failure:
+                anova.report_factorial_anova(df=data, dv="DV1", wid="id", **design)
+            assert str(failure.value) == errors[0]
+        else:
+            result = anova.report_factorial_anova(df=data, dv="DV1", wid="id", **design)
+    warned = expected.loc[expected["kind"] == "warning", "text"].tolist()
+    assert [str(w.message) for w in caught] == warned
+    if not errors:
+        omnibus = expected[expected["kind"] == "omnibus"]
+        got = result["omnibus"]
+        assert got["Effect"].tolist() == omnibus["text"].tolist()
+        np.testing.assert_allclose(got[["DFn", "DFd"]].to_numpy(float),
+                                   omnibus[["DFn", "DFd"]].to_numpy(float))
+        np.testing.assert_allclose(got["F"], omnibus["F"], rtol=1e-10)
+        rtol, atol = FACTORIAL_P_TOL
+        np.testing.assert_allclose(got["p"], omnibus["p"], rtol=rtol, atol=atol)

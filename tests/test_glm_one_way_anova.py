@@ -69,7 +69,9 @@ def test_compute_one_way_test(df_blood_pressure, df_blood_pressure_na, load_data
              "region_": ("charges ~ region", load_data("insurance"))}
     for prefix, (formula, data) in cases.items():
         result = anova.compute_one_way_test(formula, data, var_equal=var_equal)
-        assert_matches_reference(result, reference(f"compute_one_way_test_{prefix}{str(var_equal).upper()}"))
+        # power is R's pnbeta series (_rcompat.r_pnf): scipy's ncf.sf was up to 1.5e-10 away
+        assert_matches_reference(result, reference(f"compute_one_way_test_{prefix}{str(var_equal).upper()}"),
+                                 column_tol={"power": (1e-11, 0)})
 
 
 @pytest.mark.parametrize("case", ["bp", "region"])

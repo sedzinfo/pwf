@@ -232,8 +232,8 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 6. Duplicates to merge: `_rcompat.r_mixedsort_key` (fixed 21/12 for signs, decimals and exponents, 300 R cases in
    `tests/test_rcompat_mixedsort.py`) and `functions_train_test._gtools_mixedorder`; the RNG helpers `_r_sample`,
    `_r_cov_pairwise` and `_r_eigen_symmetric` of `functions_generate_data.py` could move into `_r_random.py`.
-   `_sem._vmmin` is a thin wrapper of `_rcompat.r_optim_bfgs` since 24/12. R's mean() and sum() in long
-   double (`_ldouble`) have several copies that could become one `_rcompat.r_mean` and `r_sum`:
+   `_sem._vmmin` is a thin wrapper of `_rcompat.r_optim_bfgs` since 24/12. R's mean() in long double is
+   `_rcompat.r_mean` since 24/12 (with `r_var`); older copies could use it, and an `r_sum` could join it:
    `_efa._r_mean` and `glm_reliability._r_mean` (the latter drops NaN first), `glm_reliability._r_sum`,
    `glm_linear_regression._rsum` and the `total` of `functions_train_test._kappa2`.
 7. Decisions for the user: a native IRT port (only if wanted); `fm = "minrank"` (needs an SDP solver); the
@@ -252,7 +252,12 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 - Not ported (too large for the review round): `plot_scatterplot`'s loess smoother and its standard-error
   band (stats::loess, span .75, degree 2), and the analytic band of the lm line.
 - Last digits:
-  - `report_ttests`' intervals are 15-31 ulp off: np.mean/np.var against R's long-double mean;
+  - `report_ttests`: means, sds, t, d and Bartlett's K² are exact since 24/12 night; left are p up to 12
+    ulp (`_rcompat.r_pt`: scipy's betainc against R's toms708), Bartlett's p up to 5 ulp (erfc against
+    pgamma), an interval bound up to 19 ulp (2.3e-15 relative, where t and the quantile cancel) and
+    Welch's df up to 2 ulp: R 4.6.2 on Windows computes `x^4` as ((x*x)*x)*x in double (checked bit for
+    bit), 1 ulp below the rounded power at times, where Python's `**` rounds correctly (R on Linux
+    uses powl: not checked);
   - `report_regression`'s residual measures are about 3e-13*sd off: statsmodels' residuals are not R's QR
     residuals (QR would give 2.5e-14);
   - ANOVA observed power: scipy's `ncf.sf` differs from R's pnf by up to 8e-9 (relative); R's pnbeta is
@@ -318,9 +323,9 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   does not tell the two apart. An all-missing object column as the only predictor of `k_fold` runs in pwf,
   while R fails in xgb.DMatrix for a character column and runs for a logical one.
 - `report_factorial_anova` (ez's warnings, R's type values and the call text since 24/12 night):
-  - a missing value in a between factor: R warns and then stops ("'qr' and 'y' must have the same number of
-    rows"); pwf gives the same warnings, then drops the participant (pandas' groupby drops NaN keys) and
-    returns results;
+  - a missing between value with covariates or diff: ez keeps it as a group of its own (plyr), as pwf does
+    since 25/12 for the other designs (`factorial_missing_between`), but `_adjust_for_covariates` and
+    `_difference_scores` still drop it (pandas' groupby and pivot_table); not run in R;
   - type texts that are R expressions ("2+1", "(3)", "c(2)") are evaluated by R and are a missing object in
     pwf; R's parser warnings for hexadecimal constants with L and a fraction ("0x1.8L") are not ported; type 1
     with diff on a within covariate and one participant per between cell gives "residual sum of squares is 0"

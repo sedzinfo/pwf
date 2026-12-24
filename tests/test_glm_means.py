@@ -178,6 +178,33 @@ def test_degenerate_groups_stop_as_r(function, y, g, message):
         function(data, "y", "g")
 
 
+def test_bartlett_as_r():
+    """R 4.6.2: bartlett.test(list(c(1, 2, 4), c(2, 3, 3.5, 5, 9))) gives K-squared
+    0.6445733396046549, to the bit with R's var() and long double sums, and p 0.42205956035194664;
+    a constant group gives Inf and 0, two constant groups NaN, without a warning."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        k_squared, p = glm_means._r_bartlett(np.array([1.0, 2.0, 4.0]),
+                                             np.array([2.0, 3.0, 3.5, 5.0, 9.0]))
+        constant = glm_means._r_bartlett(np.array([1.0, 1.0, 1.0]), np.array([2.0, 3.0, 5.0]))
+        both = glm_means._r_bartlett(np.array([1.0, 1.0, 1.0]), np.array([2.0, 2.0, 2.0]))
+    assert k_squared == 0.6445733396046549
+    np.testing.assert_allclose(p, 0.42205956035194664, rtol=1e-15)
+    assert constant == (np.inf, 0) and np.isnan(both).all()
+
+
+def test_t_test_with_equal_variances_and_a_group_of_one_as_r():
+    # R: t.test(5, c(2, 3, 4.5), var.equal = TRUE) skips the NA variance of the group of one;
+    # the means and variances are R's (long double sums), so t and the interval agree to the bit
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = glm_means._t_test_two_sample(np.array([5.0]), np.array([2.0, 3.0, 4.5]),
+                                              var_equal=True)
+    assert result["statistic"] == 1.26178653628809 and result["parameter"] == 2
+    np.testing.assert_allclose(result["p_value"], 0.33424971406431725, rtol=1e-14)
+    assert result["conf_int"] == (-4.41827614604244, 8.084942812709107)
+
+
 @pytest.mark.parametrize("options, expected", [
     ({}, (-3.6974999774456005, 1.3674999774456005)),
     ({"alternative": "less", "var_equal": True, "conf_level": 0.9}, (-np.inf, 0.33401586411160683)),

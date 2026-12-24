@@ -6246,3 +6246,51 @@ ref("glm_invalid_start", do.call(rbind, lapply(names(glm_invalid), function(case
     ""
   }, error = function(e) conditionMessage(e)))
 })))
+
+##########################################################################################
+# FACTORIAL ANOVA WITH A MISSING BETWEEN VALUE
+##########################################################################################
+# ez groups the data with plyr, which keeps a missing between value as a group of its own: a participant with one row
+# of B1 NA gets two labels ("1 G" and "1 NA") and a missing cell; a participant whose B1 is all NA counts as a group
+# in ez's balance check and passes ez's checks, and then car's Anova of the mixed design stops, while the lm of a
+# between-only design leaves the participant out. Every warning, then the error or the omnibus table
+ezna_fd <- utils::read.csv(file.path(out_dir, "factorial_data.csv"), stringsAsFactors = FALSE)
+ezna_all <- ezna_fd
+ezna_all$B1[ezna_all$id == 1] <- NA
+ezna_row <- ezna_fd
+ezna_row$B1[1] <- NA
+ezna_between <- ezna_fd[ezna_fd$W1 == "A" & ezna_fd$W2 == "D", ]
+ezna_between_all <- ezna_between
+ezna_between_all$B1[ezna_between_all$id == 1] <- NA
+ezna_extra <- rbind(ezna_between, transform(ezna_between[1, ], id = 99, B1 = NA))
+ezna_cases <- list(
+  mixed_all = list(ezna_all, list(within = "W1", between = "B1")),
+  mixed_one_row = list(ezna_row, list(within = "W1", between = "B1")),
+  between_all = list(ezna_between_all, list(between = c("B1", "B2"))),
+  between_extra = list(ezna_extra, list(between = c("B1", "B2")))
+)
+ref("factorial_missing_between", do.call(rbind, lapply(names(ezna_cases), function(case) {
+  rows <- list()
+  result <- tryCatch(
+    withCallingHandlers(
+      do.call(rwf::report_factorial_anova, c(list(df = ezna_cases[[case]][[1]], dv = "DV1", wid = "id"),
+                                             ezna_cases[[case]][[2]])),
+      warning = function(w) {
+        rows[[length(rows) + 1]] <<- data.frame(case = case, kind = "warning", text = conditionMessage(w), DFn = NA,
+                                                DFd = NA, F = NA, p = NA)
+        invokeRestart("muffleWarning")
+      },
+      message = function(m) invokeRestart("muffleMessage")
+    ),
+    error = function(e) e
+  )
+  if (inherits(result, "error")) {
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "error", text = conditionMessage(result), DFn = NA,
+                                           DFd = NA, F = NA, p = NA)
+  } else {
+    omnibus <- result$omnibus
+    rows[[length(rows) + 1]] <- data.frame(case = case, kind = "omnibus", text = omnibus$Effect, DFn = omnibus$DFn,
+                                           DFd = omnibus$DFd, F = omnibus$F, p = omnibus$p)
+  }
+  do.call(rbind, rows)
+})))

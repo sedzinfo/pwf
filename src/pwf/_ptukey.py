@@ -53,25 +53,36 @@ _ALGMCS = (0.1666389480451863247205729650822, -0.1384948176067563840732986059135
 _M_LN_SQRT_2PI = 0.918938533204672741780329736406
 
 
+def _lgammacor(x):
+    """R's lgammacor(x) for x >= 10 (vectorized): the Chebyshev series of the remainder of Stirling's
+    formula for lgamma, and 1 / (12 x) from 94906265.62425156 on."""
+    x = np.asarray(x, dtype=float)
+    t = (10.0 / x) * (10.0 / x) * 2.0 - 1.0  # chebyshev_eval's argument
+    twox = t * 2.0
+    b0 = b1 = b2 = 0.0
+    for i in range(1, 6):
+        b2 = b1
+        b1 = b0
+        b0 = twox * b1 - b2 + _ALGMCS[5 - i]
+    return np.where(x < 94906265.62425156, ((b0 - b2) * 0.5) / x, 1.0 / (x * 12.0))
+
+
 def _lgamma(x):
     """R's lgammafn(x) for x > 0 (vectorized). Above 10 it is R's own formula (Stirling plus lgammacor, a
     Chebyshev series), bit-identical to R; scipy's gammaln differs there by an ulp, which is up to 7e-12 relative
     in ptukey, where f2lf is large and cancels. Up to 10 R uses a Chebyshev series for gamma that is not ported
-    (scipy's gammaln is within an ulp of it, about 2e-15 absolute)."""
+    (scipy's gammaln is within an ulp of it, about 2e-15 absolute). Above 4934720 R leaves lgammacor out,
+    and above 1e17 it gives x (log x - 1)."""
     x = np.asarray(x, dtype=float)
-    out = gammaln(x)
-    big = x > 10.0
+    out = np.array(gammaln(x), dtype=float)  # an array also for a scalar x
+    big = (x > 10.0) & (x <= 4934720.0)
     if big.any():
         xb = x[big]
-        t = (10.0 / xb) * (10.0 / xb) * 2.0 - 1.0  # lgammacor: Chebyshev argument
-        twox = t * 2.0
-        b0 = b1 = b2 = 0.0
-        for i in range(1, 6):
-            b2 = b1
-            b1 = b0
-            b0 = twox * b1 - b2 + _ALGMCS[5 - i]
-        corr = ((b0 - b2) * 0.5) / xb
-        out[big] = _M_LN_SQRT_2PI + (xb - 0.5) * np.log(xb) - xb + corr
+        out[big] = _M_LN_SQRT_2PI + (xb - 0.5) * np.log(xb) - xb + _lgammacor(xb)
+    huge = (x > 4934720.0) & np.isfinite(x)
+    if huge.any():
+        xh = x[huge]
+        out[huge] = np.where(xh > 1e17, xh * (np.log(xh) - 1.0), _M_LN_SQRT_2PI + (xh - 0.5) * np.log(xh) - xh)
     return out
 
 

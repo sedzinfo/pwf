@@ -1,0 +1,20 @@
+"case","kind","text","DFn","DFd","F","p"
+"mixed_all","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"mixed_all","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"mixed_all","error","'qr' and 'y' must have the same number of rows",NA,NA,NA,NA
+"mixed_one_row","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"mixed_one_row","warning","The column supplied as the wid variable contains non-unique values across levels of the supplied between-Ss variables. Automatically fixing this by generating unique wid labels.",NA,NA,NA,NA
+"mixed_one_row","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"mixed_one_row","error","One or more cells is missing data. Try using ezDesign() to check your data.",NA,NA,NA,NA
+"between_all","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"between_all","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"between_all","omnibus","(Intercept)",1,26,4658.66013538198,7.36612151913805e-31
+"between_all","omnibus","B1",2,26,12.294867573961,0.000174518812337306
+"between_all","omnibus","B2",2,26,0.000811828640300534,0.999188526130471
+"between_all","omnibus","B1:B2",4,26,0.810767859518537,0.52972222029426
+"between_extra","warning","You have removed one or more levels from variable ""B1"". Refactoring for ANOVA.",NA,NA,NA,NA
+"between_extra","warning","Data is unbalanced (unequal N per group). Make sure you specified a well-considered value for the type argument to ezANOVA().",NA,NA,NA,NA
+"between_extra","omnibus","(Intercept)",1,27,5151.97144401792,2.31429001151281e-32
+"between_extra","omnibus","B1",2,27,14.3618644807557,5.64765950570395e-05
+"between_extra","omnibus","B2",2,27,0.00490115213596222,0.995111724026074
+"between_extra","omnibus","B1:B2",4,27,0.866153438726763,0.496819165693643

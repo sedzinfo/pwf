@@ -1009,6 +1009,34 @@ def _r_pt(q, df):
     return 0.5 - _r_pt_upper(q, df) + 0.5 if q > 0 else _r_pt_upper(-q, df)
 
 
+def r_pt(q, df, lower_tail=True):
+    """
+    R's pt(q, df, lower.tail) for df > 0: nmath/pt.c's incomplete beta of the same argument, with
+    scipy's betainc for R's pbeta. Within a few ulp of R where scipy's t.cdf and t.sf are up to 16
+    ulp off. A float for scalar arguments, else an array.
+
+    Parameters:
+    q (float or array-like): The quantiles.
+    df (float or array-like): The degrees of freedom.
+    lower_tail (bool): P[T <= q] when True, else P[T > q].
+
+    Returns:
+    float or numpy.ndarray: the probabilities.
+
+    Examples:
+    >>> round(r_pt(-2.0, 10), 12), round(r_pt(2.0, 10, lower_tail=False), 12)
+    (0.036694017385, 0.036694017385)
+    """
+    def one(value, degrees):
+        if math.isnan(value) or math.isnan(degrees):
+            return value + degrees
+        if math.isinf(value):
+            return 0.0 if (value < 0) == bool(lower_tail) else 1.0
+        return _r_pt(value, degrees) if lower_tail else _r_pt(-value, degrees)
+    result = np.vectorize(one, otypes=[float])(q, df)
+    return float(result) if result.ndim == 0 else result
+
+
 def _r_dt(q, df):
     """The density of Student's t, for the Taylor steps of _r_qt_one()."""
     from scipy import special
@@ -1162,6 +1190,154 @@ def r_qf(p, df1, df2, lower_tail=True):
     result = np.vectorize(_r_qf_one, otypes=[float])(p, df1, df2, bool(lower_tail))
     given = np.isnan(np.asarray(p, dtype=float) + np.asarray(df1, dtype=float)
                      + np.asarray(df2, dtype=float))
+    if np.any(np.isnan(result) & ~given):
+        warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
+    return float(result) if result.ndim == 0 else result
+
+
+def _r_lbeta(a, b):
+    """
+    R's lbeta(a, b) (nmath/lbeta.c): with an argument of 10 or more from lgammacor, which keeps the
+    digits that lgamma(a) + lgamma(b) - lgamma(a + b) loses (1e-12 for a = 3, b = 1000), else from
+    gamma functions (scipy's, within a few ulp of R's gammafn).
+
+    Parameters:
+    a (float): The first parameter, >= 0.
+    b (float): The second parameter, >= 0.
+
+    Returns:
+    float: log(beta(a, b)).
+
+    Examples:
+    >>> round(_r_lbeta(3.0, 1000.0), 10)
+    -20.0217066116
+    """
+    from scipy import special
+    try:
+        from ._ptukey import _M_LN_SQRT_2PI, _lgamma, _lgammacor
+    except ImportError:
+        from _ptukey import _M_LN_SQRT_2PI, _lgamma, _lgammacor
+    if math.isnan(a) or math.isnan(b):
+        return a + b
+    p, q = min(a, b), max(a, b)
+    if p < 0:
+        return math.nan
+    if p == 0:
+        return math.inf
+    if math.isinf(q):
+        return -math.inf
+    if p >= 10:
+        corr = float(_lgammacor(p) + _lgammacor(q) - _lgammacor(p + q))
+        return (math.log(q) * -0.5 + _M_LN_SQRT_2PI + corr + (p - 0.5) * math.log(p / (p + q))
+                + q * math.log1p(-p / (p + q)))
+    if q >= 10:
+        corr = float(_lgammacor(q) - _lgammacor(p + q))
+        return (float(_lgamma(p)) + corr + p - p * math.log(p + q)
+                + (q - 0.5) * math.log1p(-p / (p + q)))
+    if p < 1e-306:
+        return float(special.gammaln(p) + (special.gammaln(q) - special.gammaln(p + q)))
+    return math.log(float(special.gamma(p) * (special.gamma(q) / special.gamma(p + q))))
+
+
+def _r_pnbeta_lower(x, o_x, a, b, ncp):
+    """
+    nmath/pnbeta.c's pnbeta_raw: P[X <= x] of a noncentral beta (AS 226 with R's changes), summed
+    from the Poisson term of largest weight on until the bound of the error left falls to 1e-9 (R's
+    errmax) or after 10000 terms. o_x is 1 - x, given apart as R does; scipy's betainc stands in for
+    toms708's bratio (up to 9e-16 off at 0.95). lbeta and lgammafn are R's (_r_lbeta, _ptukey._lgamma).
+    R keeps the sums in long double, which changes nothing here (tried).
+    """
+    from scipy import special
+    if x < 0 or o_x > 1 or (x == 0 and o_x == 1):
+        return 0.0
+    if x > 1 or o_x < 0 or (x == 1 and o_x == 0):
+        return 1.0
+    try:
+        from ._ptukey import _lgamma
+    except ImportError:
+        from _ptukey import _lgamma
+
+    def lgammafn(value):
+        return float(_lgamma(value))
+
+    errmax, itrmax = 1.0e-9, 10000
+    c = ncp / 2
+    x0 = math.floor(max(c - 7 * math.sqrt(c), 0.0))
+    a0 = a + x0
+    lbeta = _r_lbeta(a0, b)
+    # bratio(a0, b, x, o_x): from the smaller of x and 1 - x
+    temp = float(special.betainc(a0, b, x) if x <= 0.5 else special.betaincc(b, a0, o_x))
+    gx = math.exp(a0 * math.log(x) + b * (math.log1p(-x) if x < 0.5 else math.log(o_x)) - lbeta
+                  - math.log(a0))
+    q = math.exp(-c + x0 * math.log(c) - lgammafn(x0 + 1)) if a0 > a else math.exp(-c)
+    sumq = 1 - q
+    ans = q * temp
+    j = x0
+    while True:
+        j += 1
+        temp -= gx
+        gx *= x * (a + b + j - 1) / (a + j)
+        q *= c / j
+        sumq -= q
+        ans += temp * q
+        errbd = (temp - gx) * sumq
+        if not (errbd > errmax and j < itrmax + x0):
+            break
+    if errbd > errmax:
+        warnings.warn("full precision may not have been achieved in 'pnbeta'", RuntimeWarning,
+                      stacklevel=4)
+    if j >= itrmax + x0:
+        warnings.warn("convergence failed in 'pnbeta'", RuntimeWarning, stacklevel=4)
+    return ans
+
+
+def _r_pnf_one(q, df1, df2, ncp, lower_tail):
+    """R's pf(q, df1, df2, ncp, lower.tail) for one set of arguments (nmath/pnf.c)."""
+    from scipy import stats
+    if math.isnan(q) or math.isnan(df1) or math.isnan(df2) or math.isnan(ncp):
+        return q + df2 + df1 + ncp
+    if df1 <= 0 or df2 <= 0 or ncp < 0 or math.isinf(ncp) or (math.isinf(df1) and math.isinf(df2)):
+        return math.nan
+    if q <= 0 or math.isinf(q):
+        return 0.0 if (q <= 0) == lower_tail else 1.0
+    if df2 > 1e8:  # R's pnchisq(q * df1, df1, ncp), with scipy's ncx2 in its place
+        chisq = stats.ncx2.cdf if lower_tail else stats.ncx2.sf
+        return float(chisq(q * df1, df1, ncp))
+    y = (df1 / df2) * q
+    ans = _r_pnbeta_lower(y / (1 + y), 1 / (1 + y), df1 / 2, df2 / 2, ncp)
+    if lower_tail:
+        return ans
+    if ans > 1 - 1e-10:
+        warnings.warn("full precision may not have been achieved in 'pnbeta'", RuntimeWarning,
+                      stacklevel=3)
+    return 1 - min(ans, 1.0)
+
+
+def r_pnf(q, df1, df2, ncp, lower_tail=True):
+    """
+    R's pf(q, df1, df2, ncp, lower.tail), the noncentral F: nmath's pnbeta series as R sums it, which
+    stops once the error left is below 1e-9, so R's values are that far from the exact ones (scipy's
+    ncf.sf, more exact, differed from R by up to 2e-8). Within about 2e-14 (relative) of R. A float
+    for scalar arguments, else an array. As R (math4 in arithmetic.c), a NaN from arguments that are
+    not NaN (df1 or df2 <= 0, ncp < 0 or Inf) gives the warning "NaNs produced" once per call.
+
+    Parameters:
+    q (float or array-like): The quantiles.
+    df1 (float or array-like): The degrees of freedom of the numerator.
+    df2 (float or array-like): The degrees of freedom of the denominator.
+    ncp (float or array-like): The noncentrality parameter.
+    lower_tail (bool): P[F <= q] when True, else P[F > q].
+
+    Returns:
+    float or numpy.ndarray: the probabilities.
+
+    Examples:
+    >>> round(r_pnf(3.354130828529197, 2, 27, 4.5, lower_tail=False), 12)
+    0.417804131012
+    """
+    result = np.vectorize(_r_pnf_one, otypes=[float])(q, df1, df2, ncp, bool(lower_tail))
+    given = np.isnan(np.asarray(q, dtype=float) + np.asarray(df1, dtype=float)
+                     + np.asarray(df2, dtype=float) + np.asarray(ncp, dtype=float))
     if np.any(np.isnan(result) & ~given):
         warnings.warn("NaNs produced", RuntimeWarning, stacklevel=2)
     return float(result) if result.ndim == 0 else result
@@ -2467,6 +2643,71 @@ def _r_pairwise_missing(x, y, cor, i, j):
         return _r_block_sum(n, p, products), None, None, nobs
     sums = _r_block_sum(n, 3 * p, products)
     return sums[:p], sums[p:2 * p], sums[2 * p:], nobs
+
+
+def r_mean(x):
+    """
+    R's mean() of doubles (summary.c): the long double sum (_ldouble, added in order), divided by n,
+    then refined by the mean of the deviations when finite. Missing values give NaN, as in R
+    without na.rm.
+
+    Parameters:
+    x (array-like): The values.
+
+    Returns:
+    float: the mean (NaN for no values).
+
+    Examples:
+    >>> r_mean([0.1, 0.2, 0.3]) == 0.2
+    True
+    """
+    x = np.asarray(x, dtype=float).ravel()
+    if x.size == 0:
+        return np.nan
+    xl = _ld.array(x)
+    total = _ld.seq_sum(xl) / x.size
+    if np.isfinite(_ld.to_double(total)):
+        total = total + _ld.seq_sum(xl - total) / x.size
+    return float(_ld.to_double(total))
+
+
+def r_sum(x):
+    """
+    R's sum() of doubles (summary.c's rsum): a long double sum (_ldouble) in order, rounded once to
+    double. Missing values give NaN, as in R without na.rm.
+
+    Parameters:
+    x (array-like): The values, in R's order (for a matrix, column-major: x.ravel(order="F")).
+
+    Returns:
+    numpy.float64: the sum (0 for no values); numpy's float, so that x / 0 is Inf as in R.
+
+    Examples:
+    >>> float(r_sum([0.1, 0.2, 0.3])), 0.1 + 0.2 + 0.3
+    (0.6, 0.6000000000000001)
+    """
+    x = np.asarray(x, dtype=float).ravel()
+    return np.float64(_ld.to_double(_ld.seq_sum(_ld.array(x))))
+
+
+def r_var(x):
+    """
+    R's var() of one vector (cov.c, as r_cov): NaN for fewer than 2 values, as R's NA.
+
+    Parameters:
+    x (array-like): The values.
+
+    Returns:
+    float: the variance with divisor n - 1.
+
+    Examples:
+    >>> r_var([1.0, 2.0, 4.0])
+    2.3333333333333335
+    """
+    x = np.asarray(x, dtype=float).ravel()
+    if x.size < 2:
+        return np.nan
+    return float(r_cov(x.reshape(-1, 1))[0, 0])
 
 
 def r_cov(x, y=None, use="everything", cor=False, kendall=False):

@@ -87,6 +87,17 @@ def test_emulation_equals_numpy_x87_long_double(kind):
     assert np.all(total.hi.astype(np.longdouble) + total.lo.astype(np.longdouble) == expected)
 
 
+def test_sums_with_infinite_terms_are_ieee_sums_as_r():
+    """R 4.6.2: sum(c(-Inf, 1)) is -Inf, sum(c(1, Inf, 2)) Inf and sum(c(Inf, -Inf)) NaN; the
+    emulated addition gave NaN for all, from the NaN error terms of its exact sum."""
+    with _ldouble.emulated():
+        sums = [float(_ldouble.to_double(_ldouble.seq_sum(_ldouble.array(np.array(v)))))
+                for v in ([-np.inf, 1.0], [1.0, np.inf, 2.0], [np.inf, -np.inf])]
+        total = LD(np.array([np.inf, 1.0])) + LD(np.array([1.0, -np.inf]))
+    assert sums[0] == -np.inf and sums[1] == np.inf and np.isnan(sums[2])
+    assert list(total.hi) == [np.inf, -np.inf] and list(total.lo) == [0.0, 0.0]
+
+
 def test_emulated_forces_either_path():
     with _ldouble.emulated():
         assert isinstance(_ldouble.array([1.0, 2.0]), LD)

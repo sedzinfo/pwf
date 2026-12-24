@@ -169,10 +169,14 @@ class LongDouble:
             t, f = _two_sum(al, bl)
             s, e = _fast_two_sum(s, e + t)
             s, e = _fast_two_sum(s, e + f)
+            # an Inf or NaN term (its lo is 0) or a sum beyond the double range gives the IEEE
+            # sum, as the x87 unit (-Inf + 1 is -Inf), where the error terms above are NaN
+            plain = ah + bh
+            s = np.where(np.isfinite(plain), s, plain)
             finite = np.isfinite(s)
         def exact(positions):
             return [_round_fraction(_fraction(ah, al, i) + _fraction(bh, bl, i)) for i in positions]
-        return LongDouble(*_round64(s, np.where(finite, e, 0.0), exact, ah + bh))
+        return LongDouble(*_round64(s, np.where(finite, e, 0.0), exact, plain))
 
     __radd__ = __add__
 
@@ -341,7 +345,9 @@ def seq_sum(values, axis=0):
     total = _exact_sum(values, axis)
     if total is None:
         hi, lo = np.moveaxis(values.hi, axis, 0), np.moveaxis(values.lo, axis, 0)
-        if np.all(np.isfinite(hi)) and np.sum(np.abs(hi)) < 1e300:
+        with np.errstate(over="ignore"):  # a total of absolute values beyond the double range
+            in_range = np.all(np.isfinite(hi)) and np.sum(np.abs(hi)) < 1e300
+        if in_range:
             pair = _scalar_seq_sum(hi.ravel(), lo.ravel()) if hi[0].size == 1 else None
             if pair is None:
                 total = _finite_seq_sum(hi, lo)

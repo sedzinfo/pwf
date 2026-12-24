@@ -43,8 +43,8 @@ from itertools import combinations, product
 try:
     from ._ptukey import ptukey
     from ._r_random import get_rng
-    from ._rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_qf, r_records_call,
-                           r_round, resolve_columns)
+    from ._rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_pnf, r_qf,
+                           r_records_call, r_round, resolve_columns)
     from .explore_descriptives import compute_aggregate, compute_descriptives
     from .functions import _r_as_number
     from .functions_excel import excel_critical_value
@@ -56,8 +56,8 @@ try:
 except ImportError:
     from _ptukey import ptukey
     from _r_random import get_rng
-    from _rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_qf, r_records_call,
-                          r_round, resolve_columns)
+    from _rcompat import (r_call_text, r_label, r_levels, r_matched_call, r_pnf, r_qf,
+                          r_records_call, r_round, resolve_columns)
     from explore_descriptives import compute_aggregate, compute_descriptives
     from functions import _r_as_number
     from functions_excel import excel_critical_value
@@ -206,8 +206,8 @@ def _one_way_test_row(y_var, g_var, method, n, ss_effect, ss_error, ms_effect, m
     omegasq = (ss_effect - df_effect * ms_error) / (ss_total + ms_error)
     partial_omegasq = (df_effect * (ms_effect - ms_error)) / (df_effect * ms_effect + (df_error + 1) * ms_error)
     cohens_f = np.sqrt(etasq / (1 - etasq))
-    power = stats.ncf.sf(r_qf(0.05, df_effect, df_error, lower_tail=False), df_effect, df_error,
-                         cohens_f ** 2 * n)
+    power = r_pnf(r_qf(0.05, df_effect, df_error, lower_tail=False), df_effect, df_error,
+                  cohens_f ** 2 * n, lower_tail=False)
     return pd.DataFrame([{
         "formula": f"{y_var} ~ {g_var}", "method": method,
         "ss_effect": ss_effect, "ss_error": ss_error, "ms_effect": ms_effect, "ms_error": ms_error,
@@ -1087,7 +1087,7 @@ def _anova_stats(table, digits=3):
     else:
         lam = cohens_f ** 2 * (df[t] + df2 + 1)
         critical = r_qf(0.05, df[t], df2, lower_tail=False)
-        power = list(stats.ncf.sf(critical, df[t], df2, lam)) + [np.nan]
+        power = list(r_pnf(critical, df[t], df2, lam, lower_tail=False)) + [np.nan]
     out["power"] = power
     numeric = out.select_dtypes("number").columns
     out[numeric] = out[numeric].apply(lambda c: c.map(lambda v: r_round(v, digits)))
@@ -1337,21 +1337,23 @@ def _r_cell_means(data, by, column):
     column (str): The column to average.
 
     Returns:
-    pandas.DataFrame: one row per cell, sorted by the cells, with the columns of by and column.
+    pandas.DataFrame: one row per cell, sorted by the cells, with the columns of by and column. A
+    missing value in by makes a cell of its own, as in plyr.
 
     Examples:
     >>> d = pd.DataFrame({"id": [1, 1, 2, 2], "y": [1.0, np.nan, 2.0, 4.0]})
     >>> _r_cell_means(d, ["id"], "y")["y"].tolist()
     [nan, 3.0]
     """
-    grouped = data.groupby(by, sort=True)[column]
+    grouped = data.groupby(by, sort=True, dropna=False)[column]
     return grouped.mean().mask(grouped.apply(lambda x: x.isna().any())).reset_index()
 
 
 def _ez_balanced(testdata, wid, between):
     """
     ez's balance check: the number of participants is the same in every cell of the between
-    factors that has participants (True without between factors).
+    factors that has participants (True without between factors). A missing between value is a
+    cell of its own, as in plyr.
 
     Parameters:
     testdata (pandas.DataFrame): The data, one row per participant and cell.
@@ -1369,7 +1371,7 @@ def _ez_balanced(testdata, wid, between):
     if not between:
         return True
     participants = testdata[[wid] + between].drop_duplicates()
-    return participants.groupby(between, sort=False).size().nunique() == 1
+    return participants.groupby(between, sort=False, dropna=False).size().nunique() == 1
 
 
 def _check_ez_design(within, between):
@@ -1670,7 +1672,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         data[column] = data[column].astype(object).map(lambda v: r_label(v) if pd.notna(v) else v)
     numeric = [c for c in data.columns if c not in design_columns and pd.api.types.is_numeric_dtype(data[c])
                and not pd.api.types.is_bool_dtype(data[c])]
-    testdata = data.groupby(design_columns, sort=True)[numeric].mean().reset_index()
+    # ez groups with plyr, which keeps a missing value as a group of its own
+    testdata = data.groupby(design_columns, sort=True, dropna=False)[numeric].mean().reset_index()
     _check_ez_design(within, between)
     factor_columns = [c for c in testdata.columns if c in set(within + within_full + between)]
     # the rows of the descriptives follow the levels in R's order
@@ -1686,11 +1689,11 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
                   != (len(df[c].cat.categories) if isinstance(df[c].dtype, pd.CategoricalDtype)
                       else df[c].nunique())]
     # a participant in more than one cell of the between factors: ez gives them a label for each
-    # cell, the id and the levels as paste() writes them ("1 G")
+    # cell, the id and the levels as paste() writes them ("1 G", "1 NA")
     ids = testdata[[wid] + between]
     relabeled = bool(between) and ids.drop_duplicates()[wid].duplicated().any()
     if relabeled:
-        testdata = testdata.assign(**{wid: ids.astype(str).agg(" ".join, axis=1)})
+        testdata = testdata.assign(**{wid: ids.fillna("NA").astype(str).agg(" ".join, axis=1)})
     balanced = _ez_balanced(testdata, wid, between)
     # the cells of ez's ANOVA: a factor covariate can split them, and ez then averages its levels
     cells = list(dict.fromkeys([wid] + between + within + diffs))
@@ -1727,17 +1730,17 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
             warnings.warn(_EZ_WITHIN_FULL)
             full_cells = list(dict.fromkeys([wid] + between + within + within_full + diffs))
             adjusted = _r_cell_means(adjusted, full_cells, dependent)
-        elif testdata.groupby(cells).size().max() > 1:
+        elif testdata.groupby(cells, dropna=False).size().max() > 1:
             warnings.warn(_EZ_CELL_MEANS)
         long = _r_cell_means(adjusted, cells, dependent)
         if long[dependent].isna().any():
             raise ValueError("One or more cells returned NA when aggregated to a mean. "
                              "Check your data.")
         # every participant in every within cell (diff: _difference_scores), every cell of the
-        # between factors
+        # between factors (R's table() leaves out a missing value)
         n_cells = int(np.prod([long[f].nunique() for f in within]))
-        complete = len(long) == long[wid].nunique() * n_cells
-        crossed = not between or (len(long[between].drop_duplicates())
+        complete = len(long.dropna(subset=within)) == long[wid].nunique() * n_cells
+        crossed = not between or (len(long[between].dropna().drop_duplicates())
                                   == int(np.prod([long[f].nunique() for f in between])))
         if (not diff_name and not complete) or not crossed:
             raise ValueError("One or more cells is missing data. "
@@ -1745,6 +1748,11 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
         if diff_name:
             long = _difference_scores(long, dependent, wid, within, between, diff_name,
                                       reverse_diff, order=order)
+        # a participant with a missing between value passed ez's checks; the models leave them out
+        # (lm's na.omit), and aov() with an Error() stratum then stops (ezANOVA_aov, below)
+        missing_between = bool(between) and bool(long[between].isna().any(axis=None))
+        if missing_between:
+            long = long.dropna(subset=between).reset_index(drop=True)
         design = _Design(long, dependent, wid, within, between, order=order)
         if missing_object is not None:
             raise ValueError(f"object '{missing_object}' not found")
@@ -1777,6 +1785,8 @@ def report_factorial_anova(df, dv, wid, within=None, within_full=None, between=N
                 _check_car_residuals(design)
                 raise ValueError(_CAR_TYPE_CHOICES)
             raise ValueError(_EZ_ANOVA_FAILED)
+        if missing_between and within:
+            raise ValueError("'qr' and 'y' must have the same number of rows")
         if type == 1:
             sphericity = pd.DataFrame()
         else:

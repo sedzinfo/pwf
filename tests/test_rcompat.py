@@ -172,6 +172,74 @@ def test_r_qt_matches_r():
     assert r_qt(0, 3, lower_tail=False) == np.inf
 
 
+R_PT = [  # R 4.6.2: q, df, pt(q, df) and pt(q, df, lower.tail = FALSE)
+    (-2.0, 10.0, 0.036694017385370196, 0.96330598261462974),
+    (0.5, 3.0, 0.67427601757592448, 0.32572398242407552),
+    (5.0, 117.56040227040889, 0.99999898824073696, 1.0117592630979542e-06),
+    (-30.0, 2.5, 0.00014553235457869776, 0.9998544676454213),
+    (4.1, 30.0, 0.99985505708343547, 0.00014494291656459135),
+    (-6.2, 57.3, 3.3156822846490727e-08, 0.99999996684317716),
+]
+
+
+def test_r_pt_matches_r():
+    """R's pt() through the incomplete beta of nmath/pt.c, both tails, within a few ulp."""
+    from pwf._rcompat import r_pt
+    for q, df, lower, upper in R_PT:
+        assert r_pt(q, df) == pytest.approx(lower, rel=1e-14, abs=0), (q, df)
+        assert r_pt(q, df, lower_tail=False) == pytest.approx(upper, rel=1e-14, abs=0), (q, df)
+    q, df, lower, upper = (np.array(column) for column in zip(*R_PT))
+    np.testing.assert_allclose(r_pt(q, df, lower_tail=False), upper, rtol=1e-14)
+    # R: pt(c(-Inf, Inf, 0, NA), 3); pt(-Inf, 3, lower.tail = FALSE)
+    np.testing.assert_array_equal(r_pt([-np.inf, np.inf, 0, np.nan], 3), [0, 1, 0.5, np.nan])
+    assert r_pt(-np.inf, 3, lower_tail=False) == 1
+
+
+R_PNF = [  # R 4.6.2: q = qf(0.05, df1, df2, lower.tail = FALSE), df1, df2, ncp, pf(q, df1, df2, ncp,
+    # lower.tail = FALSE); the last case goes through pnchisq (df2 > 1e8)
+    (3.3541308285291973, 2, 27, 4.5, 0.41780413101157376),
+    (4.9646027437307128, 1, 10, 0.3, 0.078752019953891583),
+    (2.6993925975521833, 3, 96, 12.7, 0.84652481248278399),
+    (3.1588427192606447, 2, 57, 150, 1),
+    (2.3942489116038468, 4, 400, 0.0001, 0.05000484089232049),
+    (5.317655071578713, 1, 8, 25, 0.99135042094049031),
+    (2.1031100000373408, 6, 2000, 40, 0.99950281193386348),
+    (3.3541308285291973, 2, 27, 0, 0.050000000000000044),
+    (3.8414588206941258, 1, 1e9, 3, 0.40996811153759394),
+]
+
+
+def test_r_pnf_matches_r():
+    """R's pf() with ncp sums nmath's pnbeta series until the error left is below 1e-9: pwf sums the
+    same terms and lands within 2.5e-14 of R, where scipy's ncf.sf was up to 2e-8 away."""
+    from pwf._rcompat import r_pnf
+    q, df1, df2, ncp, expected = (np.array(column, dtype=float) for column in zip(*R_PNF))
+    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp, lower_tail=False), expected, rtol=5e-14)
+    np.testing.assert_allclose(r_pnf(q, df1, df2, ncp), 1 - expected, rtol=1e-13, atol=1e-16)
+    # R: pf(c(0, Inf, NA), 2, 10, 1, lower.tail = FALSE) is 1, 0, NA without a warning;
+    # pf(2, 2, 10, Inf) and pf(2, 0, 10, 1) are NaN with "NaNs produced"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        np.testing.assert_array_equal(r_pnf([0, np.inf, np.nan], 2, 10, 1, lower_tail=False),
+                                      [1, 0, np.nan])
+    for arguments in [(2.0, 2, 10, np.inf), (2.0, 0, 10, 1.0)]:
+        with pytest.warns(RuntimeWarning, match="NaNs produced"):
+            assert np.isnan(r_pnf(*arguments))
+
+
+def test_r_sum_and_r_mean_follow_r():
+    """R 4.6.2: sum(c(0.1, 0.2, 0.3)) is 0.6 (a long double sum), sum(c(-Inf, 1)) and
+    mean(c(-Inf, 1)) are -Inf, sum(c(Inf, -Inf)) and mean(c(NA, 1)) NaN, sum(c(-0, -0)) is +0."""
+    from pwf._rcompat import r_mean, r_sum
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert r_sum([0.1, 0.2, 0.3]) == 0.6 and r_mean([0.1, 0.2, 0.3]) == 0.2
+        assert r_sum([-np.inf, 1.0]) == -np.inf and r_mean([-np.inf, 1.0]) == -np.inf
+        assert np.isnan(r_sum([np.inf, -np.inf])) and np.isnan(r_mean([np.nan, 1.0]))
+        zero = r_sum([-0.0, -0.0])
+    assert zero == 0 and not np.signbit(zero)
+
+
 def test_r_qf_matches_r():
     """R's qf(), through qbeta as R, within a few ulp."""
     from pwf._rcompat import r_qf
