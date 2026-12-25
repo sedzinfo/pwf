@@ -3,8 +3,8 @@
 Goal: pwf is a full rwf in Python (same functions, arguments, outputs and numbers; rwf is the original).
 
 Where things stand: all 195 of rwf's exported functions are in pwf (checked 23/12), and each one has a test
-against rwf's own output. The suite passed on Linux on 24/12 evening (3513 tests) and on Windows on 24/12
-night (3846 tests; see below).
+against rwf's own output. The suite passed on Linux on 24/12 evening (3513 tests) and on Windows on 25/12
+night (4787 tests; see below).
 The history of the work is in `notes/handoff_*.md`.
 
 The list below is what still differs from rwf, in a suggested order.
@@ -15,14 +15,18 @@ The list below is what still differs from rwf, in a suggested order.
   machine: `git add` them there (15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`).
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
   loadfile`, 75 s). Under `-W error` 3 fail (warnings pwf gives and R does not; 0d).
-- Suite on 24/12 night after the third round, Windows (`venv`, with the 15 references of the work machine
-  copied in): 4430 passed, 31 skipped (IRT without rpy2, openNLPdata, LAPACK-dependent signs, the x87-only
-  tests), 6 xfailed (biquartimin's random starts), 0 failed (`-n 16`, 72 to 135 s with the machine's load);
-  under `-W error` the same 3 fail as on Linux (checked after the second round). Not run since on Linux. The
-  second round (multi-group SEM, psych's random starts, ordinal regressions, mixlm designs, glm.fit, ez's
-  missing values, R's pt and pnf) and the third (ez's covariate levels and relabeled ids, lavaan's `c(...)`
-  group values in `simulate_data` and in fits, the robust measures of restricted thresholds) are the last
-  sections of `notes/handoff_2026-12-24.md`; all of it is in your commits, the last 90675c9.
+- Suite on 25/12 night after the fourth round, Windows (`venv`, with the 15 references of the work machine
+  copied in): 4787 passed, 32 skipped (IRT without rpy2, openNLPdata, LAPACK-dependent signs and data,
+  the x87-only tests), 6 xfailed (biquartimin's random starts), 0 failed (`-n 16`, about 140 s); under `-W
+  error` the same 3 fail as on Linux (checked after the second round). Not run since on Linux. The second
+  round (multi-group SEM, psych's random starts, ordinal regressions, mixlm designs, glm.fit, ez's missing
+  values, R's pt and pnf) and the third (ez's covariate levels and relabeled ids, lavaan's `c(...)` group
+  values in `simulate_data` and in fits, the robust measures of restricted thresholds) are in your commits,
+  the last 90675c9 (the help site's articles: 455b7a2). The fourth round (25/12 night: constraints,
+  definitions and standardized solutions with groups; higher-order factors, `==` rows and R's definitions in
+  categorical CFA; psych's `fa()` options; lavaan's statement splitter and single-group edge cases) is not
+  committed: 20 changed files (these notes too), and 135 new ones to `git add` (4 test files and 131
+  reference CSVs in `tests/reference`). The rounds are the last sections of `notes/handoff_2026-12-24.md`.
 - `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
   `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
   A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
@@ -192,17 +196,38 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
    as a last resort, so ordinary fits are fast again, and the E/N model reaches lavaan's 894.53), the constraint
    verifier's findings, the h29 case, and the verification of higher-order factors, `simulate_data` and
    `simulate_cfa_fit`. Open:
-   - multi-group SEM (`_sem._GroupFit` since 24/12 night; `report_cfa` and `plot_cfa` take its fits): what is
-     left is in section 7 of `notes/sem_multigroup_design.md` (FIML, ordered data, constraints and
-     `standardized_solution()` with groups; an explicit `meanstructure = FALSE`; lavTestScore and lavTestWald;
-     the last-resort start search; the order of `...` in the call text). Also: `_group_text` writes a double
-     group value as 100000 or 0.0001 where R's as.character() gives 1e+05 and 1e-04, and the
-     `r_squared.<label>` names are not made unique after make.names(), as R's data.frame() makes them ("a b"
-     and "a.b");
-   - single-group fits (found by the multi-group verifier): a sample covariance that is not positive definite
-     is fitted, where lavaan stops ("sample covariance matrix is not positive-definite"); an exactly singular
-     information raises LinAlgError in `SEMFit._constrained_inverse`, where lavaan falls back to MASS::ginv (only
-     `_GroupFit._group_inverse` does); a saturated model gives chisq -7e-14 where lavaan gives 0;
+   - multi-group SEM (`_sem._GroupFit` since 24/12 night; `report_cfa` and `plot_cfa` take its fits; since 25/12
+     night constraints, definitions and `standardized_solution()` too): what is left is in section 7 of
+     `notes/sem_multigroup_design.md` (FIML and ordered data with groups; an explicit `meanstructure = FALSE`;
+     lavTestScore and lavTestWald; the last-resort start search; the order of `...` in the call text). Also,
+     with or without groups: lavaan fits a definition named like a label (`a := 2*b` next to `a*x2` gives a
+     `:=` row labeled a), where pwf stops ("already a label or defined twice"); lavaan stops on `.pN.` labels
+     in a definition ("unknown label(s) in variable definition(s)"), where pwf fits it (`d := .p2. - .p3.`
+     gives -0.329); a group column of integers with missing values is float in pandas, so its labels are
+     1e+05 where R's are 100000 (a nullable Int64 column gives R's); rwf's report_cfa gives lavaan's warning
+     about the standardized value of a definition with a shared label 12 times, pwf 10 times;
+   - single-group fits: since 25/12 night pwf stops on a sample covariance that is not positive definite,
+     falls back to MASS::ginv on an exactly singular information and gives a saturated model chisq 0, as
+     lavaan. Left: lavaan's checks of the data (lav_data_full) are not ported, neither the warnings "small
+     number of observations (nobs < nvar)", "some observed variables are perfectly correlated", "some observed
+     variances are (at least) a factor 1000 times larger than others", "some observed variances are larger
+     than 1000000" and "all observed variables are exogenous; model may not be identified", nor the errors
+     "some variables have no values (only missings) or no variance" and "some variables have only 1
+     observation or no finite variance"; whether the Cholesky of a numerically singular sample covariance fails
+     depends on the LAPACK (with x6 = x5 R's fails and lavaan stops, numpy's succeeds and pwf fits); with df <
+     0 lavaan's fitMeasures also gives R's "NaNs produced" twice (qchisq), pwf none;
+   - the inverse of the information: in the constrained branch `SEMFit._vcov` lacks lavaan's preconditioning
+     (z'Iz solved first, with h/d_pre) and its border (h divided by its row norms, where pwf takes
+     SVD-orthonormal rows, and a 2*diag(lambda) block for `==`), so fits with nonlinear or inequality
+     constraints, and nonsingular constrained fits, keep `_constrained_inverse` (the same with one constraint;
+     two or more non-orthogonal constraints in a singular model could differ). FIML keeps
+     `_constrained_inverse` too, without lavaan's solve()/ginv rules and warnings; with a singular EM covariance
+     (x3 = x1 + x2) lavaan warns "The EM estimated variance-covariance matrix (Sigma) is (near) singular" and
+     that the gradient is not (near) zero, and reports converged FALSE, where pwf reports converged True
+     (chisq 2345.25 on df 0) with only its own standard-error warning. `_GroupFit` gives the single-group text
+     for a sample covariance that is not positive definite (lavaan: "sample covariance matrix in group: %s is
+     not positive-definite", after trying a 1e-5 ridge on fixed.x predictors with a warning), and its vcov is
+     `_group_inverse`, not lavaan's solve()/ginv with "Could not compute standard errors!";
    - fits where none of lavaan's attempts is usable take about twice as long as before (12 s against 5 s on the
      runaway model with std_lv; 7 s of it is the pure-Python `r_optim_bfgs` in the candidate search);
    - lavaan's `rescale_data` of badly scaled data (x 1e4, x 1e-4) is not ported;
@@ -215,16 +240,26 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      (`test_unusable_attempts_end_in_the_candidate_search_as_lavaan`; its std_lv case takes 13-17 s, and with
      std_lv the sign of the solution is not identified: with a meanstructure lavaan ends at the mirror image of
      pwf's, the fit equal, so the test's E rows hold only while both take the same path);
-   - an unidentified model (`cfa("f1 =~ x1 + x2")`) stops in `SEMFit._estimate` with numpy's LinAlgError
-     "Singular matrix"; lavaan fits it and warns "Could not compute standard errors", and rwf's `check_heywood`
-     then reports no issues and converged TRUE;
-   - `_parse` refuses lavaan syntax that lavaan reads: a statement continued on the next line (`"F =~ 1*x1 +
-     0.8*x2 +\n 0.6*x3"`: "invalid variable name ''") and a comment holding a semicolon (`# a; b`). The
-     threshold lines of `simulate_data` are split the same way;
-   - `SEMFit.standardized_solution` (lavaan's standardizedSolution, since 24/12 night) has no rows for the
-     defined parameters (`:=`), which lavaan lists; `check_heywood` never screens them. An ordinal fit
-     (`fit_tirt`) has no standardized solution, so `check_heywood` there still gives std.all with the
-     unstandardized p values;
+   - unidentified and exactly singular fits (fitted since 25/12 night, with lavaan's warnings and NA standard
+     errors) stop at another point of the flat ridge than lavaan's nlminb: npar, df, chisq, logl and the fit
+     measures are lavaan's, the estimates and standard errors are not (`labels_singular`: a 0.594, se 0.059 in
+     lavaan, 0.630 and 0.057 in pwf). The eigenvalue in the check.vcov warning is rounding noise around 0
+     (lavaan -3.9e-19 "is smaller than zero", pwf 6.9e-19 "is close to zero"; the test compares the text
+     before "(= ");
+   - syntax: since 25/12 night one splitter, `_ordinal._lavaan_statements`, reads the statements as lavaan's
+     parser does (continued lines, `#` and `!` comments, signed numbers, lavaan's "invalid formula right hand
+     side"). lavaan reads and pwf refuses the start-value modifier `?` (`0.8?x2`: free, start 0.8), interaction
+     terms (`y ~ x1 + x2:x3`) and a quoted label holding `+` or `*` (`"a+b"*x2`); lavaan folds Unicode
+     look-alike characters before it reads (fold_confusables), pwf maps only curly quotes; these errors of
+     lav_parse_handle_formule and lav_parse_check_relational are not ported: "Missing or empty left-hand
+     side/right-hand side of operator", "left-hand side of the ':=' operator must be a single name.",
+     "unexpected operator '%s' in a constraint or definition" (ordinal fits take `f := (a > 0) * b`), "a string
+     literal can not be used in a constraint or definition", "Inf can only be used in the lower() and upper()
+     modifiers", and the warning "modifier %s specified multiple times, overwritten". A statement joined from
+     two lines keeps both spaces (`x2 +  x3`; the readers split on spaces, so nothing changes);
+   - an ordinal fit (`fit_tirt`) has no standardized solution, so `check_heywood` there still gives std.all
+     with the unstandardized p values (continuous fits have lavaan's standardizedSolution, with the `:=` rows
+     since 25/12 night);
    - `simulate_data`: see section 1, and 0d.
 3. EFA: stage 1 was verified on 24/12 (176 `fa` runs, 12 `principal` and 4 `report_efa` on new data),
    `compute_parallel_analysis` is exact (`_fa_parallel.py`), and `_gparotation.py` and `_factor_scores.py` are
@@ -237,25 +272,58 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      LAPACK;
    - `fa()` with raw data uses pandas' corr(), not R's cor(): the infert Heywood case moves by 7e-5 with the
      last bits of the input (see the cov.c decision);
-   - `fa(nfactors = 2.5)` and text nfactors are checked only in `principal()`; psych's TargetQ uses maxit 1000,
-     pwf's GPArotation's 2000; `fa()` and `principal()` lack psych's `hyper` (only `fa_rotations()` has it);
-     `fa_stats` lacks psych's branch for an infinite objective or null model (rstar2 or r2, and a message);
-   - the `report_efa_missing_*` references come from an older rwf (factor labels MR1, MR2 where rwf e95f6335 and
-     pwf give MR2, MR1; omega 0.846911508 against 0.846912193): regenerate the section "EFA REPORT 2026-12-21",
-     then drop the label mapping in `test_report_efa_new_parts_match_rwf`.
+   - since 25/12 night `fa()` takes non-whole and text nfactors, `hyper`, `smc`, `smooth`, `np_obs`, `p`, `use`
+     and `cor` ("cor", "spearman", "kendall") as psych's, and `principal()` `hyper`, `missing` and `impute`;
+     TargetQ has psych's maxit 1000, and fa.stats its branch for an infinite objective. Left: nfactors
+     between 1 and 2 (1.5: psych fits one factor and fails in its rotations, pwf raises NotImplementedError); a
+     text nfactors of 1 written otherwise ("01": psych sorts it before "1" and makes factors the number of
+     variables; "1.0": psych rotates one column), where pwf keeps factors as given; the other `fa()` and
+     `principal()` arguments (section 1);
+   - TargetQ unconverged at iteration 1000: on its flat criterion R's and pwf's paths part from rounding (f
+     2e-12 apart at iteration 10, 3e-7 at 50), so the loadings at the stop can differ by 0.24 (fm = "pa" with
+     an NA Target); the tests leave out the loadings of `targetq_one_start` and `targetq_starts` and mask s;
+   - a model singular only by rounding: principal of E1-E5 and E1 again (5 components, varimax) has an
+     eigenvalue of -5.5e-17 in R (rcond 7e-32: a warning and objective 0) and -1.6e-15 in pwf (rcond 4.4e-16,
+     which R would accept: "NaNs produced" and NaN); the opposite happens with three variables;
+   - `null_model` of a smoothed matrix (wide data, a variable given twice) agrees with R to about 2e-7
+     relative, the rounding of the eigen decomposition in the log determinant;
+   - not ported (older): fa.stats' message "The factor scoring weights matrix is probably singular" when
+     prod(R2) < 0 (only rounding gets there; no R case found), and fa()'s line "Likely variables with missing
+     values are ..." before its error for missing correlations (`glm_reliability._principal_checks` has it);
+   - `test_glm_validity::test_efa_cfa_models`: its R reference and the test leave psych's random starts
+     unseeded, so a loading near a rounding boundary can move by 0.01; the tolerance covers it, seeding both
+     would remove the cause.
 4. Categorical CFA: the fix round was done on 24/12 (the theta `~*~` rows of the modification indices, the order
    of Categoricals, ordered Categoricals detected, GHK factor scores for chains of residual covariances,
    DWLS/ULS/WLSM/ULSM, lavaan's edge rules of rfi, ifi and nfi), and on 24/12 night regressions among latent
    variables, `:=` definitions, lavaan's warnings for factors with 1 or 2 indicators, the call text and the
    locale order of text categories. Open:
-   - higher-order factors raise a misleading ValueError ("variables ... not found in the dataset: F1 F2 F3");
-   - not-identified models: lavaan's point on the ridge comes from its start values, so its warnings, and
-     whether its standard errors are finite, can differ from pwf's; with df 0 it is not known whether lavaan's
-     lav_test_sb warns;
-   - `parameter_estimates` leaves out the model's `==` rows, which rwf's report_cfa lists (remove.eq = FALSE);
-   - definitions: se 0 where lavaan gives NA (a negative variance from rounding); exp, log, sqrt and abs are the
-     only functions, and R names with dots break Python's eval;
-   - lav_start_check_cov's other branches (variances fixed at 0, NaN correlations) are not ported;
+   - since 25/12 night: higher-order factors (also with items next to factors), the `==` rows of report_cfa in
+     lavaan's order, definitions read as R (dotted names, R's functions, NA standard errors, lavaan's
+     complex-step Jacobian) and lav_start_check_cov's other branches;
+   - not-identified models: in all six tried, lavaan's solve() goes through, with the warning "The
+     variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite!"
+     and meaningless standard errors, where pwf warns "Could not compute standard errors!" and gives NaN (two
+     items; two uncorrelated pairs; theta with a free `x1 ~~ x1`, as in 0d; H =~ F1 + F2 with and without
+     std_lv; G =~ H1 + H2); with df 0 it is not known whether lavaan's lav_test_sb warns;
+   - definitions: R warns "NaNs produced" for one that comes out NaN (twice in the fit, more in report_cfa),
+     pwf does not; a function outside `_R_FUNCTIONS` (`max(a, b)`) fits but stops report_cfa with
+     NotImplementedError, where lavaan computes it; `%%` and `%/%`, which lavaan's parser refuses, give a
+     Python SyntaxError in parameter_estimates; lavaan's fallback Jacobian (forward differences, h =
+     sqrt(eps)) is not copied, and pwf's central differences are about 1e-8 relative apart; with `e := a - c`
+     under `a == b == c` R's se is NA (a negative rounding variance), pwf's 1.3e-9;
+   - lav_start_check_cov: for a correlation above 1 lavaan also rescales the starting values (pwf only warns);
+   - with std_lv the first higher-order loading starts at 1.0 in pwf and 0.7 in lavaan, which matters only on a
+     flat ridge such as the std_lv second-order case of `test_cfa_ordinal_higher_order.py` (est compared at
+     1e-3, the standard errors at lavaan's estimates);
+   - a factor with variance 0 (`F1 ~~ 0*F1; F1 ~~ start(0.1)*F2; x1 ~~ start(0.1)*x4`): estimates and warnings
+     match, but R's std.all of `F1 ~1` is NaN (0/0) where pwf gives 0, the modification indices differ (R 38
+     rows, pwf 40; F1 ~~ F2 139.8 against 5e-20) and so do lavPredict's factor scores (by up to 4e17);
+   - when lavaan's start check turns a fixed `F1 ~~ -0.2*F1` into 1 (section 5), x1's delta residual variance
+     is 0: rwf's report_cfa stops in lavPredict ("(residual) variance matrix THETA contains zero elements on
+     the diagonal."), pwf's goes on with numpy divide warnings; in theta (`x1 ~~ -0.5*x1; x1 ~~
+     start(0.1)*x2`) the fit sits on a ridge (F1 ~~ F1 44.6, se 700): the estimates match at 3e-5, the
+     modification indices do not (R 37 rows, pwf 39), because lavaan stops early;
    - in theta lavaan's nlminb stops early, so the tests allow est and se 2e-3, scores 1e-3 and MI 5e-3 relative;
    - `_given_arguments` (the call text) reads Python 3.13's bytecode; its 3.11/3.12 path is untested;
    - the older `cfa_variant_*` references no longer reproduce byte for byte (1.2e-7 relative at most).
@@ -308,9 +376,11 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   - toms708's `bratio` (R's pbeta) is not ported: `_rcompat.r_pt`, `r_qt`, `r_qf` and `r_pnf` (the ANOVA
     observed power, within 5e-15 of R since 24/12 night) use scipy's betainc, which is up to 9e-16 off
     where R's is exact;
-  - pandas `.cov()`/`.corr()` and `np.corrcoef` where R uses cov.c (lines of 24/12 night): `_efa.py:841/1167`,
+  - pandas `.cov()`/`.corr()` and `np.corrcoef` where R uses cov.c (lines of 24/12 night; in `_efa.py` and
+    `_sem.py` the functions since 25/12 night): `_efa._r_cor` and `_efa.principal`,
     `_factor_scores.py:141/230`, `glm_validity.py:354-384`, `glm_reliability.py:125/169/176/309`,
-    `glm_efa.py:112`, `glm_lda.py:148`, `_fa_parallel.py:61` (`_sem.py:500/3190` follows lavaan's own code);
+    `glm_efa.py:112`, `glm_lda.py:148`, `_fa_parallel.py:61` (`SEMFit.__init__` and `simulate_data` in
+    `_sem.py` follow lavaan's own code);
   - `_ordinal.py`: `pvalue.scaled` and `baseline.pvalue.scaled` use `chi2.sf`, lavaan `1 - pchisq()`;
   - `random_anova`: R fits with LINPACK's QR and pwf with LAPACK's, so the sums of squares agree to about 1e-13
     relative, 7e-11 in a model-comparison SS that cancels, and 2e-9 with a response offset of 1e6 (where R itself
@@ -394,9 +464,12 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   night): skewed or kurtotic data agree with R to about 2.5e-8, not to the last bit (lavaan's nlminb stops
   near the Fleishman root; it would need a port of nlminb); `empirical` relies on numpy's dgesdd giving R's
   singular-vector signs (true in all 124 cases on Windows, unproven on other LAPACK builds such as CI's); an
-  `ov_var` of the wrong length: lavaan uses the first p values of a longer one and makes data from NA start
-  values with a shorter one, silently, where pwf raises a ValueError; with `return_type = "matrix"` R's
-  matrices have no column names (V1, V2 after as.data.frame) and pwf's have them.
+  `ov_var` shorter than the number of observed variables: lavaan makes the same data every time, from start
+  values for the missing ones (x3's loading 0.7 and residual variance 1 in `F =~ 1*x1 + 0.8*x2 + 0.6*x3` with
+  ov.var c(4, 9): Sigma [[8, 4.8, 1.4], [4.8, 14.76, 1.68], [1.4, 1.68, 1.49]]), where pwf raises a
+  ValueError (a port needs lavaan's start values for the NA parameters); `mass = TRUE` (since 25/12 night)
+  equals R's data to the last digit only where `_reference_lapack()` finds the reference LAPACK (Linux, as on
+  CI): on Windows the normal draws matched up to the eigenvector signs, and the nonnormal case was skipped.
 - Ordinal `cfa()` with `parameterization = "theta"` and a free residual variance of an ordered indicator
   (`x1 ~~ x1`, not identified in one group): lavaan 0.7.4 inverts its information and gives standard errors
   (x1 ~~ x1: est 2.612, se 3.746 on `cfa_scale_data`), warning only "could not invert information matrix
@@ -417,13 +490,17 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 rwf passes these on to psych, lavaan or ez, so an R user can use them; pwf stops with a message.
 
 - [ ] **EFA methods still refused**: `fm = "minrank"` (psych needs the Rcsdp solver for it), and psych's
-  placeholders `specialT` and `specialQ`.
-- [ ] **`simulate_data` options**: lavaan's `mass = TRUE` (MASS::mvrnorm, whose eigenvector signs depend on the
-  LAPACK; pwf has no `mass` argument, so it is a TypeError). The other options are ported (0d).
-- [ ] **Multi-group SEM**: FIML, ordered data, constraints and `standardized_solution()` with groups (section 7
-  of `notes/sem_multigroup_design.md`).
-- [ ] **Categorical CFA**: regressions on observed covariates (lavaan's conditional.x), higher-order factors,
-  ordered next to continuous indicators, `estimator = "WLS"` (see the decisions), and `missing = "pairwise"` or
+  placeholders `specialT` and `specialQ`. Arguments (checked against psych 2.6.9's formals, `_FA_FORMALS` and
+  `_PRINCIPAL_FORMALS`): `fa()`'s `n.iter` above 1 (bootstrapped intervals), `covar`, `symmetric`, `correct`
+  and `weight`, and `cor` other than "cor", "spearman" and "kendall" ("cov", "tet", "poly", "mixed", "Yule",
+  ...); `principal()`'s `covar`, `use`, `cor`, `correct` and `weight`.
+- [ ] **Multi-group SEM**: FIML (`missing = "ml"`) and ordered data with groups (section 7 of
+  `notes/sem_multigroup_design.md`; the steps of a FIML port are in the fourth round of
+  `notes/handoff_2026-12-24.md`).
+- [ ] **Categorical CFA**: regressions on observed covariates (lavaan's conditional.x), ordered next to
+  continuous indicators (what a port needs: the fourth round of `notes/handoff_2026-12-24.md`), inequality
+  constraints (`a < 0.5` and `a > b` stop with "cannot read the model statement", so report_cfa has no `<` or
+  `>` rows for ordinal fits), `estimator = "WLS"` (see the decisions), and `missing = "pairwise"` or
   `"available.cases"`.
 - [ ] **`report_alpha`**: rwf passes any psych::alpha argument through `...`; pwf takes only `check_keys` (since
   24/12), so keys, impute, delete, use, warnings, n.obs, discrete, max, na.rm and title raise a TypeError (see
@@ -654,6 +731,40 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
   - lavaan 0.7-4: with `group.equal = c("loadings", "intercepts")` on a second-order model it frees the means of
     every latent variable in groups 2..G, which are not identified together; it fits with a vcov warning and an
     arbitrary split of the latent means.
+- Found 25/12 night by the four areas (pwf copies them, unless said):
+  - lavaan 0.7-4's constraints: a bound is simple only for a label written alone (lav_parse_final_operations
+    looks it up in the flat table, where `c(...)` labels are not), so with groups `a2 < 0.5` on
+    `c(a1, a2)*x2` stays an inequality row and the loading gets se 0, while `a < 0.5` on `a*x2` becomes a box
+    bound and keeps its se (0.097); the standardized value of a definition that uses a label shared by several
+    rows takes the first row's value, with a warning in parameterEstimates and standardizedSolution;
+    lav_partable_check_std_def matches labels with a `\b` regex, so `d := a.1 * 2` is flagged for a shared
+    label `a`; a definition may have a label's name (`a := 2*b` next to `a*x2`; not copied: pwf stops,
+    section 0, item 2);
+  - lavaan 0.7-4's definitions: when R can evaluate every function for complex numbers and one definition
+    returns a complex value, the delta-method standard errors come from a complex step
+    (lav_func_jacobian_complex), where abs() has the derivative 0 (`f := abs(a)` gets se 0 next to `g := 2*b`,
+    0.131 alone); def.function ends with `out[is.na(out)] <- Inf`, so a definition that comes out NaN
+    (`f := sqrt(a - 2)`), and any built on it, is reported as est Inf, z Inf and p value 0;
+  - lavaan 0.7-4's lav_start_check_cov: for two variances with starting values of opposite signs (a NaN
+    correlation) it sets both variances to 1 and the covariance to 0, fixed ones too, so the model changes
+    silently (`F1 ~~ -0.2*F1; F1 ~~ start(0.1)*F2` is fitted with F1 ~~ F1 = 1);
+  - lavaan 0.7-4's parser: a continuation line that starts with a signed number (`"F =~ x1 + x2\n+0.6*x3"`)
+    is a new statement and fails ("formula without valid operator"), because `+0.6` is read as a number;
+    with a space (`+ 0.6*x3`) the statement goes on. Not copied: an unclosed quote runs to the end of the line
+    and becomes a variable name (`F =~ x1 + "a*x2 + x3` has an indicator `a*x2 + x3 `), where pwf stops;
+  - lavaan 0.7-4's simulateData: an `ov.var` shorter than the number of observed variables gives no error or
+    warning; the variables without a value get NA in lav_unstandardize_ov, and their parameters take start
+    values (not copied: pwf raises a ValueError; 0d);
+  - psych 2.6.9's fa compares a text nfactors as text: `"2" <= "10"` is FALSE, so `fa(r, nfactors = "2")`
+    with 10 variables says "too many factors requested for this number of variables to use SMC for
+    communality estimates, 1s are used instead" and pa starts from 1s; `nfactors = "02"` fits 2 factors and
+    stops at `colnames(loadings) <- "MR1"` ("length of 'dimnames' [2] not equal to array extent"); `"01"`
+    returns factors = the number of variables (not copied; section 0, item 3). nfactors is not checked to be
+    whole: 2.5 fits 2 factors but reports 2.5 and uses it in FAfn's objective constant, and 1.5 fails in the
+    rotations (pwf raises NotImplementedError);
+  - psych 2.6.9's fa.stats says "The determinant of the smoothed correlation was zero" even with smooth =
+    FALSE; fa() and principal() never use their `residuals` argument, nor principal() its `method` (pwf takes
+    them and ignores them the same way).
 - Found in rwf on 20-21/12 (rwf `TODO.md`, "Bugs" and "Calculation errors"; pwf checked against each on 21/12):
   - copied: the p values of `report_correlation(method = "kendall")`;
     `compute_unidimensional_ability`'s overshoot and its perfect and zero scores; `report_ttests`' r; `compute_wilcoxon_effect_size` above 1; the trimmed mean of

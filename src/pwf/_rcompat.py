@@ -200,27 +200,40 @@ def r_match_alternative(alternative):
     return r_match_arg(alternative, ["two.sided", "less", "greater"])
 
 
+# R's reserved words (?Reserved), which make.names() ends with a "."
+_R_RESERVED = {"if", "else", "repeat", "while", "function", "for", "in", "next", "break", "TRUE",
+               "FALSE", "NULL", "Inf", "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_",
+               "NA_complex_"}
+
+
 def r_make_names(names):
-    """R's make.names(names, unique = TRUE): syntactically valid, unique names."""
+    """
+    R's make.names(names, unique = TRUE): syntactically valid, unique names; a reserved word and a
+    missing value (None, NaN) end with a "." ("if.", "NA."). As R's, make.unique runs over the
+    names that were already valid first, so they keep their name and a changed name that now
+    equals one of them gets the suffix; the missing values come last, as in R's order().
+
+    Examples:
+    >>> r_make_names(["a b", "a.b", "1x", "a.b"])
+    ['a.b.2', 'a.b', 'X1x', 'a.b.1']
+    >>> r_make_names(["if", "if.", "NA", None, "NA."])
+    ['if..1', 'if.', 'NA..1', 'NA..2', 'NA.']
+    """
+    missing = [r_is_na(name) for name in names]
+    names = ["NA" if na else str(name) for name, na in zip(names, missing)]
     valid = []
-    for name in map(str, names):
+    for name in names:
         name = re.sub(r"[^0-9A-Za-z._]", ".", name)
         if not re.match(r"^([A-Za-z]|\.(?![0-9]))", name):
             name = "X" + name
+        if name in _R_RESERVED:
+            name += "."
         valid.append(name)
-    seen, result = {}, []
-    for name in valid:
-        if name in seen:
-            seen[name] += 1
-            candidate = f"{name}.{seen[name]}"
-            while candidate in seen:
-                seen[name] += 1
-                candidate = f"{name}.{seen[name]}"
-            seen[candidate] = 0
-            result.append(candidate)
-        else:
-            seen[name] = 0
-            result.append(name)
+    # R's order(names != names2): stable, with the missing values (NA there) last
+    order = sorted(range(len(names)), key=lambda k: 2 if missing[k] else names[k] != valid[k])
+    result = list(valid)
+    for k, name in zip(order, r_make_unique([valid[k] for k in order])):
+        result[k] = name
     return result
 
 

@@ -233,11 +233,22 @@ fixed.x covariate, `fixed.x = FALSE`, every `group.equal` keyword lavaan takes (
 for G > 1, and lavaan's `c(...)` modifiers (values, NA, start values and labels per group, where equal labels
 make the parameters equal and a user label keeps a parameter out of `group.equal`; `_sem._group_syntax`,
 `sem_group_modifiers_*`, since the third round of 24/12 night). `simulate_data` has lavaan's defaults (loadings
-1) and observed regressions (section 5), and group values since the same round. Open:
+1) and observed regressions (section 5), and group values since the same round. Since 25/12 night
+constraints (`==`, `<`, `>`), defined parameters (`:=`) and `standardized_solution()` take groups too (the
+`sem_group_constraints_*` references: est, se and the standardized values within 5e-5 of lavaan's, the fit
+measures within 1e-4; `report_cfa` lists the user's `==`, `<` and `>` rows, as rwf's remove.eq = FALSE and
+remove.ineq = FALSE). Open:
 
-- `missing = "ml"` with groups (lavaan's per-group FIML), `ordered` with groups, constraints and defined
-  parameters with groups, and `standardized_solution()` of a group fit raise NotImplementedError;
-  `conditional.x` is not ported for any fit.
+- `missing = "ml"` with groups (lavaan's per-group FIML; the steps of a port are in the fourth round of
+  `notes/handoff_2026-12-24.md`) and `ordered` with groups raise NotImplementedError; `conditional.x` is not
+  ported for any fit.
+- Constraints with groups: with a bound on a plain label (`a*x2; a < 0.5`) lavaan's optimizer stops 1.6e-7
+  short of the bound in group 1 and gives a p value there (2.4e-07), where pwf puts both groups on the bound
+  and gives NaN (the test says so); a definition held fixed by an active inequality (`d := a1 - a2; d > 0.5`)
+  gets se NA in lavaan and 0 in pwf (rounding: without groups lavaan gives 0 too); pwf gives the single-label
+  warning after the groups' blocks are built, so a group whose sample covariance is not positive definite
+  stops pwf before that warning, where lavaan warns first (not checked in R). A definition named like a label
+  and `.pN.` labels in definitions differ with and without groups (section 0, item 2 of `notes/TODO.md`).
 - Fact 1 of section 0 holds only for lavaan's default `meanstructure = "default"`: with an explicit
   `meanstructure = FALSE` lavaan fits groups without a mean structure (metric model: npar 22, AIC 4958.415520,
   against 34 and 4982.415520 with means). pwf's `meanstructure` defaults to False, so it cannot tell the two

@@ -1,0 +1,15 @@
+"case","warning"
+"foblq_tmat_1","Convergence not obtained in GPFoblq. 1 iterations used.
+Algorithm stopped at s = 1416000 (target eps = 1e-05).
+DIAGNOSTIC: Extreme factor correlations detected (Max = 0.996).
+This almost always indicates factor over-extraction. Try reducing the number of extracted factors."
+"foblq_tmat_3","Convergence not obtained in GPFoblq. 3 iterations used.
+Algorithm stopped at s = 333000 (target eps = 1e-05).
+DIAGNOSTIC: Extreme factor correlations detected (Max = 0.993).
+This almost always indicates factor over-extraction. Try reducing the number of extracted factors."
+"foblq_2","Convergence not obtained in GPFoblq. 2 iterations used.
+Algorithm stopped at s = 0.2274 (target eps = 1e-05).
+Consider: increase maxit or increase fwindow."
+"forth_1","Convergence not obtained in GPForth. 1 iterations used.
+Algorithm stopped at s = 0.2513 (target eps = 1e-05).
+Consider: increase maxit, increase fwindow, or try algorithm = ""cayley""."

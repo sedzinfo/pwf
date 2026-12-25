@@ -102,19 +102,23 @@ def test_defaults_and_arguments_match_lavaan(reference):
     np.testing.assert_allclose(result.to_numpy(), groups.to_numpy(), rtol=0, atol=1e-10)
     cov = reference("sem_simdata_extra_cov_data")
     result = _quiet("F =~ 1*x1 + 0.7*x2 + 0.5*x3", sample_nobs=40, seed=5, return_type="cov")
-    np.testing.assert_allclose(result.to_numpy(), cov.to_numpy(), rtol=0, atol=1e-10)
+    assert isinstance(result, np.ndarray)  # R's cov() of a matrix without column names
+    np.testing.assert_allclose(result, cov.to_numpy(), rtol=0, atol=1e-10)
 
 
 def test_matrix_of_several_groups_is_a_list_as_lavaans(reference):
-    """lavaan's return.type = "matrix" gives one matrix per group (a list), not the stacked rows."""
+    """lavaan's return.type = "matrix" gives one matrix per group (a list), not the stacked rows,
+    and its matrices have no column names (numpy arrays), also with one group."""
     groups = reference("sem_simdata_extra_groups_data")
     result = _quiet("F =~ 1*x1 + 0.7*x2 + 0.5*x3", sample_nobs=[30, 20], seed=5,
                     return_type="matrix")
     assert isinstance(result, list) and len(result) == 2
     for g, part in enumerate(result, start=1):
         expected = groups[groups["group"] == g].drop(columns="group")
-        assert list(part.columns) == list(expected.columns)
-        np.testing.assert_allclose(part.to_numpy(), expected.to_numpy(), rtol=0, atol=1e-10)
+        assert isinstance(part, np.ndarray)
+        np.testing.assert_allclose(part, expected.to_numpy(), rtol=0, atol=1e-10)
+    single = _quiet("F =~ 1*x1 + 0.7*x2 + 0.5*x3", sample_nobs=30, seed=5, return_type="matrix")
+    assert isinstance(single, np.ndarray) and single.shape == (30, 3)
 
 
 def test_arguments_are_checked():
@@ -284,7 +288,7 @@ def test_empirical_cov_matches_lavaan_and_the_model(reference):
     expected = reference("sem_simdata_options_empirical_cov")
     result = _sem.simulate_data(OPTIONS_C, sample_nobs=100, seed=3, empirical=True,
                                 return_type="cov")
-    np.testing.assert_allclose(result.to_numpy(), expected.to_numpy(), rtol=0, atol=1e-12)
+    np.testing.assert_allclose(result, expected.to_numpy(), rtol=0, atol=1e-12)
     # the sample covariance matrix (divisor n) and the means are the model's
     observed, sigma, mu = _sem._simulate_population(OPTIONS_C)
     data = _sem.simulate_data(OPTIONS_C, sample_nobs=100, seed=3, empirical=True)
@@ -521,5 +525,103 @@ def test_group_cases_cover_the_reference(reference):
 
 def test_group_specific_covariances_match_lavaan(reference):
     covariances = _sem.simulate_data("F =~ x1 + c(0.8, 0.5)*x2", sample_nobs=[30, 20], seed=27, return_type="cov")
-    np.testing.assert_allclose(np.vstack([c.to_numpy() for c in covariances]),
+    np.testing.assert_allclose(np.vstack(covariances),
                                reference("sem_simdata_groups_cov").to_numpy(dtype=float), rtol=0, atol=1e-12)
+
+
+##########################################################################################
+# MASS = TRUE AND OV.VAR LENGTH
+##########################################################################################
+# Same cases as sim_mass_cases in tests/reference/make_reference.R
+# (section "SIMULATE DATA MASS AND OV.VAR LENGTH")
+MASS_CASES = {
+    "normal": ("F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 ~~ 0.5*x1",
+               {"sample_nobs": 30, "seed": 31, "mass": True}),
+    "empirical": ("F =~ 1*x1 + 0.8*x2 + 0.6*x3; x2 ~~ 0.6*x2",
+                  {"sample_nobs": 25, "seed": 32, "mass": True, "empirical": True}),
+    "nonnormal": ("F =~ 1*x1 + 0.8*x2 + 0.6*x3",
+                  {"sample_nobs": 40, "seed": 33, "mass": True, "skewness": 1, "kurtosis": 2}),
+    "groups": ("F =~ 1*x1 + c(0.8, 0.5)*x2 + 0.6*x3; x1 ~~ 0.5*x1; x2 ~~ 0.7*x2",
+               {"sample_nobs": [20, 15], "seed": 34, "mass": True}),
+}
+
+
+@pytest.mark.parametrize("case", MASS_CASES)
+def test_mass_draws_match_lavaan(reference, case):
+    """mass = TRUE draws with MASS::mvrnorm, whose eigenvectors' signs are the LAPACK's: with R's
+    LAPACK the data equal R's; with another the normal draws equal R's up to those signs,
+    (x - mu) V the same in absolute value."""
+    from pwf import functions_generate_data as fg
+    model, arguments = MASS_CASES[case]
+    expected = reference(f"sem_simdata_mass_{case}")
+    result = _quiet(model, **arguments)
+    assert list(result.columns) == list(expected.columns)
+    if fg._reference_lapack() is not None:
+        np.testing.assert_allclose(result.to_numpy(float), expected.to_numpy(float), rtol=0,
+                                   atol=1e-6 if case == "nonnormal" else 1e-10)
+        return
+    if case == "nonnormal":  # the Fleishman transform is not odd: the signs change the data
+        pytest.skip("Vale-Maurelli data equal R's only on R's LAPACK")
+    groups = result["group"] if "group" in result else pd.Series(1, index=result.index)
+    for g, (_, sigma, mu, _) in enumerate(_sem._simulate_groups(model, groups.nunique()), start=1):
+        rows = (groups == g).to_numpy()
+        n = int(rows.sum())
+        cov_1 = sigma * n / (n - 1) if arguments.get("empirical") else sigma
+        vectors = fg._r_eigen_symmetric(cov_1)[1]
+        got = result.drop(columns="group", errors="ignore").to_numpy(float)[rows]
+        want = expected.drop(columns="group", errors="ignore").to_numpy(float)[rows]
+        np.testing.assert_allclose(np.abs((got - mu) @ vectors), np.abs((want - mu) @ vectors),
+                                   rtol=0, atol=1e-10)
+
+
+def test_mass_empirical_has_the_model_moments():
+    """MASS::mvrnorm(empirical = TRUE): the sample covariance (divisor n) and the means are the
+    model's, on any LAPACK."""
+    model, arguments = MASS_CASES["empirical"]
+    data = _quiet(model, **arguments)
+    _, sigma, mu = _sem._simulate_population(model)
+    np.testing.assert_allclose(data.cov().to_numpy() * 24 / 25, sigma, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(data.mean().to_numpy(), mu, rtol=0, atol=1e-12)
+
+
+def test_longer_ov_var_uses_its_first_values_as_lavaan(reference):
+    """lav_unstandardize_ov matches the variances by position: of a longer ov.var the first p
+    count; a shorter one (lavaan goes on with NA values) is refused."""
+    model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3"
+    expected = reference("sem_simdata_mass_ov_var_longer")
+    result = _quiet(model, sample_nobs=20, seed=35, ov_var=[4, 9, 1, 16, 25])
+    np.testing.assert_allclose(result.to_numpy(float), expected.to_numpy(float), rtol=0,
+                               atol=1e-10)
+    with pytest.raises(ValueError, match="ov_var"):
+        _sem.simulate_data(model, sample_nobs=20, seed=35, ov_var=[4, 9])
+
+
+@pytest.mark.parametrize(("case", "kwargs"), [
+    ("mass_one", dict(model="x1 ~~ 2*x1", sample_nobs=10, seed=41)),
+    ("mass_one_empirical", dict(model="x1 ~~ 2*x1", sample_nobs=10, seed=42, empirical=True)),
+    ("mass_one_mean", dict(model="x1 ~~ 2*x1; x1 ~ 1.5*1", sample_nobs=10, seed=46)),
+])
+def test_mass_with_one_variable_matches_lavaan_on_any_lapack(reference, case, kwargs):
+    """With one variable MASS::mvrnorm's eigenvector is 1 on every LAPACK, so the draws of
+    mass = TRUE equal R's here too (make_reference.R, "SEM SYNTAX NUMBER SIGNS AND MORE
+    SINGLE-GROUP EDGE CASES")."""
+    expected = reference(f"sem_simdata_more_{case}")
+    result = _quiet(mass=True, **kwargs)
+    assert list(result.columns) == list(expected.columns)
+    np.testing.assert_allclose(result.to_numpy(float), expected.to_numpy(float), rtol=0,
+                               atol=1e-10)
+
+
+@pytest.mark.parametrize(("case", "kwargs"), [
+    ("ov_var_longer_groups", dict(model="F =~ 1*x1 + c(0.8, 0.5)*x2 + 0.6*x3",
+                                  sample_nobs=[6, 5], seed=45)),
+    ("ov_var_longer_standardized", dict(model="F =~ 1*x1 + 0.8*x2 + 0.6*x3", sample_nobs=7,
+                                        seed=47, standardized=True)),
+])
+def test_longer_ov_var_with_groups_and_standardized_as_lavaan(reference, case, kwargs):
+    """A longer ov.var gives its first p values to each group, and after standardized = TRUE."""
+    expected = reference(f"sem_simdata_more_{case}")
+    result = _quiet(ov_var=[4, 9, 1, 16], **kwargs)
+    assert list(result.columns) == list(expected.columns)
+    np.testing.assert_allclose(result.to_numpy(float), expected.to_numpy(float), rtol=0,
+                               atol=1e-10)

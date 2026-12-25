@@ -989,7 +989,11 @@ def check_heywood(fit_model, verbose=True):
     """
     fit = _fit_of(fit_model)
     if hasattr(fit, "standardized_solution"):  # continuous data: as lavaan's two functions
-        params = fit.parameter_estimates()  # lavaan's parameterEstimates() has no R2 or std columns
+        with warnings.catch_warnings():
+            # lavaan's parameterEstimates() standardizes nothing, so it does not warn about the
+            # standardized definitions (standardizedSolution() below does)
+            warnings.filterwarnings("ignore", message="the standardized value of the defined")
+            params = fit.parameter_estimates()  # lavaan's has no R2 or std columns
         params = params[params["op"] != "r2"].drop(columns=["std.lv", "std.all", "std.nox"],
                                                    errors="ignore")
         std = fit.standardized_solution()

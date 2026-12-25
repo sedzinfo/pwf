@@ -284,8 +284,7 @@ def test_not_ported_with_groups(group_data):
         _sem.cfa(MODEL, group_data, group="school", missing="ml")
     with pytest.raises(NotImplementedError, match="ordered"):
         _sem.cfa(MODEL, group_data, group="school", ordered=True)
-    with pytest.raises(NotImplementedError, match="constraints"):
-        _sem.cfa("visual =~ x1 + a*x2 + b*x3; a == b", group_data, group="school")
+    # constraints and definitions with groups: test_sem_group_constraints.py
     with pytest.raises(ValueError, match="grouping variable"):
         _sem.cfa(MODEL, group_data, group="nothing")
     with pytest.raises(ValueError, match="no values"):

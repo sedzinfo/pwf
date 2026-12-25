@@ -1,0 +1,7 @@
+"case","parameters","mi","fit","predict_cols","est_names"
+"delta",86,101,77,13,"lambda theta psi beta nu alpha tau delta"
+"theta",86,101,77,13,"lambda theta psi beta nu alpha tau delta"
+"stdlv",86,101,77,13,"lambda theta psi beta nu alpha tau delta"
+"stdlv_theta",86,101,77,13,"lambda theta psi beta nu alpha tau delta"
+"regression",86,101,77,13,"lambda theta psi beta nu alpha tau delta"
+"residual",87,102,77,13,"lambda theta psi beta nu alpha tau delta"

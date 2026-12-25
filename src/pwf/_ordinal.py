@@ -357,6 +357,209 @@ class OrdinalSampleStats:
 # LAVAAN SYNTAX WITH LABELS, START VALUES AND LINEAR CONSTRAINTS
 ##########################################################################################
 _NAME = r"[A-Za-z.][A-Za-z0-9._]*"
+# lavaan's operators (lav_parse_options); its regular expression takes the longest at a place
+_LAVAAN_OPERATORS = ("=~", "<~", "~*~", "~~", "~", "|~", "==", "<=", ">=", "<", ">", ":=", ":", "|",
+                     "%", ":~")
+_RELATIONAL = ("=~", "<~", "~*~", "~~", "~", "|~", "|", "%")
+# lav_parse_formula_numbers: a line break goes on with the statement after or before these tokens
+_GOES_ON_AFTER = {"+", "++", "-", "*", "/", "^", "?", ",", "("}.union(_LAVAAN_OPERATORS) - {":"}
+_GOES_ON_BEFORE = {"+", "++", "*", ")"}.union(_LAVAAN_OPERATORS) - {":"}
+
+
+def _syntax_error(message, model, position):
+    """
+    lavaan's parser error: its text and the place, as lav_parse_txtloc: the line and position,
+    then that line of the syntax and a "^" under the place.
+
+    Parameters:
+    message (str): lavaan's text.
+    model (str): The syntax.
+    position (int): The place in the syntax, counted from 0.
+
+    Returns:
+    ValueError: The error, to raise.
+
+    Examples:
+    >>> _syntax_error("formula without valid operator", "F =~ x1\\nx2", 8)
+    ValueError('formula without valid operator at line 2, pos 1\\nx2\\n^')
+    """
+    start = model.rfind("\n", 0, position) + 1
+    end = model.find("\n", position)
+    text = model[start:] if end < 0 else model[start:end]
+    line = model.count("\n", 0, position) + 1
+    column = position - start + 1
+    if re.match(r"[ \t]*\n", model):  # lavaan does not count a blank first line
+        line -= 1
+    return ValueError(f"{message} at line {line}, pos {column}\n{text}\n{' ' * (column - 1)}^")
+
+
+def _lavaan_statements(model):
+    """
+    Splits lavaan syntax into its statements, as lavaan 0.7-4's parser (lav_parse_tokens_open,
+    lav_parse_formula_numbers and lav_parse_formulas_open). A comment runs from # or ! to the end of
+    the line, outside quotes; ";" ends a statement; a line break ends one unless the line ends with
+    an operator, "+", "-", "*", "/", "^", "?", "," or "(", or the next one starts with an operator,
+    "+", "*" or ")". A statement with several names on the left of a relational operator ("F + G =~
+    x1") is one statement for each. lavaan's errors stop it: a statement without an operator, an
+    empty term, an operator with spaces in it, a character lavaan does not read, two names in a row,
+    a term of several elements without "*" ("F =~ x1 ~ x2", "x2 - x3"). The "+" of a number
+    (2.5E+0) is left out, so that the readers can split the terms on "+".
+
+    Parameters:
+    model (str): lavaan syntax.
+
+    Returns:
+    list of str: The statements, without comments and line breaks.
+
+    Examples:
+    >>> _lavaan_statements("F =~ 1*x1 + 0.8*x2 +\\n 0.6*x3  # a; b\\nx1 ~~ x2; x2 ~~ x3")
+    ['F =~ 1*x1 + 0.8*x2 +  0.6*x3', 'x1 ~~ x2', 'x2 ~~ x3']
+    """
+    text = re.sub("[\u2018\u2019]", "'", re.sub("[\u201c\u201d]", '"', model)) + "\n"
+    blank, plain, tokens = list(text), list(text), []  # tokens: [start, end, kind, text]
+    for found in re.finditer(r"\"[^\"]*?[\"\n]|'[^']*?['\n]", text):  # quoted strings
+        start, end = found.span()
+        blank[start + 1:end - 1] = " " * (end - start - 2)
+        tokens.append([start, end - (text[end - 1] == "\n"), "string", text[start + 1:end - 1]])
+    for found in re.finditer(r"[#!][^\n]*\n", "".join(blank)):  # comments
+        start, end = found.span()
+        blank[start:end - 1] = plain[start:end - 1] = " " * (end - 1 - start)
+        tokens = [token for token in tokens if not start < token[0] < end]
+    spaces = re.compile("[\t\r\v\f\u00a0\u2007\u202f\u3000\u200b\ufeff]")
+    blank = list(spaces.sub(" ", "".join(blank)))
+    plain = list(spaces.sub(" ", "".join(plain)))
+    for found in re.finditer(r"[;\n]", "".join(blank)):
+        tokens.append([found.start(), found.end(), "newline", found.group()])
+        blank[found.start()], plain[found.start()] = "\n", " "
+    joined = with_ops = "".join(blank)
+    for op in (op for op in _LAVAAN_OPERATORS if len(op) == 2):
+        pattern = f"([^=~%])[{re.escape(op[0])}]( +)[{re.escape(op[1])}]([^=~%])"
+        spaced = re.search(pattern, joined)
+        if spaced:
+            raise _syntax_error(f"the operator '{op}' can not contain spaces", text,
+                                spaced.start() + 1)
+    longest_first = sorted(_LAVAAN_OPERATORS, key=len, reverse=True)
+    for found in re.finditer("|".join(re.escape(op) for op in longest_first), joined):
+        op = {"<=": "<", ">=": ">"}.get(found.group(), found.group())
+        tokens.append([found.start(), found.end(), "operator", op])
+        blank[found.start():found.end()] = " " * len(found.group())
+    for found in re.finditer(r"\+\+", "".join(blank)):
+        tokens.append([found.start(), found.end(), "symbol", "++"])
+        blank[found.start():found.end()] = "  "
+    joined = "".join(blank)
+    places = [found.start() for found in re.finditer(r"[\]\[,()/*?^=]", joined)]
+    places += [found.start() for found in re.finditer(r"[-+][^.0-9]", joined)]
+    for pattern in (r"[._0-9a-df-zA-DF-Z)] *[-+][.0-9]", r"[^.0-9][eE] *[-+][.0-9]"):
+        # on the text with its operators: a sign after an operator is a number's (x1 ~~ +0.5*x1)
+        places += [found.end() - 2 for found in re.finditer(pattern, with_ops)
+                   if joined[found.end() - 2] in "+-"]
+    for place in places:
+        tokens.append([place, place + 1, "symbol", joined[place]])
+        blank[place] = " "
+    words = (("number", r"([ \n][-+][.0-9]|[ \n]\.[0-9]|[ \n][0-9])[-+.0-9eE]*"
+                        r"|[ \n][-+]?Inf(?![_.0-9A-Za-z])"),
+             ("identifier", r"[ \n](?:[_.]|[^\W\d_])[\w.]*"))
+    for kind, pattern in words:  # the leading space or line break stands for the character before
+        for found in re.finditer(pattern, " " + "".join(blank)):
+            start, end = found.start(), found.end() - 1
+            tokens.append([start, end, kind, text[start:end]])
+            blank[start:end] = " " * (end - start)
+    wrong = re.search(r"[^\"'\n ]", "".join(blank))
+    if wrong:
+        raise _syntax_error("unexpected character", text, wrong.start())
+    tokens.sort(key=lambda token: token[0])
+    for before, after in zip(tokens, tokens[1:]):
+        if before[2] == "number" and after[2] == "identifier" and after[0] == before[1]:
+            raise _syntax_error("identifier can not start with a digit", text, before[0])
+    stripped = list(plain)  # relational statements without the + of a number (2.5E+0, ~~ +0.5):
+    for token in tokens:  # the readers split their terms on +
+        if token[2] == "number" and "+" in token[3]:
+            for j in range(token[0], token[1]):
+                stripped[j] = "" if stripped[j] == "+" else stripped[j]
+    depth = 0
+    for before, after in zip(tokens, tokens[1:]):
+        depth += (after[3] == "[") - (after[3] == "]") if after[2] == "symbol" else 0
+        if depth == 0 and after[2] in ("identifier", "number") and before[2] == "identifier":
+            raise _syntax_error(f"unexpected '{after[3]}' after '{before[3]}': a name that "
+                                f"contains spaces must be quoted (\"{before[3]} {after[3]}\"), and "
+                                "two terms must be separated by an operator", text, after[0])
+    # lav_parse_formula_numbers: which line breaks end a statement
+    formulas, current = [], []
+    for i, token in enumerate(tokens):
+        if token[2] != "newline":
+            current.append(token)
+            continue
+        if i + 1 < len(tokens) and tokens[i + 1][2] == "newline":
+            continue
+        previous = i - 1
+        while previous >= 0 and tokens[previous][2] == "newline":
+            previous -= 1
+        if previous < 0 or i + 1 >= len(tokens):
+            continue
+        operators = ("symbol", "operator")
+        if not any(tokens[j][3] == ";" for j in range(previous + 1, i + 1)) and (
+                tokens[previous][2] in operators and tokens[previous][3] in _GOES_ON_AFTER
+                or tokens[i + 1][2] in operators and tokens[i + 1][3] in _GOES_ON_BEFORE):
+            continue
+        if current:
+            formulas.append(current)
+        current = []
+    if current:
+        formulas.append(current)
+    # lav_parse_formulas_open: the checks of each statement, one statement for each name on the left
+    statements = []
+    for formula in formulas:
+        ops = [j for j, token in enumerate(formula) if token[2] == "operator"]
+        if not ops:
+            equal = any(token[2] == "symbol" and token[3] == "=" for token in formula)
+            message = "formula without valid operator"
+            message += ": unexpected '=' (did you mean '=='?)" if equal else ""
+            raise _syntax_error(message, text, formula[0][0])
+        opi, end = ops[0], formula[-1][1]
+
+        def check_term(k0, k1):  # lav_parse_handle_formule: a term without * or ? is one element
+            kinds = [(formula[j][2], formula[j][3]) for j in range(k0, k1 + 1)]
+            if k1 > k0 and not {("symbol", "*"), ("symbol", "?"), ("operator", ":")} & set(kinds):
+                raise _syntax_error("invalid formula right hand side", text, formula[k0][0])
+
+        if formula[opi][3] not in _RELATIONAL or not any(token[3] == "+" for token in formula):
+            source = plain  # constraints and definitions keep the text of their numbers
+            if formula[opi][3] in _RELATIONAL:
+                check_term(opi + 1, len(formula) - 1)
+                source = stripped
+            statements.append("".join(source[formula[0][0]:end]).strip())
+            continue
+
+        def pluses(first, last):
+            depth, found = 0, []
+            for j in range(first, last):
+                depth += (formula[j][3] == "(") - (formula[j][3] == ")")
+                if formula[j][3] == "+" and depth == 0:
+                    found.append(j)
+            return found
+
+        left, right = pluses(0, opi) + [opi], pluses(opi + 1, len(formula)) + [len(formula)]
+        for j, stop in enumerate(left):
+            first = 0 if j == 0 else left[j - 1] + 1
+            if stop - 1 < first:
+                raise _syntax_error("empty term before '+' or the operator", text,
+                                    formula[stop][0])
+            for k, plus in enumerate(right):
+                if plus == opi + 1:
+                    continue
+                k0, k1 = (opi + 1 if k == 0 else right[k - 1] + 1), plus - 1
+                if k1 < k0:
+                    raise _syntax_error("empty term: two consecutive '+', or a '+' without a term "
+                                        "after it", text, formula[min(plus, len(formula) - 1)][0])
+                if formula[opi][3] == "=~" and len(right) > 1 and k1 == k0 \
+                        and formula[k0][2] == "number":
+                    raise _syntax_error("a number on the right-hand side of =~ (a latent variable "
+                                        "without indicators) can not be combined with indicators",
+                                        text, formula[k0][0])
+                check_term(k0, k1)
+            name = "".join(plain[formula[first][0]:formula[stop - 1][1]]).strip()
+            statements.append(f"{name} " + "".join(stripped[formula[opi][0]:end]).strip())
+    return statements
 
 
 def _parse_term(term):
@@ -367,8 +570,12 @@ def _parse_term(term):
     free = False
     for modifier in modifiers:
         start_match = re.fullmatch(r"start\(\s*([-+0-9.eE]+)\s*\)", modifier)
+        # a quoted label, also in label() or equal(): lavaan reads "a#b" or 'a;b' as the label
+        quoted = re.fullmatch(r"([\"'])(.*)\1|(?:label|equal)\(\s*([\"'])(.*)\3\s*\)", modifier)
         if start_match:
             start = float(start_match.group(1))
+        elif quoted:
+            label = quoted.group(2) if quoted.group(1) else quoted.group(4)
         elif modifier.upper() == "NA":
             free = True
         elif re.fullmatch(r"[-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?", modifier):
@@ -406,6 +613,28 @@ def _linear(expression):
     return coefficients, constant
 
 
+def _observed_indicators(statements):
+    """
+    The observed indicators of a model, lavaan's ov.ind: the names on the right of =~ that are
+    no factor (a factor measured by factors, a higher-order factor, has factors there), in the
+    order of the syntax.
+
+    Parameters:
+    statements (list): the statements of parse_lavaan.
+
+    Returns:
+    list: The names of the observed indicators.
+
+    Examples:
+    >>> model = "F1 =~ x1 + x2 + x3; F2 =~ x4 + x5 + x6; H =~ F1 + F2"
+    >>> _observed_indicators(parse_lavaan(model)[0])
+    ['x1', 'x2', 'x3', 'x4', 'x5', 'x6']
+    """
+    latent = {s["lhs"] for s in statements if s["op"] == "=~"}
+    return list(dict.fromkeys(s["rhs"] for s in statements
+                              if s["op"] == "=~" and s["rhs"] not in latent))
+
+
 def parse_lavaan(model):
     """
     lavaan model syntax as statements and linear equality constraints.
@@ -415,8 +644,9 @@ def parse_lavaan(model):
     * x + a * x") is one parameter with all the modifiers. A defined
     parameter "name := expression" is a statement with op ":=", the name in
     lhs and the expression (without spaces, as lavaan's rhs) in rhs.
-    Constraints "lhs == rhs" are linear: ({label: coefficient}, constant)
-    meaning sum(coefficient * label) == constant. lavaan's modifiers
+    Constraints "lhs == rhs" are linear: ({label: coefficient}, constant,
+    lhs, rhs) meaning sum(coefficient * label) == constant, with the texts of
+    the two sides without spaces (as lavaan's rows). lavaan's modifiers
     c(...) are read as in a fit without groups: c(0.7) is the value 0.7 and
     c(a) the label a, and two or more values stop with lavaan's error.
 
@@ -434,10 +664,7 @@ def parse_lavaan(model):
         from ._sem import _group_syntax
         model = _group_syntax(model, 1)[0]
     statements, constraints, index = [], [], {}
-    for raw in re.split(r"[;\n]", model):
-        line = raw.split("#")[0].strip()
-        if not line:
-            continue
+    for line in _lavaan_statements(model):
         if ":=" in line:
             name, expression = (part.strip() for part in line.split(":=", 1))
             if not re.fullmatch(_NAME, name):
@@ -452,7 +679,8 @@ def parse_lavaan(model):
             coefficients = dict(a)
             for label, value in b.items():
                 coefficients[label] = coefficients.get(label, 0.0) - value
-            constraints.append((coefficients, cb - ca))
+            constraints.append((coefficients, cb - ca, left.replace(" ", ""),
+                                right.replace(" ", "")))
             continue
         op = next((o for o in ("=~", "~~", "|", "~") if o in line), None)
         if op is None:
@@ -474,6 +702,67 @@ def parse_lavaan(model):
                 statements.append({"lhs": lhs, "op": op, "rhs": name, "fixed": fixed, "label": label,
                                    "start": start, "free": free})
     return statements, constraints
+# R's functions a defined parameter (:=) may use, with R's argument names (lavaan evaluates the
+# expression in R)
+_R_FUNCTIONS = {
+    "exp": np.exp, "log": lambda x, base=np.e: np.log(x) / np.log(base), "sqrt": np.sqrt,
+    "abs": np.abs, "log10": np.log10, "log2": np.log2, "log1p": np.log1p, "expm1": np.expm1,
+    "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos,
+    "atan": np.arctan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh,
+    "acosh": np.arccosh, "atanh": np.arctanh, "sign": np.sign, "floor": np.floor,
+    "ceiling": np.ceil, "trunc": np.trunc,
+    "pnorm": lambda q, mean=0.0, sd=1.0: scipy.stats.norm.cdf(q, mean, sd),
+    "qnorm": lambda p, mean=0.0, sd=1.0: scipy.stats.norm.ppf(p, mean, sd),
+    "dnorm": lambda x, mean=0.0, sd=1.0: scipy.stats.norm.pdf(x, mean, sd),
+    "plogis": lambda q, location=0.0, scale=1.0: scipy.stats.logistic.cdf(q, location, scale),
+    "qlogis": lambda p, location=0.0, scale=1.0: scipy.stats.logistic.ppf(p, location, scale),
+    "dlogis": lambda x, location=0.0, scale=1.0: scipy.stats.logistic.pdf(x, location, scale)}
+# the ones R computes for complex numbers too (abs gives the modulus, a real number), so that lavaan
+# takes the derivatives of the definitions by its complex step
+_R_COMPLEX = {"exp", "log", "sqrt", "abs", "log10", "log2", "sin", "cos", "tan", "asin", "acos",
+              "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"}
+_R_TOKEN = re.compile(r"(?P<number>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?L?)"
+                      r"|(?P<name>[A-Za-z.][A-Za-z0-9._]*)|(?P<other>\*\*|.)")
+
+
+def _r_arithmetic(expression):
+    """
+    An R expression of a defined parameter (:=) as Python text: names (R's, with dots, as
+    a.1) become _v["name"], R's functions (_R_FUNCTIONS) _f["name"], ^ a power, TRUE and FALSE
+    Python's; named arguments (log(a, base = 2)) stay. lavaan's parser refuses %% and %/% there.
+
+    Parameters:
+    expression (str): the right-hand side of :=.
+
+    Returns:
+    str: Python text to evaluate with _v (the values of the names) and _f (_R_FUNCTIONS).
+
+    Examples:
+    >>> _r_arithmetic("a.1^2+log(b,2)")
+    "_v['a.1']**2+_f['log'](_v['b'],2)"
+    """
+    tokens = [token for token in _R_TOKEN.finditer(expression) if not token.group(0).isspace()]
+    pieces = []
+    for k, token in enumerate(tokens):
+        text = token.group(0)
+        following = tokens[k + 1].group(0) if k + 1 < len(tokens) else ""
+        after = tokens[k + 2].group(0) if k + 2 < len(tokens) else ""
+        if token.group("number"):
+            pieces.append(text.rstrip("L"))
+        elif token.group("name") and following == "(":
+            if text not in _R_FUNCTIONS:
+                raise NotImplementedError(f"function {text}() is not supported in defined "
+                                          "parameters (:=)")
+            pieces.append(f"_f[{text!r}]")
+        elif token.group("name") and following == "=" and after != "=":
+            pieces.append(text)  # a named argument
+        elif token.group("name") and text in ("TRUE", "FALSE"):
+            pieces.append(text.capitalize())
+        elif token.group("name"):
+            pieces.append(f"_v[{text!r}]")
+        else:
+            pieces.append("**" if text == "^" else text)
+    return "".join(pieces)
 ##########################################################################################
 # DWLS / ULS STRUCTURAL MODEL OF ORDERED INDICATORS
 ##########################################################################################
@@ -497,12 +786,14 @@ class OrdinalSEM:
     Estimators "DWLS" and "ULS" give the same fit with lavaan's standard test
     only, "WLSM" and "ULSM" with the mean-adjusted (satorra.bentler) test.
 
-    The model is lavaan syntax with factor loadings (=~), regressions among
-    the factors (~), variances and covariances (~~), fixed values (1*x), free
-    values (NA*x), labels (a*x, equal when shared), start values
-    (start(1)*x), lavaan's modifiers of one group (c(0.7)*x, c(a)*x), linear
-    equality constraints (a == b + c, a == -b, a == 1) and defined
-    parameters (ind := a*b, with delta-method standard errors). With
+    The model is lavaan syntax with factor loadings (=~), factors measured by
+    factors (higher-order factors, whose loadings are lavaan's BETA),
+    regressions among the factors (~), variances and covariances (~~), fixed
+    values (1*x), free values (NA*x), labels (a*x, equal when shared), start
+    values (start(1)*x), lavaan's modifiers of one group (c(0.7)*x, c(a)*x),
+    linear equality constraints (a == b + c, a == -b, a == 1) and defined
+    parameters (ind := a*b, R arithmetic with R's names and common functions,
+    with lavaan's delta-method standard errors). With
     parameterization "delta" the variances of the ordered variables that the
     syntax gives are ignored, with lavaan's warning.
     auto=True adds lavaan::cfa()'s and sem()'s defaults (first loading fixed
@@ -551,7 +842,9 @@ class OrdinalSEM:
             raise NotImplementedError("regressions with observed variables are not supported with "
                                       "ordered indicators (only regressions among latent "
                                       "variables): " + " ".join(dict.fromkeys(covariates)))
-        indicators = [s["rhs"] for s in statements if s["op"] == "=~"]
+        # a factor measured by factors (a higher-order factor): its loadings are regressions of
+        # those factors on it, in lavaan's BETA
+        indicators = _observed_indicators(statements)
         names = list(dict.fromkeys(n for s in statements for n in (s["lhs"], s["rhs"]) if s["op"] != "|"))
         observed = list(dict.fromkeys(indicators + [n for n in names if n not in latent]))
         self.latent, self.observed = latent, observed
@@ -573,15 +866,19 @@ class OrdinalSEM:
 
     def _start_check(self):
         """
-        lavaan's lav_start_check_cov before the fit: a warning for each covariance whose starting
-        value, over the square root of the product of the starting values of its two variances, is
-        above 1 in absolute value. lavaan's starting values here: the values the model fixes or
-        gives with start(), else 0 for a covariance, 0.05 for the variance of a latent variable and
-        1 for that of a latent response. lavaan's other warnings there (variances fixed at 0) are
-        not ported.
+        lavaan's lav_start_check_cov before the fit, for each covariance whose starting value is
+        not 0, from the starting values of it and its two variances (lavaan's: the values the
+        model fixes or gives with start(), else 0 for a covariance, 0.05 for the variance of a
+        latent variable and 1 for that of a latent response). A variance of 0: a free covariance
+        starts at 0 instead, with lavaan's warning, and a fixed one stops (ValueError), as
+        lavaan's. Variances of opposite signs: R's "NaNs produced" and lavaan's warning, and the
+        two variances start at 1 and the covariance at 0, as lavaan's, which changes the values
+        of fixed ones too (a lavaan bug, copied); the covariances after it see these values. Else a
+        warning when the covariance over the square root of the product of the variances is
+        above 1 in absolute value (lavaan's change of the starting values there is not ported).
 
         Returns:
-        list: The pairs of variables of the warnings.
+        list: The pairs of variables of the warnings of correlations above 1.
         """
         def start(row):
             if row["value"] is not None:
@@ -591,20 +888,39 @@ class OrdinalSEM:
             return 0.05 if row["lhs"] in self._lv else 1.0
 
         rows = [row for row in self.table if row["op"] == "~~"]
-        variances = {row["lhs"]: start(row) for row in rows if row["lhs"] == row["rhs"]}
+        variance_rows = {row["lhs"]: row for row in rows if row["lhs"] == row["rhs"]}
+        variances = {name: start(row) for name, row in variance_rows.items()}
         pairs = []
         for row in rows:
             value = start(row)
             if row["lhs"] == row["rhs"] or value == 0:
                 continue
             first, second = variances.get(row["lhs"]), variances.get(row["rhs"])
-            if first is None or second is None or first == 0 or second == 0:
+            if first is None or second is None:
                 continue
-            with np.errstate(invalid="ignore"):
-                correlation = abs(value / np.sqrt(first * second))
-            if np.isfinite(correlation) and correlation > 1:
-                warnings.warn("starting values imply a correlation larger than 1; variables "
-                              f"involved are: {row['lhs']} {row['rhs']}")
+            involved = f"variables involved are: {row['lhs']} {row['rhs']}"
+            if first == 0 or second == 0:
+                if not row["free"]:
+                    raise ValueError("please provide better fixed values for (co)variances; "
+                                     + involved)
+                warnings.warn("non-zero covariance element set to zero, due to fixed-to-zero "
+                              "variances " + involved)
+                row["start"] = 0.0
+                continue
+            if first * second < 0:  # R's sqrt() of a negative number
+                warnings.warn("NaNs produced")
+                warnings.warn("starting values imply NaN for a correlation value; " + involved)
+                # lavaan changes its starting values in place, so the covariances after this one
+                # see the new variances; it changes them for fixed rows too, which then take
+                # these values (a lavaan bug, copied)
+                for name in (row["lhs"], row["rhs"]):
+                    variances[name] = 1.0
+                    variance_rows[name]["start" if variance_rows[name]["free"] else "value"] = 1.0
+                row["start" if row["free"] else "value"] = 0.0
+                continue
+            correlation = abs(value / np.sqrt(first * second))
+            if correlation > 1:
+                warnings.warn("starting values imply a correlation larger than 1; " + involved)
                 pairs.append((row["lhs"], row["rhs"]))
         return pairs
 
@@ -690,12 +1006,13 @@ class OrdinalSEM:
                     auto_rows.append({"lhs": name, "op": "~~", "rhs": name, "label": "", "free": not self.std_lv,
                                       "value": 1.0 if self.std_lv else None, "start": None, "user": False})
             # lavaan's auto.cov.lv.x and auto.cov.y: covariances among the exogenous latent
-            # variables (never on the left of ~), then among the endogenous ones that predict no
-            # other (lv.y)
+            # variables (never on the left of ~ nor the indicator of a higher-order factor),
+            # then among the endogenous ones that predict no other (lv.y)
             eqs_y = {s["lhs"] for s in statements if s["op"] == "~"}
             eqs_x = {s["rhs"] for s in statements if s["op"] == "~"}
-            lv_x = [v for v in self.latent if v not in eqs_y]
-            lv_y = [v for v in self.latent if v in eqs_y and v not in eqs_x]
+            v_ind = {s["rhs"] for s in statements if s["op"] == "=~"}
+            lv_x = [v for v in self.latent if v not in eqs_y and v not in v_ind]
+            lv_y = [v for v in self.latent if v in eqs_y and v not in eqs_x and v not in v_ind]
             for names in (lv_x, lv_y):
                 for k, a in enumerate(names):
                     for b in names[k + 1:]:
@@ -728,10 +1045,13 @@ class OrdinalSEM:
             row["slot"] = keys[key]
         self.slots = slots
         n_slots = len(slots)
+        # the user's equality constraints, which parameterEstimates(remove.eq = FALSE) lists
+        self.equalities = [(lhs, rhs, coefficients, constant)
+                           for coefficients, constant, lhs, rhs in constraints]
         if constraints:
             a = np.zeros((len(constraints), n_slots))
             c = np.zeros(len(constraints))
-            for i, (coefficients, constant) in enumerate(constraints):
+            for i, (coefficients, constant, _, _) in enumerate(constraints):
                 for label, value in coefficients.items():
                     if label not in keys:
                         raise ValueError(f"constraint on unknown label {label!r}")
@@ -796,7 +1116,9 @@ class OrdinalSEM:
         tau = {}
         for row in self.table:
             op, lhs, rhs, value = row["op"], row["lhs"], row["rhs"], row["value"]
-            if op == "=~":
+            if op == "=~" and rhs in self._lv:  # a higher-order loading: lavaan's BETA
+                beta[self._lv[rhs], self._lv[lhs]] = value
+            elif op == "=~":
                 lam[self._ov[rhs], self._lv[lhs]] = value
             elif op == "|":
                 tau[(lhs, rhs)] = value
@@ -874,6 +1196,10 @@ class OrdinalSEM:
                 value = row["start"]
             elif row["op"] == "|":
                 value = self.stats.th[th_index[f"{row['lhs']}|{row['rhs']}"]]
+            elif row["op"] == "=~" and (row["rhs"] in self._lv or marker[row["lhs"]] in self._lv):
+                # a higher-order loading, or any loading of a factor whose first indicator is a
+                # factor (H =~ F1 + F2 + x7): lavaan starts it at 0.7
+                value = 1.0 if row["rhs"] == marker[row["lhs"]] else 0.7
             elif row["op"] == "=~":
                 first = marker[row["lhs"]]
                 value = 0.5 * (np.sign(r[self._ov[row["rhs"]], self._ov[first]]) or 1.0) \
@@ -930,10 +1256,11 @@ class OrdinalSEM:
         vcov_theta = bread @ meat @ bread / (n - 1)
         self.vcov = self._k @ vcov_theta @ self._k.T
         # a model that is not identified (a factor with one or two indicators): the information
-        # matrix is singular (up to the noise of the numerical derivatives, 1e-18 of its largest
-        # eigenvalue)
+        # matrix is singular (up to the noise of the numerical derivatives, 1e-17 of its largest
+        # eigenvalue). Identified models can come close: 4e-10 for a second-order factor with
+        # std_lv whose first factor has almost no residual variance (lavaan's solve() inverts it)
         eigen = np.linalg.eigvalsh(self.information_expected) if len(theta) else np.ones(1)
-        self.identified = bool(eigen.min() > 1e-9 * abs(eigen.max()))
+        self.identified = bool(eigen.min() > 1e-13 * abs(eigen.max()))
         if not self.identified:
             # lavaan's warning when it cannot invert the information matrix; its standard errors
             # are NA. Where lavaan's numerical inverse goes through it warns that the vcov is not
@@ -1010,7 +1337,11 @@ class OrdinalSEM:
         std_lv, std_all = [], []
         for row in self.table:
             op, lhs, rhs, value = row["op"], row["lhs"], row["rhs"], row["value"]
-            if op == "=~":
+            if op == "=~" and rhs in self._lv:  # a higher-order loading: both factors standardized
+                standardized = value * sd_lv[self._lv[lhs]] / sd_lv[self._lv[rhs]]
+                std_lv.append(standardized)
+                std_all.append(standardized)
+            elif op == "=~":
                 lv_value = value * sd_lv[self._lv[lhs]]
                 std_lv.append(lv_value)
                 std_all.append(lv_value / sd_ov[self._ov[rhs]])
@@ -1053,11 +1384,17 @@ class OrdinalSEM:
         lavaan's parameterEstimates(): lhs, op, rhs, label (when the model has labels), est, se, z, pvalue,
         ci.lower, ci.upper and, with standardized, std.lv and std.all. With rsquare=True (rwf's report_cfa)
         the R squared rows (op "r2") follow, and the exo column (0 everywhere: no fixed.x) comes after rhs
-        (or label), as lavaan's. remove_eq is accepted for the same call as SEMFit's; the engine has no
-        == rows to show.
+        (or label), as lavaan's. With remove_eq=False (lavaan's remove.eq = FALSE, as rwf's
+        report_cfa) the model's equality constraints (==) come after the parameters, among the
+        definitions (:=) in the order of the syntax, as lavaan's: est is lhs - rhs (0 when the
+        constraint holds), se 0, z and pvalue NaN, and std.lv and std.all are lhs - rhs at the
+        standardized values of the labels, as lavaan's. Equal labels give no rows (lavaan's own
+        == rows of them are hidden).
         """
         self._derived_values()
-        se_slot = np.sqrt(np.clip(np.diag(self.vcov), 0, None))
+        # lavaan's lav_model_vcov_se: a negative variance (from rounding) gives NA
+        variances = np.diag(self.vcov)
+        se_slot = np.sqrt(np.where(variances < 0, np.nan, variances))
         z_crit = scipy.stats.norm.ppf(1 - (1 - level) / 2)
         rows = []
         for row in self.table:
@@ -1068,16 +1405,33 @@ class OrdinalSEM:
             rows.append({"lhs": row["lhs"], "op": row["op"], "rhs": row["rhs"], "label": row["label"], "est": value,
                          "se": error, "z": z, "pvalue": 2 * scipy.stats.norm.sf(abs(z)) if error > 0 else np.nan,
                          "ci.lower": value - z_crit * error, "ci.upper": value + z_crit * error})
+        equalities = [] if remove_eq else self.equalities
+
+        def difference(label_values, coefficients, constant):
+            return sum(c * label_values[label] for label, c in coefficients.items()) - constant
+
+        values = self._label_values()
+        for lhs, rhs, coefficients, constant in equalities:
+            est = difference(values, coefficients, constant)
+            rows.append({"lhs": lhs, "op": "==", "rhs": rhs, "label": "", "est": est, "se": 0.0,
+                         "z": np.nan, "pvalue": np.nan, "ci.lower": est, "ci.upper": est})
         defined = self._defined_rows(z_crit)
         table = pd.DataFrame(rows + defined)
         if not table["label"].astype(bool).any():
             table = table.drop(columns="label")
         if standardized:
             std_lv, std_all = self._standardized()
+            for per_row in (std_lv, std_all):
+                labels = self._label_values(per_row[:len(self.table)])
+                per_row += [difference(labels, coefficients, constant)
+                            for _, _, coefficients, constant in equalities]
             if defined:  # lavaan: the definitions at the standardized values of the labels
                 std_lv = std_lv + self._defined_values(self._label_values(std_lv))
                 std_all = std_all + self._defined_values(self._label_values(std_all))
             table["std.lv"], table["std.all"] = std_lv, std_all
+        if equalities and defined:  # lavaan's table: the == and := rows in the order of the syntax
+            table = table.iloc[self._constraint_rows_order()]
+            table = table.reset_index(drop=True)
         if rsquare:
             r2 = self.rsquare()
             extra = pd.DataFrame({"lhs": list(r2), "op": "r2", "rhs": list(r2), "est": list(r2.values())})
@@ -1087,6 +1441,44 @@ class OrdinalSEM:
             after = "label" if "label" in table.columns else "rhs"
             table.insert(table.columns.get_loc(after) + 1, "exo", 0)
         return table
+
+    def _constraint_rows_order(self):
+        """
+        The order of the rows of parameter_estimates(remove_eq=False) without its R squared rows:
+        the parameters, then the == rows and the := rows in the order of the syntax, as lavaan's
+        parameter table. parameter_estimates gives the == rows before the := rows; this is the
+        position of each of its rows in lavaan's order. The statements are lavaan's, as parse_lavaan
+        reads them, so an == or := in a comment counts for nothing.
+
+        Returns:
+        list: The row numbers of parameter_estimates in lavaan's order.
+
+        Examples:
+        >>> rng = np.random.default_rng(1)
+        >>> latent = rng.normal(size=400)
+        >>> data = pd.DataFrame({f"x{i}": np.digitize(0.8 * latent + rng.normal(scale=0.6, size=400),
+        ...                                           [-0.5, 0.5]) for i in range(1, 7)})
+        >>> fit = OrdinalSEM("F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6; d := a*b; a == b", data)
+        >>> fit._constraint_rows_order()[-2:]
+        [39, 38]
+        """
+        n_parameters, n_equalities = len(self.table), len(self.equalities)
+        kinds = []
+        for line in _lavaan_statements(self.model_syntax):  # the statements, as parse_lavaan's
+            if ":=" in line or "==" in line:
+                kinds.append(":=" if ":=" in line else "==")
+        order = list(range(n_parameters))
+        if kinds.count("==") != n_equalities or kinds.count(":=") != len(self.definitions):
+            return order + list(range(n_parameters, n_parameters + len(kinds)))
+        equality, definition = n_parameters, n_parameters + n_equalities
+        for kind in kinds:
+            if kind == "==":
+                order.append(equality)
+                equality += 1
+            else:
+                order.append(definition)
+                definition += 1
+        return order
 
     def _label_values(self, per_row=None):
         """
@@ -1119,8 +1511,10 @@ class OrdinalSEM:
         defined = [name for name, _ in self.definitions]
         # the names an expression uses (R's all.vars): not the functions (a name before "("), nor
         # numbers such as .5 or the e of 1e5
-        token = r"(?<![A-Za-z0-9_.])(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9_.]*(?![A-Za-z0-9_.(])"
-        uses = {name: list(dict.fromkeys(re.findall(token, expression)))
+        # numbers such as .5 or the e of 1e5, nor named arguments (base = 2), TRUE or FALSE
+        token = r"(?<![A-Za-z0-9_.])(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9_.]*(?![A-Za-z0-9_.(]|=(?!=))"
+        uses = {name: [n for n in dict.fromkeys(re.findall(token, expression))
+                       if n not in ("TRUE", "FALSE")]
                 for name, expression in self.definitions}
         order, done = [], set()
         while len(order) < len(self.definitions):
@@ -1149,35 +1543,40 @@ class OrdinalSEM:
         self._definition_order = order
         return order
 
-    def _defined_values(self, labels):
+    def _defined_values(self, labels, as_float=True):
         """
         The values of the defined parameters (:=) for the given values of the labels, in the order
         of the model; a definition may use the others, wherever the model gives them (they are
-        computed in the order of _check_definitions). The expressions are R arithmetic (^ is a
-        power).
+        computed in the order of _check_definitions). The expressions are R arithmetic with R's
+        names (a.1) and common functions (_R_FUNCTIONS), read by _r_arithmetic.
 
         Parameters:
         labels (dict): {label: value}.
+        as_float (bool): False keeps the values as they come (complex for complex labels).
 
         Returns:
-        list: One value per definition.
+        list: One value per definition (Inf for NaN, as lavaan's def.function).
         """
-        namespace = {"__builtins__": {}, "exp": np.exp, "log": np.log, "sqrt": np.sqrt,
-                     "abs": np.abs}
-        namespace.update(labels)
+        known = dict(labels)
+        namespace = {"__builtins__": {}, "_v": known, "_f": _R_FUNCTIONS}
         values = {}
-        for name, expression in self._definition_order:
-            # the user's model syntax, without builtins
-            value = float(eval(expression.replace("^", "**"), namespace))  # noqa: S307
-            namespace[name] = values[name] = value
-        return [values[name] for name, _ in self.definitions]
+        with np.errstate(all="ignore"):  # R gives NaN (log(-1)) without stopping
+            for name, expression in self._definition_order:
+                # the user's model syntax, without builtins
+                value = eval(_r_arithmetic(expression), namespace)  # noqa: S307
+                known[name] = values[name] = float(value) if as_float else value
+        # lavaan's def.function: a NaN definition is Inf (the definitions after it see NaN)
+        return [np.inf if np.isnan(values[name]) else values[name] for name, _ in self.definitions]
 
     def _defined_rows(self, z_crit):
         """
         The := rows of parameter_estimates, as lavaan's: est from the estimates of the labels, se
-        by the delta method (the Jacobian of the definitions by central differences over the free
-        parameters times their covariance matrix), z, pvalue and the confidence interval with the
-        critical value z_crit.
+        by the delta method (the Jacobian of the definitions over the free parameters times their
+        covariance matrix; NaN for a negative variance), z, pvalue and the confidence interval with
+        the critical value z_crit. The Jacobian is lavaan's (lav_func_jacobian_complex): the
+        complex step when R can compute every function of the definitions for complex numbers and
+        one of them gives a complex number (the derivative of abs() then counts as 0, as lavaan's),
+        else central differences.
 
         Parameters:
         z_crit (float): the normal quantile of the confidence intervals.
@@ -1189,26 +1588,41 @@ class OrdinalSEM:
             return []
         slots = self._slots_from_theta(self.theta)
 
-        def at(slot_values):
+        def at(slot_values, as_float=True):
             labels = {}
             for row in self.table:
                 if row["label"] and row["label"] not in labels:
                     free = row["slot"] is not None
                     labels[row["label"]] = slot_values[row["slot"]] if free else row["value"]
-            return np.array(self._defined_values(labels))
+            return self._defined_values(labels, as_float=as_float)
 
-        estimates = at(slots)
+        estimates = np.array(at(slots))
         jacobian = np.zeros((len(estimates), len(slots)))
+        functions = {f for _, expression in self.definitions
+                     for f in re.findall(r"([A-Za-z.][A-Za-z0-9._]*)\(", expression)}
+        complex_step = functions <= _R_COMPLEX and \
+            any(np.iscomplexobj(value) for value in at(slots * 1j, as_float=False))
+        eps = np.finfo(float).eps
         for k in range(len(slots)):
+            if complex_step:  # lavaan: Im f(x + i h) / h, h = max(eps, |eps x|)
+                step = max(eps, abs(eps * slots[k]))
+                step = (slots[k] + step) - slots[k]
+                shifted = slots.astype(complex)
+                shifted[k] += 1j * step
+                values = np.array(at(shifted, as_float=False), dtype=complex)
+                jacobian[:, k] = np.imag(values) / step
+                continue
             step = 1e-6 * max(1.0, abs(slots[k]))
             up, down = slots.copy(), slots.copy()
             up[k] += step
             down[k] -= step
-            jacobian[:, k] = (at(up) - at(down)) / (2 * step)
-        errors = np.sqrt(np.clip(np.diag(jacobian @ self.vcov @ jacobian.T), 0, None))
+            jacobian[:, k] = (np.array(at(up)) - np.array(at(down))) / (2 * step)
+        # lavaan's lav_model_vcov_se: a negative variance (from rounding) gives NA
+        variances = np.diag(jacobian @ self.vcov @ jacobian.T)
+        errors = np.sqrt(np.where(variances < 0, np.nan, variances))
         rows = []
         for (name, expression), value, error in zip(self.definitions, estimates, errors):
-            z = value / error if error > 0 else np.nan
+            z = value / error if error > 0 else np.nan  # NaN for a NaN error too
             rows.append({"lhs": name, "op": ":=", "rhs": expression, "label": name, "est": value,
                          "se": error, "z": z,
                          "pvalue": 2 * scipy.stats.norm.sf(abs(z)) if error > 0 else np.nan,
@@ -1227,7 +1641,9 @@ class OrdinalSEM:
         sd_ov = np.sqrt(np.diag(lam @ phi @ lam.T + resid))
         result = {name: float(1 - resid[i, i] / sd_ov[i] ** 2)
                   for i, name in enumerate(self.observed)}
-        outcomes = {row["lhs"] for row in self.table if row["op"] == "~"}
+        # the factors a regression predicts and those a higher-order factor measures
+        outcomes = {row["lhs"] for row in self.table if row["op"] == "~"} | \
+            {row["rhs"] for row in self.table if row["op"] == "=~" and row["rhs"] in self._lv}
         for k, name in enumerate(self.latent):
             if name in outcomes:
                 result[name] = float(1 - psi[k, k] / phi[k, k])
@@ -1325,7 +1741,11 @@ class OrdinalSEM:
         # (order key, lhs, op, rhs, is free, state key, index, sepc.all factor, epc replaced by the estimate)
         entries = []
         for r in self.table:
-            if r["op"] == "=~":
+            if r["op"] == "=~" and r["rhs"] in lv:  # a higher-order loading, in BETA
+                k, i = lv[r["lhs"]], lv[r["rhs"]]
+                entries.append((0, r["lhs"], "=~", r["rhs"], r["free"], "beta", (i, k),
+                                sd_lv[k] / sd_lv[i], False))
+            elif r["op"] == "=~":
                 k, i = lv[r["lhs"]], ov[r["rhs"]]
                 entries.append((0, r["lhs"], "=~", r["rhs"], r["free"], "lam", (i, k), sd_lv[k] / sd_ov[i], False))
         for r in self.table:
@@ -1571,8 +1991,9 @@ class OrdinalSEM:
         result = {"lambda": pd.DataFrame(lam, index=self.observed, columns=self.latent),
                   "theta": pd.DataFrame(resid, index=self.observed, columns=self.observed),
                   "psi": pd.DataFrame(psi, index=self.latent, columns=self.latent)}
-        # lavaan has a beta matrix only with regressions
-        if any(row["op"] == "~" for row in self.table):
+        # lavaan has a beta matrix only with regressions or higher-order factors
+        if any(row["op"] == "~" or (row["op"] == "=~" and row["rhs"] in self._lv)
+               for row in self.table):
             result["beta"] = pd.DataFrame(beta, index=self.latent, columns=self.latent)
         return {**result,
                 "nu": pd.DataFrame({"intercept": np.zeros(self.p)}, index=self.observed),
@@ -1984,7 +2405,7 @@ def detect_ordered(model, data):
         statements, _ = parse_lavaan(model)
     except Exception:
         return None
-    indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+    indicators = _observed_indicators(statements)
     present = [n for n in indicators if n in data.columns]
     factors = [n for n in present if isinstance(data[n].dtype, pd.CategoricalDtype)]
     if not factors:
@@ -2020,7 +2441,7 @@ def categorical_fit(kind, model, data, ordered, std_lv=False, estimator=None, pa
     estimator = check_ordinal_estimator(estimator)
     parameterization = _parameterization(parameterization)
     statements, _ = parse_lavaan(model)
-    indicators = list(dict.fromkeys(s["rhs"] for s in statements if s["op"] == "=~"))
+    indicators = _observed_indicators(statements)
     lost = [n for n in indicators if n not in data.columns]
     if lost:
         raise ValueError("some (observed) variables specified in the model are not found in the dataset: "

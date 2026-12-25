@@ -7244,3 +7244,959 @@ cfa_syntax_conditions[[length(cfa_syntax_conditions) + 1]] <- data.frame(
   case = "two_values", stage = "error", text = trimws(gsub("\\s+", " ", cfa_syntax_error))
 )
 ref("cfa_ordinal_syntax_conditions", do.call(rbind, cfa_syntax_conditions))
+##########################################################################################
+# SEM SYNTAX STATEMENTS AND SINGLE-GROUP EDGE CASES
+##########################################################################################
+# lavaan 0.7-4's parser (parser = "open"): a statement goes on over a line break after an operator, "+", "-", "*",
+# "/", "^", "?", "," or "(" and before an operator, "+", "*" or ")"; comments with # and ! that hold a ";"; several
+# statements on a line; blank lines; quoted labels; and the syntax lavaan refuses, with its error. The user rows of
+# lavaanify(). Fits on Holzinger-Swineford x1-x6 (sem_constraints_data): a statement continued over lines, quoted
+# labels, a saturated model (chisq 0, not -7e-14), an unidentified one (no standard errors), a singular information
+# with labels (MASS::ginv of the bordered information), and sample covariances that are not positive definite (four
+# complete rows: lavaan stops; a fixed.x predictor that is twice another: it warns and does not fit), with the
+# warnings and errors of each (without lavaan's "lavaan->function():" prefix).
+syntax_edge_text <- function(condition) {
+  text <- sub("^lavaan->[^:]+\\(\\):\\s*", "", conditionMessage(condition))
+  return(trimws(gsub("\\s+", " ", text)))
+}
+syntax_edge_cases <- list(
+  continued_plus = "F =~ 1*x1 + 0.8*x2 +\n 0.6*x3",
+  continued_operator = "F =~\n x1 + x2\n x3 ~~ x3",
+  next_plus = "F =~ x1 + x2\n + x3",
+  next_star = "F =~ x1 + 0.5\n*x2",
+  comment_semicolon = "F =~ x1 + x2 + x3 # a; b\nx1 ~~ x2",
+  comment_bang = "F =~ x1 + x2 + x3 ! a; b\nx1 ~~ x2",
+  several = "F =~ x1 + x2 + x3; x1 ~~ x2",
+  blank_lines = "\n\nF =~ x1 + x2 + x3\n\n\n  x1 ~~ x2\n\n",
+  quoted = "F =~ x1 + \"a#b\"*x2 + x3",
+  quoted_semicolon = "F =~ x1 + 'a;b'*x2 + x3",
+  label_function = "F =~ x1 + label(\"a\"\n)*x2 + equal(\"a\")*x3",
+  comment_end = "F =~ x1 + x2 + x3 # end",
+  comment_line = "# first\nF =~ x1 + x2 + x3",
+  defined = "F =~ x1 + a*x2 + b*x3\nab :=\n a*b",
+  constraint = "F =~ x1 + a*x2 + b*x3\na ==\n b",
+  start_parenthesis = "F =~ x1 + start(\n0.5)*x2 + x3",
+  double_semicolon = "F =~ x1 + x2 + x3;;\n;x1 ~~ x2;",
+  crlf = "F =~ x1 + x2 +\r\n x3\r\nx1 ~~ x2",
+  two_left = "F + G =~ x1 + x2",
+  next_plus_number = "F =~ x1 + x2\n+0.6*x3",
+  semicolon_after_plus = "F =~ x1 + x2 +; x3",
+  dangling_plus = "F =~ x1 + x2 +",
+  no_operator = "F =~ x1 + x2 + x3\nx4",
+  minus_next = "F =~ x1 + x2\n- x3",
+  spaced_operator = "F = ~ x1 + x2",
+  two_names = "F =~ x1 x2",
+  single_equal = "F = x1",
+  blank_first = "\nF =~ x1 + x2\nx4"
+)
+syntax_edge_rows <- list()
+syntax_edge_conditions <- list()
+for (case in names(syntax_edge_cases)) {
+  result <- tryCatch(lavaan::lavaanify(syntax_edge_cases[[case]]), error = function(e) e)
+  if (inherits(result, "error")) {
+    syntax_edge_conditions[[length(syntax_edge_conditions) + 1]] <- data.frame(
+      case = case, kind = "error", text = syntax_edge_text(result)
+    )
+    next
+  }
+  user <- result[result$user == 1L, ]
+  syntax_edge_rows[[length(syntax_edge_rows) + 1]] <- data.frame(
+    case = case, lhs = user$lhs, op = user$op, rhs = user$rhs, free = as.integer(user$free > 0),
+    ustart = user$ustart, label = user$label
+  )
+}
+ref("sem_syntax_edge_rows", do.call(rbind, syntax_edge_rows))
+syntax_edge_data <- utils::read.csv(file.path(out_dir, "sem_constraints_data.csv"))
+syntax_edge_twice <- syntax_edge_data
+syntax_edge_twice$z1 <- syntax_edge_twice$x1
+syntax_edge_twice$z2 <- 2 * syntax_edge_twice$x1
+syntax_edge_fits <- list(
+  continued = list(
+    model = "visual =~ x1 + x2 +\n x3 # a; b\ntextual =~ x4 +\n x5 + x6 ! c; d\n visual ~~ textual",
+    data = syntax_edge_data
+  ),
+  quoted = list(model = "visual =~ x1 + \"a#b\"*x2 + 'a#b'*x3; textual =~ x4 + x5 + x6", data = syntax_edge_data),
+  saturated = list(model = "f1 =~ x1 + x2 + x3", data = syntax_edge_data),
+  unidentified = list(model = "f1 =~ x1 + x2", data = syntax_edge_data),
+  labels_singular = list(model = "f1 =~ x1 + a*x2; f2 =~ x3 + a*x4; f1 ~~ 0*f2", data = syntax_edge_data),
+  few_rows = list(model = "f1 =~ x1 + x2 + x3; f2 =~ x4 + x5 + x6", data = syntax_edge_data[1:4, ]),
+  twice_x = list(model = "f2 =~ x4 + x5 + x6; f2 ~ z1 + z2", data = syntax_edge_twice, kind = "sem")
+)
+syntax_edge_parameters <- list()
+syntax_edge_measures <- list()
+for (case in names(syntax_edge_fits)) {
+  spec <- syntax_edge_fits[[case]]
+  fitter <- if (identical(spec$kind, "sem")) lavaan::sem else lavaan::cfa
+  fit <- withCallingHandlers(
+    tryCatch(fitter(spec$model, data = spec$data), error = function(e) e),
+    warning = function(w) {
+      syntax_edge_conditions[[length(syntax_edge_conditions) + 1]] <<- data.frame(
+        case = case, kind = "warning", text = syntax_edge_text(w)
+      )
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (inherits(fit, "error")) {
+    syntax_edge_conditions[[length(syntax_edge_conditions) + 1]] <- data.frame(
+      case = case, kind = "error", text = syntax_edge_text(fit)
+    )
+    next
+  }
+  pe <- lavaan::parameterEstimates(fit)
+  if (is.null(pe$label)) {
+    pe$label <- ""
+  }
+  if (is.null(pe$se)) {
+    pe$se <- NA_real_
+  }
+  syntax_edge_parameters[[length(syntax_edge_parameters) + 1]] <- data.frame(
+    case = case, pe[, c("lhs", "op", "rhs", "label", "est", "se")],
+    converged = lavaan::lavInspect(fit, "converged")
+  )
+  if (lavaan::lavInspect(fit, "converged")) {
+    fm <- lavaan::fitMeasures(fit)
+    syntax_edge_measures[[length(syntax_edge_measures) + 1]] <- data.frame(
+      case = case, measure = names(fm), value = as.numeric(fm)
+    )
+  }
+}
+ref("sem_syntax_edge_parameters", do.call(rbind, syntax_edge_parameters))
+ref("sem_syntax_edge_fit", do.call(rbind, syntax_edge_measures))
+ref("sem_syntax_edge_conditions", do.call(rbind, syntax_edge_conditions))
+# rwf's check_heywood of the unidentified fit: no issues, converged
+syntax_edge_heywood <- check_heywood(
+  suppressWarnings(lavaan::cfa("f1 =~ x1 + x2", data = syntax_edge_data)),
+  verbose = FALSE
+)
+ref("sem_syntax_edge_heywood", data.frame(
+  has_issues = syntax_edge_heywood$has_issues, converged = syntax_edge_heywood$converged,
+  issues = length(syntax_edge_heywood$issues)
+))
+##########################################################################################
+# SIMULATE DATA MASS AND OV.VAR LENGTH
+##########################################################################################
+# lavaan::simulateData(mass = TRUE) draws with MASS::mvrnorm (the eigenvectors of eigen(), whose signs are the
+# LAPACK's), also with empirical = TRUE and for the normals of skewness and kurtosis (Vale-Maurelli), and with
+# several groups; an ov.var longer than the number of observed variables uses its first values. The data of
+# each case, under its seed.
+sim_mass_cases <- list(
+  normal = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; x1 ~~ 0.5*x1", sample.nobs = 30, seed = 31, mass = TRUE),
+  empirical = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3; x2 ~~ 0.6*x2", sample.nobs = 25, seed = 32, mass = TRUE,
+                   empirical = TRUE),
+  nonnormal = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3", sample.nobs = 40, seed = 33, mass = TRUE,
+                   skewness = 1, kurtosis = 2),
+  groups = list(
+    model = "F =~ 1*x1 + c(0.8, 0.5)*x2 + 0.6*x3; x1 ~~ 0.5*x1; x2 ~~ 0.7*x2", sample.nobs = c(20, 15), seed = 34,
+    mass = TRUE
+  ),
+  ov_var_longer = list(model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3", sample.nobs = 20, seed = 35,
+                       ov.var = c(4, 9, 1, 16, 25))
+)
+for (case in names(sim_mass_cases)) {
+  spec <- sim_mass_cases[[case]]
+  ref(paste0("sem_simdata_mass_", case), do.call(lavaan::simulateData, spec))
+}
+##########################################################################################
+# SEM SYNTAX NUMBER SIGNS AND MORE SINGLE-GROUP EDGE CASES
+##########################################################################################
+# lavaan 0.7-4 reads the sign of a number after an operator ("x1 ~~ +0.5*x1") and the exponent sign of a number
+# ("2.5E+0") as part of the number, and refuses a term of several elements without "*" ("invalid formula right hand
+# side"). The user rows of lavaanify(), or its error. Fits on Holzinger-Swineford x1-x6 (sem_constraints_data): an
+# unidentified model with df > 0 (two orthogonal factors of two indicators), the same with "a == b", and a FIML fit
+# whose third variable is the sum of the other two (lavaan warns and does not converge). Data of simulateData(mass =
+# TRUE) with one variable (no eigenvector signs), and of an ov.var longer than the observed variables with two groups
+# and with standardized = TRUE.
+signs_text <- function(condition) {
+  text <- sub("^lavaan->[^:]+\\(\\):\\s*", "", conditionMessage(condition))
+  return(trimws(gsub("\\s+", " ", text)))
+}
+signs_cases <- list(
+  scientific = "F =~ x1 + 1e-1*x2 + 2.5E+0*x3",
+  plus_after_operator = "F =~ x1 + x2 + x3\nx1 ~~ +0.5*x1",
+  plus_first = "F =~ +0.5*x1 + x2",
+  plus_plus = "F =~ x1 + +0.5*x2 + x3",
+  exponent_start = "F =~ x1 + start(1E+0)*x2 + x3",
+  exponent_constraint = "F =~ x1 + a*x2 + b*x3\na == 1e+0*b",
+  next_operator = "F =~ x1 + x2\n=~ x3",
+  two_operators = "F =~ x1 ~ x2",
+  minus_end = "F =~ x1 + x2 -\n x3"
+)
+signs_rows <- list()
+signs_conditions <- list()
+for (case in names(signs_cases)) {
+  result <- tryCatch(lavaan::lavaanify(signs_cases[[case]]), error = function(e) e)
+  if (inherits(result, "error")) {
+    signs_conditions[[length(signs_conditions) + 1]] <- data.frame(
+      case = case, kind = "error", text = signs_text(result)
+    )
+    next
+  }
+  user <- result[result$user == 1L, ]
+  signs_rows[[length(signs_rows) + 1]] <- data.frame(
+    case = case, lhs = user$lhs, op = user$op, rhs = user$rhs, free = as.integer(user$free > 0),
+    ustart = user$ustart, label = user$label
+  )
+}
+ref("sem_syntax_signs_rows", do.call(rbind, signs_rows))
+signs_data <- utils::read.csv(file.path(out_dir, "sem_constraints_data.csv"))
+signs_sum <- signs_data
+signs_sum$x1[c(1, 5, 9)] <- NA
+signs_sum$x2[c(2, 7)] <- NA
+signs_sum$x3 <- signs_sum$x1 + signs_sum$x2
+signs_fits <- list(
+  unidentified_df = list(model = "f1 =~ x1 + x2; f2 =~ x3 + x4; f1 ~~ 0*f2", data = signs_data),
+  equal_singular = list(model = "f1 =~ x1 + a*x2; f2 =~ x3 + b*x4; f1 ~~ 0*f2; a == b", data = signs_data),
+  fiml_sum = list(model = "f1 =~ x1 + x2 + x3", data = signs_sum, missing = "ml")
+)
+signs_measures <- list()
+for (case in names(signs_fits)) {
+  spec <- signs_fits[[case]]
+  fit <- withCallingHandlers(
+    lavaan::cfa(spec$model, data = spec$data, missing = if (is.null(spec$missing)) "listwise" else spec$missing),
+    warning = function(w) {
+      signs_conditions[[length(signs_conditions) + 1]] <<- data.frame(
+        case = case, kind = "warning", text = signs_text(w)
+      )
+      invokeRestart("muffleWarning")
+    }
+  )
+  signs_conditions[[length(signs_conditions) + 1]] <- data.frame(
+    case = case, kind = "converged", text = as.character(lavaan::lavInspect(fit, "converged"))
+  )
+  if (lavaan::lavInspect(fit, "converged")) {
+    fm <- suppressWarnings(lavaan::fitMeasures(fit))
+    signs_measures[[length(signs_measures) + 1]] <- data.frame(
+      case = case, measure = names(fm), value = as.numeric(fm)
+    )
+  }
+}
+ref("sem_syntax_signs_fit", do.call(rbind, signs_measures))
+ref("sem_syntax_signs_conditions", do.call(rbind, signs_conditions))
+signs_sims <- list(
+  mass_one = list(model = "x1 ~~ 2*x1", sample.nobs = 10, seed = 41, mass = TRUE),
+  mass_one_empirical = list(model = "x1 ~~ 2*x1", sample.nobs = 10, seed = 42, mass = TRUE, empirical = TRUE),
+  mass_one_mean = list(model = "x1 ~~ 2*x1; x1 ~ 1.5*1", sample.nobs = 10, seed = 46, mass = TRUE),
+  ov_var_longer_groups = list(
+    model = "F =~ 1*x1 + c(0.8, 0.5)*x2 + 0.6*x3", sample.nobs = c(6, 5), seed = 45, ov.var = c(4, 9, 1, 16)
+  ),
+  ov_var_longer_standardized = list(
+    model = "F =~ 1*x1 + 0.8*x2 + 0.6*x3", sample.nobs = 7, seed = 47, ov.var = c(4, 9, 1, 16),
+    standardized = TRUE
+  )
+)
+for (case in names(signs_sims)) {
+  ref(paste0("sem_simdata_more_", case), suppressWarnings(do.call(lavaan::simulateData, signs_sims[[case]])))
+}
+##########################################################################################
+# CFA ORDINAL HIGHER-ORDER FACTORS (a factor measured by factors, with ordered indicators)
+##########################################################################################
+# rwf's report_cfa on lavaan's cfa(ordered = TRUE) with a second-order factor H measured by the factors F1, F2
+# and F3 (lavaan puts the loadings of H in BETA): delta and theta, std.lv, a second-order factor that predicts
+# a factor, and one with a residual covariance; the warnings of each fit. Data: the Holzinger-Swineford items
+# x1 to x9 cut into 4 quantile categories.
+ho_hs <- lavaan::HolzingerSwineford1939[, paste0("x", 1:9)]
+ho_data <- data.frame(lapply(ho_hs, function(x) {
+  return(as.integer(cut(x, stats::quantile(x, 0:4 / 4), include.lowest = TRUE)))
+}))
+ref("cfa_higher_data", ho_data)
+ho_first <- "F1 =~ x1 + x2 + x3; F2 =~ x4 + x5 + x6; F3 =~ x7 + x8 + x9"
+ho_model <- paste0(ho_first, "; H =~ F1 + F2 + F3")
+ho_cases <- list(
+  delta = list(model = ho_model, args = list()),
+  theta = list(model = ho_model, args = list(parameterization = "theta")),
+  stdlv = list(model = ho_model, args = list(std.lv = TRUE)),
+  stdlv_theta = list(model = ho_model, args = list(std.lv = TRUE, parameterization = "theta")),
+  regression = list(model = paste0(ho_first, "; H =~ F1 + F2; F3 ~ H"), args = list()),
+  residual = list(model = paste0(ho_model, "; x1 ~~ x4"), args = list())
+)
+ho_shapes <- NULL
+ho_conditions <- NULL
+for (case in names(ho_cases)) {
+  spec <- ho_cases[[case]]
+  fit <- withCallingHandlers(
+    do.call(lavaan::cfa, c(list(spec$model, data = ho_data, ordered = TRUE), spec$args)),
+    warning = function(w) {
+      ho_conditions <<- rbind(ho_conditions, data.frame(case = case, text = trimws(gsub("\\s+", " ", conditionMessage(w)))))
+      invokeRestart("muffleWarning")
+    }
+  )
+  rep <- report_cfa(fit)
+  ref(paste0("cfa_higher_", case, "_parameters"), rep$parameters)
+  ref(paste0("cfa_higher_", case, "_mi"), rep$modification_indices)
+  ref(paste0("cfa_higher_", case, "_predict"), rep$predict)
+  ref(paste0("cfa_higher_", case, "_fit"), data.frame(name = rownames(rep$fit_indices), value = rep$fit_indices$fit))
+  ref(paste0("cfa_higher_", case, "_rsquare"), data.frame(name = rownames(rep$r_squared), value = rep$r_squared$r_squared))
+  for (what in c("unstandardized_estimates", "standardized_estimates")) {
+    for (matrix_name in c("lambda", "beta", "psi")) {
+      ref(
+        paste0("cfa_higher_", case, "_", what, "_", matrix_name),
+        data.frame(row = rownames(rep[[what]][[matrix_name]]), unclass(rep[[what]][[matrix_name]]), check.names = FALSE)
+      )
+    }
+  }
+  ho_shapes <- rbind(ho_shapes, data.frame(
+    case = case, parameters = nrow(rep$parameters), mi = nrow(rep$modification_indices),
+    fit = nrow(rep$fit_indices), predict_cols = ncol(rep$predict),
+    est_names = paste(names(rep$unstandardized_estimates), collapse = " ")
+  ))
+}
+ref("cfa_higher_shapes", ho_shapes)
+ref("cfa_higher_conditions", if (is.null(ho_conditions)) data.frame(case = character(0), text = character(0)) else ho_conditions)
+##########################################################################################
+# CFA ORDINAL EQUALITY ROWS (report_cfa lists the model's == constraints)
+##########################################################################################
+# rwf's report_cfa calls parameterEstimates(remove.eq = FALSE): lavaan lists each == constraint of the syntax
+# after the parameters and before the definitions, with est lhs - rhs, se 0 and the standardized lhs - rhs.
+# Equal labels give no row. Data: the cfa_higher_data of section "CFA ORDINAL HIGHER-ORDER FACTORS".
+eq_data <- utils::read.csv(file.path(out_dir, "cfa_higher_data.csv"))
+eq_cases <- list(
+  equal = "F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6; a == b",
+  labels = "F =~ x1 + a*x2 + a*x3 + x4 + x5 + x6",
+  sum = "F =~ x1 + a*x2 + b*x3 + c*x4 + x5 + x6; a == b + c; d := a * b",
+  constant = "F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6; a == 2*b - 0.1",
+  difference = "F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6; a - b == 0"
+)
+for (case in names(eq_cases)) {
+  fit <- lavaan::cfa(eq_cases[[case]], data = eq_data, ordered = TRUE)
+  ref(paste0("cfa_equality_", case, "_parameters"), report_cfa(fit)$parameters)
+}
+##########################################################################################
+# CFA ORDINAL START CHECK (lav_start_check_cov: zero variances, NaN correlations)
+##########################################################################################
+# lavaan's checks of the starting values of covariances before an ordinal fit: next to a variance fixed at 0 a
+# free covariance starts at 0 (a warning) and a fixed one stops; variances of opposite signs give R's "NaNs
+# produced" and lavaan's warning, and start at 1. The conditions of each fit (lavaan's texts without their
+# "lavaan->function(): " head) and the estimates of the two proper fits. Data: the cfa_higher_data of section
+# "CFA ORDINAL HIGHER-ORDER FACTORS".
+sc_data <- utils::read.csv(file.path(out_dir, "cfa_higher_data.csv"))
+sc_six <- "F1 =~ x1 + x2 + x3; F2 =~ x4 + x5 + x6"
+sc_cases <- list(
+  zero_free = list(model = paste0(sc_six, "; x1 ~~ 0*x1; x1 ~~ start(0.2)*x2"), parameterization = "theta"),
+  zero_fixed = list(model = paste0(sc_six, "; x1 ~~ 0*x1; x1 ~~ 0.2*x2"), parameterization = "theta"),
+  zero_lv_free = list(model = paste0(sc_six, "; F1 ~~ 0*F1; F1 ~~ start(0.1)*F2")),
+  nan_lv = list(model = paste0(sc_six, "; F1 ~~ start(-0.2)*F1; F1 ~~ start(0.1)*F2")),
+  nan_ov = list(model = paste0(sc_six, "; x1 ~~ start(-0.5)*x1; x1 ~~ start(0.1)*x2"), parameterization = "theta")
+)
+sc_conditions <- NULL
+sc_text <- function(condition) {
+  return(trimws(sub("^lavaan->[^:]*\\(\\): ", "", gsub("\\s+", " ", conditionMessage(condition)))))
+}
+for (case in names(sc_cases)) {
+  fit <- tryCatch(
+    withCallingHandlers(
+      do.call(lavaan::cfa, c(list(data = sc_data, ordered = TRUE), sc_cases[[case]])),
+      warning = function(w) {
+        sc_conditions <<- rbind(sc_conditions, data.frame(case = case, type = "warning", text = sc_text(w)))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    error = function(e) {
+      sc_conditions <<- rbind(sc_conditions, data.frame(case = case, type = "error", text = sc_text(e)))
+      return(NULL)
+    }
+  )
+  if (case %in% c("zero_lv_free", "nan_lv")) {
+    ref(paste0("cfa_start_check_", case, "_parameters"), lavaan::parameterEstimates(fit))
+  }
+}
+ref("cfa_start_check_conditions", sc_conditions)
+##########################################################################################
+# CFA ORDINAL DEFINITIONS IN R (R's names with dots and R's functions in :=)
+##########################################################################################
+# lavaan evaluates a defined parameter (:=) in R: labels with dots (a.1), R's functions (pnorm, log10, log with
+# a base, sin, tanh, qnorm, plogis, log1p, ...) and ** as ^. A name that is no label, such as pi, stops. Its
+# delta method takes the derivatives by a complex step when R computes every function for complex numbers and
+# one definition gives a complex number: abs() gives a real modulus there, so its derivative counts as 0 (abs
+# next to another definition, and in "dots"); abs() alone falls back to finite differences. rwf's report_cfa
+# parameters of each model. Data: the cfa_higher_data of section "CFA ORDINAL HIGHER-ORDER FACTORS".
+dr_data <- utils::read.csv(file.path(out_dir, "cfa_higher_data.csv"))
+dr_base <- "F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6"
+dr_cases <- list(
+  dots = "F =~ x1 + a.1*x2 + b.2*x3 + x4 + x5 + x6; d.1 := a.1 * b.2; e := d.1 + 1; f := a.1 ^ 2 + exp(b.2) - sqrt(abs(a.1))",
+  functions = paste0(
+    dr_base, "; f1 := pnorm(a); f2 := log10(b) + log2(a); f3 := sin(a) * cos(b) + tanh(a); f4 := log(a, 2);",
+    " f5 := exp(-a^2); f6 := log(a, base = 10) + pnorm(b, sd = 2)"
+  ),
+  more = paste0(dr_base, "; g1 := atan(a) + asin(b / 2) + acos(b / 2); g2 := qnorm(b / 2) + plogis(a) + dnorm(a); g3 := log1p(a) + expm1(b) + a**2"),
+  abs_alone = paste0(dr_base, "; f := abs(a)"),
+  abs_next = paste0(dr_base, "; f := abs(a); g := 2 * b")
+)
+for (case in names(dr_cases)) {
+  fit <- lavaan::cfa(dr_cases[[case]], data = dr_data, ordered = TRUE)
+  ref(paste0("cfa_definitions_r_", case, "_parameters"), report_cfa(fit)$parameters)
+}
+dr_error <- tryCatch(lavaan::cfa(paste0(dr_base, "; p := pi * a"), data = dr_data, ordered = TRUE), error = function(e) {
+  return(trimws(sub("^lavaan->[^:]*\\(\\): ", "", gsub("\\s+", " ", conditionMessage(e)))))
+})
+ref("cfa_definitions_r_error", data.frame(text = dr_error))
+##########################################################################################
+# CFA ORDINAL HIGHER-ORDER AND SMALL ITEMS, MORE CASES
+##########################################################################################
+# More cases of the four sections above. A factor measured by factors and by items, whose first indicator is
+# a factor (H =~ F1 + F2 + x7 + x8 + x9). == rows between := rows: lavaan keeps the order of the syntax. A
+# definition that comes out NaN is Inf (lavaan's def.function; R also warns "NaNs produced"). lav_start_check_cov
+# changes its starting values in place: after a NaN correlation the next covariance of the same variable sees
+# variances of 1, and a FIXED variance or covariance takes the new starting value (1, 0) as its value (a lavaan
+# bug). The conditions of each fit (lavaan's texts without their "lavaan->function(): " head), rwf's
+# report_cfa parameters and fit measures, or parameterEstimates where report_cfa stops. Data: the
+# cfa_higher_data of section "CFA ORDINAL HIGHER-ORDER FACTORS".
+mo_data <- utils::read.csv(file.path(out_dir, "cfa_higher_data.csv"))
+mo_six <- "F1 =~ x1 + x2 + x3; F2 =~ x4 + x5 + x6"
+mo_base <- "F =~ x1 + a*x2 + b*x3 + x4 + x5 + x6"
+mo_cases <- list(
+  mixed = paste0(mo_six, "; H =~ F1 + F2 + x7 + x8 + x9"),
+  order = paste0(mo_base, "; d := a*b; a == b; e := a + b"),
+  nan_definition = paste0(mo_base, "; f := sqrt(a - 2); g := f + b; h := 2 * b"),
+  nan_twice = paste0(mo_six, "; F3 =~ x7 + x8 + x9; F1 ~~ start(-0.2)*F1; F1 ~~ start(0.1)*F2; F1 ~~ start(0.1)*F3"),
+  nan_fixed_variance = paste0(mo_six, "; F1 ~~ -0.2*F1; F1 ~~ start(0.1)*F2"),
+  nan_fixed_covariance = paste0(mo_six, "; F1 ~~ start(-0.2)*F1; F1 ~~ 0.1*F2")
+)
+mo_conditions <- NULL
+mo_text <- function(condition) {
+  return(trimws(sub("^lavaan->[^:]*\\(\\): ", "", gsub("\\s+", " ", conditionMessage(condition)))))
+}
+for (case in names(mo_cases)) {
+  fit <- withCallingHandlers(
+    lavaan::cfa(mo_cases[[case]], data = mo_data, ordered = TRUE),
+    warning = function(w) {
+      mo_conditions <<- rbind(mo_conditions, data.frame(case = case, text = mo_text(w)))
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (case %in% c("mixed", "order", "nan_definition")) {
+    rep <- suppressWarnings(report_cfa(fit))
+    ref(paste0("cfa_more_", case, "_parameters"), rep$parameters)
+    ref(paste0("cfa_more_", case, "_fit"), data.frame(name = rownames(rep$fit_indices), value = rep$fit_indices$fit))
+  } else {
+    ref(paste0("cfa_more_", case, "_parameters"), lavaan::parameterEstimates(fit))
+  }
+}
+ref("cfa_more_conditions", mo_conditions)
+##########################################################################################
+# SEM MULTI-GROUP CONSTRAINTS, DEFINITIONS AND STANDARDIZED SOLUTION
+##########################################################################################
+# Constraints (==, <, >) and defined parameters (:=) with groups, on labels lavaan's c(...) modifiers give each group:
+# parameterEstimates() with remove.eq = FALSE and remove.ineq = FALSE (the user's rows come after every group's rows,
+# block and group 0, then lavaan's hidden rows of group.equal), its row numbers, fitMeasures() and
+# standardizedSolution() (per group, a defined parameter from the standardized values of its labels, delta-method
+# standard errors), with any warnings. Also a non-linear equality, a bound on a label of c(...) (a row, not a simple
+# bound), .pN. labels, a bound on a label written alone (a simple bound; lavaan warns about the single label), fits
+# without groups with definitions; rwf::report_cfa of a fit with == and := rows; the group labels of numbers (R's
+# as.character) and the r_squared names of report_cfa
+mgc_data <- utils::read.csv(file.path(out_dir, "sem_group_data.csv"), stringsAsFactors = FALSE)
+mgc_two <- "textual =~ x4 + x5 + x6"
+mgc_cases <- list(
+  equal = list(model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgc_two, "; a1 == a2"), group = "school"),
+  scaled_defined = list(
+    model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgc_two, "; a1 == 2*a2; d := a1 - a2"), group = "school"
+  ),
+  defined_partial = list(
+    model = paste("visual =~ x1 + c(a1, a2)*x2 + c(b1, b2)*x3;", mgc_two, "; d := a1 - a2; r := b1 / b2"),
+    group = "school", group.equal = c("loadings", "intercepts"), group.partial = "x1 ~ 1"
+  ),
+  inequality = list(model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgc_two, "; a2 > a1 + 0.1"), group = "school"),
+  three = list(
+    model = paste("visual =~ x1 + c(a1, a2, a3)*x2 + x3;", mgc_two, "; d := (a1 + a2 + a3) / 3; a2 == a3"),
+    group = "age3"
+  ),
+  shared_label = list(model = paste("visual =~ x1 + c(a, a)*x2 + x3;", mgc_two, "; d := 2*a"), group = "school"),
+  single_group = list(model = paste("visual =~ x1 + a*x2 + b*x3;", mgc_two, "; d := a - b; e := a*b")),
+  nonlinear = list(model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgc_two, "; a1 == a2^2"), group = "school"),
+  simple_bound = list(model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgc_two, "; a2 < 0.5"), group = "school"),
+  plabels = list(model = paste("visual =~ x1 + x2 + x3;", mgc_two, "; .p2. == .p25."), group = "school"),
+  plain_bound = list(model = paste("visual =~ x1 + a*x2 + x3;", mgc_two, "; a < 0.5"), group = "school"),
+  single_shared = list(model = paste("visual =~ x1 + a*x2 + a*x3;", mgc_two, "; d := 2*a"))
+)
+mgc_warnings <- list()
+mgc_run <- function(case, what, expr) {
+  value <- withCallingHandlers(expr, warning = function(w) {
+    mgc_warnings[[length(mgc_warnings) + 1]] <<- data.frame(
+      case = case, stage = what, text = trimws(gsub("\\s+", " ", conditionMessage(w)))
+    )
+    invokeRestart("muffleWarning")
+  })
+  return(value)
+}
+mgc_fits <- lapply(names(mgc_cases), function(case) {
+  return(mgc_run(case, "fit", do.call(lavaan::cfa, c(list(data = mgc_data), mgc_cases[[case]]))))
+})
+names(mgc_fits) <- names(mgc_cases)
+ref("sem_group_constraints_parameters", do.call(rbind, lapply(names(mgc_fits), function(case) {
+  pe <- mgc_run(case, "parameterEstimates", lavaan::parameterEstimates(
+    mgc_fits[[case]],
+    standardized = TRUE, remove.eq = FALSE, remove.ineq = FALSE, rsquare = TRUE
+  ))
+  if (is.null(pe$group)) {
+    pe$block <- 1L
+    pe$group <- 1L
+  }
+  if (is.null(pe$label)) {
+    pe$label <- ""
+  }
+  columns <- c("lhs", "op", "rhs", "block", "group", "label", "est", "se", "z", "pvalue", "ci.lower", "ci.upper")
+  return(data.frame(case = case, row = as.integer(rownames(pe)), pe[, c(columns, "std.lv", "std.all")]))
+})))
+ref("sem_group_constraints_fit", do.call(rbind, lapply(names(mgc_fits), function(case) {
+  fm <- lavaan::fitMeasures(mgc_fits[[case]])
+  return(data.frame(case = case, measure = names(fm), value = as.numeric(fm)))
+})))
+ref("sem_group_constraints_standardized", do.call(rbind, lapply(names(mgc_fits), function(case) {
+  ss <- mgc_run(case, "standardizedSolution", lavaan::standardizedSolution(mgc_fits[[case]]))
+  if (is.null(ss$group)) {
+    ss$group <- 1L
+  }
+  if (is.null(ss$label)) {
+    ss$label <- ""
+  }
+  columns <- c("lhs", "op", "rhs", "group", "label", "est.std", "se", "z", "pvalue", "ci.lower", "ci.upper")
+  return(data.frame(case = case, row = as.integer(rownames(ss)), ss[, columns]))
+})))
+mgc_report <- NULL
+utils::capture.output(mgc_report <- suppressWarnings(suppressMessages(rwf::report_cfa(mgc_fits$scaled_defined))))
+ref("sem_group_constraints_report_parameters", mgc_report$parameters)
+ref("sem_group_constraints_report_fit_indices", data.frame(
+  measure = rownames(mgc_report$fit_indices), value = as.numeric(mgc_report$fit_indices$fit)
+))
+ref("sem_group_constraints_report_modification_indices", mgc_report$modification_indices)
+# group values that are numbers (R's as.character: 1e+05, 1e-04) and labels that make.names makes equal
+mgc_labels <- mgc_data
+mgc_labels$number <- ifelse(mgc_labels$school == "Pasteur", 1e5, 1e-4)
+mgc_labels$text <- ifelse(mgc_labels$school == "Pasteur", "a b", "a.b")
+mgc_number_fit <- lavaan::cfa(paste("visual =~ x1 + x2 + x3;", mgc_two), data = mgc_labels, group = "number")
+mgc_text_fit <- lavaan::cfa(paste("visual =~ x1 + x2 + x3;", mgc_two), data = mgc_labels, group = "text")
+mgc_text_report <- NULL
+utils::capture.output(mgc_text_report <- suppressWarnings(suppressMessages(rwf::report_cfa(mgc_text_fit))))
+ref("sem_group_constraints_labels", data.frame(
+  case = c("number", "number", "text", "text"),
+  value = c(lavaan::lavInspect(mgc_number_fit, "group.label"), names(mgc_text_report$r_squared))
+))
+ref("sem_group_constraints_warnings", if (length(mgc_warnings)) {
+  do.call(rbind, mgc_warnings)
+} else {
+  data.frame(case = character(0), stage = character(0), text = character(0))
+})
+##########################################################################################
+# SEM MULTI-GROUP INEQUALITIES IN REPORT_CFA AND MORE STANDARDIZED DEFINITIONS
+##########################################################################################
+# rwf::report_cfa lists the user's inequality rows (its parameterEstimates() has remove.ineq = FALSE), with groups and
+# without; parameterEstimates(), standardizedSolution() and fitMeasures() of more constrained fits: a latent
+# regression, an intercept, a bound on a variance, observed paths with fixed.x and a definition of definitions, std.lv
+# with three groups, group.equal over labels of c(...), and a mediation and an order of ==, < and := without groups;
+# statements that go on to the next line and comments with "<" or ";" next to the constraints of groups
+mgi_data <- utils::read.csv(file.path(out_dir, "sem_group_data.csv"), stringsAsFactors = FALSE)
+mgi_two <- "textual =~ x4 + x5 + x6"
+mgi_cases <- list(
+  regression = list(
+    fun = "sem", group = "school",
+    model = paste("visual =~ x1 + x2 + x3;", mgi_two, "; textual ~ c(b1, b2)*visual; b1 == b2; d := b1 * 2")
+  ),
+  intercepts = list(fun = "cfa", group = "school", model = "visual =~ x1 + x2 + x3; x1 ~ c(i1, i2)*1; i1 == i2 + 0.2"),
+  varbound = list(fun = "cfa", group = "school", model = "visual =~ x1 + x2 + x3; x3 ~~ c(v1, v2)*x3; v1 < 0.5"),
+  mediation = list(
+    fun = "sem", group = "school",
+    model = "x4 ~ c(a1, a2)*x1; x7 ~ c(b1, b2)*x4 + x1; ind1 := a1*b1; ind2 := a2*b2; diff := ind1 - ind2"
+  ),
+  stdlv3 = list(
+    fun = "cfa", group = "age3", std.lv = TRUE,
+    model = "visual =~ c(l1, l2, l3)*x1 + x2 + x3; l1 == l2; d := l3 - l1"
+  ),
+  equal_user = list(
+    fun = "cfa", group = "school", group.equal = "loadings",
+    model = paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgi_two, "; d := a1 - a2")
+  ),
+  mediation_single = list(fun = "sem", model = "x4 ~ a*x1; x7 ~ b*x4 + c*x1; ab := a*b; total := c + a*b"),
+  order_single = list(
+    fun = "cfa", model = paste("visual =~ x1 + a*x2 + b*x3;", mgi_two, "; a == b; d := a + 1; a > 0.1; e := a*3")
+  ),
+  # statements that go on to the next line, and comments with "<" or ";", next to the constraints of groups
+  continued = list(
+    fun = "cfa", group = "school",
+    model = "visual =~ x1 + c(a1, a2)*x2 + x3 # loadings < 1\ntextual =~ x4 +\n  x5 + x6\na1 == a2"
+  ),
+  continued_definition = list(
+    fun = "cfa", group = "school",
+    model = paste0(
+      "visual =~ x1 + c(a1, a2)*x2 + x3 ! a comment; with a semicolon\n",
+      "textual =~ x4 + c(b1, b2)*x5 +\n  x6\nd := a1 -\n  a2; b1 == b2"
+    )
+  )
+)
+mgi_fits <- lapply(mgi_cases, function(case) {
+  fun <- getExportedValue("lavaan", case$fun)
+  return(do.call(fun, c(list(data = mgi_data), case[setdiff(names(case), "fun")])))
+})
+ref("sem_group_constraints_more_parameters", do.call(rbind, lapply(names(mgi_fits), function(case) {
+  pe <- suppressWarnings(lavaan::parameterEstimates(
+    mgi_fits[[case]],
+    standardized = TRUE, remove.eq = FALSE, remove.ineq = FALSE, rsquare = TRUE
+  ))
+  if (is.null(pe$group)) {
+    pe$block <- 1L
+    pe$group <- 1L
+  }
+  if (is.null(pe$label)) {
+    pe$label <- ""
+  }
+  columns <- c("lhs", "op", "rhs", "block", "group", "label", "est", "se", "z", "pvalue", "std.lv", "std.all")
+  return(data.frame(case = case, row = as.integer(rownames(pe)), pe[, columns]))
+})))
+ref("sem_group_constraints_more_standardized", do.call(rbind, lapply(names(mgi_fits), function(case) {
+  ss <- suppressWarnings(lavaan::standardizedSolution(mgi_fits[[case]]))
+  if (is.null(ss$group)) {
+    ss$group <- 1L
+  }
+  if (is.null(ss$label)) {
+    ss$label <- ""
+  }
+  columns <- c("lhs", "op", "rhs", "group", "label", "est.std", "se", "z", "pvalue", "ci.lower", "ci.upper")
+  return(data.frame(case = case, row = as.integer(rownames(ss)), ss[, columns]))
+})))
+ref("sem_group_constraints_more_fit", do.call(rbind, lapply(names(mgi_fits), function(case) {
+  fm <- lavaan::fitMeasures(mgi_fits[[case]], c("npar", "df", "chisq", "cfi", "tli", "rmsea", "srmr", "aic", "bic"))
+  return(data.frame(case = case, measure = names(fm), value = as.numeric(fm)))
+})))
+mgi_inequality <- list(
+  group = lavaan::cfa(paste("visual =~ x1 + c(a1, a2)*x2 + x3;", mgi_two, "; a1 > 1.2; d := a1 / a2"),
+    data = mgi_data, group = "school"
+  ),
+  single = lavaan::cfa(paste("visual =~ x1 + a*x2 + b*x3;", mgi_two, "; b < a - 0.3; d := a - b"), data = mgi_data)
+)
+ref("sem_group_constraints_inequality_report", do.call(rbind, lapply(names(mgi_inequality), function(case) {
+  report <- NULL
+  utils::capture.output(report <- suppressWarnings(suppressMessages(rwf::report_cfa(mgi_inequality[[case]]))))
+  parameters <- report$parameters
+  if (is.null(parameters$group)) {
+    parameters <- cbind(parameters[, 1:3], block = 1L, group = 1L, parameters[, -(1:3)])
+  }
+  return(data.frame(case = case, row = as.integer(rownames(parameters)), parameters))
+})))
+# make.names(unique = TRUE), which names report_cfa's r_squared columns: valid names keep theirs, reserved words and
+# missing values end with "." (NA comes last in R's order(), so it gets the last suffix)
+mgi_names <- list(
+  c("a", "a", "a.1"), c("x.1", "x", "x"), c("a b", "a.b", "a b", "a.b.1"), c("", "", "X"), c("if", "TRUE", "if."),
+  c("1", "X1", "1"), c("a.b.1", "a b", "a.b"), c("x", "x.1", "x", "x.1", "x"), c("if", "if.", "NA", NA, "NA."),
+  c("else", "in", "NULL", "Inf", "NaN", "NA_real_", "...", "..1", "_a", ".1a")
+)
+ref("sem_group_constraints_make_names", do.call(rbind, lapply(seq_along(mgi_names), function(k) {
+  names <- mgi_names[[k]]
+  return(data.frame(
+    case = k, missing = is.na(names), name = ifelse(is.na(names), "", names), made = make.names(names, unique = TRUE)
+  ))
+})))
+##########################################################################################
+# EFA OPTIONS 2026-12-24 (psych::fa and principal: nfactors not whole or text, hyper, SMC, smooth, np.obs, n.iter, missing, use, cor; TargetQ maxit; fa.stats infinite objective)
+##########################################################################################
+# self-contained; needs psych attached. Data: the test data (lavaan_data.csv, E1-E5 and N1-N5;
+# lavaan_fiml_data.csv for principal's missing) and, for fa.stats' branch of an infinite
+# objective, efa_options_wide_data.csv (written here: 20 cases of 60 variables, two factors, so
+# the determinant of the smoothed correlations underflows to 0). efa_options_cases.csv: one row
+# per call (error, warnings, messages, factors as psych keeps it, the factor labels, the fit
+# statistics and the hyperplane counts); efa_options_long.csv: case, block (loadings, phi, and
+# principal's scores of the first 10 cases), row, V1..V4. psych::TargetQ calls GPFoblq with
+# maxit = 1000; the Target of the TargetQ cases (efa_options_target.csv: 0, 1 and NA drawn after
+# set.seed(92)) needs 1878 iterations, so psych warns that it did not converge.
+suppressPackageStartupMessages(library(psych))
+eo_data <- utils::read.csv(file.path(out_dir, "lavaan_data.csv"))[, c(paste0("E", 1:5), paste0("N", 1:5))]
+set.seed(11)
+eo_f1 <- stats::rnorm(20)
+eo_f2 <- stats::rnorm(20)
+eo_wide <- sapply(1:60, function(j) {
+  if (j <= 30) 0.8 * eo_f1 + 0.6 * stats::rnorm(20) else 0.8 * eo_f2 + 0.6 * stats::rnorm(20)
+})
+colnames(eo_wide) <- paste0("V", 1:60)
+ref("efa_options_wide_data", data.frame(eo_wide))
+eo_wide <- utils::read.csv(file.path(out_dir, "efa_options_wide_data.csv"))
+set.seed(92)
+eo_target <- matrix(sample(c(0, 1, NA, NA), 30, replace = TRUE), 10, 3)
+ref("efa_options_target", data.frame(eo_target))
+eo_block <- function(case, name, m) {
+  if (is.null(m) || length(m) == 0) {
+    return(NULL)
+  }
+  m <- unclass(as.matrix(m))
+  dimnames(m) <- NULL
+  out <- matrix(NA_real_, nrow(m), 4)
+  out[, seq_len(ncol(m))] <- m
+  colnames(out) <- paste0("V", 1:4)
+  return(data.frame(case = case, block = name, row = seq_len(nrow(m)), out, stringsAsFactors = FALSE))
+}
+eo_number <- function(x) {
+  if (is.null(x) || length(x) == 0) {
+    return(NA_real_)
+  }
+  return(as.numeric(x[1]))
+}
+eo_cases <- list()
+eo_long <- list()
+eo_run <- function(case, fun, args, seed = 1) {
+  set.seed(seed)
+  warned <- character(0)
+  said <- character(0)
+  model <- withCallingHandlers(
+    tryCatch(do.call(fun, args), error = function(e) e),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      said <<- c(said, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  error <- if (inherits(model, "error")) conditionMessage(model) else NA
+  ok <- is.na(error)
+  said <- said[!grepl("^Loading required namespace", said)]
+  eo_cases[[case]] <<- data.frame(
+    case = case, error = error, n_warnings = length(warned),
+    warnings = paste(gsub("\\s+", " ", trimws(warned)), collapse = " | "),
+    messages = paste(gsub("\\s+", " ", trimws(said)), collapse = " | "),
+    factors = if (ok) as.character(model$factors) else NA,
+    columns = if (ok) paste(colnames(model$loadings), collapse = ",") else NA,
+    dof = if (ok) eo_number(model$dof) else NA, objective = if (ok) eo_number(model$objective) else NA,
+    STATISTIC = if (ok) eo_number(model$STATISTIC) else NA,
+    null_model = if (ok) eo_number(model$null.model) else NA,
+    null_chisq = if (ok) eo_number(model$null.chisq) else NA, TLI = if (ok) eo_number(model$TLI) else NA,
+    CFI = if (ok) eo_number(model$CFI) else NA, RMSEA = if (ok) eo_number(model$RMSEA) else NA,
+    BIC = if (ok) eo_number(model$BIC) else NA,
+    hyperplane = if (ok && !is.null(model$hyperplane)) paste(model$hyperplane, collapse = ",") else NA,
+    stringsAsFactors = FALSE
+  )
+  if (ok) {
+    eo_long[[case]] <<- rbind(eo_block(case, "loadings", model$loadings), eo_block(case, "phi", model$Phi))
+    if (identical(fun, psych::principal) && !is.null(model$scores)) {  # the first 10 cases
+      eo_long[[case]] <<- rbind(eo_long[[case]], eo_block(case, "scores", model$scores[1:10, , drop = FALSE]))
+    }
+  }
+  return(invisible(NULL))
+}
+# nfactors: psych's fac takes 1:nfactors columns (2.5 is 2, "2" is 2) and keeps nfactors as given
+for (fm in c("minres", "ml", "pa", "uls", "alpha", "wls", "gls", "ols", "old.min")) {
+  eo_run(paste0("nfactors_2.5_", fm), psych::fa, list(eo_data, nfactors = 2.5, fm = fm))
+}
+eo_run("nfactors_2.5_none", psych::fa, list(eo_data, nfactors = 2.5, rotate = "none"))
+eo_run("nfactors_2.5_varimax", psych::fa, list(eo_data, nfactors = 2.5, rotate = "varimax"))
+eo_run("nfactors_2.9_minres", psych::fa, list(eo_data, nfactors = 2.9))
+eo_run("nfactors_3.5_pa", psych::fa, list(eo_data, nfactors = 3.5, fm = "pa", rotate = "varimax"))
+eo_run("nfactors_text2_minres", psych::fa, list(eo_data, nfactors = "2"))
+eo_run("nfactors_text2_none", psych::fa, list(eo_data, nfactors = "2", rotate = "none"))
+eo_run("nfactors_text2_ml", psych::fa, list(eo_data, nfactors = "2", fm = "ml"))
+eo_run("nfactors_text3_pa", psych::fa, list(eo_data, nfactors = "3", fm = "pa"))
+eo_run("nfactors_text1_minres", psych::fa, list(eo_data, nfactors = "1"))
+eo_run("nfactors_1.5_minres", psych::fa, list(eo_data, nfactors = 1.5))
+eo_run("nfactors_0.5_minres", psych::fa, list(eo_data, nfactors = 0.5))
+eo_run("nfactors_textabc_minres", psych::fa, list(eo_data, nfactors = "abc"))
+eo_run("nfactors_TRUE_minres", psych::fa, list(eo_data, nfactors = TRUE))
+eo_run("nfactors_0_minres", psych::fa, list(eo_data, nfactors = 0))
+eo_run("nfactors_FALSE_minres", psych::fa, list(eo_data, nfactors = FALSE))
+eo_run("nfactors_-1_minres", psych::fa, list(eo_data, nfactors = -1))
+# hyper: the bound of faRotations' hyperplane count, and of fa's hyperplane element
+for (hyper in c(0.05, 0.15, 0.3)) {
+  eo_run(paste0("hyper_fa_", hyper), psych::fa, list(eo_data, nfactors = 3, hyper = hyper), seed = 2)
+  eo_run(paste0("hyper_fa_one_", hyper), psych::fa, list(eo_data, nfactors = 1, hyper = hyper), seed = 2)
+  eo_run(paste0("hyper_principal_", hyper), psych::principal,
+         list(eo_data, nfactors = 3, rotate = "oblimin", n.rotations = 10, hyper = hyper), seed = 3)
+}
+# TargetQ: psych's own function, GPFoblq with maxit = 1000
+eo_run("targetq_one_start", psych::fa, list(eo_data, nfactors = 3, rotate = "TargetQ", Target = list(eo_target),
+                                            n.rotations = 1))
+eo_run("targetq_starts", psych::fa, list(eo_data, nfactors = 3, rotate = "TargetQ", Target = list(eo_target),
+                                         n.rotations = 3), seed = 4)
+eo_run("targetq_gparotation", psych::fa, list(eo_data, nfactors = 3, rotate = "targetQ", Target = eo_target,
+                                              n.rotations = 1))
+# fa.stats: an infinite objective (the determinant of the smoothed correlations is 0)
+eo_run("wide_fa_2", psych::fa, list(eo_wide, nfactors = 2))
+eo_run("wide_fa_1", psych::fa, list(eo_wide, nfactors = 1))
+eo_run("wide_fa_2_matrix", psych::fa, list(stats::cor(eo_wide), nfactors = 2, n.obs = 20))
+eo_run("wide_principal_2", psych::principal, list(eo_wide, nfactors = 2))
+# SMC: FALSE starts pa from 1s; numbers start pa, bound the uniquenesses and start ml and ols
+eo_run("smc_false_pa", psych::fa, list(eo_data, nfactors = 2, fm = "pa", SMC = FALSE))
+eo_run("smc_false_minres", psych::fa, list(eo_data, nfactors = 2, SMC = FALSE))
+eo_run("smc_vector_pa", psych::fa, list(eo_data, nfactors = 2, fm = "pa", SMC = rep(0.5, 10)))
+eo_run("smc_vector_ml", psych::fa, list(eo_data, nfactors = 2, fm = "ml", SMC = rep(0.5, 10)))
+eo_run("smc_vector_ols", psych::fa, list(eo_data, nfactors = 2, fm = "ols", SMC = rep(0.4, 10)))
+eo_run("smc_vector_minres", psych::fa, list(eo_data, nfactors = 2, SMC = rep(0.5, 10)))
+eo_run("smc_false_text2_pa", psych::fa, list(eo_data, nfactors = "2", fm = "pa", SMC = FALSE))
+# smooth = FALSE: fa.stats works from the correlations as they are
+eo_run("smooth_false_minres", psych::fa, list(eo_data, nfactors = 2, smooth = FALSE))
+eo_run("wide_fa_2_nosmooth", psych::fa, list(eo_wide, nfactors = 2, smooth = FALSE))
+# np.obs of a correlation matrix: n.obs is the largest count, the residuals are weighted by the counts
+eo_np_obs <- matrix(400, 10, 10)
+eo_np_obs[1:5, 1:5] <- 450
+eo_run("np_obs_minres", psych::fa, list(stats::cor(eo_data), nfactors = 2, np.obs = eo_np_obs))
+eo_run("np_obs_minchi", psych::fa, list(stats::cor(eo_data), nfactors = 2, fm = "minchi", np.obs = eo_np_obs))
+eo_run("np_obs_n_obs", psych::fa, list(stats::cor(eo_data), nfactors = 2, np.obs = eo_np_obs, n.obs = 300))
+# n.iter: psych stops for a correlation matrix without n.obs; residuals changes nothing
+eo_run("n_iter_matrix", psych::fa, list(stats::cor(eo_data), nfactors = 2, n.iter = 2))
+eo_run("residuals_true", psych::fa, list(eo_data, nfactors = 2, residuals = TRUE))
+# principal: missing = TRUE scores the cases with missing values after imputing them (the median, or
+# the mean); residuals and method change nothing
+eo_missing <- utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
+eo_run("principal_missing_median", psych::principal, list(eo_missing, nfactors = 2, missing = TRUE))
+eo_run("principal_missing_mean", psych::principal, list(eo_missing, nfactors = 2, missing = TRUE,
+                                                        impute = "mean"))
+eo_run("principal_missing_false", psych::principal, list(eo_missing, nfactors = 2))
+eo_run("principal_residuals", psych::principal, list(eo_data, nfactors = 2, residuals = TRUE, method = "Bartlett"))
+# use and cor: R's cor() of raw data (the counts of pairs stay pairwise)
+eo_run("use_complete", psych::fa, list(eo_missing, nfactors = 2, use = "complete"))
+eo_run("cor_spearman", psych::fa, list(eo_missing, nfactors = 2, cor = "spearman"))
+eo_run("cor_kendall", psych::fa, list(eo_data, nfactors = 2, cor = "kendall"))
+eo_run("cor_kendall_complete", psych::fa, list(eo_missing, nfactors = 2, cor = "kendall", use = "complete.obs"))
+ref("efa_options_cases", do.call(rbind, eo_cases))
+ref("efa_options_long", do.call(rbind, eo_long))
+##########################################################################################
+# EFA OPTIONS CHECKS 2026-12-25 (psych::fa and principal: more nfactors texts, a singular model in fa.stats, use = "everything", other SMC, hyper, use and cor cases)
+##########################################################################################
+# self-contained; needs psych attached. Data: lavaan_data.csv (E1-E5, N1-N5; E1 twice for the
+# singular models), lavaan_fiml_data.csv (missing values) and efa_options_wide_data.csv (20
+# cases of 60 variables). efa_options_checks_cases.csv: one row per call (error, warnings,
+# messages, factors as psych keeps it, the factor labels, the fit statistics and the hyperplane
+# counts); efa_options_checks_long.csv: case, block (loadings, phi, and principal's scores of
+# the first 10 cases), row, V1..V6. A model whose reciprocal condition number is below eps
+# (principal with a variable given twice) makes fa.stats' solve() stop: psych warns and uses the
+# identity matrix, so the objective is 0.
+suppressPackageStartupMessages(library(psych))
+ec_lavaan <- utils::read.csv(file.path(out_dir, "lavaan_data.csv"))
+ec_data <- ec_lavaan[, c(paste0("E", 1:5), paste0("N", 1:5))]
+ec_missing <- utils::read.csv(file.path(out_dir, "lavaan_fiml_data.csv"))
+ec_wide <- utils::read.csv(file.path(out_dir, "efa_options_wide_data.csv"))
+ec_two <- data.frame(E1 = ec_lavaan$E1, E1b = ec_lavaan$E1)
+ec_three <- data.frame(E1 = ec_lavaan$E1, E2 = ec_lavaan$E2, E1b = ec_lavaan$E1)
+ec_dup <- cbind(ec_lavaan[, paste0("E", 1:5)], E1b = ec_lavaan$E1)
+ec_block <- function(case, name, m) {
+  if (is.null(m) || length(m) == 0) {
+    return(NULL)
+  }
+  m <- unclass(as.matrix(m))
+  dimnames(m) <- NULL
+  out <- matrix(NA_real_, nrow(m), 6)
+  out[, seq_len(ncol(m))] <- m
+  colnames(out) <- paste0("V", 1:6)
+  return(data.frame(case = case, block = name, row = seq_len(nrow(m)), out, stringsAsFactors = FALSE))
+}
+ec_number <- function(x) {
+  if (is.null(x) || length(x) == 0) {
+    return(NA_real_)
+  }
+  return(as.numeric(x[1]))
+}
+ec_cases <- list()
+ec_long <- list()
+ec_run <- function(case, fun, args, seed = 1) {
+  set.seed(seed)
+  warned <- character(0)
+  said <- character(0)
+  model <- withCallingHandlers(
+    tryCatch(do.call(fun, args), error = function(e) e),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      said <<- c(said, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  error <- if (inherits(model, "error")) conditionMessage(model) else NA
+  ok <- is.na(error)
+  said <- said[!grepl("^Loading required namespace", said)]
+  ec_cases[[case]] <<- data.frame(
+    case = case, error = error, n_warnings = length(warned),
+    warnings = paste(gsub("\\s+", " ", trimws(warned)), collapse = " | "),
+    messages = paste(gsub("\\s+", " ", trimws(said)), collapse = " | "),
+    factors = if (ok) as.character(model$factors) else NA,
+    columns = if (ok) paste(colnames(model$loadings), collapse = ",") else NA,
+    dof = if (ok) ec_number(model$dof) else NA, objective = if (ok) ec_number(model$objective) else NA,
+    STATISTIC = if (ok) ec_number(model$STATISTIC) else NA,
+    null_model = if (ok) ec_number(model$null.model) else NA,
+    null_chisq = if (ok) ec_number(model$null.chisq) else NA, TLI = if (ok) ec_number(model$TLI) else NA,
+    CFI = if (ok) ec_number(model$CFI) else NA, RMSEA = if (ok) ec_number(model$RMSEA) else NA,
+    BIC = if (ok) ec_number(model$BIC) else NA,
+    hyperplane = if (ok && !is.null(model$hyperplane)) paste(model$hyperplane, collapse = ",") else NA,
+    stringsAsFactors = FALSE
+  )
+  if (ok) {
+    ec_long[[case]] <<- rbind(ec_block(case, "loadings", model$loadings), ec_block(case, "phi", model$Phi))
+    if (identical(fun, psych::principal) && !is.null(model$scores)) {
+      ec_long[[case]] <<- rbind(ec_long[[case]], ec_block(case, "scores", model$scores[1:10, , drop = FALSE]))
+    }
+  }
+  return(invisible(NULL))
+}
+# nfactors: "02" > 1 is false as text, so psych names two columns "MR1" and stops
+ec_run("nf_text02", psych::fa, list(ec_data, nfactors = "02"))
+ec_run("nf_text02_pa", psych::fa, list(ec_data, nfactors = "02", fm = "pa"))
+ec_run("nf_text2.5", psych::fa, list(ec_data, nfactors = "2.5"))
+ec_run("nf_3.7_pa", psych::fa, list(ec_data, nfactors = 3.7, fm = "pa"))
+ec_run("nf_text2_five", psych::fa, list(ec_data[, 1:5], nfactors = "2", fm = "pa"))
+ec_run("nf_2.5_promax", psych::fa, list(ec_data, nfactors = 2.5, rotate = "promax"))
+ec_run("nf_2.5_ml_bartlett", psych::fa, list(ec_data, nfactors = 2.5, fm = "ml", scores = "Bartlett"))
+# TargetQ with a full Target converges well before psych's 1000 iterations
+ec_target <- matrix(0, 10, 2)
+ec_target[1:5, 1] <- 1
+ec_target[6:10, 2] <- 1
+ec_run("tq_full", psych::fa, list(ec_data, nfactors = 2, rotate = "TargetQ", Target = list(ec_target), n.rotations = 1))
+ec_run("tq_full_starts", psych::fa, list(ec_data,
+  nfactors = 2, rotate = "TargetQ", Target = list(ec_target),
+  n.rotations = 4
+), seed = 6)
+# hyper
+ec_run("hyper_0", psych::fa, list(ec_data, nfactors = 3, hyper = 0), seed = 5)
+ec_run("hyper_0.5_two", psych::fa, list(ec_data, nfactors = 2, hyper = 0.5, rotate = "geominQ"), seed = 7)
+ec_run("hyper_1_one_rot", psych::fa, list(ec_data, nfactors = 2, hyper = 1, n.rotations = 1))
+ec_run("hyper_principal_one", psych::principal, list(ec_data, nfactors = 1, hyper = 0.4))
+# fa.stats: a computationally singular model (a variable given twice), wide data with other methods
+ec_run("singular_two_1", psych::principal, list(ec_two, nfactors = 1))
+ec_run("singular_three_2_none", psych::principal, list(ec_three, nfactors = 2, rotate = "none"))
+ec_run("singular_dup_5_none", psych::principal, list(ec_dup, nfactors = 5, rotate = "none"))
+ec_run("singular_dup_6_none", psych::principal, list(ec_dup, nfactors = 6, rotate = "none"))
+ec_run("dup_principal_2", psych::principal, list(ec_dup, nfactors = 2))
+ec_run("dup_fa_pa", psych::fa, list(ec_dup, nfactors = 2, fm = "pa"))
+ec_run("wide_pa_2", psych::fa, list(ec_wide[1:15, 1:30], nfactors = 2, fm = "pa"))
+ec_run("wide_principal_3", psych::principal, list(ec_wide[, 1:40], nfactors = 3, rotate = "oblimin"))
+ec_run("wide_fa_3_n10", psych::fa, list(ec_wide[1:10, 1:24], nfactors = 3))
+# use and cor
+ec_run("use_everything", psych::fa, list(ec_missing, nfactors = 2, use = "everything"))
+ec_run("use_all_obs", psych::fa, list(ec_missing, nfactors = 2, use = "all.obs"))
+ec_run("use_na_or_complete", psych::fa, list(ec_missing, nfactors = 2, use = "na.or.complete"))
+ec_run("use_complete_ml", psych::fa, list(ec_missing, nfactors = 2, use = "complete", fm = "ml"))
+ec_run("cor_kendall_pairwise", psych::fa, list(ec_missing, nfactors = 2, cor = "kendall"))
+ec_run("cor_spearman_pa", psych::fa, list(ec_missing, nfactors = 3, cor = "spearman", fm = "pa"))
+ec_run("use_bad", psych::fa, list(ec_missing, nfactors = 2, use = "xyz"))
+# SMC
+ec_run("smc_vector_alpha", psych::fa, list(ec_data, nfactors = 2, fm = "alpha", SMC = rep(0.6, 10)))
+ec_run("smc_vector_wls", psych::fa, list(ec_data, nfactors = 2, fm = "wls", SMC = seq(0.3, 0.75, by = 0.05)))
+ec_run("smc_vector_uls", psych::fa, list(ec_data, nfactors = 2, fm = "uls", SMC = rep(1.2, 10)))
+ec_run("smc_false_ml", psych::fa, list(ec_data, nfactors = 2, fm = "ml", SMC = FALSE))
+# np.obs: ignored for raw data; with fm = "ml" for a matrix
+ec_np_obs <- matrix(400, 10, 10)
+ec_run("np_obs_raw", psych::fa, list(ec_data, nfactors = 2, np.obs = ec_np_obs))
+ec_run("np_obs_ml", psych::fa, list(stats::cor(ec_data), nfactors = 2, fm = "ml", np.obs = ec_np_obs))
+ec_run("np_obs_scalar", psych::fa, list(stats::cor(ec_data), nfactors = 2, np.obs = 400))
+# principal: impute other than "mean" is the median; an oblique rotation
+ec_run("principal_missing_none", psych::principal, list(ec_missing, nfactors = 2, missing = TRUE, impute = "none"))
+ec_run("principal_missing_oblimin", psych::principal, list(ec_missing,
+  nfactors = 2, missing = TRUE,
+  rotate = "oblimin"
+))
+ref("efa_options_checks_cases", do.call(rbind, ec_cases))
+ref("efa_options_checks_long", do.call(rbind, ec_long))
+# GPArotation's warnings when GPFoblq or GPForth stops at maxit: the last s, and for GPFoblq the
+# DIAGNOSTIC text when a factor correlation is above .85 (a start Tmat whose columns correlate .99)
+ec_unrotated <- unclass(psych::fa(ec_data, nfactors = 2, rotate = "none")$loadings)
+ec_tmat <- matrix(c(1, 0, 0.99, sqrt(1 - 0.99^2)), 2, 2)
+ec_gpa_warning <- function(case, expr) {
+  text <- tryCatch(
+    {
+      expr
+      NA_character_
+    },
+    warning = function(w) conditionMessage(w)
+  )
+  return(data.frame(case = case, warning = text, stringsAsFactors = FALSE))
+}
+ref("efa_options_checks_gpa_warnings", rbind(
+  ec_gpa_warning("foblq_tmat_1", GPArotation::GPFoblq(ec_unrotated, Tmat = ec_tmat, method = "quartimin", maxit = 1)),
+  ec_gpa_warning("foblq_tmat_3", GPArotation::GPFoblq(ec_unrotated, Tmat = ec_tmat, method = "quartimin", maxit = 3)),
+  ec_gpa_warning("foblq_2", GPArotation::GPFoblq(ec_unrotated, method = "quartimin", maxit = 2)),
+  ec_gpa_warning("forth_1", GPArotation::GPForth(ec_unrotated, method = "varimax", maxit = 1))
+))

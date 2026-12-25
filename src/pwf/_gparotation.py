@@ -29,6 +29,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+try:
+    from ._rcompat import r_number, r_round
+except ImportError:  # the repo's modules are also run as plain scripts (see _efa.py)
+    from _rcompat import r_number, r_round
+
 
 def _efa():
     """_efa.py, imported when needed: _efa.py will import this module for fa(), so it cannot be imported at the top."""
@@ -43,9 +48,45 @@ ROTATE_VALUES = ("targetT", "TargetT", "targetQ", "TargetQ", "bifactor", "biquar
 ORTHOGONAL_VALUES = ("targetT", "TargetT", "bifactor", "varimin")
 OBLIQUE_VALUES = ("targetQ", "TargetQ", "biquartimin", "cluster")
 PLACEHOLDER_VALUES = ("specialT", "specialQ")
-# psych's own wrappers (bifactor, biquartimin, varimin, equamax) call GPForth/GPFoblq with maxit = 1000, the
-# GPArotation functions (targetT, targetQ, bifactorT, ...) with 2000
+# psych's own wrappers (bifactor, biquartimin, varimin, equamax, TargetQ) call GPForth/GPFoblq
+# with maxit = 1000, the GPArotation functions (targetT, targetQ, bifactorT, ...) with 2000
 PSYCH_MAXIT = 1000
+
+
+def convergence_warning(function, maxit, s, eps, phi=None):
+    """
+    GPArotation's warning (2026.8.2, algorithm "bb") when GPForth or GPFoblq stops after maxit
+    iterations without converging: the last s (signif(s, 4)) and, for GPFoblq, a diagnostic
+    instead of the suggestion when a factor correlation is above .85 in absolute value.
+
+    Args:
+        function (str): "GPForth" or "GPFoblq".
+        maxit (int): the maximum number of iterations.
+        s (float): the norm of the projected gradient where the rotation stopped.
+        eps (float): the convergence tolerance.
+        phi (np.ndarray, optional): GPFoblq's factor correlations T'T.
+
+    Examples:
+        >>> import warnings
+        >>> with warnings.catch_warnings(record=True) as caught:
+        ...     warnings.simplefilter("always")
+        ...     convergence_warning("GPForth", 1000, 0.000588123, 1e-5)
+        >>> str(caught[0].message).splitlines()[1]
+        'Algorithm stopped at s = 0.0005881 (target eps = 1e-05).'
+    """
+    gap = f"Algorithm stopped at s = {r_number(float(f'{s:.4g}'))} (target eps = {r_number(eps)})."
+    head = f"Convergence not obtained in {function}. {r_number(maxit)} iterations used.\n{gap}\n"
+    if function == "GPForth":
+        _warnings.warn(head + "Consider: increase maxit, increase fwindow, or try algorithm = "
+                       '"cayley".')
+        return
+    max_cor = np.max(np.abs(phi[np.tril_indices_from(phi, -1)]))
+    if max_cor > 0.85:
+        _warnings.warn(head + f"DIAGNOSTIC: Extreme factor correlations detected (Max = "
+                       f"{r_number(r_round(max_cor, 3))}).\nThis almost always indicates factor "
+                       "over-extraction. Try reducing the number of extracted factors.")
+    else:
+        _warnings.warn(head + "Consider: increase maxit or increase fwindow.")
 
 
 @dataclass
@@ -265,7 +306,7 @@ def gp_forth(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
         g = a.T @ gq
     converged = bool(s < eps)
     if iteration == maxit and not converged:
-        _warnings.warn(f"Convergence not obtained in GPForth. {maxit} iterations used.")
+        convergence_warning("GPForth", maxit, s, eps)
     if weights is not None:
         loadings = loadings * weights
     table = np.array(rows)
@@ -342,7 +383,7 @@ def gp_foblq(a, criterion, tmat=None, normalize=False, eps=1e-5, maxit=2000, fwi
         g = -(loadings.T @ gq @ t_new_inv).T
     converged = bool(s < eps)
     if iteration == maxit and not converged:
-        _warnings.warn(f"Convergence not obtained in GPFoblq. {maxit} iterations used.")
+        convergence_warning("GPFoblq", maxit, s, eps, t.T @ t)
     if weights is not None:
         loadings = loadings * weights
     table = np.array(rows)
@@ -648,7 +689,7 @@ def _non_conformable(loadings, target):
                       f"{columns}, the loadings {loadings.shape[0]} x {loadings.shape[1]})")
 
 
-def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
+def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None, hyper=0.15):
     """
     psych's rotation of unrotated loadings for the rotate values that _efa.py's engine does not have, as
     psych::fa(rotate = ...) and psych::principal(rotate = ...) do it: from the identity (n.rotations = 1) or
@@ -687,7 +728,10 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
             another shape); with n_rotations = 1 that is psych::Promax's result, as in psych's fac.
         n_rotations (int, optional): psych's n.rotations; 1 means one start from the identity.
         maxit (int, optional): override of the maximum number of iterations (psych's: 1000 for bifactor,
-            biquartimin and varimin, GPArotation's 2000 for targetT/targetQ/TargetQ); one start only.
+            biquartimin, varimin and TargetQ, GPArotation's 2000 for targetT/targetQ); one start
+            only.
+        hyper (float, optional): psych's hyper, the bound of the hyperplane count that chooses among
+            the random starts (n_rotations > 1). Defaults to 0.15.
 
     Returns:
         PsychRotation: loadings, phi, rot_mat and the GPResult (None for cluster and n_rotations > 1).
@@ -738,7 +782,8 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         fail(ValueError("psych::TargetQ fails with a matrix Target (unused arguments (...)): the installed "
                         "GPArotation takes methodArgs as a list. Pass target=[matrix]."))
     if n_rotations > 1:  # psych's faRotations: the best of n_rotations starts
-        rotated, phi, rot_mat = _efa().fa_rotations(loadings, rotate, target=target, n_rotations=n_rotations)
+        rotated, phi, rot_mat = _efa().fa_rotations(loadings, rotate, target=target,
+                                                    n_rotations=n_rotations, hyper=hyper)
         return PsychRotation(rotated, phi, rot_mat)
     if rotate == "cluster":
         varimaxed = _efa().r_varimax(loadings)[0]
@@ -748,8 +793,8 @@ def rotate_psych(loadings, rotate, target=None, n_rotations=1, maxit=None):
         result = target_t(loadings, target, maxit=2000 if maxit is None else maxit)
     elif rotate == "targetQ":
         result = target_q(loadings, target, maxit=2000 if maxit is None else maxit)
-    elif rotate == "TargetQ":
-        result = target_q(loadings, target[0], maxit=2000 if maxit is None else maxit)
+    elif rotate == "TargetQ":  # psych::TargetQ: GPFoblq(maxit = 1000)
+        result = target_q(loadings, target[0], maxit=PSYCH_MAXIT if maxit is None else maxit)
     elif rotate == "bifactor":
         result = psych_bifactor(loadings, maxit=PSYCH_MAXIT if maxit is None else maxit)
     elif rotate == "biquartimin":

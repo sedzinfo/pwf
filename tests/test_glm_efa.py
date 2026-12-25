@@ -128,9 +128,9 @@ def test_report_efa_new_parts_match_rwf(datasets, reference, case):
         report = glm_efa.report_efa(glm_efa.fa(datasets[data_case], nfactors=2, fm="minres"), datasets[data_case])
         if data_case == case:
             break
-    if case == "complete":  # psych's labels after the same random starts (the missing data's files are older)
-        labels = reference("report_efa_complete_reliability", keep_default_na=False)["factor"]
-        assert list(report["reliability"]["factor"]) == list(labels)
+    # psych's labels after the same random starts
+    labels = reference(f"report_efa_{case}_reliability", keep_default_na=False)["factor"]
+    assert list(report["reliability"]["factor"]) == list(labels)
     for part in ["fit_index", "residual_pairs", "item_checks", "communalities", "eigenvalues", "sample_size",
                  "reliability", "score_adequacy", "call"]:
         expected = reference(f"report_efa_{case}_{part}", keep_default_na=False, na_values=["NA"])
@@ -139,12 +139,6 @@ def test_report_efa_new_parts_match_rwf(datasets, reference, case):
             got = got[list(expected.columns)] if set(expected.columns) <= set(got.columns) else got
         if part == "call":
             got = got[list(expected.columns)]
-        if part in ("item_checks", "reliability", "score_adequacy", "eigenvalues", "communalities"):
-            # the labels of these files are the order of the reliability file (one model, one seed); the
-            # missing data's files name the factors MR1, MR2 where R with rwf e95f6335 and pwf (after the
-            # same random numbers) name them MR2, MR1 (same loadings by position): they came from an older rwf
-            names = list(reference(f"report_efa_{case}_reliability", keep_default_na=False)["factor"])
-            expected = expected.replace(dict(zip(names, report["reliability"]["factor"])))
         assert list(got.columns) == list(expected.columns), part
         for column in expected.columns:
             if pd.api.types.is_numeric_dtype(expected[column]) and not pd.api.types.is_bool_dtype(expected[column]):

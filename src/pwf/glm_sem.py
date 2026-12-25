@@ -429,7 +429,8 @@ def report_cfa(model, file=None, w=10, h=10):
     if isinstance(model, OrdinalSEM):
         parameters = model.parameter_estimates(remove_eq=False, rsquare=True)
     else:
-        parameters = model.parameter_estimates(remove_eq=False)  # rwf's remove.eq = FALSE: the user's == rows too
+        # rwf's remove.eq = FALSE and remove.ineq = FALSE: the user's ==, < and > rows too
+        parameters = model.parameter_estimates(remove_eq=False, remove_ineq=False)
     if "exo" not in parameters.columns:  # rwf's parameterEstimates() has lavaan's exo column after rhs (or label)
         after = "label" if "label" in parameters.columns else "rhs"
         parameters.insert(parameters.columns.get_loc(after) + 1, "exo", _exogenous_flags(model, parameters))
