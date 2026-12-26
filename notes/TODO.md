@@ -11,6 +11,28 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 24/12: start here
 
+- CI: Tests has failed on every push since 21/12 (the last green run was on 21/12, 12:25 UTC), on 24/12 too,
+  the evening the suite passed on the work machine. On 6feb3a1 (run 51759552658) the Windows job passes, and
+  the three ubuntu-latest jobs (numpy 2.5.5, scipy 1.18.1, pandas 3.1.2, statsmodels 0.15.0) fail 7 to 9
+  tests each:
+  - all three: `test_rcompat.py::test_r_sum_and_r_mean_follow_r` (RuntimeWarning "invalid value encountered
+    in accumulate") and `test_sem_syntax_edge.py::test_sample_covariance_not_positive_definite_as_lavaan`
+    (pwf warns "initial model...", lavaan "sample covariance..."; on 3.11 a LinAlgError "Singular matrix");
+  - 3.12 and 3.13: `test_sem_syntax_edge.py::test_fiml_with_a_singular_covariance_warns`;
+    `test_efa_options.py::test_target_q_stops_after_psychs_1000_iterations` and
+    `test_efa_options_match_psych[targetq_gparotation]` (pwf warns "Convergence not obtained in GPFoblq. 2000
+    iterations used", psych does not), `[targetq_starts]` and `[targetq_one_start]` (pwf `0,1,1`, psych
+    `0,0,1`); `test_efa_methods.py::test_hook_matches_psych[c39]`;
+  - 3.11 and 3.12 (3.13 passes): `test_cfa_ordinal_small.py::test_call_shows_the_arguments_given_as_lavaans`
+    (pwf's call has `model.type="cfa"` right after `ordered=TRUE`, lavaan's `std.lv=FALSE`);
+  - 3.11 only: `test_efa_engine.py::test_fa_of_r_cor_matches_psych_in_an_ultra_heywood_case` (objective),
+    `test_glm_logistic_regression.py::test_report_logistic_stops_as_rwf_for_aliased_coefficients_and_zero_weights[quasi_inverse_negative]`
+    (ValueError "array must not contain infs or NaNs"), and the `[s015]` case of
+    `test_rng_alphaboot.py::test_report_alpha_edge_cases_match_rwf` and of its `_with_the_emulated_long_double`
+    twin.
+
+  Run the suite on the work machine to see which of these it shares. The log:
+  `gh run view 51759552658 -R sedzinfo/pwf --log-failed`.
 - The evening round of 24/12 is in your commit 3c9955b, but not its 64 new files, which are only on the work
   machine: `git add` them there (15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`).
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
@@ -24,9 +46,8 @@ The list below is what still differs from rwf, in a suggested order.
   values in `simulate_data` and in fits, the robust measures of restricted thresholds) are in your commits,
   the last 90675c9 (the help site's articles: 455b7a2). The fourth round (25/12 night: constraints,
   definitions and standardized solutions with groups; higher-order factors, `==` rows and R's definitions in
-  categorical CFA; psych's `fa()` options; lavaan's statement splitter and single-group edge cases) is not
-  committed: 20 changed files (these notes too), and 135 new ones to `git add` (4 test files and 131
-  reference CSVs in `tests/reference`). The rounds are the last sections of `notes/handoff_2026-12-24.md`.
+  categorical CFA; psych's `fa()` options; lavaan's statement splitter and single-group edge cases) is in
+  your commit 6feb3a1. The rounds are the last sections of `notes/handoff_2026-12-24.md`.
 - `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
   `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
   A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
