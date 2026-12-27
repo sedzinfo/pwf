@@ -11,6 +11,11 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 24/12: start here
 
+- CI, the run of b11c1af (27/12, the first with the changes of 27/12): the job on Ubuntu with Python 3.13
+  stopped with a segmentation fault (exit code 139) about 2% into the suite, at the start of
+  `tests/test_cfa_ordinal_regressions.py`. The run before it (3b52ff2) had 2 failed tests there and no crash.
+  The log has no Python traceback: run that file on Linux with `python -X faulthandler -m pytest` to find the
+  call.
 - CI: look at the first run of Tests after the changes of 27/12 are pushed (it failed on every push since
   21/12). They were run on Windows only, with Python 3.11, 3.12 and 3.13 and OpenBLAS's routines for Haswell,
   Sandybridge and Nehalem; Linux and the routines for AVX-512 could not be tried there. The workflow sets
