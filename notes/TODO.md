@@ -11,13 +11,11 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 24/12: start here
 
-- CI, the run of b11c1af (27/12, the first with the changes of 27/12): the job on Ubuntu with Python 3.13
-  stopped with a segmentation fault (exit code 139) about 2% into the suite, at the start of
-  `tests/test_cfa_ordinal_regressions.py`. The run before it (3b52ff2) had 2 failed tests there and no crash.
-  The log has no Python traceback: run that file on Linux with `python -X faulthandler -m pytest` to find the
-  call.
-- CI: look at the first run of Tests after the changes of 27/12 are pushed (it failed on every push since
-  21/12). They were run on Windows only, with Python 3.11, 3.12 and 3.13 and OpenBLAS's routines for Haswell,
+- CI: after the next push, look at the run of Tests: no job should crash in
+  `tests/test_cfa_ordinal_regressions.py` or fail in `tests/test_glm_logistic_regression.py`.
+- CI: once numpy ships an OpenBLAS with the fix of issue 6021, take `OPENBLAS_L2_SIZE` and the Windows job's
+  `numpy<2.5` out of `.github/workflows/main.yml`. Until then no job tests numpy 2.5 on Windows.
+- The changes of 27/12 were run on Windows only, with Python 3.11, 3.12 and 3.13 and OpenBLAS's routines for Haswell,
   Sandybridge and Nehalem; Linux and the routines for AVX-512 could not be tried there. The workflow sets
   `OPENBLAS_CORETYPE: Haswell`, so CI does not show what a processor with AVX-512 changes: on such a machine,
   run the suite once without it. With `OPENBLAS_CORETYPE=Prescott` (for processors without SSE4.2, which no
@@ -836,9 +834,6 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
   - the module `functions_train_test_full`;
   - the Excel helpers' `writer`/`sheetname`/`comments`/`decimals` arguments (with a DeprecationWarning).
   - Decided 23/11: remove them at the first release.
-- [ ] The optional CI job `irt` (R, mirt and rpy2 for the IRT tests, added 21/12) has never run: after the
-  next push, check that mirt installs on ubuntu-latest and that the tests pass (since 24/12 night the job
-  checks that at least one IRT test ran, not that there are 3).
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).
 - [ ] Data: pwf ships rwf's data sets and their help texts under GPL-3, but most data sets have no license
   that allows it. `admission` (nonprofit use only), `blood_pressure` (informational use only) and the BFI

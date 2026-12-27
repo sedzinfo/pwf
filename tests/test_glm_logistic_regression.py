@@ -237,7 +237,9 @@ def test_r_glm_influence_matches_r(reference, case):
     expected = reference(f"glm_influence_{case}")
     got = pd.DataFrame(np.c_[fit["rstandard"], fit["rstudent"], fit["dffits"], fit["hat"],
                              fit["cooks"], fit["dfbeta"]], columns=expected.columns)
-    assert_frame_matches(got, expected, case, rtol=1e-12, atol=1e-15)
+    # atol: the smallest residual, 0.001, is what is left of y - mu near 1, so its last bits (2.3e-15) change
+    # with the processor
+    assert_frame_matches(got, expected, case, rtol=1e-12, atol=1e-14)
 
 
 def test_report_logistic_function_terms(capsys):
@@ -555,6 +557,9 @@ GLM_STOPS = {
     "zero_weights_binomial": ("case ~ age + parity", sm.families.Binomial(), None, "w"),
     "zero_weights_quasibinomial": ("case ~ age + parity", sm.families.Binomial(), "X2", "w"),
 }
+# statsmodels' own fit of the runaway model overflows on some processors (ValueError: NaN, inf or invalid
+# value in weights). pwf refits the model as glm.fit does, so statsmodels only takes its first steps here
+RUNAWAY_MAXITER = 3
 
 
 @pytest.mark.parametrize("case", list(GLM_STOPS))
@@ -566,10 +571,12 @@ def test_report_logistic_stops_as_rwf_for_aliased_coefficients_and_zero_weights(
     data["w"] = 1.0
     data.loc[[2, 6], "w"] = 0.0
     formula, family, scale, weights = GLM_STOPS[case]
+    maxiter = RUNAWAY_MAXITER if case == "quasi_inverse_negative" else 100
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         model = smf.glm(formula, data=data, family=family,
-                        var_weights=None if weights is None else data[weights]).fit(scale=scale)
+                        var_weights=None if weights is None else data[weights]).fit(scale=scale,
+                                                                                    maxiter=maxiter)
         fit = glm_logistic_regression._r_glm(model)
         with pytest.raises(ValueError) as failure:
             glm_logistic_regression.report_logistic(model, fast=True)
@@ -593,7 +600,8 @@ def test_r_glm_takes_rs_path_in_a_runaway_fit():
     formula, family, scale, _ = GLM_STOPS["quasi_inverse_negative"]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        fit = glm_logistic_regression._r_glm(smf.glm(formula, data=data, family=family).fit(scale=scale))
+        model = smf.glm(formula, data=data, family=family).fit(scale=scale, maxiter=RUNAWAY_MAXITER)
+        fit = glm_logistic_regression._r_glm(model)
     np.testing.assert_array_equal(fit["coefficients"], [
         float.fromhex("0x1.5b29b2185038bp+65"), float.fromhex("-0x1.5b45d475faab6p+65"), np.nan])
     assert (fit["rank"], fit["iter"], fit["deviance"], fit["converged"], fit["boundary"]) == (
