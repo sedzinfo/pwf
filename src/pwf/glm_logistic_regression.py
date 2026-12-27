@@ -47,7 +47,8 @@ try:
     from .functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from ._rcompat import r_deparse_call as _r_deparse_call
     from .glm_linear_regression import (_data_frame_names, _data_name, _deparse_formula,
-                                        _design_info, _r_column_name, _r_spelling, _r_terms)
+                                        _design_info, _dqrdc2, _dqrsl, _r_column_name,
+                                        _r_spelling, _r_terms, _sum_in_order)
     from .glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 except ImportError:
     from explore_descriptives import compute_descriptives
@@ -57,7 +58,8 @@ except ImportError:
     from functions_train_test import confusion_matrix_percent, plot_separability, result_confusion_performance
     from _rcompat import r_deparse_call as _r_deparse_call
     from glm_linear_regression import (_data_frame_names, _data_name, _deparse_formula,
-                                       _design_info, _r_column_name, _r_spelling, _r_terms)
+                                       _design_info, _dqrdc2, _dqrsl, _r_column_name,
+                                       _r_spelling, _r_terms, _sum_in_order)
     from glm_anova_plot import _autoplot_lm, model_factors, r_row_names
 ##########################################################################################
 # LOGISTIC FUNCTION
@@ -335,6 +337,9 @@ def _r_linkinv(link, eta):
         return np.clip(-np.expm1(-np.exp(eta)), _EPS, 1 - _EPS)
     if name == "Log":
         return np.maximum(np.exp(eta), _EPS)
+    if name == "InversePower":  # R's division: numpy's power() can have another last bit
+        with np.errstate(divide="ignore"):
+            return 1 / eta
     return link.inverse(eta)
 
 
@@ -353,6 +358,9 @@ def _r_mu_eta(link, eta):
         return np.maximum(np.exp(eta) * np.exp(-np.exp(eta)), _EPS)
     if name == "Log":
         return np.maximum(np.exp(eta), _EPS)
+    if name == "InversePower":
+        with np.errstate(divide="ignore"):
+            return -1 / eta ** 2
     return link.inverse_deriv(eta)
 
 
@@ -440,9 +448,10 @@ def _r_pivot(x, tol):
 
 def _r_wls(x, y, tol):
     """
-    R's Cdqrls in glm.fit: least squares with dqrdc2's limited pivoting (_r_pivot), whose columns
-    beyond the rank get the coefficient 0. numpy's QR of x gives the fit when no column comes near
-    the tolerance, so full-rank fits are as before.
+    R's Cdqrls in glm.fit: least squares by LINPACK's dqrdc2 (Householder QR, in which a column whose
+    norm left after the columns before it is below tol times its own norm moves to the end) and
+    dqrsl. The columns beyond the rank get the coefficient 0. Every sum runs in the order of R's
+    reference BLAS, so a fit whose coefficients run away takes R's path on every processor.
 
     Parameters:
     x (numpy.ndarray): The weighted model matrix (n x p).
@@ -450,26 +459,33 @@ def _r_wls(x, y, tol):
     tol (float): dqrdc2's tolerance, min(1e-7, epsilon / 1000) in glm.fit.
 
     Returns:
-    tuple: q (n x n), r (of the kept columns in pivot order), qty (R's effects), the coefficients
-    (in the order of x's columns), the pivot and the rank.
+    tuple: the decomposition (_dqrdc2's columns and qraux), qty (R's effects), the coefficients (in
+    the order of x's columns), the pivot (numpy array of column numbers) and the rank.
 
     Examples:
     >>> x = np.array([[1.0, 1.0, 2.0], [1.0, 2.0, 4.0], [1.0, 3.0, 6.0]])
-    >>> q, r, qty, coefficients, pivot, rank = _r_wls(x, np.array([1.0, 2.0, 2.0]), 1e-11)
+    >>> qr, qty, coefficients, pivot, rank = _r_wls(x, np.array([1.0, 2.0, 2.0]), 1e-11)
     >>> coefficients.round(6).tolist(), rank
     ([0.666667, 0.5, 0.0], 2)
     """
-    n, p = x.shape
-    q, r = np.linalg.qr(x, mode="complete")
-    pivot, rank = np.arange(p), p
-    norms = np.sqrt(np.sum(x ** 2, axis=0))
-    if n < p or np.any(np.abs(np.diagonal(r)) < 1e-6 * np.where(norms == 0, 1.0, norms)):
-        pivot, rank = _r_pivot(x, tol)
-        q, r = np.linalg.qr(x[:, pivot[:rank]], mode="complete")
-    qty = q.T @ y
-    coefficients = np.zeros(p)
-    coefficients[pivot[:rank]] = scipy.linalg.solve_triangular(r[:rank, :rank], qty[:rank])
-    return q, r, qty, coefficients, pivot, rank
+    for name, values in (("x", x), ("y", y)):
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"NA/NaN/Inf in '{name}'")
+    columns, qraux, pivot, rank = _dqrdc2(x.T, tol)
+    pivot = np.array(pivot)
+    qty = _dqrsl(columns, qraux, rank, y, transpose=True)
+    kept = qty[:rank].copy()
+    for j in reversed(range(rank)):  # dqrsl's back substitution
+        kept[j] = kept[j] / columns[j][j]
+        kept[:j] = kept[:j] - kept[j] * columns[j][:j]
+    coefficients = np.zeros(x.shape[1])
+    coefficients[pivot[:rank]] = kept
+    return (columns, qraux), qty, coefficients, pivot, rank
+
+
+def _r_eta(x, coefficients):
+    """x %*% coefficients as R's reference BLAS (dgemv) adds it: column by column, in double."""
+    return _sum_in_order((x * coefficients).T)
 
 
 def _r_halve_step(X, y, prior, link, family, start, coefold, maxit, valid, loop):
@@ -501,7 +517,7 @@ def _r_halve_step(X, y, prior, link, family, start, coefold, maxit, valid, loop)
     """
     if coefold is None:
         raise ValueError("no valid set of coefficients has been found: please supply starting values")
-    eta = X @ start
+    eta = _r_eta(X, start)
     mu = _r_linkinv(link, eta)
     dev = np.sum(family["dev_resids"](y, mu, prior))
     halvings = 1
@@ -510,7 +526,7 @@ def _r_halve_step(X, y, prior, link, family, start, coefold, maxit, valid, loop)
             raise ValueError(f"inner loop {loop}; cannot correct step size")
         halvings += 1
         start = (start + coefold) / 2
-        eta = X @ start
+        eta = _r_eta(X, start)
         mu = _r_linkinv(link, eta)
         dev = np.sum(family["dev_resids"](y, mu, prior))
     return start, eta, mu, dev
@@ -553,7 +569,7 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     # coefficients", "step size truncated" and the warnings after the loop
     tol = min(1e-07, epsilon / 1000)
     mu = family["mustart"](y, prior)
-    eta = link(mu)
+    eta = 1 / mu if r_link == "inverse" else link(mu)  # as _r_linkinv
     mu = _r_linkinv(link, eta)
     if not (family["validmu"](mu) and family["valideta"](eta)):
         raise ValueError("cannot find valid starting values: please specify some")
@@ -575,10 +591,10 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
             break
         z = eta[good] + (y - mu)[good] / mu_eta[good]
         w = np.sqrt(prior[good] * mu_eta[good] ** 2 / family["family"].variance(mu)[good])
-        q, r, qty, start, pivot, rank = _r_wls(X[good] * w[:, None], z * w, tol)
+        qr, qty, start, pivot, rank = _r_wls(X[good] * w[:, None], z * w, tol)
         if not np.all(np.isfinite(start)):
             break
-        eta = X @ start
+        eta = _r_eta(X, start)
         mu = _r_linkinv(link, eta)
         dev = np.sum(family["dev_resids"](y, mu, prior))
         boundary = False
@@ -608,7 +624,8 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     null_deviance = np.sum(family["dev_resids"](y, np.broadcast_to(wtdmu, y.shape), prior))
     df_residual = n_ok - rank
     df_null = n_ok - int(has_intercept)
-    r_inverse = scipy.linalg.solve_triangular(r[:rank, :rank], np.eye(rank))
+    columns, qraux = qr
+    r_inverse = scipy.linalg.solve_triangular(np.column_stack(columns)[:rank, :rank], np.eye(rank))
     unscaled = r_inverse @ r_inverse.T  # summary.glm's cov.unscaled (of the kept columns)
     if rank < p or n_ok != n or int(np.sum(good)) != n_ok:
         # rwf's report_logistic stops on such a model (_r_frame_errors()): the summary's table
@@ -638,7 +655,7 @@ def _r_glm(model, epsilon=1e-8, maxit=25):
     # lm.influence on the last weighted least squares
     e = working_residuals * np.sqrt(weights)
     e = np.where(np.abs(e) < 100 * _EPS * np.median(np.abs(e)), 0.0, e)
-    q1 = q[:, :rank]
+    q1 = _dqrsl(columns, qraux, rank, np.eye(n, rank))
     hat = np.sum(q1 ** 2, axis=1)
     hat = np.where(hat >= 1 - 10 * _EPS, 1.0, hat)
     with np.errstate(divide="ignore", invalid="ignore"):

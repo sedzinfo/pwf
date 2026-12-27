@@ -584,6 +584,22 @@ def test_report_logistic_stops_as_rwf_for_aliased_coefficients_and_zero_weights(
         assert "aliased" not in printed
 
 
+def test_r_glm_takes_rs_path_in_a_runaway_fit():
+    # R 4.6.2 with its reference BLAS: glm(negative ~ education, quasi(link = "inverse"), infert). The
+    # coefficients run away (3.7e19), so every bit of the least squares counts for where the fit ends
+    # and for the aliased third coefficient
+    data = _load_reference("infert")
+    data["negative"] = np.where(data["spontaneous"] == 0, -1, data["spontaneous"])
+    formula, family, scale, _ = GLM_STOPS["quasi_inverse_negative"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = glm_logistic_regression._r_glm(smf.glm(formula, data=data, family=family).fit(scale=scale))
+    np.testing.assert_array_equal(fit["coefficients"], [
+        float.fromhex("0x1.5b29b2185038bp+65"), float.fromhex("-0x1.5b45d475faab6p+65"), np.nan])
+    assert (fit["rank"], fit["iter"], fit["deviance"], fit["converged"], fit["boundary"]) == (
+        2, 16, 356, True, False)
+
+
 def test_r_glm_halves_its_step_as_glm_fit():
     # glm_halving_* of make_reference.R: a log-binomial fit whose mu leaves (0, 1) in an iteration, so
     # glm.fit halves the step back towards the last coefficients and stops at the boundary
@@ -646,12 +662,15 @@ def test_report_logistic_stops_as_glm_for_starting_values(case, capsys):
     family = sm.families.Gaussian(link=SMALL2_LINKS[link])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        if response == "negative" and link == "log":  # statsmodels cannot fit it either
-            with pytest.raises(ValueError, match="estimation infeasible"):
-                smf.glm(f"{response} ~ education", data=data, family=family).fit(scale=scale)
+        model = smf.glm(f"{response} ~ education", data=data, family=family)
+        try:
+            model = model.fit(scale=scale)
+        except ValueError as failure:
+            # statsmodels cannot fit a negative response with the log link either on most processors;
+            # on others rounding leads it to a fit, which report_logistic then refuses as R
+            assert (response, link) == ("negative", "log") and "estimation infeasible" in str(failure)
             assert expected
             return
-        model = smf.glm(f"{response} ~ education", data=data, family=family).fit(scale=scale)
         if expected:
             with pytest.raises(ValueError) as failure:
                 glm_logistic_regression.report_logistic(model, fast=True)

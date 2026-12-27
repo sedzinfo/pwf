@@ -234,6 +234,37 @@ def test_sample_covariance_not_positive_definite_as_lavaan(data):
     assert not fit.converged
 
 
+@pytest.mark.parametrize("change, stops", [
+    (lambda frame: frame.assign(x6=frame["x5"]), True),
+    (lambda frame: frame.assign(x6=2 * frame["x5"]), True),
+    (lambda frame: frame.assign(x6=frame["x4"] + frame["x5"]), False),
+    (lambda frame: frame.assign(x6=frame["x4"] - frame["x5"]), False),
+    (lambda frame: frame.iloc[:5], True),
+    (lambda frame: frame.iloc[:6], False),
+], ids=["x6 = x5", "x6 = 2 x5", "x6 = x4 + x5", "x6 = x4 - x5", "5 rows", "6 rows"])
+def test_singular_sample_covariance_stops_where_lavaan_stops(data, change, stops):
+    """lavaan 0.7-4 on R 4.6.2: the last bits decide whether R's chol() stops for a singular covariance
+    (r_chol)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if stops:
+            with pytest.raises(ValueError, match="sample covariance matrix is not positive-definite"):
+                _sem.cfa("f1 =~ x1 + x2 + x3; f2 =~ x4 + x5 + x6", change(data))
+        else:
+            _sem.cfa("f1 =~ x1 + x2 + x3; f2 =~ x4 + x5 + x6", change(data))
+
+
+@pytest.mark.parametrize("sigma, expected", [
+    # R 4.6.2: chol2inv(chol(sigma)), where chol() finds a factor, and MASS::ginv(sigma), where not
+    ([[2, 1], [1, 1 / 2]],
+     [[2251799813685247.5, -4503599627370494.5], [-4503599627370494.5, 9007199254740990]]),
+    ([[3, 1], [1, 1 / 3]], [[0.27, 0.09], [0.09, 0.03]]),
+])
+def test_inverse_of_a_singular_covariance_as_lavaan(sigma, expected):
+    """A pivot of exactly 0, where numpy's inv() raises LinAlgError."""
+    np.testing.assert_allclose(_sem._inverse(np.array(sigma)), expected, rtol=1e-12)
+
+
 SIGNS = {
     "scientific": "F =~ x1 + 1e-1*x2 + 2.5E+0*x3",
     "plus_after_operator": "F =~ x1 + x2 + x3\nx1 ~~ +0.5*x1",
@@ -298,16 +329,31 @@ def test_singular_fits_with_degrees_of_freedom_as_lavaan(data, case, model):
 
 
 def test_fiml_with_a_singular_covariance_warns(data):
-    """x3 = x1 + x2 with missing values: lavaan warns that the EM covariance is singular and does
-    not converge. pwf (not ported: it converges elsewhere) still warns that standard errors are
-    missing, as before lavaan's vcov rules came in for complete data."""
+    """x3 = x1 + x2 with missing values: pwf gives lavaan's warning that the EM covariance is singular.
+    lavaan then does not converge. pwf's optimizer stops where rounding ends its path to a singular
+    Sigma: its estimates and standard errors change with the processor (the log-likelihood by 150), so
+    they are not compared."""
     frame = data.copy()
     frame.loc[[0, 4, 8], "x1"] = np.nan
     frame.loc[[1, 6], "x2"] = np.nan
     frame["x3"] = frame["x1"] + frame["x2"]
-    assert len(_signs("fiml_sum", "warning")) == 2 and _signs("fiml_sum", "converged") == ["FALSE"]
+    lavaan = _signs("fiml_sum", "warning")
+    assert len(lavaan) == 2 and _signs("fiml_sum", "converged") == ["FALSE"]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        fit = _sem.cfa("f1 =~ x1 + x2 + x3", frame, missing="ml")
-    assert np.isnan(fit.parameter_estimates()["se"].to_numpy(float)).any()
-    assert any("standard errors could not be computed" in str(w.message) for w in caught)
+        _sem.cfa("f1 =~ x1 + x2 + x3", frame, missing="ml")
+    assert str(caught[0].message) == lavaan[0]
+
+
+@pytest.mark.parametrize("small, listed", [([0], '"V1"'), ([0, 2], '("V1", "V3")')])
+def test_em_covariance_with_small_variances_names_them_as_lavaan(small, listed):
+    """lavaan 0.7-4 of HolzingerSwineford1939's x1 to x3 with missing = "ml", x1 (and x3) divided by
+    1000."""
+    sigma = np.eye(3)
+    sigma[small, small] = 1e-6
+    with pytest.warns(UserWarning) as caught:
+        _sem._warn_singular_em(sigma)
+    assert [str(w.message) for w in caught] == [
+        "The EM estimated variance-covariance matrix (Sigma) is (near) singular: the variances of some "
+        f"variables are (near) zero: {listed}. This may cause numerical instabilities; interpret the "
+        "results with caution."]

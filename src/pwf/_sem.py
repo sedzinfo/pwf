@@ -83,11 +83,11 @@ from scipy import optimize, stats
 try:
     from . import _ldouble as _ld  # R's long double on every platform
     from ._ordinal import _NAME, _lavaan_statements, _linear, _parse_term
-    from ._rcompat import r_deparse_call, r_label, r_optim_bfgs, r_uniroot
+    from ._rcompat import _blas_chol, r_chol, r_cov, r_deparse_call, r_label, r_optim_bfgs, r_uniroot
 except ImportError:
     import _ldouble as _ld
     from _ordinal import _NAME, _lavaan_statements, _linear, _parse_term
-    from _rcompat import r_deparse_call, r_label, r_optim_bfgs, r_uniroot
+    from _rcompat import _blas_chol, r_chol, r_cov, r_deparse_call, r_label, r_optim_bfgs, r_uniroot
 
 _OPERATORS = ("=~", "~~", "~")
 
@@ -314,8 +314,8 @@ def _vmmin(fn, gr, start, maxit=10000, reltol=1e-12, abstol=-np.inf):
 def _positive_definite(sigma):
     """
     lavaan's test of the implied Sigma (lav_model_sigma_extra with its default check.sigma.pd = "chol"): R's chol()
-    succeeds. numpy (OpenBLAS) returns a NaN factor for NaN or Inf in Sigma instead of an error, so the factor
-    must be finite too. A determinant with the right sign is not enough: two negative eigenvalues pass that.
+    succeeds. Inf in Sigma can give a factor with NaN or Inf, so the factor must be finite too. A determinant with
+    the right sign is not enough: two negative eigenvalues pass that.
 
     Examples:
     >>> _positive_definite(np.array([[1.0, 0.5], [0.5, 1.0]]))
@@ -323,11 +323,63 @@ def _positive_definite(sigma):
     >>> _positive_definite(np.diag([-1.0, -2.0, 3.0]))
     False
     """
+    factor = r_chol(sigma)
+    return factor is not None and bool(np.all(np.isfinite(factor)))
+
+
+def _inverse(sigma):
+    """
+    The inverse of a covariance matrix. numpy inverts by LU factorization, which stops at a pivot of exactly 0: a
+    numerically singular matrix can have one on one processor and none on another. The inverse is then lavaan's
+    (lav_model_sigma_extra): from R's Cholesky factor or, where there is none, MASS::ginv.
+
+    Parameters:
+    sigma (numpy.ndarray): The covariance matrix.
+
+    Returns:
+    numpy.ndarray: its inverse.
+
+    Examples:
+    >>> _inverse(np.array([[2.0, 0.0], [0.0, 4.0]])).tolist()
+    [[0.5, 0.0], [0.0, 0.25]]
+    >>> _inverse(np.array([[1.0, 1.0], [1.0, 1.0]])).round(6).tolist()  # singular: MASS::ginv
+    [[0.25, 0.25], [0.25, 0.25]]
+    """
     try:
-        factor = np.linalg.cholesky(sigma)
+        return np.linalg.inv(sigma)
     except np.linalg.LinAlgError:
-        return False
-    return bool(np.all(np.isfinite(factor)))
+        factor = r_chol(sigma)
+        if factor is None:
+            return np.linalg.pinv(sigma, rcond=np.sqrt(np.finfo(float).eps))
+        half = np.linalg.inv(factor)
+        return half @ half.T
+
+
+def _warn_singular_em(sigma):
+    """
+    lavaan's warning (lav_mvn_mi_h1_est_moments) that the EM covariance of data with missing = "ml" is singular or
+    nearly so: an eigenvalue below 1e-5. The variables with a variance of at most 1e-5 are named V1, V2, ... by
+    their position, as in lavaan.
+
+    Parameters:
+    sigma (numpy.ndarray): The EM estimate of the covariance matrix.
+
+    Returns:
+    None. Warns.
+
+    Examples:
+    >>> _warn_singular_em(np.eye(2))
+    """
+    if not np.all(np.isfinite(sigma)) or np.linalg.eigvalsh(sigma)[0] >= 1e-5:
+        return
+    names = [f'"V{k + 1}"' for k in np.flatnonzero(np.diag(sigma) <= 1e-5)]
+    if names:
+        listed = names[0] if len(names) == 1 else f"({', '.join(names)})"
+        reason = f"the variances of some variables are (near) zero: {listed}."
+    else:
+        reason = "its smallest eigenvalue is smaller than 1e-05."
+    warnings.warn("The EM estimated variance-covariance matrix (Sigma) is (near) singular: " + reason
+                  + " This may cause numerical instabilities; interpret the results with caution.")
 
 
 def _nfi(x2, df, x2_null, df_null):
@@ -496,10 +548,15 @@ class SEMFit:
             self.sample_mean = x.mean(axis=0)
             centred = x - self.sample_mean
             self.sample_cov = centred.T @ centred / self.n
+            if _blas_chol(self.sample_cov) is None:
+                # numerically singular: whether lavaan's chol() stops follows from the last bits, which numpy's
+                # product computes differently on another processor, so the matrix is R's cov(), as lavaan's
+                self.sample_cov = (self.n - 1) / self.n * r_cov(x, use="pairwise")
             self._start_cov = self.sample_cov
         else:
             self._patterns = _missing_patterns(x)
             self.sample_mean, self.sample_cov = _em_saturated(x, self._patterns)
+            _warn_singular_em(self.sample_cov)
             # lavaan's lavsamplestats@cov, which the residual variances start from: the pairwise covariances
             # (R's cov(use = "pairwise")) times (N - 1) / N, not the EM estimate the loadings start from
             self._start_cov = values.cov().to_numpy() * (self.n - 1) / self.n
@@ -897,7 +954,7 @@ class SEMFit:
         q = len(parameters)
         information = np.zeros((q, q))
         for observed, n_k, _, _ in self._patterns:
-            inv = np.linalg.inv(self.sigma[np.ix_(observed, observed)])
+            inv = _inverse(self.sigma[np.ix_(observed, observed)])
             products = [inv @ d[np.ix_(observed, observed)] for d in d_sigma]
             means = [inv @ m[observed] for m in d_mu]
             for k in range(q):
@@ -912,7 +969,7 @@ class SEMFit:
         """Derivative of -logl / N (lavaan's fmin for complete data) for the given parameters."""
         d_sigma = self._derivatives(parameters)
         if self.missing != "ml":
-            inv = np.linalg.inv(self.sigma)
+            inv = _inverse(self.sigma)
             w = inv @ (self.sigma - self.sample_cov) @ inv
             if not self.meanstructure:
                 return np.array([0.5 * np.sum(w * d) for d in d_sigma])
@@ -925,7 +982,7 @@ class SEMFit:
         mu = self.implied_mean()
         grad_sigma, grad_mu = np.zeros((self.p, self.p)), np.zeros(self.p)
         for observed, n_k, mean_k, cov_k in self._patterns:
-            inv = np.linalg.inv(self.sigma[np.ix_(observed, observed)])
+            inv = _inverse(self.sigma[np.ix_(observed, observed)])
             diff = mean_k - mu[observed]
             grad_sigma[np.ix_(observed, observed)] += 0.5 * n_k * (inv - inv @ (cov_k + np.outer(diff, diff)) @ inv)
             grad_mu[observed] -= n_k * inv @ diff
@@ -937,7 +994,7 @@ class SEMFit:
         with a mean structure, without the fixed predictors' own moments (fixed.x).
         """
         derivatives, mean_derivatives = self._without_x(derivatives, mean_derivatives)
-        inv = np.linalg.inv(self.sigma)
+        inv = _inverse(self.sigma)
         products = [inv @ d for d in derivatives]
         q = len(products)
         information = np.empty((q, q))
@@ -1178,7 +1235,7 @@ class SEMFit:
             if sign <= 0:
                 return -np.inf
             diff = mean_k - mu[observed]
-            inv = np.linalg.inv(sub)
+            inv = _inverse(sub)
             total -= 0.5 * n_k * (len(observed) * np.log(2 * np.pi) + logdet + np.sum(inv * cov_k)
                                   + diff @ inv @ diff)
         return total
@@ -1192,7 +1249,7 @@ class SEMFit:
         d_sigma = np.zeros((self.p, self.p))
         d_mu = np.zeros(self.p)
         for observed, n_k, mean_k, cov_k in self._patterns:
-            inv = np.linalg.inv(sigma[np.ix_(observed, observed)])
+            inv = _inverse(sigma[np.ix_(observed, observed)])
             diff = mean_k - mu[observed]
             g = inv - inv @ (cov_k + np.outer(diff, diff)) @ inv
             d_sigma[np.ix_(observed, observed)] += 0.5 * n_k * g
@@ -1223,7 +1280,7 @@ class SEMFit:
         sign, logdet = np.linalg.slogdet(sigma)
         if sign <= 0:
             return np.inf
-        inv = np.linalg.inv(sigma)
+        inv = _inverse(sigma)
         value = logdet + np.trace(self.sample_cov @ inv) - self._logdet_s - self.p
         if self.meanstructure:
             diff = self.sample_mean - self.implied_mean()
@@ -1233,7 +1290,7 @@ class SEMFit:
 
     def _gradient(self, theta):
         sigma = self.implied(theta)
-        inv = np.linalg.inv(sigma)
+        inv = _inverse(sigma)
         w = inv @ (sigma - self.sample_cov) @ inv
         if not self.meanstructure:
             return np.array([np.sum(w * d) for d in self._derivatives()])
@@ -1413,18 +1470,14 @@ class SEMFit:
         >>> bool(np.isfinite(fit._sample_logdet()))  # warns: ... is not positive-definite
         True
         """
-        try:
-            factor = np.linalg.cholesky(self.sample_cov)
-        except np.linalg.LinAlgError:
+        factor = r_chol(self.sample_cov)
+        if factor is None:
             x = self._fixed_x()
             ridged = self.sample_cov.copy()
             ridged[x, x] += 1e-5
-            try:
-                if not len(x):
-                    raise np.linalg.LinAlgError
-                factor = np.linalg.cholesky(ridged)
-            except np.linalg.LinAlgError:
-                raise ValueError("sample covariance matrix is not positive-definite") from None
+            factor = r_chol(ridged) if len(x) else None
+            if factor is None:
+                raise ValueError("sample covariance matrix is not positive-definite")
             warnings.warn("sample covariance matrix is not positive-definite")
         return 2 * np.sum(np.log(np.diag(factor)))
 
@@ -2009,7 +2062,7 @@ class SEMFit:
         out["ifi"] = (baseline_chisq - chisq) / (baseline_chisq - df)
         out["rni"] = 1 - (chisq - df) / (baseline_chisq - baseline_df)
         sign, logdet_sigma = np.linalg.slogdet(sigma)
-        inv = np.linalg.inv(sigma)
+        inv = _inverse(sigma)
         if self.missing == "ml":
             logl = self.logl
         else:
@@ -2088,7 +2141,7 @@ class SEMFit:
             pattern_inverses = []
             for observed, n_k, _, _ in self._patterns:
                 padded = np.zeros((p, p))
-                padded[np.ix_(observed, observed)] = np.linalg.inv(sigma[np.ix_(observed, observed)])
+                padded[np.ix_(observed, observed)] = _inverse(sigma[np.ix_(observed, observed)])
                 pattern_inverses.append((n_k / n, padded))
         else:
             pattern_inverses = [(1.0, inv)]
@@ -2360,7 +2413,7 @@ class SEMFit:
         total = 0.0
         for observed, n_k, mean_k, cov_k in self._patterns:
             sub = sigma[np.ix_(observed, observed)]
-            inv = np.linalg.inv(sub)
+            inv = _inverse(sub)
             diff = mean_k - mu[observed]
             total -= 0.5 * n_k * (len(observed) * np.log(2 * np.pi) + np.linalg.slogdet(sub)[1]
                                   + np.sum(inv * cov_k) + diff @ inv @ diff)
@@ -2570,13 +2623,13 @@ class SEMFit:
             if name not in self.ov_x:  # a dummy outcome: its regression on the other latent variables
                 lam_star[ov[name]] = beta[lv[name]]
         if self.missing != "ml":
-            weights = veta @ lam_star.T @ np.linalg.inv(self.sigma)
+            weights = veta @ lam_star.T @ _inverse(self.sigma)
             scores = eta + (x - expected_y) @ weights.T
         else:
             scores = np.empty((len(x), self.m))
             for i, row in enumerate(x):
                 observed = np.flatnonzero(~np.isnan(row))
-                weights = veta @ lam_star[observed].T @ np.linalg.inv(self.sigma[np.ix_(observed, observed)])
+                weights = veta @ lam_star[observed].T @ _inverse(self.sigma[np.ix_(observed, observed)])
                 scores[i] = eta + (row[observed] - expected_y[observed]) @ weights.T
         return pd.DataFrame(scores[:, :k], columns=self.latent, index=self.data.index)
 
@@ -3053,7 +3106,7 @@ class _GroupFit(SEMFit):
         for g, (label, block) in enumerate(zip(self.groups, self.blocks), start=1):
             s, n_g, p = block.sample_cov, block.n, block.p
             fx = 0.5 * block._discrepancy(None)
-            inv = np.linalg.inv(block.sigma)
+            inv = _inverse(block.sigma)
             diff = block.sample_mean - block.implied_mean()
             logl = -n_g / 2 * (p * np.log(2 * np.pi) + np.linalg.slogdet(block.sigma)[1]
                                + np.trace(s @ inv) + diff @ inv @ diff)
@@ -3198,7 +3251,7 @@ class _GroupFit(SEMFit):
         # moments zeroed), weighted by n_g / N; nel counts the moments of every group
         gfi_groups = []
         for block in self.blocks:
-            inv = np.linalg.inv(block.sigma)
+            inv = _inverse(block.sigma)
 
             def weighted(matrix, means, inv=inv):
                 matrix, means = matrix.copy(), means.copy()

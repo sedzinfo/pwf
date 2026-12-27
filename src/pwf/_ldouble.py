@@ -333,13 +333,16 @@ def seq_sum(values, axis=0):
     """
     R's long double sum += values[k] in order along axis (np.sum adds pairwise, np.cumsum in
     order); 0 for no values. R's sum starts at 0, so a zero sum is +0, also of -0 terms: adding 0
-    at the end gives that sign and changes nothing else.
+    at the end gives that sign and changes nothing else. Inf - Inf is NaN without a warning, as in
+    R.
     """
     if not isinstance(values, LongDouble):
         values = np.asarray(values, dtype=np.longdouble)
         if values.shape[axis] == 0:
             return np.sum(values, axis=axis)
-        return np.take(np.cumsum(values, axis=axis), -1, axis=axis) + 0.0
+        with np.errstate(invalid="ignore"):
+            total = np.cumsum(values, axis=axis)
+        return np.take(total, -1, axis=axis) + 0.0
     if values.shape[axis] == 0:
         return LongDouble(np.sum(values.hi, axis=axis))
     total = _exact_sum(values, axis)

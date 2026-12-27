@@ -11,28 +11,12 @@ The list below is what still differs from rwf, in a suggested order.
 
 ## 24/12: start here
 
-- CI: Tests has failed on every push since 21/12 (the last green run was on 21/12, 12:25 UTC), on 24/12 too,
-  the evening the suite passed on the work machine. On 6feb3a1 (run 51759552658) the Windows job passes, and
-  the three ubuntu-latest jobs (numpy 2.5.5, scipy 1.18.1, pandas 3.1.2, statsmodels 0.15.0) fail 7 to 9
-  tests each:
-  - all three: `test_rcompat.py::test_r_sum_and_r_mean_follow_r` (RuntimeWarning "invalid value encountered
-    in accumulate") and `test_sem_syntax_edge.py::test_sample_covariance_not_positive_definite_as_lavaan`
-    (pwf warns "initial model...", lavaan "sample covariance..."; on 3.11 a LinAlgError "Singular matrix");
-  - 3.12 and 3.13: `test_sem_syntax_edge.py::test_fiml_with_a_singular_covariance_warns`;
-    `test_efa_options.py::test_target_q_stops_after_psychs_1000_iterations` and
-    `test_efa_options_match_psych[targetq_gparotation]` (pwf warns "Convergence not obtained in GPFoblq. 2000
-    iterations used", psych does not), `[targetq_starts]` and `[targetq_one_start]` (pwf `0,1,1`, psych
-    `0,0,1`); `test_efa_methods.py::test_hook_matches_psych[c39]`;
-  - 3.11 and 3.12 (3.13 passes): `test_cfa_ordinal_small.py::test_call_shows_the_arguments_given_as_lavaans`
-    (pwf's call has `model.type="cfa"` right after `ordered=TRUE`, lavaan's `std.lv=FALSE`);
-  - 3.11 only: `test_efa_engine.py::test_fa_of_r_cor_matches_psych_in_an_ultra_heywood_case` (objective),
-    `test_glm_logistic_regression.py::test_report_logistic_stops_as_rwf_for_aliased_coefficients_and_zero_weights[quasi_inverse_negative]`
-    (ValueError "array must not contain infs or NaNs"), and the `[s015]` case of
-    `test_rng_alphaboot.py::test_report_alpha_edge_cases_match_rwf` and of its `_with_the_emulated_long_double`
-    twin.
-
-  Run the suite on the work machine to see which of these it shares. The log:
-  `gh run view 51759552658 -R sedzinfo/pwf --log-failed`.
+- CI: look at the first run of Tests after the changes of 27/12 are pushed (it failed on every push since
+  21/12). They were run on Windows only, with Python 3.11, 3.12 and 3.13 and OpenBLAS's routines for Haswell,
+  Sandybridge and Nehalem; Linux and the routines for AVX-512 could not be tried there. The workflow sets
+  `OPENBLAS_CORETYPE: Haswell`, so CI does not show what a processor with AVX-512 changes: on such a machine,
+  run the suite once without it. With `OPENBLAS_CORETYPE=Prescott` (for processors without SSE4.2, which no
+  runner is) six tests of `fm = "wls"` fail on Python 3.13: that fit moves with the last bits of the input.
 - The evening round of 24/12 is in your commit 3c9955b, but not its 64 new files, which are only on the work
   machine: `git add` them there (15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`).
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
@@ -69,7 +53,9 @@ The list below is what still differs from rwf, in a suggested order.
 - Your decisions (24/12):
   - `report_cfa`/`simulate_cfa_fit`: draw the plots on screen as rwf does (up to 41 figures a run), or keep
     the documented difference (PDF only)?
-  - Delete the unused `_model_call_string` (`glm_irt.py`)? Keep `report_irt`'s extra `m2` argument?
+  - Nothing uses `_model_call_string` (`glm_irt.py`) and `_r_pivot` (`glm_logistic_regression.py`; the port of
+    dqrdc2 does its work) any more. They stay for now: delete them later?
+  - Keep `report_irt`'s extra `m2` argument?
   - Row labels of `outlier_test`, the diagnostics and the log: pwf's 0-based index or R's case numbers from 1
     (and `vif` rows: names, or 1..k as R)?
   - `report_logistic`'s extra keys `cmatrix` and `confusion_performance`: keep (list in section 4) or drop?
@@ -234,18 +220,17 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      variances are (at least) a factor 1000 times larger than others", "some observed variances are larger
      than 1000000" and "all observed variables are exogenous; model may not be identified", nor the errors
      "some variables have no values (only missings) or no variance" and "some variables have only 1
-     observation or no finite variance"; whether the Cholesky of a numerically singular sample covariance fails
-     depends on the LAPACK (with x6 = x5 R's fails and lavaan stops, numpy's succeeds and pwf fits); with df <
-     0 lavaan's fitMeasures also gives R's "NaNs produced" twice (qchisq), pwf none;
+     observation or no finite variance"; with df < 0 lavaan's fitMeasures also gives R's "NaNs produced" twice
+     (qchisq), pwf none;
    - the inverse of the information: in the constrained branch `SEMFit._vcov` lacks lavaan's preconditioning
      (z'Iz solved first, with h/d_pre) and its border (h divided by its row norms, where pwf takes
      SVD-orthonormal rows, and a 2*diag(lambda) block for `==`), so fits with nonlinear or inequality
      constraints, and nonsingular constrained fits, keep `_constrained_inverse` (the same with one constraint;
      two or more non-orthogonal constraints in a singular model could differ). FIML keeps
      `_constrained_inverse` too, without lavaan's solve()/ginv rules and warnings; with a singular EM covariance
-     (x3 = x1 + x2) lavaan warns "The EM estimated variance-covariance matrix (Sigma) is (near) singular" and
-     that the gradient is not (near) zero, and reports converged FALSE, where pwf reports converged True
-     (chisq 2345.25 on df 0) with only its own standard-error warning. `_GroupFit` gives the single-group text
+     (x3 = x1 + x2) lavaan also warns that the gradient is not (near) zero and reports converged FALSE, where
+     pwf reports converged True at a point that rounding picks (the log-likelihood moves by 150 between
+     OpenBLAS's routines). `_GroupFit` gives the single-group text
      for a sample covariance that is not positive definite (lavaan: "sample covariance matrix in group: %s is
      not positive-definite", after trying a 1e-5 ridge on fixed.x predictors with a warning), and its vcov is
      `_group_inverse`, not lavaan's solve()/ginv with "Could not compute standard errors!";
@@ -292,7 +277,7 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      flat and their last bits part after 100 or more iterations; matching R needs GPFoblq to follow R's BLAS and
      LAPACK;
    - `fa()` with raw data uses pandas' corr(), not R's cor(): the infert Heywood case moves by 7e-5 with the
-     last bits of the input (see the cov.c decision);
+     last bits of the input (see the cov.c decision), and on some processors also when it is given R's cor();
    - since 25/12 night `fa()` takes non-whole and text nfactors, `hyper`, `smc`, `smooth`, `np_obs`, `p`, `use`
      and `cor` ("cor", "spearman", "kendall") as psych's, and `principal()` `hyper`, `missing` and `impute`;
      TargetQ has psych's maxit 1000, and fa.stats its branch for an infinite objective. Left: nfactors
@@ -302,7 +287,9 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      `principal()` arguments (section 1);
    - TargetQ unconverged at iteration 1000: on its flat criterion R's and pwf's paths part from rounding (f
      2e-12 apart at iteration 10, 3e-7 at 50), so the loadings at the stop can differ by 0.24 (fm = "pa" with
-     an NA Target); the tests leave out the loadings of `targetq_one_start` and `targetq_starts` and mask s;
+     an NA Target); the tests leave out the loadings and hyperplane counts of `targetq_one_start` and
+     `targetq_starts` and mask s. GPArotation's targetQ (2000 iterations) converges on that Target after 1878
+     iterations in R, and in pwf after 1774 or more or not in time, by the processor;
    - a model singular only by rounding: principal of E1-E5 and E1 again (5 components, varimax) has an
      eigenvalue of -5.5e-17 in R (rcond 7e-32: a warning and objective 0) and -1.6e-15 in pwf (rcond 4.4e-16,
      which R would accept: "NaNs produced" and NaN); the opposite happens with three variables;
@@ -346,7 +333,9 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      start(0.1)*x2`) the fit sits on a ridge (F1 ~~ F1 44.6, se 700): the estimates match at 3e-5, the
      modification indices do not (R 37 rows, pwf 39), because lavaan stops early;
    - in theta lavaan's nlminb stops early, so the tests allow est and se 2e-3, scores 1e-3 and MI 5e-3 relative;
-   - `_given_arguments` (the call text) reads Python 3.13's bytecode; its 3.11/3.12 path is untested;
+   - `_theta_blocks` lets numpy's Cholesky decide whether a block of residual covariances is positive definite,
+     where lavaan takes R's chol() (`_rcompat.r_chol`). On singular matrices of 5 or more variables the two
+     part in one of six cases, with up to 4 variables in none of 400;
    - the older `cfa_variant_*` references no longer reproduce byte for byte (1.2e-7 relative at most).
 5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. Rebuilt on 24/12 evening from the
    merged code, every page run (`make site`): all examples run, no page has a Traceback, an error cell or a
@@ -400,8 +389,8 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   - pandas `.cov()`/`.corr()` and `np.corrcoef` where R uses cov.c (lines of 24/12 night; in `_efa.py` and
     `_sem.py` the functions since 25/12 night): `_efa._r_cor` and `_efa.principal`,
     `_factor_scores.py:141/230`, `glm_validity.py:354-384`, `glm_reliability.py:125/169/176/309`,
-    `glm_efa.py:112`, `glm_lda.py:148`, `_fa_parallel.py:61` (`SEMFit.__init__` and `simulate_data` in
-    `_sem.py` follow lavaan's own code);
+    `glm_efa.py:112`, `glm_lda.py:148`, `_fa_parallel.py:61`, and `SEMFit.__init__` in `_sem.py`, which takes
+    R's cov() only for a numerically singular covariance (`simulate_data` there follows lavaan's own code);
   - `_ordinal.py`: `pvalue.scaled` and `baseline.pvalue.scaled` use `chi2.sf`, lavaan `1 - pchisq()`;
   - `random_anova`: R fits with LINPACK's QR and pwf with LAPACK's, so the sums of squares agree to about 1e-13
     relative, 7e-11 in a model-comparison SS that cancels, and 2e-9 with a response offset of 1e6 (where R itself
@@ -447,7 +436,8 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
   input, R does not); `fa(mtcars, 3, fm = "gls")` lands on the other of two optima for raw against matrix
   input (R flips between raw and covariance input too). Long runs where R's own noise grows: biquartimin with
   one start differs by 1e-5 to 2.4e-4 (up to 1.3e-3 in mtcars' oblique.scores weights), the Promax fallback's
-  Phi by 3e-7 (3.3e-6 on Windows, and R2 by 3.4e-7 there: `test_efa_methods`' c39). An R2 at psych's .999 cap
+  Phi by 3e-7 to 3.4e-5, by the processor, and R2 by up to 3.1e-6 (`test_efa_methods`' c39); a `minchi` fit's
+  objective by 3.6e-6 and its loadings by 1.4e-4 (`test_efa_options`' np_obs_minchi). An R2 at psych's .999 cap
   is 1 or .999 by the last bit (the tests accept both). For the infert Heywood case see section 0, item 3.
 - `simulate_cfa_fit` leaves about 44 figures open (matplotlib warns "More than 20 figures", and the site shows
   them under the cell; see the decision on drawing its plots).
@@ -476,11 +466,7 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
     0 with an estimated dispersion, and on a full-rank fit whose working weights underflow to 0);
   - glm.fit's warnings ("step size truncated ...", "algorithm stopped at boundary value", "fitted
     probabilities numerically 0 or 1 occurred", "non-integer #successes") come from fitting, which statsmodels
-    does in pwf: `report_logistic` refits as glm.fit (`_r_glm`, its errors included) but gives none of them;
-  - `_r_glm`'s `_r_pivot` takes the norms left from numpy's QR, not dqrdc2's downdated ones, so a column within
-    rounding of glm.fit's tolerance (1e-11) could be kept where R drops it (never seen); a runaway fit such as
-    `quasi(link = "inverse")` with y in {-1, 1, 2} reaches other magnitudes than R's (2.5e16 against 5e19),
-    with the same rank and the same stop.
+    does in pwf: `report_logistic` refits as glm.fit (`_r_glm`, its errors included) but gives none of them.
 - `simulate_data` (lavaan's skewness, kurtosis, empirical, ov.var, standardized and thresholds since 24/12
   night): skewed or kurtotic data agree with R to about 2.5e-8, not to the last bit (lavaan's nlminb stops
   near the Fleishman root; it would need a port of nlminb); `empirical` relies on numpy's dgesdd giving R's

@@ -3,9 +3,9 @@ import warnings
 import numpy as np
 import pytest
 
-from pwf._rcompat import (r_boxplot_stats, r_cov, r_curve, r_density, r_hist, r_layout_as_tree,
-                          r_layout_in_circle, r_lowess, r_merge_rows, r_ppoints, r_pretty, r_qqnorm,
-                          r_quantile7)
+from pwf._rcompat import (r_boxplot_stats, r_chol, r_cov, r_curve, r_density, r_hist,
+                          r_layout_as_tree, r_layout_in_circle, r_lowess, r_merge_rows, r_ppoints,
+                          r_pretty, r_qqnorm, r_quantile7)
 
 
 def test_density_matches_r(reference, load_data):
@@ -319,6 +319,37 @@ def test_r_cov_matches_r_to_the_last_bit(reference, case):
     y = None if columns_y is None else x[:, columns_y]
     result = r_cov(x[:, columns_x], y, use=use, cor=cor)
     np.testing.assert_array_equal(result, r_cov_expected(reference, case))
+
+
+@pytest.mark.parametrize("products, divisor, factor", [
+    # R 4.6.2 with its reference BLAS: sprintf("%a", chol(products / divisor)), column by column
+    ([[15, -10, -2, 6, 5], [-10, 21, -2, -1, 11], [-2, -2, 18, -13, -4], [6, -1, -13, 17, 5],
+      [5, 11, -4, 5, 16]], 7,
+     ["0x1.76bee17a3789dp+0", "-0x1.f3a92ca2f4b7cp-1", "0x1.6e52c3f2bc996p+0",
+      "-0x1.8fba8a1bf6f96p-3", "-0x1.54c40f9467ffcp-2", "0x1.8e74a8f908747p+0",
+      "0x1.2bcbe794f93bp-1", "0x1.32b0746bf733p-2", "-0x1.0e4378ee0107cp+0", "0x1.e0b36c910bbbep-1",
+      "0x1.f3a92ca2f4b7cp-2", "0x1.6e52c3f2bc995p+0", "0x0p+0", "0x1.10ab24a39175ep-53",
+      "0x1.6a09e667f3bcdp-26"]),
+    ([[27, -6, -8, 11, 21], [-6, 19, 9, -6, 13], [-8, 9, 18, -1, 1], [11, -6, -1, 7, 5],
+      [21, 13, 1, 5, 34]], 3, None),
+])
+def test_chol_of_a_singular_matrix_as_r(products, divisor, factor):
+    """The fifth variable is the sum of the first two, so the last bits decide whether R's chol() stops:
+    it factors the first matrix and stops for the second ("the leading minor of order 5 is not
+    positive"). numpy decides both the other way."""
+    result = r_chol(np.array(products) / divisor)
+    if factor is None:
+        assert result is None
+        return
+    assert [value.hex() for value in result.T[np.tril_indices(5)].tolist()] == [
+        float.fromhex(value).hex() for value in factor]
+    np.testing.assert_array_equal(np.tril(result, -1), 0)
+
+
+def test_chol_reads_the_upper_triangle_and_refuses_nan_as_r():
+    """R 4.6.2: chol(matrix(c(4, 99, 2, 5), 2)) is [2 1; 0 2]; chol() of a matrix with NaN stops."""
+    np.testing.assert_array_equal(r_chol(np.array([[4.0, 2.0], [99.0, 5.0]])), [[2, 1], [0, 2]])
+    assert r_chol(np.array([[1.0, np.nan], [np.nan, 1.0]])) is None
 
 
 @pytest.mark.parametrize("arg, expected", [

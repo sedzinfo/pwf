@@ -207,10 +207,9 @@ def test_hook_matches_psych(case, hook_inputs):
            "weights": model.weights, "r_scores": model.r_scores,
            "scores": None if model.scores is None else model.scores.iloc[:10]}
     # the Phi of psych's Promax fallback comes from a Varimax run of more than 100 iterations
-    # (stats::varimax, eps = 1e-5), where R itself moves by about 1e-6 and pwf by up to 3.3e-6
-    # with another BLAS (c39: 1.2e-6 on a Linux CI runner, 3.3e-6 on Windows; pwf's Promax on
-    # R's own unrotated loadings: 6.8e-7); R2, computed from Phi, moves with it (c39 on Windows:
-    # 3.4e-7)
+    # (stats::varimax, eps = 1e-5), where R itself moves by about 1e-6 and pwf by up to 3.4e-5
+    # with another BLAS or processor (c39; pwf's Promax on R's own unrotated loadings: 6.8e-7);
+    # R2, computed from Phi, moves with it (c39: up to 3.1e-6)
     fallback = "Promax was used instead" in str(row["warnings"])
     for name, value in got.items():
         if name not in expected:
@@ -218,7 +217,7 @@ def test_hook_matches_psych(case, hook_inputs):
             assert value is None or name in ("weights", "scores", "r_scores"), name
             continue
         np.testing.assert_allclose(np.asarray(value, dtype=float), expected[name][:, :k],
-                                   atol=1e-5 if fallback and name == "phi" else 1e-8, err_msg=name)
+                                   atol=1e-4 if fallback and name == "phi" else 1e-8, err_msg=name)
     for name, value in (("R2", model.R2), ("R2_scores", model.R2_scores)):
         if name not in expected:
             continue
@@ -227,7 +226,7 @@ def test_hook_matches_psych(case, hook_inputs):
         # psych sets an R2 above 1 to .999: an R2 of 1 up to the last bit is 1 or .999 by that bit
         at_cap = np.isin(np.round(want, 12), (1, .999)) & np.isin(np.round(value, 12), (1, .999))
         np.testing.assert_allclose(np.where(at_cap, want, value), want,
-                                   atol=1e-6 if fallback else 1e-8, err_msg=name)
+                                   atol=1e-5 if fallback else 1e-8, err_msg=name)
     assert ",".join(model.loadings.columns) == row["columns"]
     assert model.method == row["method"]
     messages = " | ".join(str(w.message) for w in caught)

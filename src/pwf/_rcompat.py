@@ -2837,3 +2837,76 @@ def r_cov(x, y=None, use="everything", cor=False, kendall=False):
     if y is None:
         np.fill_diagonal(out, 1.0)  # ANS(i,i) = 1.0, also for a column with an NA
     return out
+
+
+def _blas_chol(x):
+    """
+    The upper Cholesky factor of x by numpy's LAPACK (OpenBLAS), or None where rounding decides whether
+    x has one: numpy stops, or a pivot is at most 1e-10 times its variable's variance.
+    """
+    try:
+        factor = np.linalg.cholesky(x.T).T  # numpy reads the lower triangle, R the upper one
+    except np.linalg.LinAlgError:
+        return None
+    return factor if np.all(np.diag(factor) ** 2 > 1e-10 * np.diag(x)) else None
+
+
+def _dpotrf2(rows, start, stop):
+    """
+    LAPACK's dpotrf2 (the recursive Cholesky factorization, uplo = "U") of the variables start:stop of a
+    matrix given as a list of rows, whose upper triangle becomes the factor. The sums run in the order of
+    the reference BLAS, without fused multiply-adds. False when a pivot is not positive.
+    """
+    size = stop - start
+    if size == 1:
+        if not rows[start][start] > 0:  # also NaN
+            return False
+        rows[start][start] = math.sqrt(rows[start][start])
+        return True
+    middle = start + size // 2
+    if not _dpotrf2(rows, start, middle):
+        return False
+    for j in range(middle, stop):  # dtrsm: the upper right block A12 = inv(A11') A12
+        for i in range(start, middle):
+            total = rows[i][j]
+            for k in range(start, i):
+                total -= rows[k][i] * rows[k][j]
+            rows[i][j] = total / rows[i][i]
+    for j in range(middle, stop):  # dsyrk: the lower right block A22 = A22 - A12' A12
+        for i in range(middle, j + 1):
+            total = 0.0
+            for k in range(start, middle):
+                total += rows[k][i] * rows[k][j]
+            rows[i][j] -= total
+    return _dpotrf2(rows, middle, stop)
+
+
+def r_chol(x):
+    """
+    R's chol() of a symmetric matrix: the upper triangular U with U'U = x (of x only the upper triangle
+    counts), or None where R stops ("the leading minor of order k is not positive").
+
+    Whether a numerically singular matrix has a factor follows from the last bits of the sums, which
+    numpy's OpenBLAS adds in another order on another processor. Where rounding decides, the factor comes
+    from a port of LAPACK's dpotrf2, which R's chol() uses up to 64 variables: the decision and the factor
+    are then R's (reference BLAS) to the last bit. With more variables LAPACK works in blocks, so the last
+    bits can differ. Any other factor is numpy's.
+
+    Parameters:
+    x (numpy.ndarray): A symmetric matrix.
+
+    Returns:
+    numpy.ndarray or None: the upper triangular factor.
+
+    Examples:
+    >>> r_chol(np.array([[4.0, 2.0], [2.0, 5.0]])).tolist()
+    [[2.0, 1.0], [0.0, 2.0]]
+    >>> r_chol(np.array([[1.0, 2.0], [2.0, 4.0]])) is None
+    True
+    """
+    x = np.asarray(x, dtype=float)
+    factor = _blas_chol(x)
+    if factor is not None:
+        return factor
+    rows = np.triu(x).tolist()
+    return np.array(rows) if _dpotrf2(rows, 0, len(rows)) else None

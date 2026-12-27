@@ -2586,18 +2586,20 @@ def _given_arguments(frame, signature=None):
         instructions = list(dis.get_instructions(frame.f_code))
     except (TypeError, ValueError):
         return None
-    index = next((k for k, ins in enumerate(instructions) if ins.offset == frame.f_lasti), None)
-    if index is None or instructions[index].opname not in ("CALL", "CALL_KW"):
+    # f_lasti is the offset of the call, or in Python 3.11 and 3.12 that of its last inline cache
+    # entry, which dis leaves out: the call is the last instruction up to there
+    index = sum(ins.offset <= frame.f_lasti for ins in instructions) - 1
+    if index < 1 or instructions[index].opname not in ("CALL", "CALL_KW"):
         return None
-    call, keywords = instructions[index], []
+    call, keywords, previous = instructions[index], [], instructions[index - 1]
+    if previous.opname == "PRECALL":  # Python 3.11 has it between KW_NAMES and CALL
+        previous = instructions[index - 2]
     if call.opname == "CALL_KW":
-        previous = instructions[index - 1]
         if previous.opname != "LOAD_CONST" or not isinstance(previous.argval, tuple):
             return None
         keywords = list(previous.argval)
-    else:
-        names = [ins for ins in instructions[max(index - 2, 0):index] if ins.opname == "KW_NAMES"]
-        keywords = list(names[-1].argval) if names else []
+    elif previous.opname == "KW_NAMES":  # its argval is unknown to Python 3.11's dis
+        keywords = list(frame.f_code.co_consts[previous.arg])
     signature = _FIT_ARGUMENTS if signature is None else signature
     positional = call.arg - len(keywords)
     if positional < 0 or positional > len(signature):

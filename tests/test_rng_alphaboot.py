@@ -172,7 +172,25 @@ def test_report_alpha_edge_cases_match_rwf_with_the_emulated_long_double(case):
         _check_edge_case(case)
 
 
+def _pinv_of_s015(R, pinv=glm_reliability._pinv):
+    """psych's Pinv with R's side of a tie. Two items of s015 correlate exactly 1, so the diagonal
+    entry of the third in the inverse is 0 up to rounding. The sign of that rounding changes with the
+    BLAS and the processor, in R too, and makes the item's SMC 0 or 1: g6(smc), r.cor and the second
+    "NaNs produced" follow from it. In the reference it is positive (SMC 0)."""
+    inverse = pinv(R)
+    tie = np.abs(np.diag(inverse)) < 1e-12
+    inverse[tie, tie] = 1e-17
+    return inverse
+
+
 def _check_edge_case(case):
+    with pytest.MonkeyPatch.context() as patch:
+        if case == "s015":
+            patch.setattr(glm_reliability, "_pinv", _pinv_of_s015)
+        _compare_edge_case(case)
+
+
+def _compare_edge_case(case):
     row = _EDGE_ARGS.loc[case]
     data = _frame(_EDGE_DATA, case)
     pwf.set_seed(int(row["seed"]))

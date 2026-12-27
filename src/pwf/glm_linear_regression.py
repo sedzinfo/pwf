@@ -346,22 +346,26 @@ def _outlier_test(model, cutoff=0.05, n_max=10):
 ##########################################################################################
 # DURBIN WATSON TEST (internal, mirrors car::durbinWatsonTest.lm, method="resample")
 ##########################################################################################
+def _sum_in_order(v):
+    """The sum of ``v`` (along the first axis of a matrix) added in order in double from 0 on, as the reference BLAS
+    adds it: ``np.sum`` adds pairwise, and numpy's ``@`` in an order that changes with the processor."""
+    v = np.asarray(v, dtype=float)
+    return np.add.accumulate(v)[-1] + 0.0 if len(v) else np.zeros(v.shape[1:])  # + 0.0: -0 is 0, as from 0 on
+
+
 def _dnrm2(v):
     """Reference BLAS ``dnrm2`` (LAPACK 3.10+) for ordinary magnitudes: sqrt of the sequential sum of squares."""
-    acc = 0.0
-    for x in v:
-        acc += x * x
-    return math.sqrt(acc)
+    return math.sqrt(_sum_in_order(v * v))
 
 
 def _dqrdc2(x, tol=1e-7):
     """R's ``dqrdc2`` (LINPACK with limited column pivoting): Householder QR of ``x`` (a list of columns).
 
-    Returns ``(qr, qraux, jpvt, k)`` as R's ``lm.fit`` gets them (``k`` = rank), every operation in the
-    order of the Fortran code (BLAS level 1 as the reference implementation: sequential sums, no fused
-    multiply-add), so the doubles are the same ones R computes with the reference BLAS.
+    Returns ``(qr, qraux, jpvt, k)`` as R's ``lm.fit`` gets them (``qr`` a list of columns, ``k`` = rank), every
+    operation in the order of the Fortran code (BLAS level 1 as the reference implementation: sequential sums, no
+    fused multiply-add), so the doubles are the same ones R computes with the reference BLAS.
     """
-    qr = [list(col) for col in x]
+    qr = [np.array(col, dtype=float) for col in x]
     p = len(qr)
     n = len(qr[0]) if p else 0
     jpvt = list(range(p))
@@ -386,18 +390,12 @@ def _dqrdc2(x, tol=1e-7):
             continue
         if col[l] != 0.0:
             nrmxl = math.copysign(nrmxl, col[l])
-        inv = 1.0 / nrmxl
-        for i in range(l, n):
-            col[i] = inv * col[i]
+        col[l:] = 1.0 / nrmxl * col[l:]
         col[l] = 1.0 + col[l]
         for j in range(l + 1, p):
             cj = qr[j]
-            dot = 0.0
-            for i in range(l, n):
-                dot += col[i] * cj[i]
-            t = -dot / col[l]
-            for i in range(l, n):
-                cj[i] = cj[i] + t * col[i]
+            t = -_sum_in_order(col[l:] * cj[l:]) / col[l]
+            cj[l:] = cj[l:] + t * col[l:]
             if qraux[j] != 0.0:
                 tt = max(1.0 - (abs(cj[l]) / qraux[j]) ** 2, 0.0)
                 if abs(tt) < 1e-6:
@@ -410,6 +408,24 @@ def _dqrdc2(x, tol=1e-7):
     return qr, qraux, jpvt, min(k - 1, n)
 
 
+def _dqrsl(qr, qraux, k, y, transpose=False):
+    """LINPACK's ``dqrsl`` with the decomposition of ``_dqrdc2``: ``Q y``, or ``Q'y`` with ``transpose``.
+
+    ``y`` is a vector, or a matrix of which every column is transformed. The operations have the order of the Fortran
+    code, as in ``_dqrdc2``, so the doubles are R's with the reference BLAS.
+    """
+    y = np.array(y, dtype=float)
+    reflections = range(min(k, len(y) - 1))
+    for j in reflections if transpose else reversed(reflections):
+        if qraux[j] != 0.0:
+            v = np.array(qr[j][j:])
+            v[0] = qraux[j]  # dqrsl puts qraux on the diagonal while it applies the transformation
+            v = v.reshape((-1,) + (1,) * (y.ndim - 1))
+            t = -_sum_in_order(v * y[j:]) / v[0]
+            y[j:] = y[j:] + t * v
+    return y
+
+
 def _lm_residuals_exact(X, Y):
     """Residuals of ``lm.fit(X, Y)`` (one fit per column of ``Y``) as R computes them: ``dqrdc2`` on ``X`` and
     ``dqrsl`` (job 1110) on every column, with the reference BLAS's order of operations.
@@ -417,7 +433,7 @@ def _lm_residuals_exact(X, Y):
     The bootstrap of ``car::durbinWatsonTest`` compares DW statistics that are equal up to rounding (a column
     that repeats one residual has residuals of exactly 0 in R, a column that reproduces the observed order has
     the observed DW), so the last bit of every residual decides ``p``; statsmodels' own QR has other last bits.
-    Vectorised over the columns of ``Y``; the Householder vectors come from the scalar ``_dqrdc2``.
+    Vectorised over the columns of ``Y``; the Householder vectors come from ``_dqrdc2``.
     """
     Y = np.asarray(Y, dtype=float)
     n, reps = Y.shape

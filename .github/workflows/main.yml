@@ -34,6 +34,10 @@ jobs:
     env:
       NLTK_DATA: ${{ github.workspace }}/.nltk_data
       PWF_HUNSPELL_DIR: ${{ github.workspace }}/.hunspell
+      # The runners have different processors, and OpenBLAS (inside the numpy and scipy wheels) takes other
+      # routines on another processor: the last bits of the results change, and with them the end of a few
+      # ill-conditioned fits. Every run takes the routines for AVX2, which all runners have
+      OPENBLAS_CORETYPE: Haswell
     steps:
       - uses: actions/checkout@v5
 
@@ -78,6 +82,10 @@ jobs:
           9eb52cdeab6c87a4988df7d2845caaa39cd9bdc93b45bc2e3c228f8070807767  en_US.dic
           5b5d3effe419c8078827fe0f297e3beefc0e50d56427707033b2b17ddbaadf4c  en_US.aff
           EOF
+
+      # the processor's instructions and the OpenBLAS in use, for a failure that comes and goes
+      - name: Show what numpy runs on
+        run: python -c "import numpy, scipy.linalg; numpy.show_runtime()"
 
       # -ra lists every skipped test with its reason at the end of the log
       - name: Run the tests

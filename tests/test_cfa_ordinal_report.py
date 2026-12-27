@@ -1,4 +1,5 @@
 """Categorical (WLSMV) cfa(ordered = ...) and what report_cfa / plot_cfa take from it, against rwf + lavaan."""
+import inspect
 import warnings
 
 import numpy as np
@@ -6,6 +7,7 @@ import pandas as pd
 import pytest
 
 from conftest import _load_reference
+from pwf._ordinal import _given_arguments
 from pwf.glm_sem import cfa, plot_cfa, plot_cfa_gg, report_cfa, sem
 
 ITEMS = [f"E{i}" for i in range(1, 6)] + [f"N{i}" for i in range(1, 6)]
@@ -72,6 +74,20 @@ def test_call_text_equals_lavaans(df, reference):
     text = "".join(mine).replace("model=MODEL,data=df,ordered=ITEMS", "model=cfa_ordinal_model,data=cfa_ordinal_df,"
                                                                        "ordered=cfa_ordinal_items")
     assert text == "".join(expected)
+
+
+def test_the_call_shows_only_its_own_arguments():
+    """The names come from the bytecode, which every Python version writes differently: 3.11 and 3.12 keep
+    the keywords of a call in the last argument in the same place as those of the call around it."""
+    def given(model, data, std_lv=False, ordered=None):
+        return _given_arguments(inspect.currentframe().f_back)
+
+    assert given("F =~ E1", None) == ["model", "data"]
+    assert given("F =~ E1", None, ordered=True, std_lv=False) == ["model", "data", "ordered", "std_lv"]
+    assert given(data=None, model="F =~ E1") == ["data", "model"]
+    assert given("F =~ E1", dict(E1=1)) == ["model", "data"]
+    assert given("F =~ E1", dict(E1=1), ordered=dict(E1=1)) == ["model", "data", "ordered"]
+    assert given(*["F =~ E1", None]) is None  # cannot be read
 
 
 def test_plots_accept_the_ordinal_fit(fit):
