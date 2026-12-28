@@ -25,7 +25,7 @@ An editor makes Python easier to use. It is optional, and both are free, from Po
 
 ### 3. Install pwf
 
-pwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: **Terminal > New Terminal**). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python:
+pwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: **Terminal > New Terminal**). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python. On macOS and Linux, write `python3` instead of `python` in the first command:
 
 ```bash
 python -m venv .venv

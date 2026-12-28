@@ -835,6 +835,9 @@ ggplot2's point and line sizes, theme_bw's lines and colors and `plot_cfa_gg`'s 
   - the Excel helpers' `writer`/`sheetname`/`comments`/`decimals` arguments (with a DeprecationWarning).
   - Decided 23/11: remove them at the first release.
 - [ ] No release or tag yet (`pyproject.toml` says 0.2.0).
+- [ ] README, Installation, on Linux: step 1 says to run the installer from python.org, which has none for
+  Linux (only the source code). On Ubuntu, Debian and Mint, step 3's `python3 -m venv` also needs the package
+  `python3-venv`, which does not come with Python. Say `sudo apt install python3 python3-venv` in step 1?
 - [ ] Data: pwf ships rwf's data sets and their help texts under GPL-3, but most data sets have no license
   that allows it. `admission` (nonprofit use only), `blood_pressure` (informational use only) and the BFI
   item text of `personality` (non-commercial use only) don't fit it, and the Big Five paragraphs in the
