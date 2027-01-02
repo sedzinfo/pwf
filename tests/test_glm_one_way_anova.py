@@ -243,6 +243,50 @@ def test_compute_aov_es(load_data, reference, case, ss):
     assert_matches_reference(result, reference(f"compute_aov_es_{case}_{ss}"))
 
 
+# Models with aliased coefficients, as aliased_models in make_reference.R
+ALIASED_MODELS = {
+    "empty_cell": "bp_before ~ C(sex, Sum) * C(agegrp, Sum)",
+    "determined": "bp_before ~ C(agegrp, Sum) + C(group, Sum) + C(sex, Sum)",
+    "determined_first": "bp_before ~ C(group, Sum) + C(agegrp, Sum) * C(sex, Sum)",
+    "confounded": 'Q("yield") ~ C(block, Sum) + C(N, Sum) * C(P, Sum) * C(K, Sum)',
+}
+
+
+@pytest.mark.parametrize("case", ALIASED_MODELS)
+@pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
+def test_compute_aov_es_with_aliased_coefficients(load_data, reference, capsys, case):
+    """
+    summary.aov has no row for a term that adds no degrees of freedom (Type I), car::Anova compares models and
+    leaves such a term missing (Type II, with a note), and stops for Type III.
+    """
+    import statsmodels.formula.api as smf
+    if case == "confounded":
+        data = reference("npk")
+    else:
+        data = load_data("blood_pressure")
+        data["group"] = np.where(data["agegrp"] == "30-45", "young", "old")
+    if case == "empty_cell":
+        data = data[~((data["sex"] == "Male") & (data["agegrp"] == "60+"))]
+    model = smf.ols(ALIASED_MODELS[case], data=data).fit()
+    assert_matches_reference(anova.compute_aov_es(model, ss="I"), reference(f"compute_aov_es_{case}_I"), atol=1e-10)
+    assert capsys.readouterr().err == ""
+    assert_matches_reference(anova.compute_aov_es(model, ss="II"), reference(f"compute_aov_es_{case}_II"), atol=1e-10)
+    assert capsys.readouterr().err == ("Note: model has aliased coefficients\n"
+                                       "      sums of squares computed by model comparison\n")
+    with pytest.raises(ValueError, match="there are aliased coefficients in the model"):
+        anova.compute_aov_es(model, ss="III")
+
+
+def test_compute_aov_es_with_scales_far_apart_is_not_aliased(load_data):
+    """R judges each column by its own size, so a covariate in very large units is no reason for a note."""
+    import statsmodels.formula.api as smf
+    data = load_data("insurance")
+    data["cents"] = data["charges"] * 1e10
+    small = anova.compute_aov_es(smf.ols("bmi ~ charges + C(smoker, Sum)", data=data).fit(), ss="II")
+    large = anova.compute_aov_es(smf.ols("bmi ~ cents + C(smoker, Sum)", data=data).fit(), ss="I")
+    assert small["Df"].tolist() == large["Df"].tolist() == [1, 1, 1335]
+
+
 def test_compute_aov_es_keeps_the_order_of_the_formula(load_data):
     # R: compute_aov_es(aov(charges ~ age + smoker * region, insurance), ss = "I");
     # patsy puts age last
@@ -386,7 +430,9 @@ def test_compute_aov_es_call_spacing(df_blood_pressure):
     ("bp_before ~ I((bp_after-100)*2) + I(-bp_after)",
      "bp_before ~ I((bp_after - 100) * 2) + I(-bp_after)"),
     ("bp_before ~ I(bp_after == 150) + I(bp_after>=140) + I(bp_after != 1) + sex",
-     "bp_before ~ I(bp_after == 150) + I(bp_after >= 140) + I(bp_after !=     1) + sex")])
+     "bp_before ~ I(bp_after == 150) + I(bp_after >= 140) + I(bp_after !=     1) + sex"),
+    # patsy's Q() for names Python can't read, which R writes plain or in backticks
+    ("Q('bp_before') ~ C(Q(\"sex\"), Sum) + agegrp", "bp_before ~ sex + agegrp")])
 @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.SingularMatrixWarning")
 def test_compute_aov_es_call_is_r_deparse(df_blood_pressure, formula, expected):
     # R: compute_aov_es(aov(<formula>, blood_pressure))$call,
@@ -436,6 +482,20 @@ def test_report_manova_puts_main_effects_before_interactions(load_data, capsys):
     np.testing.assert_allclose(result["type_three"]["test stat"], [0.7930834997968, 0.0108464859421,
                                                                    0.0356687065705, 0.063818380115],
                                rtol=1e-9)
+
+
+@pytest.mark.parametrize("formula, call", [
+    # R: toString(deparse(manova(cbind(yield, foo) ~ N * P * K, data = npk)$call)) and the same with `my y`
+    ('Q("yield") + foo ~ C(N, Sum) * C(P, Sum) * C(K, Sum)', "manova(cbind(yield, foo) ~ N * P * K, data = npk)"),
+    ("foo + Q('my y') ~ C(N, Sum)", "manova(cbind(foo, `my y`) ~ N, data = npk)"),
+])
+def test_report_manova_writes_the_call_as_r(reference, capsys, formula, call):
+    from statsmodels.multivariate.manova import MANOVA
+    npk = reference("npk")
+    npk["foo"] = npk["yield"].to_numpy()[::-1]
+    npk["my y"] = npk["yield"] ** 2
+    result = anova.report_manova(MANOVA.from_formula(formula, data=npk))
+    assert result["call"].iloc[0, 0] == call
 
 
 def test_report_manova_stops_on_residuals_of_low_rank(load_data):

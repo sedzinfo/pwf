@@ -219,19 +219,15 @@ def test_compute_scores_matches_rwf(reference):
     np.testing.assert_allclose(scores, reference("compute_scores")["ability"], atol=1e-12)
 
 
-def test_compute_ability_plot_matches_rwf(reference, monkeypatch):
-    """With plot=True rwf draws the curves and returns the likelihood and posterior scaled up by tens."""
-    titles = []
-    draw = glm_irt_t.plot_icc_thurstonian
-    monkeypatch.setattr(glm_irt_t, "plot_icc_thurstonian",
-                        lambda data, title: titles.append(title) or draw(data, title))
+def test_compute_ability_plot_matches_rwf(reference, shown):
+    """With plot=True rwf print()s the curves and returns the likelihood and posterior scaled up by tens."""
     eta, gamma, lam, psi = _tirt_example()
     result = glm_irt_t.compute_ability([1, 1, 0, 0, 1, 1, 0, 0], eta, gamma, lam, psi, plot=True)
     expected = reference("compute_ability_plot")
     assert list(result["icc"].columns) == list(expected.columns)
     np.testing.assert_allclose(result["icc"].to_numpy(float), expected.to_numpy(float), rtol=1e-12)
     np.testing.assert_allclose(result["product"], expected["product"], rtol=1e-12)
-    assert titles == reference("compute_ability_plot_title")["title"].tolist()
+    assert [plot.labels.title for plot in shown] == reference("compute_ability_plot_title")["title"].tolist()
 
 
 def test_score_tirt_pattern_options_match_rwf(reference):

@@ -1,0 +1,219 @@
+---
+title: "Training and testing models"
+description: "Evaluate classification models with pwf: ROC curves, confusion matrices, separability plots, performance at different cut-offs, k-fold cross-validation, and train-test splits."
+---
+
+```{python}
+#| include: false
+%run _setup.py
+```
+
+## Description
+
+This shows the output of useful functions for training and testing from the package pwf, the Python port of [rwf](https://sedzinfo.github.io/rwf/), which give the same results as rwf's. The functions include plotting ROC curves, confusion matrices, separability plots, and evaluating confusion matrix performance at different cut-off points. Additionally, it demonstrates splitting data for k-fold cross-validation (`k_fold`) and into random train, test and validation sets (`k_sample`), scaling data, and calculating confusion matrix statistics.
+
+Installation instructions for pwf can be found [here](https://github.com/sedzinfo/pwf). `k_fold` and `k_sample` also make the data sets of xgboost, so they need `pip install "pwf[xgboost]"`.
+
+The code can be found [here](https://github.com/sedzinfo/pwf/blob/main/src/pwf/functions_train_test.py)
+
+## Plot Receiver Operating Characteristic ROC Curve
+
+`plot_roc` returns two plots, one with each level of the observed outcome as the control level. pwf draws R's random numbers, so after `set_seed(1)` the data of this article are those of rwf's.
+
+```{python}
+#| fig-alt:
+#|   - "ROC curve of random predictions, sensitivity against specificity, with control level 1: the curve stays close to the diagonal line of chance."
+#|   - "ROC curve of the same random predictions with control level 0: the curve again stays close to the diagonal."
+#|   - "ROC curve of strongly related predictions with control level 1: the curve rises straight to the top left corner, far above the diagonal, with an AUC near 100%."
+#|   - "ROC curve of the same predictions with control level 0: again close to the top left corner, with an AUC near 100%."
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from pwf import get_rng, set_seed
+from pwf.datasets import load_dataset
+from pwf.functions_generate_data import generate_correlation_matrix
+from pwf.functions_train_test import (
+    compute_proportion_accurate,
+    confusion,
+    confusion_matrix_percent,
+    k_fold,
+    k_sample,
+    plot_confusion,
+    plot_confusion_extended,
+    plot_roc,
+    plot_separability,
+    recode_scale_dummy,
+    result_confusion_performance,
+)
+
+set_seed(1)
+rng = get_rng()
+# Observed vector binary
+observed = rng.rbinom(n=100, size=1, prob=0.5)
+# Predicted vector continuous
+predicted = rng.runif(n=100)
+for plot in plot_roc(observed=observed, predicted=predicted).values():
+    plot.show()
+
+# An example with a good prediction
+correlation_matrix = np.array([[1, 0.999], [0.999, 1]])
+df = generate_correlation_matrix(correlation_matrix=correlation_matrix, nrows=1000)
+observed = (df["X1"].abs() >= 1).astype(int)
+predicted = df["X2"].abs()
+predicted = (predicted - predicted.min()) / (predicted.max() - predicted.min())
+for plot in plot_roc(observed=observed, predicted=predicted).values():
+    plot.show()
+```
+
+## Plot Confusion Matrix
+
+```{python}
+#| fig-alt:
+#|   - "Confusion matrix heatmap of 6 observations in 3 classes: 2 in each diagonal cell and 0 elsewhere, with accuracy and kappa equal to 1 in the caption."
+#|   - "Confusion matrix heatmap of male and female: 10 correct in each diagonal cell and 2 males predicted as female, with accuracy 0.91 in the caption."
+plot_confusion(observed=[1, 2, 3, 1, 2, 3], predicted=[1, 2, 3, 1, 2, 3]).show()
+observed = ["male"] * 10 + ["female"] * 10 + ["male"] * 2
+predicted = ["male"] * 10 + ["female"] * 10 + ["female"] * 2
+plot_confusion(observed=observed, predicted=predicted).show()
+```
+
+## Plot Separability
+
+This function generates a separability plot with plotnine. It shows the density distribution of predicted probabilities for different observed categories. The plot helps to visualize how well the predicted probabilities separate the different observed categories.
+
+```{python}
+#| fig-alt: "Density curves of the predicted probabilities for observed 0 and observed 1: the curve for 0 lies mostly below 0.3 and the curve for 1 mostly above it, with little overlap."
+set_seed(1)
+df = generate_correlation_matrix(correlation_matrix=correlation_matrix, nrows=1000)
+observed = (df["X1"].abs() >= 1).astype(int)
+predicted = df["X2"].abs()
+predicted = (predicted - predicted.min()) / (predicted.max() - predicted.min())
+plot_separability(observed=observed, predicted=predicted).show()
+```
+
+## Plot Confusion Matrix Performance
+
+This function evaluates the performance of a confusion matrix at different cut-off points. It iterates through a range of cut-off points, predicts 1 above the cut-off and 0 otherwise, and calculates the confusion matrix. The observed outcome has to be coded 0 and 1. For each cut-off it gives the proportion of correct classifications (`Overall`), the precision of the predictions 0 and 1 (`Column_Observed.1` and `Column_Observed.2`) and the recall of the outcomes 0 and 1 (`Row_Predicted.1` and `Row_Predicted.2`). It picks the cut-off with the highest `Mean_proportion`, the mean $M$ of these precision and recall values, each rounded to two decimals:
+
+$$M=\frac{1}{4}\left(\frac{n_{00}}{n_{0+}}+\frac{n_{11}}{n_{1+}}+\frac{n_{00}}{n_{+0}}+\frac{n_{11}}{n_{+1}}\right)$$
+
+where $n_{ij}$ is the number of cases predicted as $i$ and observed as $j$, and $+$ is the sum over both classes.
+
+The first example uses the 1000 cases of the separability plot. The table has a row for each of the 101 cut-offs; these are the ones around the best:
+
+```{python}
+#| include: false
+figure_size(9, 6)
+```
+
+```{python}
+#| fig-alt: "Proportion correct against cut point from 0 to 1 for the overall rate and for the precision and recall of each class: the overall line peaks near 1 at the cut point 0.26, marked by a vertical line."
+result = result_confusion_performance(observed=observed, predicted=predicted, step=0.01)
+result["plot_performance"].show()
+result["cut_performance"].iloc[22:32]
+result["cut"]
+result["confusion_matrix"]
+```
+
+```{python}
+#| include: false
+figure_size(9, 6)
+```
+
+```{python}
+#| fig-alt: "The same plot for ten cases, over ten cut points from 0.05 to 0.95: the overall rate rises to its peak of 0.9 at the cut point 0.55, marked by a vertical line, and falls after it."
+result = result_confusion_performance(
+    observed=[0, 0, 0, 0, 1, 0, 1, 1, 1, 1],
+    predicted=[0.05, 0.12, 0.28, 0.38, 0.42, 0.52, 0.58, 0.71, 0.83, 0.96],
+)
+result["plot_performance"].show()
+result["cut_performance"]
+result["cut"]
+result["confusion_matrix"]
+```
+
+The second example has ten cases, so its table can be checked by hand. The best cut-off is 0.55: 9 of the 10 cases are classified correctly, and `Mean_proportion` is (0.83 + 1 + 1 + 0.80) / 4 = 0.9075.
+
+## KFOLD
+
+`k_fold` puts the rows at random into `k` folds for k-fold cross-validation: each fold is the test set once, and the other folds form the train set.
+
+```{python}
+set_seed(1)
+df_infert = load_dataset("infert")
+mtcars = sm.datasets.get_rdataset("mtcars").data
+infert_formula = "case ~ age + parity + education + spontaneous + induced"
+mtcars_formula = "mpg ~ cyl + disp + hp + drat + wt + qsec + vs + am + gear + carb"
+result = k_fold(df=df_infert, k=10, model_formula=infert_formula)
+result = k_fold(df=mtcars, k=2, model_formula=mtcars_formula)
+```
+
+The result holds the train and test set of each fold (`"f1"`, `"f2"`, ...). These are the first rows of the test set of fold 1, with the outcome and the first five predictors:
+
+```{python}
+result["f"]["test"]["f1"].iloc[:, :6].head()
+```
+
+## KSAMPLE
+
+`k_sample` puts the rows at random into `k` folds, and splits each fold into a train set (half of its rows), a test set (a quarter) and a validation set (the rest). This is not cross-validation: the folds do not take turns as the test set.
+
+```{python}
+set_seed(1)
+result = k_sample(df=df_infert, k=10, model_formula=infert_formula)
+result = k_sample(df=mtcars, k=2, model_formula=mtcars_formula)
+```
+
+The result holds the three sets of each fold in the same way, but its folds are called `"fold1"`, `"fold2"`, ... This is the validation set of fold 1:
+
+```{python}
+result["f"]["validation"]["fold1"].iloc[:, :6]
+```
+
+## Scaling
+
+`recode_scale_dummy` scales the numeric variables between 0 and 1:
+
+$$x_i'=\frac{x_i-\min(x)}{\max(x)-\min(x)}$$
+
+It dummy codes categories and text: each category becomes a column of 0s and 1s. Here `education` becomes the first three columns.
+
+```{python}
+recode_scale_dummy(df=df_infert).head(6)
+```
+
+## Confusion Matrix
+
+```{python}
+confusion(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])
+confusion(observed=[1, 2, 2, 2, 2], predicted=[1, 1, 2, 2, 2])
+```
+
+## Proportion Accurate
+
+`compute_proportion_accurate` returns the proportion of correct predictions (`cm_diagonal`), the proportion at most one class away from the observed class (`cm_off_diagonal`), and Cohen's kappa without weights, with linear weights and with squared weights. The weighted kappas depend on the order of the classes, and pwf sorts the classes as text, as rwf does with `irr::kappa2`: here 1, 10, 11, 2, 3, 4, 5. In numeric order they would be 0.921 and 0.976. Labels of the same length, such as 01, 02 and 10, sort the same way as text and as numbers.
+
+```{python}
+compute_proportion_accurate(observed=[1, 2, 3, 4, 5, 10], predicted=[1, 2, 3, 4, 5, 11])
+```
+
+## Confusion Matrix Percent
+
+```{python}
+set_seed(1)
+observed = np.round(rng.rnorm(n=10000, mean=10, sd=1)).astype(int)
+predicted = np.round(rng.rnorm(n=10000, mean=10, sd=1)).astype(int)
+confusion_matrix_percent(observed=observed, predicted=predicted)
+```
+
+## Plot Confusion Extended
+
+```{python}
+#| fig-alt: "A 2 by 2 confusion matrix with 3 true positives and 3 true negatives and no errors, with a margin of statistics: precision, negative predictive value, sensitivity, specificity and accuracy all 100%."
+plot_confusion_extended(observed=[0, 0, 0, 1, 1, 1], predicted=[0, 0, 0, 1, 1, 1]).show()
+```
+
+```{python}
+#| include: false
+remove_work_folder()
+```

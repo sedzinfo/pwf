@@ -494,6 +494,8 @@ def report_xgboost(model, validation_data=None, label=None, file="xgboost", w=10
         long = importance.melt(id_vars="Feature", value_vars=metrics,
                                var_name="Metric", value_name="value").rename(columns={"Feature": "Factor"})
         long["Factor"] = pd.Categorical(long["Factor"], categories=order)
+        # reshape2::melt's variable is a factor in column order, not sorted as text
+        long["Metric"] = pd.Categorical(long["Metric"], categories=metrics)
         plots["importance"] = (ggplot(long, aes(y="value", x="Factor", fill="Metric"))
                                + geom_col(position=position_dodge(), colour="white",
                                           size=gg_linewidth(base_size / 22))

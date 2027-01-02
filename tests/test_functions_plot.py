@@ -7,7 +7,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from plotnine import aes, geom_point, ggplot  # noqa: E402
 
-from pwf.functions_plot import plot_multiplot  # noqa: E402
+from pwf.functions_plot import plot_multiplot, report_pdf  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -56,6 +56,63 @@ def test_plot_multiplot_takes_seaborn_grids(plots):
     pages = plot_multiplot(grids[0], plots[0], cols=2)  # with a plotnine plot on the same page
     assert len(pages[0].axes) == 2
     plt.close("all")
+
+
+def test_report_pdf_shows_the_plots(plots, shown, tmp_path):
+    """print_plot=True shows every plot in its order, as rwf print()s them, and in its own size: w and h are
+    the size of the PDF's pages."""
+    import re
+
+    import matplotlib.pyplot as plt
+    figure = plt.figure(figsize=(4, 3))
+    assert report_pdf(plots[0], figure, plotlist=plots[1:2], file=str(tmp_path / "plots"), title="all", w=8,
+                      h=5) is None
+    assert shown == [plots[0], "figures", plots[1]]
+    assert figure.get_size_inches().tolist() == [4, 3] and plt.fignum_exists(figure.number)
+    pages = (tmp_path / "plots_all.pdf").read_bytes()
+    assert re.findall(rb"/MediaBox \[ 0 0 (\d+) (\d+) \]", pages) == [(b"576", b"360")] * 3
+    report_pdf(plots[0], figure, file=str(tmp_path / "plots"), print_plot=False)
+    assert len(shown) == 3 and not plt.fignum_exists(figure.number)
+
+
+def test_plots_are_drawn_from_copies(plots, tmp_path):
+    """plotnine's draw() leaves its figure in the plot, and the next drawing goes on top of it (a composition
+    stops with a KeyError): the PDF and plot_multiplot's pages leave the plots as they were."""
+    import matplotlib.pyplot as plt
+
+    composition = plots[0] | plots[1]
+    for _ in range(2):
+        report_pdf(plots[0], composition, file=str(tmp_path / "plots"))
+        page = plot_multiplot(plots[0], composition)[0]
+        assert all(np.ptp(ax.images[0].get_array()) > 0 for ax in page.axes)
+        plt.close(page)
+    assert "figure" not in vars(plots[0]) and "figure" not in vars(composition)
+
+
+def test_report_pdf_shows_nothing_without_windows(plots, shown, monkeypatch):
+    """Agg and matplotlib's other backends for files have no windows; TkAgg and QtAgg do."""
+    import matplotlib.pyplot as plt
+    for backend, number in [("agg", 0), ("Cairo", 0), ("pdf", 0), ("QtAgg", 1), ("MacOSX", 2)]:
+        monkeypatch.setattr(plt, "get_backend", lambda: backend)
+        report_pdf(plots[0])
+        assert len(shown) == number, backend
+
+
+def test_report_pdf_shows_figures_in_a_notebook(plots, shown, monkeypatch):
+    """A notebook shows a figure or a seaborn grid at its place among the plots and not again at the end of
+    the cell, where matplotlib's inline backend shows the figures that are still open."""
+    display = pytest.importorskip("IPython.display")
+    import matplotlib.pyplot as plt
+
+    from pwf.glm_linear_regression import plot_scatterplot
+    monkeypatch.setattr(plt, "get_backend", lambda: "module://matplotlib_inline.backend_inline")
+    monkeypatch.setattr(display, "display", shown.append)
+    figure = plt.figure()
+    data = pd.DataFrame({"x": [1, 2, 4, 3], "y": [1, 4, 9, 16]})
+    grid = plot_scatterplot(df=data, combinations=pd.DataFrame({"x": ["x"], "y": ["y"]})).popitem()[1]
+    report_pdf(figure, plots[0], grid)
+    assert shown == [figure, plots[0], grid.figure]
+    assert not plt.fignum_exists(figure.number) and not plt.fignum_exists(grid.figure.number)
 
 
 def test_plot_duplicate_y_axis_copies_p2s_axis():

@@ -234,10 +234,13 @@ def plot_roc(observed, predicted, base_size=10, title=""):
         caption = (f"Observations:{int(keep.sum())}\nAUC:{percent(roc['auc'])}%"
                    f"\n95% CI:{percent(roc['ci'][0])}% to {percent(roc['ci'][2])}%"
                    f"\nControl Level:{control}\nDirection:{direction}")
+        # pROC's ggroc() turns the rows around, so that points with the same specificity join as steps
+        curve = roc["curve"].iloc[::-1].reset_index(drop=True)
         plots[f"{control}, {case}"] = (
-            ggplot(roc["curve"], aes(x="specificity", y="sensitivity"))
+            ggplot(curve, aes(x="specificity", y="sensitivity"))
             + geom_line(alpha=0.5, size=gg_linewidth(base_size / 22))  # ggplot2 4: from the theme
-            + geom_abline(intercept=1, slope=-1, size=gg_linewidth(base_size / 22))
+            # the line of chance, on the reversed axis, where x is minus the specificity
+            + geom_abline(intercept=1, slope=1, size=gg_linewidth(base_size / 22))
             + scale_x_reverse()
             + labs(title=f"ROC {title}", caption=caption)
             + theme_bw(base_size=base_size)
@@ -381,6 +384,8 @@ def result_confusion_performance(observed, predicted, step=.1, base_size=10, tit
         rows.append(row)
     df_cut_performance = pd.DataFrame(rows)
     cp = df_cut_performance.melt(id_vars="cut_point")
+    # reshape2::melt's variable is a factor in column order, not sorted as text
+    cp["variable"] = pd.Categorical(cp["variable"], categories=list(df_cut_performance.columns[1:]))
     df_cut_performance["Mean_proportion"] = df_cut_performance.iloc[:, 2:].mean(axis=1, skipna=True)
     best = df_cut_performance["Mean_proportion"] == df_cut_performance["Mean_proportion"].max()
     mcp = df_cut_performance.loc[best, "cut_point"].to_numpy()

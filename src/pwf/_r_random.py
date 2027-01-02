@@ -14,13 +14,15 @@ GPL-3 like pwf:
   ``R_unif_index`` (sample.kind "Rejection").
 * ``src/nmath/snorm.c``: ``norm_rand`` with normal.kind "Inversion".
 * ``src/nmath/qnorm.c``: ``qnorm5`` (Wichura's algorithm AS 241).
+* ``src/nmath/sexp.c``, ``rgamma.c``, ``rt.c`` and ``rbinom.c``: ``rexp``, ``rt`` (with the gamma deviates
+  of ``rchisq``) and ``rbinom``, as in R 4.6. ``stats/src/random.c`` recycles their arguments.
 * ``src/main/random.c``: ``do_sample`` and ``do_sample2`` (``sample.int``).
 * ``src/library/parallel/R/RngStream.R`` and ``src/library/parallel/src/rngstream.c``:
   ``nextRNGStream`` and ``nextRNGSubStream`` (L'Ecuyer, Simard, Chen and
   Kelton, 2002).
 
 Supported: the R defaults (Mersenne-Twister, "Inversion", "Rejection") and
-"L'Ecuyer-CMRG". ``sample(prob=)`` is ported too (heapsort ``revsort``, Walker alias). Not ported: the other kinds, ``rbinom``.
+"L'Ecuyer-CMRG". ``sample(prob=)`` is ported too (heapsort ``revsort``, Walker alias). Not ported: the other kinds and the other distributions.
 The state is kept as R keeps it: ``.Random.seed`` (see ``RRandom.random_seed``).
 
 Speed: nothing here changes a number, only how fast the numbers come. Mersenne-Twister words come
@@ -74,6 +76,15 @@ _A1P127 = ((2427906178, 3580155704, 949770784), (226153695, 1230515664, 35801557
            (1988835001, 986791581, 1230515664))
 _A2P127 = ((1464411153, 277697599, 1610723613), (32183930, 1464411153, 1022607788),
            (2824425944, 32183930, 2093834863))
+
+# exp_rand (sexp.c): the sums of log(2)^k / k! for k = 1, 2, ...
+_EXP_Q = (0.6931471805599453, 0.9333736875190459, 0.9888777961838675, 0.9984959252914960, 0.9998292811061389,
+          0.9999833164100727, 0.9999985691438767, 0.9999998906925558, 0.9999999924734159, 0.9999999995283275,
+          0.9999999999728814, 0.9999999999985598, 0.9999999999999289, 0.9999999999999968, 0.9999999999999999, 1.0)
+# rgamma (rgamma.c): the coefficients of q0 and of the quotient q, highest power first, for Horner's rule
+_GAMMA_Q = (2.424e-4, 2.4511e-4, -7.388e-5, 0.00144121, 0.00801191, 0.02083148, 0.04166669)
+_GAMMA_A = (0.1233795, -0.1367177, 0.1423657, -0.1662921, 0.2000062, -0.250003, 0.3333333)
+_INT_MAX = 2147483647
 
 _MT = "Mersenne-Twister"
 _LECUYER = "L'Ecuyer-CMRG"
@@ -638,6 +649,280 @@ class RRandom:
                 v /= _BIG
                 out[top + lo:top + lo + m] = qnorm(v)
         return out
+
+    # ------------------------------------------------------------------ other distributions
+    def _one(self) -> float:
+        """One ``unif_rand()``."""
+        return float(self._unif(1)[0])
+
+    def _exp(self) -> float:
+        """``exp_rand()`` of sexp.c (Ahrens and Dieter's algorithm SA)."""
+        a = 0.0
+        u = self._one()
+        while True:
+            u += u
+            if u > 1.0:
+                break
+            a += _EXP_Q[0]
+        u -= 1.0
+        if u <= _EXP_Q[0]:
+            return a + u
+        i = 0
+        smallest = self._one()
+        while True:
+            smallest = min(smallest, self._one())
+            i += 1
+            if u <= _EXP_Q[i]:
+                return a + smallest * _EXP_Q[0]
+
+    def _gamma(self, a: float, scale: float) -> float:
+        """``rgamma(a, scale)`` of rgamma.c for finite positive arguments: Ahrens and Dieter's algorithm GS
+        for ``a < 1`` and GD for the others."""
+        if a < 1.0:
+            e = 1.0 + 0.36787944117144232159 * a  # exp(-1)
+            while True:
+                p = e * self._one()
+                if p >= 1.0:
+                    x = -math.log((e - p) / a)
+                    if self._exp() >= (1.0 - a) * math.log(x):
+                        return scale * x
+                else:
+                    x = math.exp(math.log(p) / a)
+                    if self._exp() >= x:
+                        return scale * x
+        s2 = a - 0.5
+        s = math.sqrt(s2)
+        d = 5.656854 - s * 12.0  # sqrt(32)
+
+        def quotient(t: float) -> float:
+            v = t / (s + s)
+            if abs(v) <= 0.25:
+                total = 0.0
+                for coefficient in _GAMMA_A:
+                    total = total * v + coefficient
+                return q0 + 0.5 * t * t * total * v
+            return q0 - s * t + 0.25 * t * t + (s2 + s2) * math.log(1.0 + v)
+
+        t = float(self._norm(1)[0])  # steps 2 and 3: a normal deviate, accepted at once in most draws
+        x = s + 0.5 * t
+        if t >= 0.0:
+            return scale * (x * x)
+        u = self._one()
+        if d * u <= t * t * t:
+            return scale * (x * x)
+        r = 1.0 / a  # step 4
+        q0 = 0.0
+        for coefficient in _GAMMA_Q:
+            q0 = q0 * r + coefficient
+        q0 *= r
+        if a <= 3.686:
+            b, si, c = 0.463 + s + 0.178 * s2, 1.235, 0.195 / s - 0.079 + 0.16 * s
+        elif a <= 13.022:
+            b, si, c = 1.654 + 0.0076 * s2, 1.68 / s + 0.275, 0.062 / s + 0.024
+        else:
+            b, si, c = 1.77, 0.75, 0.1515 / s
+        if x > 0.0 and math.log(1.0 - u) <= quotient(t):  # steps 5 to 7
+            return scale * (x * x)
+        while True:  # steps 8 to 11: double exponential deviates until one is accepted
+            e = self._exp()
+            u = self._one()
+            u = u + u - 1.0
+            t = b - si * e if u < 0.0 else b + si * e
+            if t >= -0.71874483771719:
+                q = quotient(t)
+                if q > 0.0 and c * abs(u) <= math.expm1(q) * math.exp(e - 0.5 * t * t):
+                    x = s + 0.5 * t
+                    return scale * x * x
+
+    def _binom(self, size: float, prob: float) -> float:
+        """``rbinom(size, prob)`` of R 4.6's rbinom.c: the inverse distribution function when the smaller of the
+        two expected counts is below 30, else Kachitvichyanukul and Schmeiser's algorithm BTPE.
+
+        R 4.6 adds two of Stirling's terms of the last acceptance test where BTPE subtracts them, and so does
+        this; later versions of R correct it.
+        """
+        if not (math.isfinite(size) and math.isfinite(prob)) or size != round(size) or size < 0 or not 0.0 <= prob <= 1.0:
+            return math.nan
+        if size == 0 or prob == 0.0:
+            return 0.0
+        if prob == 1.0:
+            return size
+        if size >= _INT_MAX:
+            raise NotImplementedError("rbinom with a size of 2147483647 or more (R's qbinom) is not ported")
+        n = int(size)
+        p = min(prob, 1.0 - prob)
+        q = 1.0 - p
+        np_ = n * p
+        r = p / q
+        g = r * (n + 1)
+        if np_ < 30.0:
+            x = self._binom_small(n, q, g, r)
+        else:
+            x = self._binom_btpe(n, p, q, np_, g, r)
+        return float(n - x if prob > 0.5 else x)
+
+    def _binom_small(self, n: int, q: float, g: float, r: float) -> int:
+        """The inverse distribution function of rbinom.c (a mean below 30)."""
+        qn, power, k = 1.0, q, n  # R_pow_di(q, n)
+        while True:
+            if k & 1:
+                qn *= power
+            k >>= 1
+            if not k:
+                break
+            power *= power
+        while True:
+            x = 0
+            f = qn
+            u = self._one()
+            while True:
+                if u < f:
+                    return x
+                if x > 110:
+                    break
+                u -= f
+                x += 1
+                f *= g / x - r
+
+    def _binom_btpe(self, n: int, p: float, q: float, np_: float, g: float, r: float) -> int:
+        """Algorithm BTPE of rbinom.c (a mean of 30 or more)."""
+        ffm = np_ + p
+        m = int(ffm)
+        fm = float(m)
+        npq = np_ * q
+        p1 = int(2.195 * math.sqrt(npq) - 4.6 * q) + 0.5
+        xm = fm + 0.5
+        xl = xm - p1
+        xr = xm + p1
+        c = 0.134 + 20.5 / (15.3 + fm)
+        al = (ffm - xl) / (ffm - xl * p)
+        xll = al * (1.0 + 0.5 * al)
+        al = (xr - ffm) / (xr * q)
+        xlr = al * (1.0 + 0.5 * al)
+        p2 = p1 * (1.0 + c + c)
+        p3 = p2 + c / xll
+        p4 = p3 + c / xlr
+
+        def stirling(x: float) -> float:
+            x2 = x * x
+            return (13860.0 - (462.0 - (132.0 - (99.0 - 140.0 / x2) / x2) / x2) / x2) / x / 166320.0
+
+        while True:
+            u = self._one() * p4
+            v = self._one()
+            if u <= p1:  # triangular region
+                return int(xm - p1 * v + u)
+            if u <= p2:  # parallelograms
+                x = xl + (u - p1) / c
+                v = v * c + 1.0 - abs(xm - x) / p1
+                if v > 1.0 or v <= 0.0:
+                    continue
+                ix = int(x)
+            elif u > p3:  # right tail
+                ix = int(xr - math.log(v) / xlr)
+                if ix > n:
+                    continue
+                v = v * (u - p3) * xlr
+            else:  # left tail
+                ix = int(xl + math.log(v) / xll)
+                if ix < 0:
+                    continue
+                v = v * (u - p2) * xll
+            k = abs(ix - m)
+            if k <= 20 or k >= npq / 2 - 1:  # the ratio of the two probabilities, factor by factor
+                f = 1.0
+                for i in range(m + 1, ix + 1):
+                    f *= g / i - r
+                for i in range(ix + 1, m + 1):
+                    f /= g / i - r
+                if v <= f:
+                    return ix
+                continue
+            amaxp = (k / npq) * ((k * (k / 3.0 + 0.625) + 0.1666666666666) / npq + 0.5)
+            ynorm = -k * k / (2.0 * npq)
+            alv = math.log(v)
+            if alv < ynorm - amaxp:
+                return ix
+            if alv <= ynorm + amaxp:
+                x1, f1, z, w = ix + 1.0, fm + 1.0, n + 1.0 - fm, n - ix + 1.0
+                if alv <= (xm * math.log(f1 / x1) + (n - m + 0.5) * math.log(z / w)
+                           + (ix - m) * math.log(w * p / (x1 * q))
+                           + stirling(f1) + stirling(z) + stirling(x1) + stirling(w)):
+                    return ix
+
+    def _draws(self, n, draw, *arguments) -> np.ndarray:
+        """``random1()`` and ``random2()`` of random.c: ``n`` values of ``draw`` with its arguments recycled,
+        and one warning ``NAs produced`` when any is NaN. A zero-length argument gives NaN for all."""
+        n = self._vec_size(n)
+        if n == 0:
+            return np.empty(0)
+        recycled = [self._recycled(x, n) for x in arguments]
+        if any(x is None for x in recycled):
+            out = np.full(n, np.nan)
+        else:
+            self._ensure_seed()  # R's GetRNGstate runs for any n > 0, also when no element draws
+            out = np.array([draw(*values) for values in zip(*(x.tolist() for x in recycled))])
+        if np.isnan(out).any():
+            warnings.warn("NAs produced", RuntimeWarning, stacklevel=3)
+        return out
+
+    def rexp(self, n, rate=1.0) -> np.ndarray:
+        """``rexp(n, rate)`` of R: exponential deviates with mean ``1 / rate``.
+
+        A rate of Inf gives 0 and a rate of 0, a negative or a NaN rate gives NaN (one warning ``NAs
+        produced``); neither draws. ``n`` may be an array (then its length is used) and ``rate`` is recycled.
+
+        Examples
+        --------
+        >>> RRandom(1).rexp(3).round(7).tolist()  # set.seed(1); rexp(3)
+        [0.7551818, 1.1816428, 0.1457067]
+        """
+        def draw(rate):
+            scale = math.copysign(math.inf, rate) if rate == 0.0 else 1.0 / rate
+            if scale == 0.0:
+                return 0.0
+            return scale * self._exp() if 0.0 < scale < math.inf else math.nan
+
+        return self._draws(n, draw, rate)
+
+    def rt(self, n, df) -> np.ndarray:
+        """``rt(n, df)`` of R: deviates of Student's t distribution (R's noncentral ``ncp`` is not ported).
+
+        Each is a normal deviate over the root of a chi-squared one divided by ``df``; an infinite ``df``
+        gives the normal deviate, and a NaN ``df`` or one of 0 or less gives NaN (one warning ``NAs
+        produced``) and draws nothing. ``n`` may be an array (then its length is used) and ``df`` is recycled.
+        Below a ``df`` of 2 the deviates go through the C library's exp and log, so their last bit can differ.
+
+        Examples
+        --------
+        >>> RRandom(1).rt(3, df=3).round(7).tolist()  # set.seed(1); rt(3, df = 3)
+        [-0.7027211, -0.5693196, 0.6842766]
+        """
+        def draw(df):
+            if not df > 0.0:
+                return math.nan
+            z = float(self._norm(1)[0])
+            if df == math.inf:
+                return z
+            root = math.sqrt(self._gamma(df / 2.0, 2.0) / df)
+            return z / root if root > 0.0 else math.copysign(math.inf, z)  # a tiny df: the gamma deviate is 0
+
+        return self._draws(n, draw, df)
+
+    def rbinom(self, n, size, prob) -> np.ndarray:
+        """``rbinom(n, size, prob)`` of R 4.6: the numbers of successes in ``size`` trials, as integers.
+
+        A ``size`` that is negative or not whole and a ``prob`` outside 0 to 1 give NaN (one warning ``NAs
+        produced``), and the array is then float. A size or probability of 0 and a probability of 1 draw
+        nothing. ``n`` may be an array (then its length is used); ``size`` and ``prob`` are recycled.
+
+        Examples
+        --------
+        >>> RRandom(1).rbinom(5, size=1, prob=0.5).tolist()  # set.seed(1); rbinom(5, size = 1, prob = 0.5)
+        [0, 0, 1, 1, 0]
+        """
+        out = self._draws(n, self._binom, size, prob)
+        return out if np.isnan(out).any() else out.astype(np.int64)
 
     # ------------------------------------------------------------------ sample
     def _rbits(self, bits: int) -> float:

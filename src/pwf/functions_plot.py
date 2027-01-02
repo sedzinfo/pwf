@@ -32,6 +32,23 @@ import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
 from matplotlib.backends.backend_pdf import PdfPages
 ##########################################################################################
+# FIGURE OF A PLOT
+##########################################################################################
+def _is_plotnine(p):
+    """Tell a plotnine ggplot or composition from a matplotlib Figure or a seaborn grid, which have no save()."""
+    return hasattr(p, "draw") and hasattr(p, "save")
+
+
+def _get_figure(p):
+    """
+    Get the matplotlib Figure of a plot: a Figure itself, the one of a seaborn grid (JointGrid, FacetGrid,
+    PairGrid), or a new one of a plotnine plot. plotnine's draw() keeps its figure in the plot and draws the
+    plot into it once more the next time, on top of the first drawing, so a copy is drawn.
+    """
+    if _is_plotnine(p):
+        return copy.deepcopy(p).draw()
+    return p if hasattr(p, "set_size_inches") else p.figure
+##########################################################################################
 # MULTIPLOT
 ##########################################################################################
 def _plot_to_array(p, dpi=150, size=None):
@@ -45,13 +62,8 @@ def _plot_to_array(p, dpi=150, size=None):
     if isinstance(p, ggplot):
         extra = {"width": size[0], "height": size[1]} if size is not None else {}
         p.save(buf, format="png", dpi=dpi, verbose=False, **extra)
-    elif hasattr(p, "draw") and hasattr(p, "save"):  # plotnine composition
-        figure = p.draw()
-        if size is not None:
-            figure.set_size_inches(*size)
-        figure.savefig(buf, format="png", dpi=dpi)
-    elif hasattr(p, "savefig"):  # a matplotlib Figure, or a seaborn grid (it has a savefig too)
-        figure = p if hasattr(p, "set_size_inches") else p.figure
+    elif _is_plotnine(p) or hasattr(p, "savefig"):  # a composition, a Figure or a seaborn grid
+        figure = _get_figure(p)
         old_size = figure.get_size_inches()
         if size is not None:
             figure.set_size_inches(*size)
@@ -238,16 +250,26 @@ def _one_panel(figure, name):
 ##########################################################################################
 # REPORT PDF
 ##########################################################################################
-def _to_figure(p, w, h):
-    """Get a sized matplotlib Figure from a plotnine ggplot, a seaborn grid (e.g. JointGrid) or a Figure."""
-    if hasattr(p, "savefig") and hasattr(p, "set_size_inches"):
-        fig = p
-    elif hasattr(p, "figure") and hasattr(p.figure, "set_size_inches"):
-        fig = p.figure  # seaborn JointGrid / FacetGrid / PairGrid
+_FILE_BACKENDS = {"agg", "cairo", "pdf", "pgf", "ps", "svg", "template"}  # matplotlib's, without windows
+
+
+def _show_plot(p):
+    """
+    Show a plot in its own size, as R's print() does: in the output of a notebook's cell, or from a script
+    in a window, which stops the script until it is closed. Where matplotlib has no windows (a backend that
+    only writes files, as in the tests) nothing is drawn.
+    """
+    backend = plt.get_backend().lower()
+    if backend in _FILE_BACKENDS:
+        return
+    if _is_plotnine(p):  # print() would only write its name
+        p.show()
+    elif "inline" in backend:  # now, in the order of the plots, and not once more at the end of the cell
+        from IPython.display import display
+        display(_get_figure(p))
+        plt.close(_get_figure(p))
     else:
-        fig = p.draw()
-    fig.set_size_inches(w, h)
-    return fig
+        plt.show()
 
 
 def report_pdf(*plots, plotlist=None, file=None, title=None, w=10, h=10, print_plot=True):
@@ -263,10 +285,11 @@ def report_pdf(*plots, plotlist=None, file=None, title=None, w=10, h=10, print_p
         (default), no PDF is written.
     title (str, optional): Suffix appended to `file` (with an
         underscore) to form the final filename. Defaults to None.
-    w (float, optional): Page width in inches. Defaults to 10.
-    h (float, optional): Page height in inches. Defaults to 10.
-    print_plot (bool, optional): If True (default), also render the
-        plots to the active display.
+    w (float, optional): Width of the PDF's pages in inches. Defaults to 10.
+    h (float, optional): Height of the PDF's pages in inches. Defaults to 10.
+    print_plot (bool, optional): If True (default), also show the plots, in
+        their own size: in the output of a notebook's cell, or from a
+        script in windows.
 
     Returns:
     None.
@@ -284,14 +307,17 @@ def report_pdf(*plots, plotlist=None, file=None, title=None, w=10, h=10, print_p
     if file is not None:
         with PdfPages(f"{file}{suffix}.pdf") as pdf:
             for p in all_plots:
-                fig = _to_figure(p, w, h)
+                fig = _get_figure(p)
+                size = fig.get_size_inches()
+                fig.set_size_inches(w, h)
                 pdf.savefig(fig)
+                fig.set_size_inches(size)  # the page's size is for the page only
                 if not print_plot:
                     plt.close(fig)
 
     if print_plot:
         for p in all_plots:
-            _to_figure(p, w, h)
+            _show_plot(p)
 ##########################################################################################
 # EXAMPLES
 ##########################################################################################

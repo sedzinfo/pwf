@@ -1,0 +1,6 @@
+"call","ss","comparisons","Df","Sum Sq","Mean Sq","F value","Pr(>F)","etasq","partial_etasq","omegasq","partial_omegasq","epsilonsq","cohens_f"
+"bp_before ~ group + agegrp * sex","II","group",0,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+"bp_before ~ group + agegrp * sex","II","agegrp",1,1117.5125,1117.5125,10.7010856782864,0.00141681415227187,NA,0.085813893440302,NA,0.0747957168404067,NA,0.30638076410987
+"bp_before ~ group + agegrp * sex","II","sex",1,952.033333333333,952.033333333333,9.11648887022259,0.00312643734771295,NA,0.0740476678134665,NA,0.0633524142114471,NA,0.282788261100046
+"bp_before ~ group + agegrp * sex","II","agegrp:sex",2,95.1166666666668,47.5583333333334,0.455409491810164,0.635336915391107,NA,0.00792631182752391,NA,-0.00915964607501108,NA,0.0893847873365254
+"bp_before ~ group + agegrp * sex","II","Residuals",114,11905,104.429824561404,NA,NA,NA,NA,NA,NA,NA,NA

@@ -1,0 +1,6 @@
+"series","color","linetype"
+"Overall","#F8766D","solid"
+"Column_Observed.1","#A3A500","22"
+"Column_Observed.2","#00BF7D","42"
+"Row_Predicted.1","#00B0F6","44"
+"Row_Predicted.2","#E76BF3","13"

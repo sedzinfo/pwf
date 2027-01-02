@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import warnings
+import matplotlib.pyplot as plt
 from scipy import special, stats
 from plotnine import (
     ggplot, aes, geom_hline, geom_line, geom_point, geom_tile, geom_text, geom_bar,
@@ -39,7 +40,7 @@ try:
                        model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from ._rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                            r_scale_fill_gradient2)
-    from .functions_plot import plot_multiplot, report_pdf
+    from .functions_plot import _show_plot, plot_multiplot, report_pdf
     from .functions_strings import str_proper, call_to_string
     from .explore_assumptions import plot_histogram
 except ImportError:
@@ -47,7 +48,7 @@ except ImportError:
                       model_loadings as _model_loadings, _CRITICAL_SAMPLES, _CRITICAL_LOADINGS)
     from _rcompat import (_sort_key, gg_text_size, r_label, r_make_names, r_make_unique, r_round,
                           r_scale_fill_gradient2)
-    from functions_plot import plot_multiplot, report_pdf
+    from functions_plot import _show_plot, plot_multiplot, report_pdf
     from functions_strings import str_proper, call_to_string
     from explore_assumptions import plot_histogram
 
@@ -285,10 +286,11 @@ def plot_loadings(model, matrix_type=None, title="", base_size=10,
 
     correlation_loadings = plot_multiplot(correlation_plot, stacked_loadings, cols=2)
     if print_plot:
-        import matplotlib.pyplot as plt
-        if "agg" not in plt.get_backend().lower():
-            plt.show()
-        print(plot_barplot)
+        for plot in [*correlation_loadings, plot_barplot]:
+            _show_plot(plot)
+    else:  # a notebook shows the figures that are open at the end of a cell
+        for page in correlation_loadings:
+            plt.close(page)
     return {'correlation_loadings': correlation_loadings, 'plot_barplot': plot_barplot}
 ##########################################################################################
 # EFA OBSERVED AND EXPECTED CORRELATION MATRIX RESIDUALS

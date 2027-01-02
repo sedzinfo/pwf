@@ -218,8 +218,8 @@ def compute_power_r_matrix(m, *args, **kwargs):
         the first positional one is n.
 
     Returns:
-    dict: {'plot': list of 4 matplotlib Figures (via plot_multiplot),
-    'power_table': combined pandas.DataFrame}.
+    dict: {'plot': list with one matplotlib Figure, the four curves on a
+    page (via plot_multiplot), 'power_table': combined pandas.DataFrame}.
 
     Examples:
     >>> compute_power_r_matrix(m=df_insurance.select_dtypes("number").corr().to_numpy(), n=100)

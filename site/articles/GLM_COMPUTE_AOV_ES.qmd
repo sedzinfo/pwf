@@ -1,0 +1,424 @@
+---
+title: "ANOVA effect sizes"
+description: "An ANOVA table with Type I, II or III sums of squares and six effect sizes for every factor, from eta-squared to Cohen's f, with pwf's compute_aov_es."
+---
+
+```{python}
+#| include: false
+%run _setup.py
+```
+
+## Description
+
+This shows the output of `compute_aov_es` from the package pwf, the Python port of [rwf](https://sedzinfo.github.io/rwf/), which gives the same results as rwf's [`compute_aov_es`](https://sedzinfo.github.io/rwf/reference/compute_aov_es.html). It takes a between-subjects model that statsmodels fitted, builds its ANOVA table with Type I, II or III sums of squares and adds six effect sizes for every factor and interaction: eta-squared, partial eta-squared, omega-squared, partial omega-squared, epsilon-squared and Cohen's f. Each section gives the formulas the function uses, computes them by hand and checks the results against `compute_one_way_test` and against comparisons of models. [rwf's article](https://sedzinfo.github.io/rwf/articles/GLM_COMPUTE_AOV_ES.html) checks the same numbers against the R packages `effectsize` (Ben-Shachar, Lüdecke & Makowski, 2020), `sjstats` and `car`.
+
+As in rwf, the computation of partial omega-squared is adapted from the answer of Stephen Martin (2014) to the question "Omega squared for measure of effect in R?" on Cross Validated (https://stats.stackexchange.com/a/126520). The Type II and III sums of squares come from statsmodels' `anova_lm` and are those of R's `car::Anova` (Fox & Weisberg, 2019).
+
+Installation instructions for pwf can be found [here](https://github.com/sedzinfo/pwf)
+
+The code can be found [here](https://github.com/sedzinfo/pwf/blob/main/src/pwf/glm_one_way_anova.py)
+
+Type III sums of squares need sum-to-zero contrasts ([below](#type-iii-and-contrasts)). In the formula of a statsmodels model, `C(cyl, Sum)` asks for them: `C()` makes the variable a factor and `Sum` gives it sum-to-zero contrasts. All the models on this page use them. `compute_aov_es` leaves the `C(...)` out of the names of the terms.
+
+## Notation
+
+A term is a factor or an interaction of factors. For a term with $df_{\text{effect}}$ degrees of freedom, $SS_{\text{effect}}$ is its sum of squares and $MS_{\text{effect}}=SS_{\text{effect}}/df_{\text{effect}}$ its mean square. $SS_{\text{error}}$, $df_{\text{error}}$ and $MS_{\text{error}}$ belong to the residuals. $SS_{\text{total}}$ is the sum of the sums of squares of all the terms and the residuals in the ANOVA table, and $N$ the number of observations used by the model. $SS(A\mid B)$ is the reduction in the residual sum of squares when $A$ is added to a model that already contains $B$.
+
+## Types of sums of squares
+
+In a factorial design with factors $A$ and $B$, the sum of squares of each term is the variance it explains **after** some other terms are already in the model. The three types differ in which terms come first:
+
+| Term | Type I (sequential) | Type II | Type III |
+|---|---|---|---|
+| $A$ | $SS(A)$ | $SS(A\mid B)$ | $SS(A\mid B, AB)$ |
+| $B$ | $SS(B\mid A)$ | $SS(B\mid A)$ | $SS(B\mid A, AB)$ |
+| $AB$ | $SS(AB\mid A, B)$ | $SS(AB\mid A, B)$ | $SS(AB\mid A, B)$ |
+
+- **Type I** adds the terms in the order of the formula, so the result depends on that order. It suits designs where the order has a meaning, such as a covariate entered first.
+- **Type II** adjusts each term for every other term that does not contain it. Main effects are not adjusted for their interactions. It is the most powerful test of main effects when there is no interaction (Fox & Weisberg, 2019).
+- **Type III** adjusts each term for all the others, including the interactions. It tests main effects averaged over the levels of the other factors and is the default of SPSS and SAS.
+
+In a **balanced** design (equal numbers in every cell) the three types give the same sums of squares. In an **unbalanced** design they differ. `mtcars` has between 2 and 12 cars per cell of cylinders by transmission:
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from patsy import dmatrices
+from pwf import get_rng, set_seed
+from pwf.glm_one_way_anova import compute_aov_es, compute_one_way_test
+
+mtcars = sm.datasets.get_rdataset("mtcars").data
+pd.crosstab(mtcars["cyl"], mtcars["am"])
+model_cars = smf.ols("mpg ~ C(cyl, Sum) * C(am, Sum)", data=mtcars).fit()
+columns = ["comparisons", "Df", "Sum Sq", "F value", "Pr(>F)"]
+compute_aov_es(model=model_cars, ss="I")[columns]
+compute_aov_es(model=model_cars, ss="II")[columns]
+compute_aov_es(model=model_cars, ss="III")[columns]
+```
+
+Type I depends on the order of the terms. With `am` first, `am` gets all the variance it shares with `cyl`:
+
+```{python}
+model_am_first = smf.ols("mpg ~ C(am, Sum) * C(cyl, Sum)", data=mtcars).fit()
+compute_aov_es(model=model_am_first, ss="I")[["comparisons", "Sum Sq"]]
+```
+
+Each sum of squares is a comparison of two models. The Type II sum of squares of `cyl` is the drop in the residual sum of squares when `cyl` is added to a model with `am`:
+
+```{python}
+model_am = smf.ols("mpg ~ C(am)", data=mtcars).fit()
+model_am_cyl = smf.ols("mpg ~ C(am) + C(cyl)", data=mtcars).fit()
+sm.stats.anova_lm(model_am, model_am_cyl)
+```
+
+### Type III and contrasts
+
+Type III tests a main effect with the interaction in the model, so it depends on how the factor levels are coded. With sum-to-zero contrasts (`C(cyl, Sum)`), the main effect is averaged over the levels of the other factor. With the default treatment contrasts (`C(cyl)`), it becomes the effect at the reference level of the other factor, which is rarely the question asked. The interaction is the same either way:
+
+```{python}
+model_treatment = smf.ols("mpg ~ C(cyl) * C(am)", data=mtcars).fit()
+pd.DataFrame({
+    "term": ["cyl", "am", "cyl:am"],
+    "ss_sum_contrasts": compute_aov_es(model=model_cars, ss="III")["Sum Sq"][:3],
+    "ss_treatment_contrasts": compute_aov_es(model=model_treatment, ss="III")["Sum Sq"][:3],
+})
+```
+
+Write every factor as `C(factor, Sum)` whenever you use `ss="III"`. Types I and II do not depend on the contrasts.
+
+## When to use it and assumptions
+
+### When to use it
+
+Use `compute_aov_es` to report the size of each effect of a between-subjects ANOVA: one or more factors, each participant in one cell only. It works with any linear model fitted with a formula by statsmodels' `ols`.
+
+Choosing the type of sums of squares:
+
+- **Balanced design:** any type; they agree.
+- **Unbalanced design, no interaction of interest:** Type II.
+- **Unbalanced design with an interaction:** Type III with sum-to-zero contrasts, or interpret the simple effects instead of the main effects.
+- **Terms with a natural order** (for example a covariate entered before the factor of interest): Type I, with the terms in that order.
+
+Do not use it when:
+
+- **The same participants are measured more than once.** The function takes models with one error term only. `report_factorial_anova` also handles factors within participants.
+- **The model has aliased terms**, such as an interaction that is confounded with blocks. Type I still works, Type II leaves some values missing and Type III stops ([example below](#aliased-terms)).
+
+### Assumptions
+
+The effect sizes describe the ANOVA, so they inherit its assumptions:
+
+1. **Independent observations.** Each participant contributes one observation to one cell.
+2. **Normally distributed residuals.** With moderate cell sizes the F tests are fairly robust to non-normality.
+3. **Equal variances across cells.** With unequal cell sizes, unequal variances can bias the F tests.
+
+## Why effect sizes
+
+An F test answers one question: if a factor had no effect, how surprising would data like these be? It does not say how large the effect is. Because $F$ grows with the sample size, a trivial effect becomes "significant" in a large sample, and a large effect can be "non-significant" in a small one.
+
+An effect size answers a different question: how much of the variance in the outcome does each factor explain? Effect sizes are useful because they:
+
+- **measure magnitude.** They separate practical importance from statistical significance.
+- **do not grow with $N$.** The same population effect gives roughly the same effect size in a study of 30 people or 3,000.
+- **can be compared across studies.** This is what meta-analysis combines.
+- **drive power analysis.** The sample size a new study needs depends on the effect size it expects.
+- **are expected in reports.** The APA Task Force on Statistical Inference recommends reporting effect sizes for primary outcomes (Wilkinson & Task Force on Statistical Inference, 1999; see also Lakens, 2013).
+
+## Effect sizes
+
+### Formulas
+
+$$\eta^2=\frac{SS_{\text{effect}}}{SS_{\text{total}}},\qquad \eta^2_p=\frac{SS_{\text{effect}}}{SS_{\text{effect}}+SS_{\text{error}}}$$
+
+$$\omega^2=\frac{SS_{\text{effect}}-df_{\text{effect}}\,MS_{\text{error}}}{SS_{\text{total}}+MS_{\text{error}}},\qquad \omega^2_p=\frac{df_{\text{effect}}\left(MS_{\text{effect}}-MS_{\text{error}}\right)}{SS_{\text{effect}}+\left(N-df_{\text{effect}}\right)MS_{\text{error}}}$$
+
+$$\varepsilon^2=\frac{SS_{\text{effect}}-df_{\text{effect}}\,MS_{\text{error}}}{SS_{\text{total}}},\qquad f=\sqrt{\frac{\eta^2_p}{1-\eta^2_p}}$$
+
+- **Eta-squared** $\eta^2$ is the proportion of the total variance explained by the term.
+- **Omega-squared** $\omega^2$ (Hays, 1963) and **epsilon-squared** $\varepsilon^2$ (Kelley, 1935) subtract $df_{\text{effect}}\,MS_{\text{error}}$, the part of $SS_{\text{effect}}$ expected by chance. They estimate the proportion of variance explained in the population and remove most of the upward bias of $\eta^2$. They differ only in the denominator.
+- **Partial** measures (Olejnik & Algina, 2003) divide by the variance of the term and the error only, leaving out the variance explained by the other terms.
+- **Cohen's f** is computed from $\eta^2_p$, so it is a partial measure. It is the effect size used in power analysis (Cohen, 1988).
+
+### Partial and non-partial
+
+The non-partial measures share one denominator, so they add up to at most 1 across the terms and depend on the other factors in the design. The partial measures do not add up to anything meaningful, but the value of a term does not shrink when other factors explain a lot of variance, which makes them easier to compare between studies with different designs. In a one-way design the two are the same.
+
+`ToothGrowth` is balanced, so the sum of squares of `supp` is the same with or without `dose` in the model. Adding `dose`, which explains most of the variance, leaves $\eta^2$ of `supp` unchanged but raises $\eta^2_p$, because the error variance shrinks:
+
+```{python}
+tooth = sm.datasets.get_rdataset("ToothGrowth").data
+model_supp = smf.ols("len ~ C(supp, Sum)", data=tooth).fit()
+model_tooth = smf.ols("len ~ C(supp, Sum) * C(dose, Sum)", data=tooth).fit()
+first_rows = [compute_aov_es(model=model).iloc[[0]] for model in [model_supp, model_tooth]]
+pd.concat(first_rows)[["call", "comparisons", "etasq", "partial_etasq"]]
+```
+
+### Negative values
+
+$\omega^2$, $\omega^2_p$ and $\varepsilon^2$ are negative when $F<1$, when a term explains less variance than expected by chance. `compute_aov_es` returns them as they are ([example below](#negative-values-1)), while some programs, such as R's `effectsize`, report them as 0. Report a negative value as 0 or as it is, but do not read it as a negative effect.
+
+### Interpretation
+
+Multiplied by 100, $\eta^2$, $\omega^2$ and $\varepsilon^2$ read as the percentage of variance explained. Small, medium and large are the benchmarks of Cohen (1988). Sawilowsky (2009) added very small, very large and huge benchmarks for Cohen's $d$, and the table converts them with $\eta^2=d^2/(d^2+4)$ and $f=d/2$, the relations for two groups of equal size:
+
+| Magnitude | $\eta^2$, $\omega^2$, $\varepsilon^2$ | Cohen's $f$ | Cohen's $d$ |
+|---|---|---|---|
+| tiny | < 0.01 | < 0.10 | < 0.2 |
+| small | 0.01 to < 0.06 | 0.10 to < 0.25 | 0.2 |
+| medium | 0.06 to < 0.14 | 0.25 to < 0.40 | 0.5 |
+| large | 0.14 to < 0.26 | 0.40 to < 0.60 | 0.8 |
+| very large | 0.26 to < 0.50 | 0.60 to < 1.00 | 1.2 |
+| huge | ≥ 0.50 | ≥ 1.00 | 2.0 |
+
+These are rough guides. What counts as a meaningful effect depends on the field and the outcome. Partial measures are usually larger than non-partial ones, so apply the benchmarks to the measure you report and say which one it is.
+
+## Data
+
+`ToothGrowth` records the length of the odontoblasts of 60 guinea pigs, each given vitamin C at one of three doses (0.5, 1 and 2 mg/day) by one of two delivery methods (orange juice or ascorbic acid). The design is a balanced 2 by 3 factorial with 10 animals per cell.
+
+```{python}
+tooth.head(6)
+pd.crosstab(tooth["supp"], tooth["dose"])
+```
+
+## compute_aov_es
+
+```{python}
+compute_aov_es(model=model_tooth, ss="I")
+compute_aov_es(model=model_tooth, ss="II")
+compute_aov_es(model=model_tooth, ss="III")
+```
+
+The design is balanced, so the three types give the same effect sizes. Type III also reports the intercept.
+
+The output columns are:
+
+| Column | Meaning |
+|---|---|
+| `call` | the model formula |
+| `ss` | type of sums of squares |
+| `comparisons` | the term |
+| `Df`, `Sum Sq`, `Mean Sq`, `F value`, `Pr(>F)` | the ANOVA table |
+| `etasq`, `partial_etasq` | $\eta^2$, $\eta^2_p$ |
+| `omegasq`, `partial_omegasq` | $\omega^2$, $\omega^2_p$ |
+| `epsilonsq` | $\varepsilon^2$ |
+| `cohens_f` | $f$ from $\eta^2_p$ |
+
+The effect sizes are missing (`NaN`) for the residuals and the intercept.
+
+## Step by step
+
+Every effect size computed by hand from the Type II table of the unbalanced `mtcars` model, where the sums of squares of the terms and the residuals do not add up to the total variance of `mpg`:
+
+```{python}
+table_ii = sm.stats.anova_lm(model_cars, typ=2)
+terms = table_ii.drop(index="Residual")
+ss_effect = terms["sum_sq"]
+df_effect = terms["df"]
+ms_effect = ss_effect / df_effect
+ss_error = table_ii.loc["Residual", "sum_sq"]
+ms_error = ss_error / table_ii.loc["Residual", "df"]
+ss_total = table_ii["sum_sq"].sum()
+N = len(mtcars)
+ss_total_mpg = ((mtcars["mpg"] - mtcars["mpg"].mean()) ** 2).sum()
+pd.DataFrame({"ss_total_table": [ss_total], "ss_total_mpg": [ss_total_mpg]})
+partial_etasq = ss_effect / (ss_effect + ss_error)
+by_hand = pd.DataFrame({
+    "etasq": ss_effect / ss_total,
+    "partial_etasq": partial_etasq,
+    "omegasq": (ss_effect - df_effect * ms_error) / (ss_total + ms_error),
+    "partial_omegasq": df_effect * (ms_effect - ms_error) / (ss_effect + (N - df_effect) * ms_error),
+    "epsilonsq": (ss_effect - df_effect * ms_error) / ss_total,
+    "cohens_f": np.sqrt(partial_etasq / (1 - partial_etasq)),
+})
+by_hand
+result = compute_aov_es(model=model_cars, ss="II").dropna()
+np.allclose(by_hand, result[by_hand.columns], rtol=1e-12, atol=0)
+```
+
+## Checks
+
+### compute_one_way_test
+
+In a one-way design, `compute_aov_es` and `compute_one_way_test` (with `var_equal=True`) give the same $\eta^2$, $\omega^2$ and Cohen's $f$:
+
+```{python}
+chickwts = sm.datasets.get_rdataset("chickwts").data
+one_way = compute_one_way_test(formula="weight ~ feed", df=chickwts, var_equal=True)
+aov_es = compute_aov_es(model=smf.ols("weight ~ C(feed, Sum)", data=chickwts).fit())
+pd.DataFrame({
+    "statistic": ["etasq", "omegasq", "partial_omegasq", "cohens_f"],
+    "compute_one_way_test": one_way.loc[0, ["etasq", "omegasq", "partial.omegasq", "cohens.f"]].tolist(),
+    "compute_aov_es": aov_es.loc[0, ["etasq", "omegasq", "partial_omegasq", "cohens_f"]].tolist(),
+})
+```
+
+### A test function
+
+`compute_by_hand` takes the sums of squares from comparisons of models, as in the table of the [three types](#types-of-sums-of-squares): each is the drop in the residual sum of squares when the term joins the terms it is adjusted for. Then it uses the [formulas](#formulas) of the effect sizes. `check_aov_es` returns the differences between `compute_aov_es` and these values, one row per term.
+
+```{python}
+def compute_by_hand(formula, data, ss):
+    y, X = dmatrices(formula, data)
+    y, X, columns = np.asarray(y)[:, 0], np.asarray(X), X.design_info.term_slices
+    terms = [term for term in columns if term.factors]  # the intercept has no factors
+
+    def residual_ss(used):
+        design = np.hstack([np.ones((len(y), 1))] + [X[:, columns[term]] for term in used])
+        return ((y - design @ np.linalg.lstsq(design, y)[0]) ** 2).sum()
+
+    adjusted_for = {
+        "I": lambda term: terms[: terms.index(term)],
+        "II": lambda term: [other for other in terms if not set(term.factors) <= set(other.factors)],
+        "III": lambda term: [other for other in terms if other != term],
+    }[ss]
+    ss_effect = np.array([
+        residual_ss(adjusted_for(term)) - residual_ss(adjusted_for(term) + [term]) for term in terms
+    ])
+    df_effect = np.array([X[:, columns[term]].shape[1] for term in terms])
+    ss_error = residual_ss(terms)
+    ms_error = ss_error / (len(y) - X.shape[1])
+    ss_total = ss_effect.sum() + ss_error
+    partial_etasq = ss_effect / (ss_effect + ss_error)
+    return pd.DataFrame({
+        "etasq": ss_effect / ss_total,
+        "partial_etasq": partial_etasq,
+        "omegasq": (ss_effect - df_effect * ms_error) / (ss_total + ms_error),
+        "partial_omegasq": (ss_effect - df_effect * ms_error)
+        / (ss_effect + (len(y) - df_effect) * ms_error),
+        "epsilonsq": (ss_effect - df_effect * ms_error) / ss_total,
+        "cohens_f": np.sqrt(partial_etasq / (1 - partial_etasq)),
+    })
+
+def check_aov_es(formula, data, ss):
+    result = compute_aov_es(model=smf.ols(formula, data=data).fit(), ss=ss)
+    result = result.dropna().set_index("comparisons")
+    by_hand = compute_by_hand(formula, data, ss).set_index(result.index)
+    return result[by_hand.columns] - by_hand
+
+check_aov_es(formula="mpg ~ C(cyl, Sum) * C(am, Sum)", data=mtcars, ss="III")
+```
+
+The same check on five models, balanced and unbalanced, with one to five terms, for all three types of sums of squares. `max_abs_difference` is the largest absolute difference across all the comparisons and terms:
+
+```{python}
+npk = sm.datasets.get_rdataset("npk", "MASS").data
+models = {
+    "len ~ supp * dose": ("len ~ C(supp, Sum) * C(dose, Sum)", tooth),
+    "mpg ~ cyl * am": ("mpg ~ C(cyl, Sum) * C(am, Sum)", mtcars),
+    "breaks ~ wool * tension": (
+        "breaks ~ C(wool, Sum) * C(tension, Sum)",
+        sm.datasets.get_rdataset("warpbreaks").data,
+    ),
+    # Q() quotes yield, which is a word of Python itself
+    "yield ~ block + N * P + K": (
+        "Q('yield') ~ C(block, Sum) + C(N, Sum) * C(P, Sum) + C(K, Sum)",
+        npk,
+    ),
+    "weight ~ feed": ("weight ~ C(feed, Sum)", chickwts),
+}
+rows = []
+for name, (formula, data) in models.items():
+    for ss in ["I", "II", "III"]:
+        check = check_aov_es(formula=formula, data=data, ss=ss)
+        rows.append({
+            "model": name,
+            "ss": ss,
+            "terms": len(check),
+            "max_abs_difference": check.abs().to_numpy().max(),
+        })
+pd.DataFrame(rows)
+```
+
+## Bias of eta-squared
+
+In a 2 by 3 design with 5 observations per cell and **no** effects at all, the average $\eta^2$ and $\eta^2_p$ are well above 0, while $\omega^2$, $\omega^2_p$ and $\varepsilon^2$ are close to 0:
+
+```{python}
+set_seed(1)
+rng = get_rng()
+null_effects = []
+for _ in range(1000):
+    sim = pd.DataFrame({
+        "a": np.repeat([1, 2], 15),
+        "b": np.tile([1, 2, 3], 10),
+        "y": rng.rnorm(n=30),
+    })
+    model = smf.ols("y ~ C(a, Sum) * C(b, Sum)", data=sim).fit()
+    null_effects.append(compute_aov_es(model=model).iloc[:3])
+effect_sizes = ["etasq", "partial_etasq", "omegasq", "partial_omegasq", "epsilonsq"]
+pd.concat(null_effects).groupby("comparisons")[effect_sizes].mean()
+```
+
+The bias grows with the degrees of freedom of the term: `b` and `a:b` have 2 degrees of freedom and `a` has 1. With small samples, report $\omega^2$, $\omega^2_p$ or $\varepsilon^2$.
+
+## Negative values
+
+A factor of random labels explains less variance than expected by chance here ($F<1$), so its $\omega^2$, $\omega^2_p$ and $\varepsilon^2$ are negative:
+
+```{python}
+set_seed(5)
+tooth_noise = tooth.assign(noise=rng.sample(x=["a", "b"], size=len(tooth), replace=True))
+model_noise = smf.ols("len ~ C(dose, Sum) + C(noise, Sum)", data=tooth_noise).fit()
+compute_aov_es(model=model_noise)[["comparisons", "F value", "omegasq", "partial_omegasq", "epsilonsq"]]
+```
+
+## Missing values
+
+`ols` removes the rows with a missing value in any variable of the model before fitting, and `compute_aov_es` takes $N$ from the rows the model used:
+
+```{python}
+tooth_missing = tooth.copy()
+tooth_missing.loc[[0, 30], "len"] = np.nan
+model_missing = smf.ols("len ~ C(supp, Sum) * C(dose, Sum)", data=tooth_missing).fit()
+int(model_missing.nobs)
+check_aov_es(formula="len ~ C(supp, Sum) * C(dose, Sum)", data=tooth_missing, ss="II")
+```
+
+## Aliased terms
+
+In R's `npk` data the three-way interaction `N:P:K` is confounded with the blocks, so it cannot be estimated. Type I leaves it out. Type II has missing values for it, and for the effect sizes of every term that use the total sum of squares. Type III stops:
+
+```{python}
+#| warning: false
+formula = "Q('yield') ~ C(block, Sum) + C(N, Sum) * C(P, Sum) * C(K, Sum)"
+model_npk = smf.ols(formula, data=npk).fit()
+columns = ["comparisons", "Df", "Sum Sq", "etasq", "partial_etasq"]
+compute_aov_es(model=model_npk, ss="I")[columns]
+compute_aov_es(model=model_npk, ss="II")[columns]
+try:
+    compute_aov_es(model=model_npk, ss="III")
+except ValueError as error:
+    print(error)
+```
+
+Drop the aliased term (here `yield ~ block + N * P + K`, as in the [checks above](#a-test-function)) to use Types II and III.
+
+## References
+
+Ben-Shachar, M. S., Lüdecke, D., & Makowski, D. (2020). effectsize: Estimation of effect size indices and standardized parameters. *Journal of Open Source Software, 5*(56), 2815. https://doi.org/10.21105/joss.02815
+
+Cohen, J. (1988). *Statistical power analysis for the behavioral sciences* (2nd ed.). Lawrence Erlbaum Associates.
+
+Fox, J., & Weisberg, S. (2019). *An R companion to applied regression* (3rd ed.). Sage. https://www.john-fox.ca/Companion/
+
+Hays, W. L. (1963). *Statistics for psychologists*. Holt, Rinehart and Winston.
+
+Kelley, T. L. (1935). An unbiased correlation ratio measure. *Proceedings of the National Academy of Sciences, 21*(9), 554–559. https://doi.org/10.1073/pnas.21.9.554
+
+Lakens, D. (2013). Calculating and reporting effect sizes to facilitate cumulative science: A practical primer for t-tests and ANOVAs. *Frontiers in Psychology, 4*, 863. https://doi.org/10.3389/fpsyg.2013.00863
+
+Martin, S. (2014, December 3). Answer to "Omega squared for measure of effect in R?" *Cross Validated*. https://stats.stackexchange.com/a/126520
+
+Olejnik, S., & Algina, J. (2003). Generalized eta and omega squared statistics: Measures of effect size for some common research designs. *Psychological Methods, 8*(4), 434–447. https://doi.org/10.1037/1082-989X.8.4.434
+
+Sawilowsky, S. S. (2009). New effect size rules of thumb. *Journal of Modern Applied Statistical Methods, 8*(2), 597–599. https://doi.org/10.22237/jmasm/1257035100
+
+Wilkinson, L., & Task Force on Statistical Inference. (1999). Statistical methods in psychology journals: Guidelines and explanations. *American Psychologist, 54*(8), 594–604. https://doi.org/10.1037/0003-066X.54.8.594
+
+```{python}
+#| include: false
+remove_work_folder()
+```

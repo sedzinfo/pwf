@@ -5127,6 +5127,9 @@ cat("wrote excel_widths.xlsx\n")
 # wrong way give an AUC below 50%. Its caption also has DeLong's 95% CI and counts only the rows with both a
 # class and a prediction. The data of confusion_performance_data as they are, turned around and with missing
 # values: pROC's AUC and CI in full, and rwf's captions. Needs an rwf with that plot_roc().
+# plot_roc_lines: what ggplot2 draws, the points of each curve in their order (x is minus the specificity; points
+# with the same specificity join as steps) and the line of chance. cut_performance_series: the color and line type
+# of each series of result_confusion_performance()'s plot, in the order of its legend.
 roc_reference_data <- utils::read.csv(file.path(out_dir, "confusion_performance_data.csv"))
 roc_reference_missing <- roc_reference_data
 roc_reference_missing$observed[c(3, 40)] <- NA
@@ -5134,7 +5137,7 @@ roc_reference_missing$predicted[c(5, 77, 120)] <- NA
 roc_reference_variants <- list(as_is = roc_reference_data,
                                reversed = transform(roc_reference_data, predicted = 1 - predicted),
                                missing = roc_reference_missing)
-roc_reference_rows <- list()
+roc_reference_rows <- roc_reference_lines <- list()
 for (variant in names(roc_reference_variants)) {
   d <- roc_reference_variants[[variant]]
   plots <- rwf::plot_roc(observed = d$observed, predicted = d$predicted)
@@ -5147,9 +5150,19 @@ for (variant in names(roc_reference_variants)) {
     roc_reference_rows[[length(roc_reference_rows) + 1]] <- data.frame(
       variant = variant, control = levels[1], direction = direction, auc = as.numeric(roc$auc),
       ci_lower = as.numeric(roc$ci)[1], ci_upper = as.numeric(roc$ci)[3], caption = caption)
+    drawn <- ggplot2::ggplot_build(plots[[name]])$data
+    roc_reference_lines[[length(roc_reference_lines) + 1]] <- data.frame(
+      variant = variant, plot = name, x = drawn[[1]]$x, y = drawn[[1]]$y,
+      intercept = drawn[[2]]$intercept, slope = drawn[[2]]$slope)
   }
 }
 ref("plot_roc_auc", do.call(rbind, roc_reference_rows))
+ref("plot_roc_lines", do.call(rbind, roc_reference_lines))
+cut_reference <- rwf::result_confusion_performance(observed = roc_reference_data$observed,
+                                                   predicted = roc_reference_data$predicted)
+cut_reference <- ggplot2::get_guide_data(cut_reference$plot_performance, "colour")
+ref("cut_performance_series", data.frame(series = cut_reference$.label, color = cut_reference$colour,
+                                         linetype = cut_reference$linetype))
 ##########################################################################################
 # SHROUT RELIABILITY (rwf::compute_shrout, also on the components of a model with all six effects)
 ##########################################################################################
@@ -8200,3 +8213,63 @@ ref("efa_options_checks_gpa_warnings", rbind(
   ec_gpa_warning("foblq_2", GPArotation::GPFoblq(ec_unrotated, method = "quartimin", maxit = 2)),
   ec_gpa_warning("forth_1", GPArotation::GPForth(ec_unrotated, method = "varimax", maxit = 1))
 ))
+##########################################################################################
+# R RANDOM DISTRIBUTIONS (rexp, rt and rbinom: tests/test_r_random.py, src/pwf/_r_random.py)
+##########################################################################################
+# Every case: set.seed(seed), the draws, and one uniform after them, which shows that they took as many uniforms
+# as in R. The cases reach every branch of R's algorithms: gamma deviates (under rt) with shapes below 1, up to
+# 3.686, up to 13.022 and above; binomial ones with expected counts below and above 30, and for a large
+# size the squeezing and Stirling tests of BTPE (every 20th of 4000 draws is stored).
+r_dist_cases <- list(
+  rexp = function() rexp(100),
+  rexp_rate = function() rexp(40, rate = c(0.1, 1, 25, Inf)),
+  rt_df3 = function() rt(100, df = 3),
+  rt_df = function() rt(200, df = c(0.5, 1, 2, 5, 12, 30, 300, Inf)),
+  rt_tiny_df = function() rt(10, df = c(0.001, 0.01)),
+  rbinom_bernoulli = function() rbinom(100, size = 1, prob = 0.5),
+  rbinom_small = function() rbinom(120, size = c(5, 12, 40), prob = c(0.1, 0.3, 0.55, 0.9)),
+  rbinom_btpe = function() rbinom(240, size = c(100, 250), prob = c(0.35, 0.5, 0.8)),
+  rbinom_large = function() rbinom(4000, size = 5000, prob = c(0.4, 0.72))[seq(1, 4000, by = 20)],
+  rbinom_edges = function() rbinom(8, size = c(0, 10), prob = c(0, 1, 0.5, 1)),
+  invalid = function() {
+    suppressWarnings(c(
+      rexp(4, rate = c(-1, 0, NA, 2)), rt(4, df = c(0, -1, NaN, 2)),
+      rbinom(5, size = c(1.5, -1, 10, 10, 10), prob = c(0.5, 0.5, -0.1, 1.1, 0.5))
+    ))
+  }
+)
+r_dist_rows <- list()
+for (seed in c(1, 42, 2147483647, -7)) {
+  for (case in names(r_dist_cases)) {
+    set.seed(seed)
+    r_dist_values <- r_dist_cases[[case]]()
+    r_dist_rows[[length(r_dist_rows) + 1]] <- data.frame(
+      seed = seed, case = case, value = format(c(r_dist_values, runif(1)), digits = 17, trim = TRUE)
+    )
+  }
+}
+ref("r_random_distributions", do.call(rbind, r_dist_rows))
+##########################################################################################
+# ANOVA EFFECT SIZES OF MODELS WITH ALIASED COEFFICIENTS (rwf::compute_aov_es: tests/test_glm_one_way_anova.py)
+##########################################################################################
+# A cell without observations, a factor that another one determines and R's npk, whose N:P:K is confounded with the
+# blocks. summary.aov has no row for a term that adds no degrees of freedom; car::Anova compares models for Type II
+# (with a note) and stops for Type III. Sum-to-zero contrasts, as C(factor, Sum) in Python.
+old_contrasts <- options(contrasts = c("contr.sum", "contr.poly"))
+aliased_data <- load_data("blood_pressure")
+aliased_data$group <- ifelse(aliased_data$agegrp == "30-45", "young", "old")
+ref("npk", datasets::npk)
+aliased_models <- list(
+  empty_cell = aov(bp_before ~ sex * agegrp, data = aliased_data[!(aliased_data$sex == "Male" & aliased_data$agegrp == "60+"), ]),
+  determined = aov(bp_before ~ agegrp + group + sex, data = aliased_data),
+  determined_first = aov(bp_before ~ group + agegrp * sex, data = aliased_data),
+  confounded = aov(yield ~ block + N * P * K, data = datasets::npk)
+)
+for (case in names(aliased_models)) {
+  for (ss in c("I", "II")) {
+    ref(paste0("compute_aov_es_", case, "_", ss), rwf::compute_aov_es(aliased_models[[case]], ss = ss))
+  }
+  message <- tryCatch(rwf::compute_aov_es(aliased_models[[case]], ss = "III"), error = conditionMessage)
+  stopifnot(identical(message, "there are aliased coefficients in the model"))
+}
+options(old_contrasts)

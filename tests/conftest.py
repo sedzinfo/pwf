@@ -7,6 +7,7 @@ Options:
                           is imported, in the main process and in every xdist worker, e.g.
                           pytest --windows-longdouble -n 6 --dist loadfile
 """
+import os
 import pathlib
 import sys
 
@@ -23,6 +24,7 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     # runs in each xdist worker too, before the test modules (and so pwf) are imported
+    os.environ.setdefault("MPLBACKEND", "Agg")  # matplotlib's backend without windows
     if config.getoption("--windows-longdouble"):
         if any(name == "pwf" or name.startswith("pwf.") for name in sys.modules):
             raise pytest.UsageError("--windows-longdouble: pwf was imported before conftest")
@@ -32,6 +34,21 @@ def pytest_configure(config):
 def pytest_report_header(config):
     if config.getoption("--windows-longdouble"):
         return "windows-longdouble: np.longdouble = np.float64"
+
+
+@pytest.fixture
+def shown(monkeypatch):
+    """
+    The plots that a function shows, in order, with a backend that has windows: each ggplot or composition
+    itself, and "figures" for pyplot's open figures.
+    """
+    import matplotlib.pyplot as plt
+    from plotnine import ggplot
+    plots = []
+    monkeypatch.setattr(plt, "get_backend", lambda: "TkAgg")
+    monkeypatch.setattr(plt, "show", lambda: plots.append("figures"))
+    monkeypatch.setattr(ggplot, "show", lambda self: plots.append(self))
+    return plots
 
 
 def assert_matches_reference(result, expected, rtol=1e-8, atol=0.0, column_tol=None):

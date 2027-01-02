@@ -134,6 +134,42 @@ def test_plot_roc_matches_proc(reference):
             assert plot.labels.caption == row["caption"]
 
 
+def test_plot_roc_draws_the_lines_of_rwf(reference):
+    """
+    What ggplot2 draws: the points of each curve in their order (those with the same specificity join as steps,
+    not as the teeth of a saw) and the line of chance, which goes from corner to corner.
+    """
+    data = reference("confusion_performance_data")
+    expected = reference("plot_roc_lines")
+    missing = data.astype({"observed": float})
+    missing.loc[[2, 39], "observed"] = np.nan
+    missing.loc[[4, 76, 119], "predicted"] = np.nan
+    variants = {"as_is": data, "reversed": data.assign(predicted=1 - data["predicted"]), "missing": missing}
+    for variant, d in variants.items():
+        for name, plot in functions_train_test.plot_roc(d["observed"], d["predicted"]).items():
+            rows = expected[(expected["variant"] == variant) & (expected["plot"] == name)]
+            figure = plot.draw()
+            curve, chance = (layer.data for layer in plot.layers)
+            np.testing.assert_allclose(curve[["x", "y"]].to_numpy(float), rows[["x", "y"]].to_numpy(), atol=1e-12)
+            assert chance[["intercept", "slope"]].to_numpy(float).tolist() == [[1, 1]]
+            axes = figure.axes[0]
+            (x0, y0), (x1, y1) = axes.collections[-1].get_segments()[0]
+            np.testing.assert_allclose([x0, x1], axes.get_xlim())
+            np.testing.assert_allclose([y0, y1], axes.get_ylim())
+
+
+def test_cut_performance_plot_has_the_series_of_rwf(reference):
+    """The series in the order of the table's columns, as reshape2::melt's factor, each with ggplot2's color."""
+    data = reference("confusion_performance_data")
+    expected = reference("cut_performance_series", dtype=str)
+    plot = functions_train_test.result_confusion_performance(data["observed"], data["predicted"])["plot_performance"]
+    assert plot.data["variable"].cat.categories.tolist() == expected["series"].tolist()
+    plot.draw()
+    drawn = plot.layers[0].data.drop_duplicates("group").sort_values("group")
+    assert [color.upper() for color in drawn["color"]] == expected["color"].tolist()
+    assert drawn["linetype"].tolist() == functions_train_test._r_linetypes(len(expected))
+
+
 def test_plot_roc_captions_of_small_cases():
     """rwf's captions (R 4.6.2, pROC 1.19.1, 21/12): no CI with one case; perfect predictions and text labels."""
     plots = functions_train_test.plot_roc(observed=[0, 0, 0, 1], predicted=[0.1, 0.2, 0.3, 0.9])

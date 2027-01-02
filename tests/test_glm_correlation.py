@@ -160,6 +160,20 @@ def test_report_correlation_writes_files(load_data, tmp_path):
     assert (tmp_path / "correlation_corrplot.pdf").exists()
 
 
+def test_the_reports_show_their_plots(load_data, reference, shown):
+    """Without file, rwf print()s the plots: the correlation plot first, then the scatterplots."""
+    data = load_data("insurance")[["age", "bmi", "charges"]]
+    glm_correlation.report_correlation(data, scatterplot=False)
+    assert [plot.labels.title for plot in shown] == [""]
+    glm_correlation.report_correlation(data)
+    assert len(shown) == 5 and shown[2:] == ["figures"] * 3
+    data = reference("polyserial_data")
+    shown.clear()
+    run_quietly(glm_correlation.report_choric_serial, data[["E", "A"]], data[["N1", "N2"]], type="polyserial")
+    run_quietly(glm_correlation.report_choric_serial, data[["N1", "N2"]], type="polychoric")
+    assert [plot.labels.title for plot in shown] == ["polyserial", "polychoric"]
+
+
 def test_r_p_adjust_and_abbreviate():
     from pwf._rcompat import r_abbreviate, r_p_adjust
     words = ["children", "charges", "Extraversion", "Sepal.Length", "Petal Length", "petal width", "Agreeableness1",

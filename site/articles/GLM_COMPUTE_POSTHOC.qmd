@@ -1,0 +1,348 @@
+---
+title: "Post hoc comparisons"
+description: "Compare every pair of group means after a one-way ANOVA with the Tukey-Kramer and Games-Howell tests, with pwf's compute_posthoc."
+---
+
+```{python}
+#| include: false
+%run _setup.py
+```
+
+## Description
+
+This shows the output of `compute_posthoc` from the package pwf, the Python port of [rwf](https://sedzinfo.github.io/rwf/), which gives the same results as rwf's [`compute_posthoc`](https://sedzinfo.github.io/rwf/reference/compute_posthoc.html). It compares every pair of group means after a one-way ANOVA with two post hoc tests: the Tukey-Kramer test (Tukey, 1953; Kramer, 1956), which assumes equal variances, and the Games-Howell test (Games & Howell, 1976), which does not. For each pair of groups the function returns the t statistic, the degrees of freedom and a p value adjusted for all the pairwise comparisons. Each section gives the formulas the function uses, computes them by hand and checks the results against scipy and statsmodels. [rwf's article](https://sedzinfo.github.io/rwf/articles/GLM_COMPUTE_POSTHOC.html) checks the same numbers against the R packages `emmeans` and `rstatix`.
+
+rwf's `compute_posthoc` is adapted from `posthocTGH()` in the R package `userfriendlyscience` by Gjalt-Jorn Peters (Open University of the Netherlands) and Jeff Baggett (University of Wisconsin - La Crosse), which was in turn based on `games_howell.R`, a script hosted on the course page of Robert Cribbie (York University) that is no longer available.
+
+Installation instructions for pwf can be found [here](https://github.com/sedzinfo/pwf)
+
+The code can be found [here](https://github.com/sedzinfo/pwf/blob/main/src/pwf/glm_one_way_anova.py)
+
+## Notation
+
+There are $k$ independent groups and $N$ observations. Group $j$ has $n_j$ observations, mean $\bar{y}_j$ and sample variance $s_j^2$. There are $m=k(k-1)/2$ pairs of groups. $MS_{\text{error}}=\sum_{j=1}^{k}(n_j-1)s_j^2/(N-k)$ is the pooled error variance of the one-way ANOVA. $q_{k,df}$ is the studentized range distribution for $k$ means and $df$ degrees of freedom.
+
+## Why post hoc tests
+
+A significant one-way ANOVA says that at least one group mean differs from the others, not which ones. The obvious next step, a t test for every pair, inflates the chance of a false positive. Each test has a 5% chance of a Type I error, and with $m$ tests the chance that **at least one** of them is a false positive, the family-wise error rate, is up to
+
+$$\text{FWER}=1-(1-\alpha)^m$$
+
+```{python}
+from itertools import combinations
+
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from scipy import stats
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+from pwf import get_rng, set_seed
+from pwf.datasets import load_dataset
+from pwf.glm_one_way_anova import compute_posthoc
+
+k = np.arange(2, 9)
+pairs = k * (k - 1) // 2
+pd.DataFrame({"groups": k, "pairs": pairs, "fwer": 1 - (1 - 0.05) ** pairs})
+```
+
+The formula assumes independent tests. Pairwise comparisons share groups, so the real rate is somewhat lower, but it still grows quickly ([simulation below](#family-wise-error-rate)). Post hoc tests keep the family-wise error rate at 5% across all the pairs.
+
+## The tests
+
+### The studentized range
+
+If $k$ group means come from the same population, the studentized range compares the largest difference between them with the standard error of a mean:
+
+$$q=\frac{\bar{y}_{\max}-\bar{y}_{\min}}{\sqrt{MS_{\text{error}}/n}}$$
+
+and follows the distribution $q_{k,df}$. Tukey's idea was to judge every pair against this distribution of the **largest** difference among $k$ means. If even the largest difference expected by chance is rarely as large as the observed one, the error rate holds for all the pairs together. For a pair, $q=\sqrt{2}\,t$, so
+
+$$p=P\left(q_{k,df}\ge\sqrt{2}\,t_{ij}\right)$$
+
+This p value already accounts for the number of groups. Do not adjust it again.
+
+### Tukey-Kramer
+
+The Tukey-Kramer test uses the pooled error variance of all $k$ groups and the error degrees of freedom of the ANOVA. Kramer's (1956) extension to groups of different sizes uses $1/n_i+1/n_j$:
+
+$$t_{ij}=\frac{\left|\bar{y}_i-\bar{y}_j\right|}{\sqrt{MS_{\text{error}}\left(\frac{1}{n_i}+\frac{1}{n_j}\right)}},\qquad df=N-k$$
+
+### Games-Howell
+
+The Games-Howell test uses only the variances of the two groups being compared, and the Welch-Satterthwaite degrees of freedom of the pair:
+
+$$t_{ij}=\frac{\left|\bar{y}_i-\bar{y}_j\right|}{\sqrt{\frac{s_i^2}{n_i}+\frac{s_j^2}{n_j}}},\qquad df_{ij}=\frac{\left(\frac{s_i^2}{n_i}+\frac{s_j^2}{n_j}\right)^2}{\frac{\left(s_i^2/n_i\right)^2}{n_i-1}+\frac{\left(s_j^2/n_j\right)^2}{n_j-1}}$$
+
+$t_{ij}$ and $df_{ij}$ are those of a Welch t test of the two groups. Only the p value differs, because it comes from $q_{k,df_{ij}}$ rather than from the t distribution.
+
+## When to use it and assumptions
+
+### Which test
+
+- **Tukey-Kramer** after Fisher's F test (`compute_one_way_test` with `var_equal=True`), when the group variances are similar. With groups of different sizes it is slightly conservative.
+- **Games-Howell** after Welch's F test (`compute_one_way_test` with `var_equal=False`), when the variances differ, and especially when the groups also differ in size. It can be somewhat liberal when the groups are very small.
+
+When in doubt, Games-Howell is the safer choice: with equal variances the two tests give similar results, and with unequal variances Tukey's error rate can be far from 5% ([simulation below](#unequal-variances)).
+
+Tukey's procedure controls the family-wise error rate on its own, so it does not need a significant ANOVA first. In practice it is usually reported after one.
+
+Use a different procedure when:
+
+- **Only some comparisons are of interest**, such as each treatment against one control. Dunnett's test, or a Bonferroni or Holm adjustment for just those comparisons, has more power.
+- **The outcome is ordinal or clearly not normal with small groups.** Use the Kruskal-Wallis test (`compute_kruskal_wallis_test`) followed by Dunn's test.
+- **The same participants are measured more than once.** Use paired comparisons after a repeated measures ANOVA, or Wilcoxon signed-rank tests after the Friedman test (`compute_friedman_test`).
+
+### Assumptions
+
+1. **Independent observations.** Each observation belongs to one group only and does not depend on any other observation.
+2. **Normally distributed outcome within each group**, or groups large enough for the means to be close to normal.
+3. **Equal variances (Tukey-Kramer only).** Games-Howell does not make this assumption.
+
+## Data
+
+`df_blood_pressure` records the blood pressure of 120 patients in three age groups of 40, with similar variances. `chickwts` records the weight of 71 chicks fed six different feeds, with group sizes from 10 to 14 and different variances, giving 15 pairs.
+
+```{python}
+df_blood_pressure = load_dataset("blood_pressure")
+chickwts = sm.datasets.get_rdataset("chickwts").data
+df_blood_pressure.groupby("agegrp")["bp_before"].agg(n="size", mean="mean", sd="std")
+chickwts.groupby("feed")["weight"].agg(n="size", mean="mean", sd="std")
+```
+
+## compute_posthoc
+
+```{python}
+result = compute_posthoc(y=df_blood_pressure["bp_before"], x=df_blood_pressure["agegrp"])
+result["output"]["tukey"]
+result["output"]["games.howell"]
+```
+
+The function returns a dictionary. `input` holds the `x` and `y` supplied, and `output` holds two data frames, `tukey` and `games.howell`, each with one row per pair of groups, named `group1:group2` in the order of the sorted groups:
+
+| Column | Tukey-Kramer | Games-Howell |
+|---|---|---|
+| `t` | $\lvert\bar{y}_i-\bar{y}_j\rvert/\sqrt{MS_{\text{error}}(1/n_i+1/n_j)}$ | $\lvert\bar{y}_i-\bar{y}_j\rvert/\sqrt{s_i^2/n_i+s_j^2/n_j}$ |
+| `df` | $N-k$ | $df_{ij}$, Welch-Satterthwaite |
+| `p` | $P(q_{k,N-k}\ge\sqrt{2}\,t)$ | $P(q_{k,df_{ij}}\ge\sqrt{2}\,t)$ |
+
+`t` is an absolute value, so the direction of a difference comes from the group means. The function does not return the mean differences or their confidence intervals; statsmodels' `pairwise_tukeyhsd` gives them for the Tukey-Kramer test:
+
+```{python}
+tukey_hsd = pairwise_tukeyhsd(endog=df_blood_pressure["bp_before"], groups=df_blood_pressure["agegrp"])
+tukey_hsd.summary_frame()
+```
+
+With six groups and unequal variances, the two tests disagree more. Games-Howell gives larger p values for every pair that includes casein or meatmeal, the two feeds with the largest standard deviations, because their own variances are larger than the pooled one. At the 0.05 level both tests find the same 8 pairs significant here:
+
+```{python}
+chick = compute_posthoc(y=chickwts["weight"], x=chickwts["feed"])["output"]
+pd.DataFrame({
+    "t_tukey": chick["tukey"]["t"],
+    "p_tukey": chick["tukey"]["p"],
+    "t_games_howell": chick["games.howell"]["t"],
+    "df_games_howell": chick["games.howell"]["df"],
+    "p_games_howell": chick["games.howell"]["p"],
+})
+```
+
+## Step by step
+
+Every quantity from the formulas above, computed by hand:
+
+```{python}
+groups = df_blood_pressure.groupby("agegrp")["bp_before"]
+k = groups.ngroups
+n_j = groups.size()
+mean_j = groups.mean()
+var_j = groups.var()
+N = n_j.sum()
+ms_error = ((n_j - 1) * var_j).sum() / (N - k)
+pairs = list(combinations(n_j.index, 2))
+pair_names = [f"{i}:{j}" for i, j in pairs]
+```
+
+Tukey-Kramer:
+
+```{python}
+t_tukey = np.array([
+    abs(mean_j[i] - mean_j[j]) / np.sqrt(ms_error * (1 / n_j[i] + 1 / n_j[j])) for i, j in pairs
+])
+tukey = pd.DataFrame({
+    "t": t_tukey,
+    "df": N - k,
+    "p": stats.studentized_range.sf(np.sqrt(2) * t_tukey, k, N - k),
+}, index=pair_names)
+tukey
+np.allclose(tukey, result["output"]["tukey"])
+```
+
+Games-Howell:
+
+```{python}
+se2 = var_j / n_j
+t_gh = np.array([abs(mean_j[i] - mean_j[j]) / np.sqrt(se2[i] + se2[j]) for i, j in pairs])
+df_gh = np.array([
+    (se2[i] + se2[j]) ** 2 / (se2[i] ** 2 / (n_j[i] - 1) + se2[j] ** 2 / (n_j[j] - 1))
+    for i, j in pairs
+])
+games_howell = pd.DataFrame({
+    "t": t_gh,
+    "df": df_gh,
+    "p": stats.studentized_range.sf(np.sqrt(2) * t_gh, k, df_gh),
+}, index=pair_names)
+games_howell
+np.allclose(games_howell, result["output"]["games.howell"])
+```
+
+## Checks against other packages
+
+### scipy and statsmodels
+
+`scipy.stats.tukey_hsd` gives the Tukey-Kramer p values, and with `equal_var=False` the Games-Howell p values. statsmodels' `pairwise_tukeyhsd` gives the Games-Howell p values with `use_var="unequal"`:
+
+```{python}
+by_age = [group for _, group in groups]
+print(stats.tukey_hsd(*by_age))
+print(stats.tukey_hsd(*by_age, equal_var=False))
+pairwise_tukeyhsd(
+    endog=df_blood_pressure["bp_before"], groups=df_blood_pressure["agegrp"], use_var="unequal"
+).summary_frame()
+```
+
+The Games-Howell t statistic and degrees of freedom of each pair are those of a Welch t test of the two groups:
+
+```{python}
+welch = stats.ttest_ind(by_age[0], by_age[2], equal_var=False)
+pd.DataFrame({"t": [welch.statistic], "df": [welch.df], "p": [welch.pvalue]}, index=["Welch t test"])
+result["output"]["games.howell"].loc[["30-45:60+"]]
+```
+
+### A test function
+
+`check_posthoc` returns the differences between pwf and the other packages, one row per pair. It compares the t statistics and degrees of freedom of the Tukey-Kramer test with the pairwise t tests of a linear model in statsmodels, those of the Games-Howell test with scipy's Welch t tests, and the p values of both with `scipy.stats.tukey_hsd`. For the studentized range distribution pwf uses R's algorithm and scipy another one, so the p values agree to about nine decimals.
+
+```{python}
+def check_posthoc(y, x):
+    df = pd.DataFrame({"y": np.asarray(y), "x": np.asarray(x)})
+    groups = [group for _, group in df.groupby("x")["y"]]
+    i, j = np.triu_indices(len(groups), 1)
+    output = compute_posthoc(y=df["y"], x=df["x"])["output"]
+    tukey, games_howell = output["tukey"], output["games.howell"]
+    pooled = smf.ols("y ~ C(x)", data=df).fit()
+    pooled_t = pooled.t_test_pairwise("C(x)").result_frame["t"]
+    welch = [stats.ttest_ind(groups[a], groups[b], equal_var=False) for a, b in zip(i, j)]
+    return pd.DataFrame({
+        "tukey_t": tukey["t"] - pooled_t.abs().to_numpy(),
+        "tukey_df": tukey["df"] - pooled.df_resid,
+        "tukey_p": tukey["p"] - stats.tukey_hsd(*groups).pvalue[i, j],
+        "games_howell_t": games_howell["t"] - [abs(test.statistic) for test in welch],
+        "games_howell_df": games_howell["df"] - [test.df for test in welch],
+        "games_howell_p": games_howell["p"] - stats.tukey_hsd(*groups, equal_var=False).pvalue[i, j],
+    })
+
+check_posthoc(y=df_blood_pressure["bp_before"], x=df_blood_pressure["agegrp"])
+```
+
+The same check on seven datasets with different numbers of groups, equal and unequal group sizes, and equal and unequal variances. `max_abs_difference` is the largest absolute difference across all the comparisons and pairs for that dataset:
+
+```{python}
+def get_r_data(name):
+    return sm.datasets.get_rdataset(name).data
+
+datasets = [
+    ("bp_before", "agegrp", df_blood_pressure),
+    ("bp_after", "agegrp", df_blood_pressure),
+    ("weight", "feed", chickwts),
+    ("count", "spray", get_r_data("InsectSprays")),
+    ("weight", "group", get_r_data("PlantGrowth")),
+    ("Sepal.Length", "Species", get_r_data("iris")),
+    ("qsec", "cyl", get_r_data("mtcars")),
+]
+rows = []
+for y, x, df in datasets:
+    check = check_posthoc(y=df[y], x=df[x])
+    rows.append({
+        "formula": f"{y} ~ {x}",
+        "N": len(df),
+        "k": df[x].nunique(),
+        "pairs": len(check),
+        "max_abs_difference": check.abs().to_numpy().max(),
+    })
+pd.DataFrame(rows)
+```
+
+## Family-wise error rate
+
+Five groups of 10 come from the **same** population, so every significant pair is a false positive. The table shows how often at least one of the 10 pairs is significant at 0.05 with unadjusted t tests, Tukey-Kramer and Games-Howell. The unadjusted tests use the pooled standard deviation, so their t statistics are those of the Tukey-Kramer test. `set_seed` sets pwf's random numbers, which are R's, so these are the 2,000 samples of rwf's article:
+
+```{python}
+set_seed(1)
+rng = get_rng()
+any_significant = []
+for _ in range(2000):
+    sim = pd.DataFrame({"group": np.repeat(list("abcde"), 10), "score": rng.rnorm(n=50)})
+    posthoc = compute_posthoc(y=sim["score"], x=sim["group"])["output"]
+    tukey, games_howell = posthoc["tukey"], posthoc["games.howell"]
+    unadjusted_p = 2 * stats.t.sf(tukey["t"], tukey["df"])
+    any_significant.append({
+        "unadjusted": (unadjusted_p < 0.05).any(),
+        "tukey": (tukey["p"] < 0.05).any(),
+        "games_howell": (games_howell["p"] < 0.05).any(),
+    })
+pd.DataFrame(any_significant).mean()
+```
+
+Unadjusted t tests find a "significant" difference in about a quarter of the studies where none exists. Both post hoc tests stay close to 5%.
+
+## Unequal variances
+
+Three groups have the same population mean, the smallest group has the largest standard deviation, and the largest group the smallest:
+
+```{python}
+set_seed(1)
+group = np.repeat(["a", "b", "c"], [10, 20, 40])
+sd = np.repeat([4, 2, 1], [10, 20, 40])
+any_significant = []
+for _ in range(2000):
+    posthoc = compute_posthoc(y=rng.rnorm(n=70, mean=0, sd=sd), x=group)["output"]
+    any_significant.append({
+        "tukey": (posthoc["tukey"]["p"] < 0.05).any(),
+        "games_howell": (posthoc["games.howell"]["p"] < 0.05).any(),
+    })
+pd.DataFrame(any_significant).mean()
+```
+
+Tukey-Kramer pools the variances, so it underestimates the standard error of the pairs that involve the small, variable group and rejects far more often than 5%. Games-Howell stays close to 5%.
+
+## Missing values
+
+`compute_posthoc` does not remove missing values: a missing value in `y` makes every result of the Tukey-Kramer test missing, and those of the Games-Howell test for the pairs with its group. Remove incomplete cases before the call, as `report_oneway` does:
+
+```{python}
+#| warning: false
+y_missing = df_blood_pressure["bp_before"].astype(float)
+y_missing[0] = np.nan
+with_missing = compute_posthoc(y=y_missing, x=df_blood_pressure["agegrp"])["output"]
+with_missing["tukey"]
+with_missing["games.howell"]
+complete = y_missing.notna() & df_blood_pressure["agegrp"].notna()
+without_missing = compute_posthoc(y=y_missing[complete], x=df_blood_pressure["agegrp"][complete])["output"]
+without_missing["tukey"]
+without_missing["games.howell"]
+```
+
+## References
+
+Games, P. A., & Howell, J. F. (1976). Pairwise multiple comparison procedures with unequal n's and/or variances: A Monte Carlo study. *Journal of Educational Statistics, 1*(2), 113–125. https://doi.org/10.3102/10769986001002113
+
+Kramer, C. Y. (1956). Extension of multiple range tests to group means with unequal numbers of replications. *Biometrics, 12*(3), 307–310. https://doi.org/10.2307/3001469
+
+Peters, G.-J. Y. *userfriendlyscience: Quantitative analysis made accessible* (R package version 0.7.2). https://github.com/Matherion/userfriendlyscience
+
+Tukey, J. W. (1953). *The problem of multiple comparisons*. Unpublished manuscript, Princeton University.
+
+```{python}
+#| include: false
+remove_work_folder()
+```

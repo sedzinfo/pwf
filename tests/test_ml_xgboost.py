@@ -56,6 +56,8 @@ def test_report_xgboost(case, reference):
     assert report["feature_names"] == XGB_CASES[name][2]
     assert {"regression", "depth", "cover", "weight", "error", "importance"} <= set(report["plots"])
     assert ("performance" in report["plots"]) == (name == "classification")
+    # the order of rwf's legend: reshape2::melt's factor, not sorted as text
+    assert report["plots"]["importance"].data["Metric"].cat.categories.tolist() == ["Gain", "Cover", "Frequency"]
 
 
 def test_leaf_depths(case, reference):

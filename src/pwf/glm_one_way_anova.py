@@ -34,10 +34,12 @@ import numpy as np
 import pandas as pd
 import scipy.stats as stats
 import statsmodels.formula.api as smf
+from patsy import ModelDesc
 from statsmodels.stats.anova import anova_lm
 import inspect
 import os
 import re
+import sys
 import warnings
 from itertools import combinations, product
 try:
@@ -52,7 +54,7 @@ try:
     from .functions_statistical import compute_adjustment
     from .functions_strings import output_separator
     from .glm_anova_plot import plot_oneway, plot_oneway_diagnostics
-    from .glm_linear_regression import _design_info, _r_terms as _formula_terms
+    from .glm_linear_regression import _design_info, _dqrdc2, _r_terms as _formula_terms
 except ImportError:
     from _ptukey import ptukey
     from _r_random import get_rng
@@ -65,7 +67,7 @@ except ImportError:
     from functions_statistical import compute_adjustment
     from functions_strings import output_separator
     from glm_anova_plot import plot_oneway, plot_oneway_diagnostics
-    from glm_linear_regression import _design_info, _r_terms as _formula_terms
+    from glm_linear_regression import _design_info, _dqrdc2, _r_terms as _formula_terms
 ##########################################################################################
 # KRUSKALL WALLIS TEST WITH EFFECT SIZE
 ##########################################################################################
@@ -277,9 +279,21 @@ def compute_games_howell(y, x, digits=4):
 ##########################################################################################
 # ETA PARTIAL ETA OMEGA PARTIAL OMEGA FOR AOV
 ##########################################################################################
+# R's reserved words, which a formula writes in backticks as other names that are not syntactic
+_R_RESERVED = {"if", "else", "repeat", "while", "function", "for", "next", "break", "TRUE", "FALSE", "NULL", "Inf",
+               "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_", "NA_complex_", "in"}
+
+
+def _r_name(name):
+    """A column name as R writes it in a formula: in backticks when it is not a syntactic name."""
+    syntactic = re.fullmatch(r"(?:[^\W\d_]|\.(?!\d))[\w.]*", name) and name not in _R_RESERVED
+    return name if syntactic else f"`{name}`"
+
+
 def _r_model_label(text):
     """R spelling of a statsmodels/patsy term or formula: C(Treatment, Sum) -> Treatment, x ** 2 ->
-    x^2."""
+    x^2, Q("yield") -> yield."""
+    text = re.sub(r"""\bQ\(\s*(?:"([^"]*)"|'([^']*)')\s*\)""", lambda m: _r_name(m[1] or m[2] or ""), text)
     text = re.sub(r"\s*\*\*\s*", "^", text)
     return re.sub(r"C\(\s*([^,\)]+?)\s*(,[^\)]*)?\)", r"\1", text)
 
@@ -296,11 +310,17 @@ def _r_formula_call(formula, cutoff=60):
     spaced operator or a comma once it is longer than cutoff characters and the next starts with
     4 spaces (deeper indents of nested breaks are not modeled); cutoff None keeps one line.
     """
-    # a space stays only between two names (x and y), as Python needs it
-    text = re.sub(r"\s+", " ", _r_model_label(formula).strip())
-    text = re.sub(r"(?<![\w.]) | (?![\w.])", "", text)
+    # a space stays only between two names (x and y), as Python needs it, and in a name in backticks
+    parts = re.split("(`[^`]*`)", _r_model_label(formula).strip())
+    text = "".join(part if i % 2 else re.sub(r"(?<![\w.]) | (?![\w.])", "", re.sub(r"\s+", " ", part))
+                   for i, part in enumerate(parts))
     lines, line, k = [], "", 0
     while k < len(text):
+        if text[k] == "`":
+            end = text.index("`", k + 1) + 1
+            line += text[k:end]
+            k = end
+            continue
         token = text[k:k + 2] if text[k:k + 2] in _R_SPACED_PAIRS else text[k]
         previous = text[k - 1] if k else ""
         k += len(token)
@@ -345,12 +365,78 @@ def _sequential_sums_of_squares(x, y, slices, order):
     return result
 
 
+def _least_squares(x, y):
+    """
+    The residual sum of squares and the rank of R's lm.fit: dqrdc2 finds the aliased columns, those whose part
+    outside the columns before them is below 1e-7 of their own norm.
+
+    Parameters:
+    x (numpy.ndarray): Model matrix.
+    y (numpy.ndarray): Response.
+
+    Returns:
+    tuple: the residual sum of squares and the rank.
+
+    Examples:
+    >>> x = np.column_stack([np.ones(4), [1.0, 1, -1, -1], [2.0, 2, -2, -2]])
+    >>> _least_squares(x, np.array([1.0, 2, 4, 3]))
+    """
+    _, _, pivot, rank = _dqrdc2(x.T)
+    q, _ = np.linalg.qr(x[:, pivot[:rank]])
+    residuals = y - q @ (q.T @ y)
+    return float(residuals @ residuals), rank
+
+
+def _comparison_sums_of_squares(x, y, slices, formula):
+    """
+    Type II sums of squares of a model with aliased coefficients, from comparisons of models as car::Anova
+    computes them: how much the residual sum of squares falls when a term joins the terms that don't contain it.
+
+    Parameters:
+    x (numpy.ndarray): Model matrix.
+    y (numpy.ndarray): Response.
+    slices (dict): Columns of the model matrix of each term, by its patsy name.
+    formula (str): The model formula.
+
+    Returns:
+    dict: (degrees of freedom, sum of squares) by term; the sum of squares of a term that adds no degree of
+    freedom is missing, as in R.
+
+    Examples:
+    >>> x = np.column_stack([np.ones(4), [1.0, 1, -1, -1], [2.0, 2, -2, -2]])
+    >>> _comparison_sums_of_squares(x, np.array([1.0, 2, 4, 3]), {"a": slice(1, 2), "b": slice(2, 3)}, "y ~ a + b")
+    """
+    terms = [term for term in _formula_terms(formula) if term.factors]
+
+    def fit_without(excluded):
+        keep = np.ones(x.shape[1], dtype=bool)
+        for term in excluded:
+            keep[slices[term.name()]] = False
+        return _least_squares(x[:, keep], y)
+
+    result = {}
+    for term in terms:
+        containing = [other for other in terms if set(term.factors) < set(other.factors)]
+        ss_without, rank_without = fit_without(containing + [term])
+        ss_with, rank_with = fit_without(containing)
+        df = rank_with - rank_without
+        result[term.name()] = (df, ss_without - ss_with if df > 0 else np.nan)
+    return result
+
+
 def compute_aov_es(model, ss="I"):
     """
     Eta, partial eta, omega, partial omega and epsilon squared and Cohen's f
     for every term of an ANOVA model, from its Type I, II or III sums of
     squares table (port of rwf::compute_aov_es). Type III needs sum-to-zero
     contrasts, e.g. C(factor, Sum) in the formula.
+
+    A model can have aliased coefficients, such as those of an interaction
+    with an empty cell or of a factor that another one determines. As in rwf,
+    Type I then leaves out the terms that add no degrees of freedom, and
+    Type II compares models (with car's note on stderr): a term that adds no
+    degrees of freedom has missing values, and so have the effect sizes that
+    use the total sum of squares.
 
     Parameters:
     model (statsmodels RegressionResultsWrapper): A fitted
@@ -364,6 +450,9 @@ def compute_aov_es(model, ss="I"):
     Residuals, whose effect sizes are missing. Term names drop the C(...)
     wrapper, as R prints them.
 
+    Raises:
+    ValueError: for Type III with aliased coefficients, where car::Anova stops too.
+
     Examples:
     >>> import statsmodels.formula.api as smf
     >>> compute_aov_es(smf.ols("uptake ~ Treatment", data=df_co2).fit(), ss="I")
@@ -371,16 +460,27 @@ def compute_aov_es(model, ss="I"):
     """
     if ss not in ("I", "II", "III"):
         raise ValueError('ss must be "I", "II" or "III"')
-    table = anova_lm(model, typ={"I": 1, "II": 2, "III": 3}[ss])
+    x, y = np.asarray(model.model.exog, dtype=float), np.asarray(model.model.endog, dtype=float)
+    slices = _design_info(model).term_name_slices
+    aliased = _least_squares(x, y)[1] < x.shape[1]
+    if aliased and ss == "III":
+        raise ValueError("there are aliased coefficients in the model")
+    table = anova_lm(model, typ={"I": 1, "II": 2, "III": 3}["I" if aliased else ss])
     order = _formula_term_order(model.model.formula)
     terms = [t for t in order if t in table.index and t != "Intercept"]
+    sums = None
     if ss == "I":
-        # anova_lm follows the design matrix, R's aov the formula
-        sequential = _sequential_sums_of_squares(np.asarray(model.model.exog, dtype=float),
-                                                 np.asarray(model.model.endog, dtype=float),
-                                                 _design_info(model).term_name_slices, order)
-        table.loc[terms, "df"] = [float(sequential[t][0]) for t in terms]
-        table.loc[terms, "sum_sq"] = [float(sequential[t][1]) for t in terms]
+        # anova_lm follows the design matrix, R's aov the formula; summary.aov has no row for a term
+        # that adds no degrees of freedom
+        sums = _sequential_sums_of_squares(x, y, slices, order)
+        terms = [t for t in terms if sums[t][0] > 0]
+    elif aliased:
+        sys.stderr.write("Note: model has aliased coefficients\n"
+                         "      sums of squares computed by model comparison\n")
+        sums = _comparison_sums_of_squares(x, y, slices, model.model.formula)
+    if sums is not None:
+        table.loc[terms, "df"] = [float(sums[t][0]) for t in terms]
+        table.loc[terms, "sum_sq"] = [float(sums[t][1]) for t in terms]
         mean_sq_error = table.loc["Residual", "sum_sq"] / table.loc["Residual", "df"]
         table.loc[terms, "F"] = table.loc[terms, "sum_sq"] / table.loc[terms, "df"] / mean_sq_error
         table.loc[terms, "PR(>F)"] = stats.f.sf(table.loc[terms, "F"], table.loc[terms, "df"],
@@ -396,7 +496,7 @@ def compute_aov_es(model, ss="I"):
     if ss == "III":
         intercept, table = table.iloc[:1], table.iloc[1:]
     effects, residual = table.iloc[:-1], table.iloc[-1]
-    ss_total = table["Sum Sq"].sum()
+    ss_total = table["Sum Sq"].sum(skipna=False)  # missing with a missing sum of squares, as R's sum()
     n_total = int(model.nobs)
     ms_error, ss_error = residual["Mean Sq"], residual["Sum Sq"]
     df_effect, ss_effect, ms_effect = effects["Df"], effects["Sum Sq"], effects["Mean Sq"]
@@ -1154,7 +1254,8 @@ def _anova_stats(table, digits=3):
         power = list(r_pnf(critical, df[t], df2, lam, lower_tail=False)) + [np.nan]
     out["power"] = power
     numeric = out.select_dtypes("number").columns
-    out[numeric] = out[numeric].apply(lambda c: c.map(lambda v: r_round(v, digits)))
+    # + 0.0 makes a -0 from rounding a 0, as R prints it
+    out[numeric] = out[numeric].apply(lambda c: c.map(lambda v: r_round(v, digits) + 0.0))
     return out
 
 
@@ -2012,12 +2113,12 @@ def _manova_eigenvalues(hypothesis, error):
 def _r_manova_call(model):
     """
     R's deparse of the manova() call the statsmodels model stands for: the
-    outcomes a + b become cbind(a, b), C(x, Sum) becomes x, and data is the
-    name the data frame has in the caller ("data" when it is not found).
+    outcomes a + b become cbind(a, b), C(x, Sum) and Q("x") become x, and data
+    is the name the data frame has in the caller ("data" when it is not found).
     """
-    lhs, _, rhs = (getattr(model, "formula", "") or "").partition("~")
-    outcomes = ", ".join(v.strip() for v in lhs.split("+"))
-    rhs = _r_formula_call(f"~{rhs}", cutoff=None).partition("~ ")[2]
+    formula = getattr(model, "formula", "") or ""
+    outcomes = ", ".join(_r_model_label(term.name()) for term in ModelDesc.from_formula(formula).lhs_termlist)
+    rhs = _r_formula_call(f"~{formula.partition('~')[2]}", cutoff=None).partition("~ ")[2]
     frame, name = getattr(getattr(model, "data", None), "frame", None), "data"
     caller = inspect.currentframe().f_back.f_back  # past report_manova
     try:

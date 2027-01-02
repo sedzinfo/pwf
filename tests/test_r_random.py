@@ -61,6 +61,64 @@ def test_state_carries_over_between_functions(tag):
     np.testing.assert_array_equal(got, _floats(f"r_random_mixed_{tag}"))
 
 
+RT_DF = [0.5, 1, 2, 5, 12, 30, 300, np.inf]
+DISTRIBUTIONS = {
+    "rexp": lambda r: r.rexp(100),
+    "rexp_rate": lambda r: r.rexp(40, rate=[0.1, 1, 25, np.inf]),
+    "rt_df3": lambda r: r.rt(100, df=3),
+    "rt_df": lambda r: r.rt(200, df=RT_DF),
+    "rt_tiny_df": lambda r: r.rt(10, df=[0.001, 0.01]),
+    "rbinom_bernoulli": lambda r: r.rbinom(100, size=1, prob=0.5),
+    "rbinom_small": lambda r: r.rbinom(120, size=[5, 12, 40], prob=[0.1, 0.3, 0.55, 0.9]),
+    "rbinom_btpe": lambda r: r.rbinom(240, size=[100, 250], prob=[0.35, 0.5, 0.8]),
+    "rbinom_large": lambda r: r.rbinom(4000, size=5000, prob=[0.4, 0.72])[::20],
+    "rbinom_edges": lambda r: r.rbinom(8, size=[0, 10], prob=[0, 1, 0.5, 1]),
+}
+
+
+def _distribution(tag, case):
+    """The values of one case of make_reference.R, "R RANDOM DISTRIBUTIONS", and the uniform after them."""
+    ref = pd.read_csv(REF / "r_random_distributions.csv", dtype={"value": str})
+    return ref.loc[(ref["seed"] == _seed(tag)) & (ref["case"] == case), "value"].astype(float).to_numpy()
+
+
+@pytest.mark.parametrize("case", DISTRIBUTIONS)
+@pytest.mark.parametrize("tag", SEEDS)
+def test_rexp_rt_and_rbinom_exact(tag, case):
+    r = RRandom(_seed(tag))
+    got = np.append(DISTRIBUTIONS[case](r), r.runif(1))
+    want = _distribution(tag, case)
+    assert got[-1] == want[-1]  # as many uniforms as R
+    if case in ("rt_df", "rt_tiny_df"):  # below a df of 2 the deviates go through the C library's exp and log
+        np.testing.assert_allclose(got, want, rtol=1e-13, atol=0)
+        exact = np.append(np.resize(RT_DF, len(got) - 1) >= 2, True) if case == "rt_df" else slice(-1, None)
+        got, want = got[exact], want[exact]
+    np.testing.assert_array_equal(got, want)
+
+
+@pytest.mark.parametrize("tag", SEEDS)
+def test_rexp_rt_and_rbinom_of_impossible_parameters(tag):
+    r = RRandom(_seed(tag))
+    with pytest.warns(RuntimeWarning, match="NAs produced") as caught:
+        got = np.concatenate([
+            r.rexp(4, rate=[-1, 0, np.nan, 2]), r.rt(4, df=[0, -1, np.nan, 2]),
+            r.rbinom(5, size=[1.5, -1, 10, 10, 10], prob=[0.5, 0.5, -0.1, 1.1, 0.5]), r.runif(1),
+        ])
+    assert len(caught) == 3  # one per call, as in R
+    np.testing.assert_array_equal(got, _distribution(tag, "invalid"))
+
+
+def test_rbinom_gives_integers_and_recycles_as_r():
+    r = RRandom(1)
+    assert r.rbinom(5, size=1, prob=0.5).dtype == np.int64
+    assert len(r.rbinom(0, size=1, prob=0.5)) == 0
+    assert len(r.rexp([3, 2, 1])) == 3  # length(n) when n is a vector
+    with pytest.warns(RuntimeWarning, match="NAs produced"):
+        assert np.isnan(r.rt(2, df=[])).all()
+    with pytest.raises(NotImplementedError, match="qbinom"):
+        r.rbinom(1, size=2147483647, prob=0.5)
+
+
 def test_draws_in_pieces_equal_one_draw():
     r = RRandom(5)
     pieces = np.concatenate([r.runif(1), r.runif(700), r.runif(0), r.runif(1000)])

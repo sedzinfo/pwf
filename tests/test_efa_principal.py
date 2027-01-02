@@ -11,6 +11,7 @@ import contextlib
 import io
 import warnings
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -325,13 +326,16 @@ def test_plot_loadings_axis_stretches_to_a_loading_above_one(matrix_type, inputs
     assert_frame_close(glm_efa.model_loadings(model, cut=0, matrix_type="all"), heywood, atol=1e-8, label="heywood")
 
 
-def test_plot_loadings_print_plot_prints_the_bars(inputs, capsys):
-    """print_plot = TRUE (rwf's default) prints the plots; plotnine prints a ggplot as its repr."""
+def test_plot_loadings_print_plot_shows_the_plots(inputs, shown, capsys):
+    """print_plot = TRUE (rwf's default) shows the correlations beside the loadings, then the bars; with FALSE
+    no figure stays open either, which a notebook would show at the end of the cell."""
     model = _quiet(_efa.fa, inputs["complete"], nfactors=2)
     plots = glm_efa.plot_loadings(model, matrix_type="structure", print_plot=True)
     assert set(plots) == {"correlation_loadings", "plot_barplot"}
-    assert "ggplot" in capsys.readouterr().out
+    assert shown == ["figures", plots["plot_barplot"]]
+    open_figures = plt.get_fignums()
     glm_efa.plot_loadings(model, matrix_type="structure", print_plot=False)
+    assert len(shown) == 2 and plt.get_fignums() == open_figures
     assert capsys.readouterr().out == ""
 
 

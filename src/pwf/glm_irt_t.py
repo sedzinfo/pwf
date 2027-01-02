@@ -62,8 +62,10 @@ except ImportError:
                           r_recycle_arrays, r_round)
 try:
     from ._ordinal import OrdinalSEM
+    from .functions_plot import _show_plot
 except ImportError:
     from _ordinal import OrdinalSEM
+    from functions_plot import _show_plot
 ##########################################################################################
 # GENERATE INDEX FOR ITEM COMPARISONS
 ##########################################################################################
@@ -625,7 +627,7 @@ def compute_ability(response, eta, gamma, lambda_, psi, plot=False, map=None):
         title = (f"Item Characteristic Curve ML: {r_text(ability_ml)} "
                  f"MAP: {r_text(ability_map)} \nResponse: {r_number(response.sum())} "
                  f"Response Length: {len(response)}")
-        plot_icc_thurstonian(icc_df, title=title).draw()  # rwf print()s it
+        _show_plot(plot_icc_thurstonian(icc_df, title=title))  # rwf print()s it
     return {"product": product, "icc": icc_df, "ability_ml": ability_ml, "ability_map": ability_map}
 ##########################################################################################
 # COMPUTE SCORES

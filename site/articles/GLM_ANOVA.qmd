@@ -1,0 +1,329 @@
+---
+title: "ANOVA"
+description: "ANOVA with pwf: Kruskal-Wallis, one-way and factorial ANOVA, MANOVA, effect sizes and post hoc comparisons, with checks against scipy and statsmodels."
+---
+
+```{python}
+#| include: false
+%run _setup.py
+```
+
+## Description
+
+This shows the output of the ANOVA functions of the package pwf, the Python port of [rwf](https://sedzinfo.github.io/rwf/), which give the same results as rwf's. The functions cover non-parametric alternatives (Kruskal-Wallis), one-way and factorial ANOVA, MANOVA, effect size estimation, and post hoc comparisons.
+
+The sections Kruskal-Wallis Test, One-Way ANOVA and Effect Size show pwf output next to the results of scipy and statsmodels, so you can verify the numbers. The other sections show pwf output only. `report_oneway` runs the functions checked here for several variables at once. `report_factorial_anova` computes the tests of the R package `ez` (`ezANOVA`), and `report_manova` those of R's `manova` and `car::Anova`. `compute_posthoc` is checked in the article [Post hoc comparisons](GLM_COMPUTE_POSTHOC.qmd#checks-against-other-packages). [rwf's article](https://sedzinfo.github.io/rwf/articles/GLM_ANOVA.html) has the same numbers and checks them against other R packages.
+
+Installation instructions for pwf can be found [here](https://github.com/sedzinfo/pwf)
+
+The code can be found [here](https://github.com/sedzinfo/pwf/blob/main/src/pwf/glm_one_way_anova.py)
+
+## Formula
+
+R's `mtcars` dataset is used throughout the non-parametric and one-way sections. The formula `qsec ~ cyl` models quarter-mile time (`qsec`) as a function of number of cylinders (`cyl`), treating cylinders as a grouping factor. `cyl` is a number in `mtcars`. pwf's functions take it as a factor with three groups: 4, 6 and 8 cylinders. In the formula of a statsmodels model `C(cyl)` does this. With `cyl` alone, statsmodels would fit a slope with 1 degree of freedom instead of comparing the three groups with 2.
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from scipy import stats
+from statsmodels.multivariate.manova import MANOVA
+from statsmodels.stats.oneway import anova_oneway
+from pwf import get_rng, set_seed
+from pwf.datasets import load_dataset
+from pwf.functions_cdf import cdf
+from pwf.functions_generate_data import generate_correlation_matrix
+from pwf.glm_anova_plot import plot_oneway, plot_oneway_diagnostics
+from pwf.glm_one_way_anova import (
+    compute_aov_es,
+    compute_kruskal_wallis_test,
+    compute_one_way_test,
+    compute_posthoc,
+    report_factorial_anova,
+    report_manova,
+    report_oneway,
+)
+
+mtcars = sm.datasets.get_rdataset("mtcars").data
+form = "qsec ~ cyl"
+mtcars[["qsec", "cyl"]].head(6)
+```
+
+## Kruskal-Wallis Test
+
+The Kruskal-Wallis test is the non-parametric equivalent of a one-way ANOVA. It tests whether the distributions of two or more independent groups differ, without assuming normality. Use it when your data violate the normality assumption or when you have ordinal outcomes.
+
+The effect sizes reported here are **epsilon-squared (ε²)** and **eta-squared based on H (η²[H])**, two rank-based analogues of eta-squared. Values close to 0 indicate no effect; values close to 1 indicate a strong effect.
+
+`compute_kruskal_wallis_test` is checked against `scipy.stats.kruskal` (test statistic and p-value) and against a linear model of the ranks, fitted with statsmodels (effect sizes). Its H and p should equal those of `scipy.stats.kruskal`. Its `epsilonsq`, $\varepsilon^2=H/(n-1)$, should equal the $R^2$ of the linear model, and its `etasq`, $\eta^2_H=(H-k+1)/(n-k)$ for $k$ groups, the adjusted $R^2$: a different measure, which comes out smaller. The article [Kruskal-Wallis test](GLM_KRUSKAL_WALLIS.qmd) has the formulas and more checks.
+
+```{python}
+compute_kruskal_wallis_test(formula=form, df=mtcars)
+by_cyl = [group for _, group in mtcars.groupby("cyl")["qsec"]]
+stats.kruskal(*by_cyl)
+ranks = mtcars.assign(rank_qsec=mtcars["qsec"].rank())
+fit_ranks = smf.ols("rank_qsec ~ C(cyl)", data=ranks).fit()
+pd.DataFrame({"etasq": [fit_ranks.rsquared_adj], "epsilonsq": [fit_ranks.rsquared]})
+```
+
+## One-Way ANOVA
+
+`compute_one_way_test` runs a one-way ANOVA and returns the full table including **Sum of Squares (SS)**, **Mean Squares (MS)**, **effect size** (η²), and **observed power**. It supports both equal-variance (`var_equal=True`, classic Fisher ANOVA) and unequal-variance (`var_equal=False`, Welch ANOVA) versions.
+
+The Fisher ANOVA is checked against `scipy.stats.f_oneway` (F and p) and statsmodels' `anova_lm` (type II SS) and $R^2$ (η²). All should agree.
+
+The Welch ANOVA agrees with statsmodels' `anova_oneway` in F, degrees of freedom and p. Its SS, effect sizes and power differ from those of the Fisher ANOVA. Welch's test has no sums of squares of its own: the SS shown only reproduce its F, and the effect sizes and power are converted from that F and its degrees of freedom. rwf's article [One-way ANOVA](https://sedzinfo.github.io/rwf/articles/GLM_ONE_WAY.html#welch-effect-sizes) has the formulas and checks the effect sizes.
+
+```{python}
+compute_one_way_test(formula=form, df=mtcars, var_equal=True)
+compute_one_way_test(formula=form, df=mtcars, var_equal=False)
+stats.f_oneway(*by_cyl)
+welch = anova_oneway(mtcars["qsec"], mtcars["cyl"], use_var="unequal")
+pd.DataFrame({"statistic": [welch.statistic], "df_effect": [welch.df[0]], "df_error": [welch.df[1]], "p": [welch.pvalue]})
+model = smf.ols("qsec ~ C(cyl)", data=mtcars).fit()
+sm.stats.anova_lm(model, typ=2)
+print(model.rsquared)
+```
+
+## Report One-Way ANOVA
+
+`report_oneway` is a convenience wrapper that runs a one-way ANOVA across multiple dependent variables (`dv`) and grouping factors (`iv`) in a single call. It returns a structured report with SS, MS, effect sizes, power, and post hoc pairwise comparisons.
+
+With `file="name"` it also writes the tables to an Excel file, and `plot_diagnostics=True` and `plot_means=True` add PDF files with the plots shown below.
+
+```{python}
+result = report_oneway(df=mtcars, dv=["cyl", "disp", "hp"], iv=["am", "gear"])
+for instruction in result["instructions"].values():
+    print(instruction)
+result["fisher"]
+result["welch"]
+result["kruskal_wallis"]
+result["games_howell"]
+result["tukey"]
+result["homogeneity"]
+```
+
+`plot_oneway_diagnostics` draws the diagnostic plots (residuals, Q-Q), which help assess whether the ANOVA assumptions are met:
+
+```{python}
+#| include: false
+figure_size(7, 8)
+```
+
+```{python}
+#| fig-alt:
+#|   - "Six diagnostic panels for the ANOVA of cyl by am: residuals against fitted values, normal Q-Q plot, scale-location, Cook's distance by observation, residuals against leverage, and Cook's distance against leverage."
+#|   - "The same six diagnostic panels for the ANOVA of cyl by gear."
+#|   - "The same six diagnostic panels for the ANOVA of disp by am."
+#|   - "The same six diagnostic panels for the ANOVA of disp by gear."
+#|   - "The same six diagnostic panels for the ANOVA of hp by am."
+#|   - "The same six diagnostic panels for the ANOVA of hp by gear."
+diagnostics = plot_oneway_diagnostics(df=mtcars, dv=["cyl", "disp", "hp"], iv=["am", "gear"])
+for plot in diagnostics.values():
+    plot.show()
+```
+
+`plot_oneway` draws the means with their 95% confidence intervals (`type="ci"`):
+
+```{python}
+#| include: false
+figure_size(7, 3)
+```
+
+```{python}
+#| fig-alt:
+#|   - "Means of cyl with confidence intervals for am = 0 and am = 1: about 6.9 and 5.1 cylinders."
+#|   - "Means of cyl with confidence intervals for 3, 4 and 5 gears: about 7.5, 4.7 and 6, with a wide interval for the 5 cars with 5 gears."
+#|   - "Means of disp with confidence intervals for am = 0 and am = 1: about 290 and 143."
+#|   - "Means of disp with confidence intervals for 3, 4 and 5 gears: about 326, 123 and 202, with a wide interval for 5 gears."
+#|   - "Means of hp with confidence intervals for am = 0 and am = 1: about 160 and 127, with overlapping intervals."
+#|   - "Means of hp with confidence intervals for 3, 4 and 5 gears: about 176, 89 and 196, with a wide interval for 5 gears."
+means = plot_oneway(df=mtcars, dv=["cyl", "disp", "hp"], iv=["am", "gear"], base_size=10, type="ci")
+for plot in means["plots"].values():
+    plot.show()
+```
+
+## Report Factorial ANOVA
+
+`report_factorial_anova` handles designs with multiple factors, both within-subjects (repeated measures) and between-subjects, including mixed designs, and can adjust for covariates. It returns the ANOVA table, effect sizes and post hoc comparisons. Covariates are handled as in the R package `ez`: the dependent variable is adjusted for each covariate before the ANOVA, $y_{adjusted}=y-b(x-\bar{x})$ with $b$ the slope of $y$ on the covariate $x$. Unlike an ANCOVA, the covariates then take no degrees of freedom; the help page of [`report_factorial_anova`](../reference/report_factorial_anova.qmd) explains this.
+
+### Define models
+
+A synthetic dataset is generated here with 80 subjects (`id`), four independent variables (`IV1`–`IV4`), and four dependent variables (`DV1`–`DV4`). The DVs are drawn from a correlated multivariate distribution (near-zero inter-correlations) and shifted so that `IV1` groups differ on `DV1` — this ensures at least one meaningful effect to detect.
+
+In `df`, every subject is measured in all combinations of the independent variables, which makes these within-subjects factors. In a between-subjects design each subject has one combination only. `df_between` is such a dataset: 72 of the subjects, each with the rows of one of the nine IV1 × IV2 cells, 8 subjects per cell.
+
+- **r1**: Fully within-subjects design (IV1 × IV2 repeated, with post hocs)
+- **r2**: Fully between-subjects design (IV1 × IV2 in `df_between`, with post hocs)
+- **r3**: The design of r2 with `post_hoc_test=False`, which leaves the post hoc comparisons out of the Excel file (`file`), not out of the result
+- **r4**: The within-subjects design of r1, adjusted for the within-subjects covariates DV3 and DV4
+
+```{python}
+set_seed(12345)
+df = pd.DataFrame({
+    "id": np.repeat(np.arange(1, 81), 81),
+    "IV1": np.tile(list("ABC"), 2160),
+    "IV2": np.tile(np.repeat(list("DEF"), 3), 720),
+    "IV3": np.tile(np.repeat(list("GHI"), 9), 240),
+    "IV4": np.tile(np.repeat(list("JKL"), 27), 80),
+})
+correlation_matrix = np.full((4, 4), 0.01)
+np.fill_diagonal(correlation_matrix, 1)
+outcomes = generate_correlation_matrix(correlation_matrix, nrows=len(df)) + 10
+outcomes.columns = ["DV1", "DV2", "DV3", "DV4"]
+df = pd.concat([df, outcomes], axis=1)
+df["DV1"] += df["IV1"].map({"A": 1, "B": 2, "C": 3})
+df["DV2"] += 10
+df["DV3"] += 20
+df["DV4"] += 30
+description = cdf(df)
+description["summary"]
+description["check"]
+r1 = report_factorial_anova(
+    df=df,
+    wid="id",
+    dv=["DV1", "DV2"],
+    within=["IV1", "IV2"],
+    within_full=["IV1", "IV2"],
+    post_hoc_test=True,
+)
+# between-subjects designs: 72 subjects, each in one IV1 x IV2 cell
+cell = df["IV1"].map({"A": 0, "B": 1, "C": 2}) + 3 * df["IV2"].map({"D": 0, "E": 1, "F": 2})
+df_between = df[(df["id"] <= 72) & (cell == df["id"] % 9)]
+r2 = report_factorial_anova(
+    df=df_between,
+    wid="id",
+    dv=["DV1", "DV2"],
+    between=["IV1", "IV2"],
+    post_hoc_test=True,
+)
+r3 = report_factorial_anova(
+    df=df_between,
+    wid="id",
+    dv=["DV1", "DV2"],
+    between=["IV1", "IV2"],
+    post_hoc_test=False,
+)
+r4 = report_factorial_anova(
+    df=df,
+    wid="id",
+    dv=["DV1", "DV2"],
+    within=["IV1", "IV2"],
+    within_full=["IV1", "IV2"],
+    within_covariates=["DV3", "DV4"],
+    post_hoc_test=True,
+)
+```
+
+### Within-subjects with post hocs
+
+The result has the ANOVA tables (`omnibus`), the effect sizes and the post hoc comparisons of all the dependent variables. Its `object` holds the tables of each dependent variable, such as the sums of squares of each error stratum:
+
+```{python}
+r1["omnibus"]
+r1["omnibus_effect_size"]
+r1["post_hoc"]
+r1["object"]["DV1"]["aov"]
+```
+
+### Between-subjects with post hocs
+
+```{python}
+r2["omnibus"]
+r2["omnibus_effect_size"]
+r2["post_hoc"]
+```
+
+### Between-subjects with `post_hoc_test=False`
+
+No Excel file is written here, so r3 has the same tables as r2:
+
+```{python}
+r3["omnibus"].equals(r2["omnibus"])
+r3["omnibus_effect_size"].equals(r2["omnibus_effect_size"])
+r3["post_hoc"].equals(r2["post_hoc"])
+```
+
+### Within-subjects with covariates
+
+DV3 and DV4 are unrelated to DV1 (r = .000 and .012), so adjusting for them should change little. Yet for DV1 the sum of squares of IV1 falls from 500.7 in r1 to 296.7, its error sum of squares rises from 17.9 to 52.0, and the difference A - B shrinks from -1.04 to -0.80.
+
+The reason is that, as in `ez`, the slope $b$ of a within-subjects covariate is fitted for each subject, on the cell means of that subject. The nine means differ mainly because of IV1, so the slope picks up a part of this effect by chance, and the adjustment removes it. With $k$ cells per subject, each covariate removes $1/(k-1)$ of the effects on average, here 1/8, whether or not it is related to the outcome.
+
+The effects in r4 are therefore too small. Use within-subjects covariates only when they explain much of the outcome, and compare the results with those without covariates. A mixed model with one slope for all subjects, `smf.mixedlm("DV1 ~ C(IV1, Sum) * C(IV2, Sum) + DV3 + DV4", data=df, groups=df["id"])`, keeps the difference A - B at -1.04.
+
+```{python}
+r4["omnibus"]
+r4["omnibus_effect_size"]
+r4["post_hoc"]
+```
+
+## MANOVA
+
+MANOVA (Multivariate Analysis of Variance) extends ANOVA to situations where you have multiple dependent variables simultaneously. It tests whether group means differ across a linear combination of DVs, which can be more powerful than running separate ANOVAs and controls the family-wise error rate.
+
+`report_manova` takes a model made with statsmodels' `MANOVA.from_formula` and returns the multivariate test statistics (Pillai's trace, Wilks' lambda, Hotelling-Lawley trace, Roy's greatest root) along with approximate F-values and p-values. `C(N, Sum)` makes `N` a factor with the sum-to-zero contrasts that the Type III tests need, and `Q('yield')` quotes a name that Python reserves.
+
+Two models are demonstrated:
+
+- `model_factorial`: a 2 × 2 × 2 between-subjects factorial design on R's `npk` dataset (nitrogen, phosphate and potassium, each applied or not, and their effects on crop yield), with two dependent variables: the yield and `foo`, an added column of random noise.
+- `model_between`: a 2 × 2 between-subjects design in which the two dependent variables are random numbers, unrelated to the two groupings, serving as a baseline showing near-null results.
+
+```{python}
+set_seed(12345)
+rng = get_rng()
+npk = sm.datasets.get_rdataset("npk", "MASS").data
+_ = rng.rnorm(n=24)  # R's manova() draws foo twice and uses the second draw
+npk["foo"] = rng.rnorm(n=24)
+model_factorial = MANOVA.from_formula("Q('yield') + foo ~ C(N, Sum) * C(P, Sum) * C(K, Sum)", data=npk)
+df_random = pd.DataFrame({
+    "outcome_1": rng.rnorm(n=24),
+    "outcome_2": rng.rnorm(n=24),
+    "group_1": np.repeat([1, 2], 12),
+    "group_2": np.tile(np.repeat([1, 2], 6), 2),
+})
+model_between = MANOVA.from_formula("outcome_1 + outcome_2 ~ C(group_1, Sum) * C(group_2, Sum)", data=df_random)
+result_factorial = report_manova(model=model_factorial)
+result_between = report_manova(model=model_between)
+```
+
+## Effect Size
+
+`compute_aov_es` calculates ANOVA effect sizes — **eta-squared (η²)**, **partial eta-squared (η²p)**, and **omega-squared (ω²)** — from a model fitted with statsmodels. It supports all three sums-of-squares types (I, II, III), which differ in how they partition variance when factors are unbalanced or correlated.
+
+- **Type I (sequential SS)**: each factor is adjusted only for factors listed before it — order matters.
+- **Type II**: each factor is adjusted for all other main effects but not interactions — recommended for main effects when no significant interaction is present.
+- **Type III**: each term is adjusted for all other terms including interactions — required when testing main effects in the presence of interactions.
+
+The examples use R's `CO2` dataset, with `uptake` as the outcome. Both one-way (`Treatment`) and factorial (`Treatment × Type`) models are shown, and the last table, from statsmodels' `anova_lm`, checks the sums of squares of the factorial model. Type III needs contrasts that sum to zero, hence `C(Treatment, Sum)`. The article [ANOVA effect sizes](GLM_COMPUTE_AOV_ES.qmd) computes the effect sizes by hand. `CO2` is balanced, with 21 rows in each Treatment × Type cell, so the three types give the same sums of squares here; they differ when the cells have different numbers of rows.
+
+```{python}
+df_co2 = load_dataset("co2")
+one_way_between = smf.ols("uptake ~ C(Treatment, Sum)", data=df_co2).fit()
+factorial_between = smf.ols("uptake ~ C(Treatment, Sum) * C(Type, Sum)", data=df_co2).fit()
+compute_aov_es(model=one_way_between, ss="I")
+compute_aov_es(model=one_way_between, ss="II")
+compute_aov_es(model=one_way_between, ss="III")
+compute_aov_es(model=factorial_between, ss="I")
+compute_aov_es(model=factorial_between, ss="II")
+compute_aov_es(model=factorial_between, ss="III")
+sm.stats.anova_lm(factorial_between, typ=3)
+```
+
+## Post Hoc
+
+Post hoc tests are run after a significant ANOVA F-test to identify *which* group pairs actually differ. `compute_posthoc` takes a numeric outcome vector and a grouping vector, then runs pairwise comparisons with p-value adjustment for multiple comparisons.
+
+Here, the weight of the cars (`wt`) is compared across the groups defined by their number of gears (`gear`) in `mtcars`.
+
+```{python}
+posthoc = compute_posthoc(y=mtcars["wt"], x=mtcars["gear"])["output"]
+posthoc["tukey"]
+posthoc["games.howell"]
+```
+
+```{python}
+#| include: false
+remove_work_folder()
+```
