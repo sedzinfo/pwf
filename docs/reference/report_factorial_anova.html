@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -215,7 +231,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The data are first averaged per participant and condition. The omnibus tests are Type III with sum-to-zero contrasts. With white_adjust=True (default) a between-subjects-only design uses HC3 heteroscedasticity corrected F tests, and, as in ez, the sums of squares and generalized eta-squared (ges) are then not reported. Effect sizes use sequential sums of squares per error stratum, as sjstats does. Within-subjects designs must be complete: every participant in every within cell.</p>
 <p>Covariates are ez’s ANCOVA path, which ez calls experimental: the dependent variable is adjusted for each covariate before the ANOVA, and the ANOVA gives the covariates no degrees of freedom. A numeric covariate x is fit as a straight line, y - b (x - mean(x)) with b the slope of lm(y ~ x): a between-subjects covariate across the participants, on their mean y; a within-subjects covariate within each participant, on their mean y at each of their values of x (one value: no change). A covariate that is not numeric is a factor, whose level means are made equal. Each covariate is fit on its own and the adjustments add up: the between-subjects covariates on the data as they are, the within-subjects ones on the data adjusted for the between-subjects ones. A participant who has only one level of a within factor covariate stops as in R (“contrasts can be applied only to factors with 2 or more levels”); one who lacks some levels but has two or more is handled as in R. return_aov is accepted for compatibility; the strata tables are returned instead of an aov object.</p>
 <p>diff: ez collapses a two-level within factor that is not in within to the difference of its second minus its first level (reverse_diff swaps them), per participant and cell of the other factors, then analyzes the differences: the intercept tests the mean difference, and each effect its interaction with diff in the full design. Where rwf stops, pwf stops with R’s message: diff in within or between, or with other than two levels per participant (‘does not appear to be a within variable’), a column of the design that is not in df (‘undefined columns selected’), no within and no between (‘You must specify at least one independent variable’). With no within factor and a diff on a within covariate, the difference scores are rounding noise and car stops with ‘residual sum of squares is 0 (within rounding error)’, as it does for any between-only design whose residual sum of squares is below sqrt(eps) (a DV scaled by 1e-5, say). within_full: factors that are only in within_full are averaged over, first per cell of within_full and then per cell of within, as ez does. The post hoc comparisons use the factors of within and between.</p>
-<p>type: 3 (default) is car’s type III with sum-to-zero contrasts, 2 car’s type II, 1 ez’s sequential aov strata (aov with an Error term). On a balanced between-subjects-only design, type 1 stops in R (match.arg) and pwf raises R’s message. Any other type (4, say) gives car’s type III on a within-only design, as ez there tests type 3 whatever type says (but 1); with between factors car stops: ‘arg’ should be one of “II”, “III”, “2”, “3” (between only) or, with within factors too, ez’s “The car::Anova() function used to compute results … seems to have failed” message, and so does pwf. A string is read as rwf reads it (it pastes type into the ezANOVA call it parses): “4” (or “4L”) is 4, “TRUE” is 1, and “III” stops with “object ‘III’ not found”. The titles of the Excel sheets show type as given.</p>
+<p>type: 3 (default) is car’s type III with sum-to-zero contrasts, 2 car’s type II, 1 ez’s sequential aov strata (aov with an Error term). On a balanced between-subjects-only design, type 1 stops in R (match.arg) and pwf raises R’s message. Any other type (4, say) gives car’s type III on a within-only design, as ez there tests type 3 whatever type says (but 1); with between factors car stops: ‘arg’ should be one of “II”, “III”, “2”, “3” (between only) or, with within factors too, ez’s “The car::Anova() function used to compute results … seems to have failed” message, and so does pwf. A string is read as rwf reads it (it pastes type into the ezANOVA call it parses): “4” (or “4L”, “0x4”) is 4, “TRUE” is 1, and “III” stops with “object ‘III’ not found”. A missing type (NaN, “NA”, “NaN”) stops as in R with “missing value where TRUE/FALSE needed”, None (or “NULL”, R’s NULL) with “argument is of length zero”, but on a balanced between-only design with car’s messages (‘arg’ should be one of …, ‘arg’ must be of length 1), after car’s checks of the residuals (“residual df = 0” with one participant per cell). An empty text (““) is an empty argument in rwf’s ez call, so ez’s default, type 2;”3.0L” gets R’s parser warning (“integer literal 3.0L contains unnecessary decimal point”). The titles of the Excel sheets show type as given, and the call sheet the arguments as given, defaults that were given included (R’s match.call()), texts as deparse() writes them (a backslash twice).</p>
+<p>Warnings: ez’s warnings, with ez’s words and in its order, once for every dependent variable: factor (pandas categorical) columns with unused levels, or columns with missing values (“You have removed one or more …”), an id that is in more than one group of the between factors (ez then gives it a label for each group, such as “1 G”), unbalanced between-subjects cells (“Data is unbalanced …”), covariates (“Implementation of ANCOVA …”, ‘Covariate”X” is numeric …’), within_full or a factor covariate that splits the cells (“Collapsing data to cell means …”), diff (‘Collapsing “W2” to a difference score (“E”-“D”) …’, the levels sorted as R sorts them, numbers as numbers), and type 1 on unbalanced data with more than one factor. ez’s errors come where ez gives them: a factor with one level, a cell with no value (also a within_full cell with no value: R’s mean() keeps the NA), a missing within or between cell.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -339,7 +356,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example; the files go into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="7b497b39" class="cell" data-execution_count="2">
+<div id="6a58b7ed" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> itertools, os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf <span class="im">import</span> set_seed</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
@@ -383,8 +400,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>r5 <span class="op">=</span> report_factorial_anova(df<span class="op">=</span>df[df[<span class="st">"W2"</span>].isin([<span class="st">"D"</span>, <span class="st">"E"</span>])], wid<span class="op">=</span><span class="st">"id"</span>, dv<span class="op">=</span><span class="st">"DV1"</span>,</span>
 <span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                            within<span class="op">=</span><span class="st">"W1"</span>, diff<span class="op">=</span><span class="st">"W2"</span>)</span>
 <span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(folder)  <span class="co"># R removes its temporary folder when the session ends</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1799: UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1799: UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1539: UserWarning: Collapsing "W2" to a difference score ("E"-"D") prior to computing statistics.</code></pre>
 </div>
-<!-- source c159c6046aa7 -->
+</div>
+<!-- source 62d9c317aec8 -->
 
 
 </section>

@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -194,15 +210,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>check_heywood(fit_model, verbose<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Screen a fitted model for Heywood cases and related estimation problems, as rwf::check_heywood: negative variances (<sub></sub>), negative scaling factors (<sub>*</sub>), standardized loadings or correlations beyond +-1, standard errors above 10, and non-convergence.</p>
-<p>The standardized values (est.std) are the std.all column of parameter_estimates(); their pvalue column is the unstandardized test (lavaan’s standardizedSolution tests the standardized values).</p>
+<p>For a model of continuous data (pwf’s cfa and sem, as lavaan’s), the estimates are lavaan’s parameterEstimates and the standardized values its standardizedSolution, whose standard errors, z and p values test the standardized values (delta method). For a model of ordinal data (fit_tirt, _ordinal.OrdinalSEM) the standardized values (est.std) are the std.all column of parameter_estimates(), and their pvalue column is the unstandardized test.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 10%">
 <col style="width: 7%">
-<col style="width: 70%">
-<col style="width: 11%">
+<col style="width: 5%">
+<col style="width: 77%">
+<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -216,7 +232,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>fit_model</td>
 <td></td>
-<td>A model fitted with pwf’s native lavaan (fit_tirt, _ordinal.OrdinalSEM).</td>
+<td>A model fitted with pwf’s native lavaan: cfa or sem of continuous data, or fit_tirt (_ordinal.OrdinalSEM).</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -251,14 +267,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<p>rwf’s example screens lavaan’s cfa of HolzingerSwineford1939; check_heywood takes only the models of pwf’s native lavaan for ordinal data, so this one screens the Thurstonian IRT model of extract_tirt_params’ example.</p>
-<div id="6198bc71" class="cell" data-execution_count="2">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.datasets <span class="im">import</span> data_path, load_dataset</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>triplets <span class="op">=</span> load_dataset(<span class="st">"tirt_triplets"</span>)</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> data_path(<span class="st">"tirt_lavaan_model.txt"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> fit_tirt(model, triplets)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>chk <span class="op">=</span> check_heywood(fit, verbose<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>check_heywood(fit, verbose<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>rwf’s example screens lavaan’s cfa of HolzingerSwineford1939, which pwf does not ship; this one screens the same model on data simulated from it.</p>
+<div id="aa912db1" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf._sem <span class="im">import</span> cfa, simulate_data</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>population <span class="op">=</span> <span class="st">'''</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">  visual  =~ 1*x1 + 0.6*x2 + 0.7*x3</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="st">  textual =~ 1*x4 + 1.1*x5 + 0.9*x6</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="st">  speed   =~ 1*x7 + 1.2*x8 + 1.0*x9</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="st">'''</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(model<span class="op">=</span>population, sample_nobs<span class="op">=</span><span class="dv">301</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Example model</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>HS_model <span class="op">=</span> <span class="st">'''</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="st">  visual  =~ x1 + x2 + x3</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="st">  textual =~ x4 + x5 + x6</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="st">  speed   =~ x7 + x8 + x9</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="st">'''</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> cfa(HS_model, data<span class="op">=</span>data)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Verbose diagnostic output</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>chk <span class="op">=</span> check_heywood(fit, verbose<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Programmatic use</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>check_heywood(fit, verbose<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 === SUMMARY ===
@@ -271,7 +299,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre><code>{'has_issues': False, 'issues': {}, 'converged': True}</code></pre>
 </div>
 </div>
-<!-- source 064762aeccb5 -->
+<!-- source 4e188e0c73b7 -->
 
 
 </section>

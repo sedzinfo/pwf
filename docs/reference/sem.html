@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -109,7 +109,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
+
+
 <script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
 
 
 <link rel="stylesheet" href="../styles.css">
@@ -140,6 +143,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -205,14 +224,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    ordered<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    estimator<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    parameterization<span class="op">=</span><span class="st">'delta'</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    group<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    group_equal<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    group_partial<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Fit a structural equation model given in lavaan syntax, like lavaan::sem (and lavaan::cfa, which has the same defaults for these models).</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 2%">
-<col style="width: 3%">
+<col style="width: 2%">
 <col style="width: 93%">
 <col style="width: 1%">
 </colgroup>
@@ -264,7 +286,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>ordered</td>
 <td>bool, str or list of str</td>
-<td>True (all the variables of the model) or the names of the ordered (categorical) indicators, R’s ordered. It gives lavaan’s categorical CFA, fitted with the ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing from the data give a warning, as lavaan’s; [] and “” mean no ordered variable. Every indicator must be ordered; regressions are not ported for it. Without ordered, indicator columns that are ordered pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered and numeric indicators raises NotImplementedError). Defaults to None (continuous data).</td>
+<td>True (all the variables of the model) or the names of the ordered (categorical) indicators, R’s ordered. It gives lavaan’s categorical CFA, fitted with the ordinal engine (pwf._ordinal.OrdinalSEM). Names that are no indicator are ignored and names missing from the data give a warning, as lavaan’s; [] and “” mean no ordered variable. Every indicator must be ordered; regressions among latent variables are ported for it, regressions on observed variables and higher-order factors are not. Without ordered, indicator columns that are ordered pandas Categoricals are fitted as ordered, as lavaan does with ordered factors (the order of the categories is the order of the levels; an unordered Categorical is a ValueError, a mix of ordered and numeric indicators raises NotImplementedError). Defaults to None (continuous data).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
@@ -279,10 +301,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>“delta” (default) or “theta”, case ignored; only used with ordered, as in lavaan (lavaan ignores it on continuous data).</td>
 <td><code>'delta'</code></td>
 </tr>
+<tr class="even">
+<td>group</td>
+<td>str</td>
+<td>The column of data that holds the groups, R’s group: a multi-group fit, as lavaan’s. The groups are in the order they first appear in the data (their labels are the values as text) and rows without a group are dropped. Every group has a mean structure, as in lavaan. Constraints and definitions (==, &lt;, &gt;, :=) may name the labels of several groups (c(a1, a2)*x2; a1 == a2). Not ported with groups: ordered indicators and missing=“ml”: NotImplementedError. A column with one value gives, as lavaan, the single-group fit with a mean structure. Defaults to None (one group).</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>group_equal</td>
+<td>str or list of str</td>
+<td>R’s group.equal: the parameters held equal across the groups, any of “loadings”, “intercepts”, “means”, “residuals”, “residual.covariances”, “lv.variances”, “lv.covariances” and “regressions” (lavaan’s labels .pN. of the first group’s rows), or “all” for all of them; “none” first means none, and “thresholds”, “composite.loadings” and “composite.weights” change nothing here, as in lavaan for these models. Other values raise ValueError, as lavaan stops. As lavaan, equal intercepts free the latent means of the other groups (unless the means are equal too), and with std_lv equal loadings free their latent variances. Defaults to None.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>group_partial</td>
+<td>str or list of str</td>
+<td>R’s group.partial: parameters that stay free across the groups although group_equal names their kind, in lavaan syntax (“visual =~ x2”, “x3 ~ 1”). Defaults to None.</td>
+<td><code>None</code></td>
+</tr>
 </tbody>
 </table>
-<p>missing is lowercased: “default” is “listwise”, “fiml” and “direct” are “ml”. With ordered, “listwise” is the only missing: rows with a missing indicator are dropped, “ml” and its aliases raise ValueError (lavaan stops); “pairwise” and “available.cases” raise NotImplementedError (also on continuous data, as the two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan, without regressions).</p>
-<p>Not ported with ordered: mixed ordered/continuous indicators, regressions, missing=“pairwise” and estimator=“WLS”. Factor scores (predict) score indicators joined by residual covariances together, as lavaan: three or more with lavaan’s GHK integration (its fixed lattice of 2000 points). Warnings lavaan gives for one or two indicators (no standard errors) are not given.</p>
+<p>missing is lowercased: “default” is “listwise”, “fiml” and “direct” are “ml”. With ordered, “listwise” is the only missing: rows with a missing indicator are dropped, “ml” and its aliases raise ValueError (lavaan stops); “pairwise” and “available.cases” raise NotImplementedError (also on continuous data, as the two-stage options); meanstructure and fixed_x change nothing with ordered (as lavaan).</p>
+<p>Not ported with ordered: mixed ordered/continuous indicators, regressions on observed variables, higher-order factors, missing=“pairwise” and estimator=“WLS”. Factor scores (predict) score indicators joined by residual covariances together, as lavaan: three or more with lavaan’s GHK integration (its fixed lattice of 2000 points). A factor with one or two indicators gives lavaan’s warnings (its standard errors cannot be computed).</p>
 </section>
 <section id="returns" class="level2 doc-section doc-section-returns">
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
@@ -300,14 +340,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>SEMFit</td>
-<td>The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(), rsquare(), predict()), which plot_cfa and plot_cfa_gg accept.</td>
+<td>The fitted model; with ordered an OrdinalSEM (parameter_estimates(), fit_measures(), inspect(), rsquare(), predict()), which plot_cfa and plot_cfa_gg accept. With group a multi-group SEMFit: its parameter_estimates() and modification_indices() have lavaan’s block and group columns, inspect(), rsquare() and predict() give a dict with one entry per group.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="371b949f" class="cell" data-execution_count="2">
+<div id="d8da2b5e" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.datasets <span class="im">import</span> load_dataset</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>df_ocean <span class="op">=</span> load_dataset(<span class="st">"ocean"</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> sem(<span class="st">"E =~ E1 + E2 + E3; N =~ N1 + N2 + N3"</span>, df_ocean)</span>
@@ -318,7 +358,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> sem(<span class="st">"E =~ E1 + E2 + E3; N =~ N1 + N2 + N3"</span>, df_ocean, ordered<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>          parameterization<span class="op">=</span><span class="st">"theta"</span>)</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>fit.fit_measures()</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>sem(<span class="st">"E =~ E1 + E2 + E3 + E4; E1 ~~ E2; E2 ~~ E3"</span>, df_ocean, ordered<span class="op">=</span><span class="va">True</span>).predict()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>sem(<span class="st">"E =~ E1 + E2 + E3 + E4; E1 ~~ E2; E2 ~~ E3"</span>, df_ocean, ordered<span class="op">=</span><span class="va">True</span>).predict()</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> sem(<span class="st">"E =~ E1 + E2 + E3; N =~ N1 + N2 + N3"</span>, df_ocean, group<span class="op">=</span><span class="st">"gender"</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>          group_equal<span class="op">=</span>[<span class="st">"loadings"</span>, <span class="st">"intercepts"</span>], group_partial<span class="op">=</span><span class="st">"E =~ E2"</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>fit.parameter_estimates()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
 
@@ -641,18 +684,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/tmp/claude-1000/s/944651286310/scratchpad/r2/merge/src/pwf/_sem.py:479: UserWarning: some cases are empty and will be ignored: 19065.</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\_sem.py:538: UserWarning: some cases are empty and will be ignored: 19065.</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>&lt;pwf._sem.SEMFit at 0x705285c663f0&gt;</code></pre>
+<pre><code>&lt;pwf._sem.SEMFit at 0x23612209bd0&gt;</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\_sem.py:1544: UserWarning: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eigenvalue (= 1.046091e-18) is close to zero. This may be a symptom that the model is not identified.</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>&lt;pwf._sem.SEMFit at 0x705285c65610&gt;</code></pre>
+<pre><code>&lt;pwf._sem.SEMFit at 0x23612209e50&gt;</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>npar             37.000000
 fmin              0.030131
-chisq          1188.297757
+chisq          1188.297942
 df                8.000000
 pvalue                 NaN
                   ...     
@@ -677,23 +723,23 @@ Length: 77, dtype: float64</code></pre>
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">0</th>
-<td>0.723737</td>
+<td>0.723738</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">1</th>
-<td>-0.003145</td>
+<td>-0.003146</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">2</th>
-<td>0.296164</td>
+<td>0.296169</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">3</th>
-<td>-0.841018</td>
+<td>-0.841017</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">4</th>
-<td>0.367850</td>
+<td>0.367851</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">...</th>
@@ -701,19 +747,19 @@ Length: 77, dtype: float64</code></pre>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">19714</th>
-<td>-0.800310</td>
+<td>-0.800314</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">19715</th>
-<td>-0.320407</td>
+<td>-0.320406</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">19716</th>
-<td>-0.710026</td>
+<td>-0.710029</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">19717</th>
-<td>-0.681525</td>
+<td>-0.681526</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">19718</th>
@@ -725,8 +771,226 @@ Length: 77, dtype: float64</code></pre>
 <p>19719 rows × 1 columns</p>
 </div>
 </div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">lhs</th>
+<th data-quarto-table-cell-role="th">op</th>
+<th data-quarto-table-cell-role="th">rhs</th>
+<th data-quarto-table-cell-role="th">block</th>
+<th data-quarto-table-cell-role="th">group</th>
+<th data-quarto-table-cell-role="th">label</th>
+<th data-quarto-table-cell-role="th">est</th>
+<th data-quarto-table-cell-role="th">se</th>
+<th data-quarto-table-cell-role="th">z</th>
+<th data-quarto-table-cell-role="th">pvalue</th>
+<th data-quarto-table-cell-role="th">ci.lower</th>
+<th data-quarto-table-cell-role="th">ci.upper</th>
+<th data-quarto-table-cell-role="th">std.lv</th>
+<th data-quarto-table-cell-role="th">std.all</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">1</th>
+<td>E</td>
+<td>=~</td>
+<td>E1</td>
+<td>1</td>
+<td>1</td>
+<td></td>
+<td>1.000000</td>
+<td>0.000000</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>1.000000</td>
+<td>1.000000</td>
+<td>0.786779</td>
+<td>0.633571</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">2</th>
+<td>E</td>
+<td>=~</td>
+<td>E2</td>
+<td>1</td>
+<td>1</td>
+<td></td>
+<td>-0.943353</td>
+<td>0.025048</td>
+<td>-37.661579</td>
+<td>2.114818e-310</td>
+<td>-0.992446</td>
+<td>-0.894259</td>
+<td>-0.742210</td>
+<td>-0.555638</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">3</th>
+<td>E</td>
+<td>=~</td>
+<td>E3</td>
+<td>1</td>
+<td>1</td>
+<td>.p3.</td>
+<td>1.193349</td>
+<td>0.019653</td>
+<td>60.721622</td>
+<td>0.000000e+00</td>
+<td>1.154830</td>
+<td>1.231867</td>
+<td>0.938902</td>
+<td>0.757792</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">4</th>
+<td>N</td>
+<td>=~</td>
+<td>N1</td>
+<td>1</td>
+<td>1</td>
+<td></td>
+<td>1.000000</td>
+<td>0.000000</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>1.000000</td>
+<td>1.000000</td>
+<td>1.029277</td>
+<td>0.772839</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">5</th>
+<td>N</td>
+<td>=~</td>
+<td>N2</td>
+<td>1</td>
+<td>1</td>
+<td>.p5.</td>
+<td>-0.668593</td>
+<td>0.010227</td>
+<td>-65.375629</td>
+<td>0.000000e+00</td>
+<td>-0.688638</td>
+<td>-0.648549</td>
+<td>-0.688167</td>
+<td>-0.579216</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">...</th>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">139</th>
+<td>E2</td>
+<td>r2</td>
+<td>E2</td>
+<td>4</td>
+<td>4</td>
+<td></td>
+<td>0.191267</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">140</th>
+<td>E3</td>
+<td>r2</td>
+<td>E3</td>
+<td>4</td>
+<td>4</td>
+<td></td>
+<td>0.421921</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">141</th>
+<td>N1</td>
+<td>r2</td>
+<td>N1</td>
+<td>4</td>
+<td>4</td>
+<td></td>
+<td>0.251427</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">142</th>
+<td>N2</td>
+<td>r2</td>
+<td>N2</td>
+<td>4</td>
+<td>4</td>
+<td></td>
+<td>0.120356</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">143</th>
+<td>N3</td>
+<td>r2</td>
+<td>N3</td>
+<td>4</td>
+<td>4</td>
+<td></td>
+<td>0.286985</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+<td>NaN</td>
+</tr>
+</tbody>
+</table>
+
+<p>116 rows × 14 columns</p>
 </div>
-<!-- source cfb08d23c30b -->
+</div>
+</div>
+<!-- source 1c45382f4ea5 -->
 
 
 </section>

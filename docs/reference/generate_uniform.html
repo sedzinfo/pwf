@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -109,7 +109,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
+
+
 <script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
 
 
 <link rel="stylesheet" href="../styles.css">
@@ -140,6 +143,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -272,7 +291,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="177cc497" class="cell" data-execution_count="2">
+<div id="eddec21b" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>generate_uniform(<span class="dv">3</span>, <span class="dv">5</span>, mini<span class="op">=</span><span class="dv">0</span>, maxi<span class="op">=</span><span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
@@ -290,33 +309,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">1</th>
-<td>6.55</td>
-<td>0.47</td>
-<td>1.32</td>
+<td>5.83</td>
+<td>2.19</td>
+<td>5.89</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">2</th>
-<td>1.09</td>
-<td>0.06</td>
-<td>7.44</td>
+<td>5.55</td>
+<td>6.64</td>
+<td>4.82</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">3</th>
-<td>8.26</td>
-<td>5.37</td>
-<td>9.41</td>
+<td>6.71</td>
+<td>9.10</td>
+<td>9.28</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">4</th>
-<td>8.35</td>
-<td>1.63</td>
-<td>6.14</td>
+<td>8.01</td>
+<td>6.49</td>
+<td>0.99</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">5</th>
-<td>8.22</td>
-<td>3.65</td>
-<td>4.83</td>
+<td>4.01</td>
+<td>2.31</td>
+<td>0.44</td>
 </tr>
 </tbody>
 </table>
@@ -330,7 +349,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>This function generates a DataFrame with <code>ncols</code> columns and <code>nrows</code> rows, where each column is populated with random values sampled from a uniform distribution between <code>mini</code> and <code>maxi</code>. The function uses <code>numpy.random.uniform</code> to generate the random values for each column. After generation, the values are rounded to the specified number of <code>decimals</code> places.</p>
 <p>The function first calls <code>populate_dataframe</code> to create an empty DataFrame with the specified shape, and then it fills each column with uniform random values.</p>
 <p>Legacy function with no rwf namesake; it draws from numpy’s generator, not from pwf.get_rng(), so pwf.set_seed() does not fix its numbers and they do not equal R’s.</p>
-<!-- source d9f3f01fc522 -->
+<!-- source 03a5ba78f3ac -->
 
 
 </section>

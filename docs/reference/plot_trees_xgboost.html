@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -257,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example (in rwf its plot_trees_xgboost calls are commented out). R’s MASS::Boston is not shipped by pwf, so the regression model uses df_insurance; the files go into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="de693f4d" class="cell" data-execution_count="2">
+<div id="27aaa2aa" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> xgboost</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>folder <span class="op">=</span> tempfile.mkdtemp()</span>
@@ -299,83 +315,79 @@ Fold Cases: 7 Train: 1205 Test: 133 Total: 1338 Unique Train: 1205 Unique Test: 
 Fold Cases: 8 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
 Fold Cases: 9 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
 Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
-[0] train-logloss:0.61152   test-logloss:0.70613
-[1] train-logloss:0.59682   test-logloss:0.69898
-[2] train-logloss:0.58438   test-logloss:0.69383
-[3] train-logloss:0.57381   test-logloss:0.69030
-[4] train-logloss:0.56479   test-logloss:0.68809
-[5] train-logloss:0.55706   test-logloss:0.68706
-[6] train-logloss:0.55041   test-logloss:0.68689
-[7] train-logloss:0.54464   test-logloss:0.68803
-[8] train-logloss:0.53940   test-logloss:0.69038
-[9] train-logloss:0.53480   test-logloss:0.69307
-[10]    train-logloss:0.53077   test-logloss:0.69599
-[11]    train-logloss:0.52722   test-logloss:0.69827
-[12]    train-logloss:0.52449   test-logloss:0.69994
-[13]    train-logloss:0.52218   test-logloss:0.70142
-[14]    train-logloss:0.52004   test-logloss:0.70334
-[15]    train-logloss:0.51814   test-logloss:0.70532
-[16]    train-logloss:0.51645   test-logloss:0.70735
-[17]    train-logloss:0.51495   test-logloss:0.70941
-[18]    train-logloss:0.51361   test-logloss:0.71149
-[19]    train-logloss:0.51237   test-logloss:0.71423
-[0] train-rmse:11423.38701  test-rmse:11123.86881
-[1] train-rmse:10929.26495  test-rmse:10882.69437
-[2] train-rmse:10542.95005  test-rmse:10922.60630
-[3] train-rmse:10255.63942  test-rmse:10885.13905
-[4] train-rmse:9907.61158   test-rmse:10856.26643
-[5] train-rmse:9639.48529   test-rmse:10940.20061
-[6] train-rmse:9516.01821   test-rmse:10978.48374
-[7] train-rmse:9436.85124   test-rmse:11084.96678
-[8] train-rmse:9254.64609   test-rmse:11149.62158
-[9] train-rmse:9156.29531   test-rmse:11162.80719
-[10]    train-rmse:9083.76438   test-rmse:11164.42973
-[11]    train-rmse:8892.93686   test-rmse:11125.22127
-[12]    train-rmse:8625.79359   test-rmse:11228.86646
-[13]    train-rmse:8468.94988   test-rmse:11245.43900
-[14]    train-rmse:8360.05145   test-rmse:11250.21180
-[15]    train-rmse:8240.48970   test-rmse:11167.63259
-[16]    train-rmse:8178.97662   test-rmse:11169.25865
-[17]    train-rmse:8074.08984   test-rmse:11152.21466
-[18]    train-rmse:7902.33048   test-rmse:11248.82653
-[19]    train-rmse:7764.47021   test-rmse:11246.06137</code></pre>
+[0] train-logloss:0.62208   test-logloss:0.61541
+[1] train-logloss:0.60818   test-logloss:0.60576
+[2] train-logloss:0.59643   test-logloss:0.59812
+[3] train-logloss:0.58646   test-logloss:0.59210
+[4] train-logloss:0.57796   test-logloss:0.58739
+[5] train-logloss:0.57071   test-logloss:0.58375
+[6] train-logloss:0.56450   test-logloss:0.58098
+[7] train-logloss:0.55918   test-logloss:0.57893
+[8] train-logloss:0.55462   test-logloss:0.57745
+[9] train-logloss:0.55070   test-logloss:0.57645
+[10]    train-logloss:0.54733   test-logloss:0.57584
+[11]    train-logloss:0.54443   test-logloss:0.57554
+[12]    train-logloss:0.54193   test-logloss:0.57549
+[13]    train-logloss:0.53957   test-logloss:0.57559
+[14]    train-logloss:0.53751   test-logloss:0.57562
+[15]    train-logloss:0.53571   test-logloss:0.57572
+[16]    train-logloss:0.53413   test-logloss:0.57590
+[17]    train-logloss:0.53273   test-logloss:0.57592
+[18]    train-logloss:0.53151   test-logloss:0.57623
+[19]    train-logloss:0.53042   test-logloss:0.57634
+[0] train-rmse:11078.72562  test-rmse:12927.79435
+[1] train-rmse:10557.70224  test-rmse:12576.84942
+[2] train-rmse:10095.86893  test-rmse:12701.62727
+[3] train-rmse:9808.26890   test-rmse:12669.13989
+[4] train-rmse:9436.90414   test-rmse:12591.97520
+[5] train-rmse:9215.19599   test-rmse:12536.78795
+[6] train-rmse:9062.16456   test-rmse:12544.41332
+[7] train-rmse:8855.26450   test-rmse:12536.35887
+[8] train-rmse:8766.70148   test-rmse:12577.81805
+[9] train-rmse:8681.75937   test-rmse:12610.70592
+[10]    train-rmse:8494.82758   test-rmse:12655.47838
+[11]    train-rmse:8335.67500   test-rmse:12679.47013
+[12]    train-rmse:8286.03755   test-rmse:12649.28369
+[13]    train-rmse:8152.26579   test-rmse:12655.93098
+[14]    train-rmse:8114.37269   test-rmse:12676.30830
+[15]    train-rmse:8064.58392   test-rmse:12681.22675
+[16]    train-rmse:7894.75538   test-rmse:12752.87895
+[17]    train-rmse:7854.38545   test-rmse:12691.34145
+[18]    train-rmse:7705.24213   test-rmse:12708.14382
+[19]    train-rmse:7604.97184   test-rmse:12717.57159</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>{'file': '/tmp/tmp5xuxmkay/Classification.html',
- 'nodes':    abs.node.position                                        Text
- 0                  0                                 f1 (155.93)
- 1                0_0                                 f2 (37.353)
- 2                0_1                                 f1 (24.032)
- 3              0_0_0              Leaf (-0.60305)\nf0 ( 2.21757)
- 4              0_0_1                f0 (4.192989)\nf2 (0.037583)
- 5              0_1_0                f0 (3.079791)\nf2 (0.069069)
- 6              0_1_1                    f0 (1.8147)\nf2 (1.4999)
- 7            0_0_1_0  f2 (1.26889)\nLeaf (0.08562)\nf0 (0.07605)
- 8            0_0_1_1              Leaf (-0.28455)\nf0 ( 0.20933)
- 9            0_1_0_0                f2 (7.214483)\nf0 (0.054526)
- 10           0_1_0_1            f2 (28.031026)\nLeaf ( 0.020697)
- 11           0_1_1_0                Leaf (0.45664)\nf0 (2.49398)
- 12           0_1_1_1                               Leaf (1.8375)
- 13         0_0_1_0_0                               Leaf (0.1481)
- 14         0_0_1_0_1            f0 ( 0.767896)\nLeaf (-0.015081)
- 15         0_1_0_0_0              Leaf (0.140780)\nf2 (0.055575)
- 16         0_1_0_0_1                               Leaf (1.3195)
- 17         0_1_0_1_0                              Leaf (0.48687)
- 18         0_1_0_1_1                             Leaf (-0.86904)
- 19       0_0_1_0_1_0                             Leaf (-0.23927)
- 20       0_0_1_0_1_1                             Leaf (0.023692)
- 21       0_1_0_0_0_0                              Leaf (0.10559)
- 22       0_1_0_0_0_1                              Leaf (0.24211)
- 23           0_0_0_0                             Leaf (-0.43187)
- 24           0_0_0_1                              Leaf (-1.0085)
- 25         0_1_1_0_0                             Leaf (0.062434)
- 26         0_1_1_0_1                              Leaf (0.49062)
- 27         0_0_1_1_0            f2 ( 0.066222)\nLeaf (-0.021858)
- 28         0_0_1_1_1          Leaf (-0.0911170)\nf0 ( 0.0076109)
- 29       0_0_1_1_0_0                            Leaf (-0.042639)
- 30       0_0_1_1_0_1                             Leaf (0.013484)
- 31       0_0_1_1_1_0                            Leaf (0.0012192)
- 32       0_0_1_1_1_1                           Leaf (-0.0060635),
+<pre><code>{'file': 'C:\\Users\\dzach\\AppData\\Local\\Temp\\tmp_rgokndi\\Classification.html',
+ 'nodes':    abs.node.position                                               Text
+ 0                  0                               spontaneous (133.75)
+ 1                0_0                                   induced (43.967)
+ 2                0_1                               spontaneous (16.733)
+ 3              0_0_0                Leaf (-1.0146)\neducation ( 0.1268)
+ 4              0_0_1                                 education (14.284)
+ 5              0_1_0             induced (4.53394)\neducation (0.03588)
+ 6              0_1_1             education (2.94309)\ninduced (0.81723)
+ 7            0_0_1_0  Leaf (0.030063)\neducation (0.230345)\ninduced...
+ 8            0_0_1_1                                    Leaf (-0.43284)
+ 9            0_1_0_0               education (1.3858)\ninduced (0.3713)
+ 10           0_1_0_1           education (16.63455)\ninduced ( 0.48238)
+ 11           0_1_1_0                Leaf (0.53821)\neducation (2.14873)
+ 12           0_1_1_1                                      Leaf (1.6576)
+ 13         0_1_0_0_0                Leaf (0.286008)\ninduced (0.036189)
+ 14         0_1_0_0_1                                     Leaf (0.76669)
+ 15         0_1_0_1_0              induced (11.740876)\nLeaf ( 0.027659)
+ 16         0_1_0_1_1                                    Leaf (-0.78543)
+ 17       0_1_0_1_0_0                                    Leaf (-0.15672)
+ 18       0_1_0_1_0_1                                      Leaf (1.2207)
+ 19         0_0_1_0_0                                     Leaf (0.45152)
+ 20         0_0_1_0_1             induced (0.58279)\neducation (0.11364)
+ 21       0_0_1_0_1_0                                    Leaf (0.017723)
+ 22       0_0_1_0_1_1                                     Leaf (0.31844)
+ 23         0_1_1_0_0                                  Leaf (-0.0053895)
+ 24         0_1_1_0_1                                     Leaf (0.27854)
+ 25           0_0_0_0                                    Leaf (-0.11736)
+ 26           0_0_0_1                                    Leaf (-0.24412)
+ 27       0_1_0_0_0_0                                    Leaf (0.011919)
+ 28       0_1_0_0_0_1                                  Leaf (-0.0090942),
  'edges':          From           To
  0           0          0_0
  1         0_0        0_0_0
@@ -383,47 +395,43 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
  3       0_0_1      0_0_1_0
  4       0_1_0      0_1_0_0
  5       0_1_1      0_1_1_0
- 6     0_0_1_0    0_0_1_0_0
- 7     0_1_0_0    0_1_0_0_0
- 8     0_1_0_1    0_1_0_1_0
- 9   0_0_1_0_1  0_0_1_0_1_0
- 10  0_1_0_0_0  0_1_0_0_0_0
- 11      0_0_0      0_0_0_0
- 12    0_1_1_0    0_1_1_0_0
- 13    0_0_1_1    0_0_1_1_0
- 14  0_0_1_1_0  0_0_1_1_0_0
- 15  0_0_1_1_1  0_0_1_1_1_0
- 16          0          0_1
- 17        0_0        0_0_1
- 18        0_1        0_1_1
- 19      0_0_1      0_0_1_1
- 20      0_1_0      0_1_0_1
- 21      0_1_1      0_1_1_1
- 22    0_0_1_0    0_0_1_0_1
- 23    0_1_0_0    0_1_0_0_1
- 24    0_1_0_1    0_1_0_1_1
- 25  0_0_1_0_1  0_0_1_0_1_1
- 26  0_1_0_0_0  0_1_0_0_0_1
- 27      0_0_0      0_0_0_1
- 28    0_1_1_0    0_1_1_0_1
- 29    0_0_1_1    0_0_1_1_1
- 30  0_0_1_1_0  0_0_1_1_0_1
- 31  0_0_1_1_1  0_0_1_1_1_1}</code></pre>
+ 6     0_1_0_0    0_1_0_0_0
+ 7     0_1_0_1    0_1_0_1_0
+ 8   0_1_0_1_0  0_1_0_1_0_0
+ 9     0_0_1_0    0_0_1_0_0
+ 10  0_0_1_0_1  0_0_1_0_1_0
+ 11    0_1_1_0    0_1_1_0_0
+ 12      0_0_0      0_0_0_0
+ 13  0_1_0_0_0  0_1_0_0_0_0
+ 14          0          0_1
+ 15        0_0        0_0_1
+ 16        0_1        0_1_1
+ 17      0_0_1      0_0_1_1
+ 18      0_1_0      0_1_0_1
+ 19      0_1_1      0_1_1_1
+ 20    0_1_0_0    0_1_0_0_1
+ 21    0_1_0_1    0_1_0_1_1
+ 22  0_1_0_1_0  0_1_0_1_0_1
+ 23    0_0_1_0    0_0_1_0_1
+ 24  0_0_1_0_1  0_0_1_0_1_1
+ 25    0_1_1_0    0_1_1_0_1
+ 26      0_0_0      0_0_0_1
+ 27  0_1_0_0_0  0_1_0_0_0_1}</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>{'file': '/tmp/tmp5xuxmkay/Regression.html',
+<pre><code>{'file': 'C:\\Users\\dzach\\AppData\\Local\\Temp\\tmp_rgokndi\\Regression.html',
  'nodes':     abs.node.position                                               Text
- 0                   0                   f0 (2.5999e+10)\nf1 (4.5894e+08)
- 1                 0_0                   f1 (9958363570)\nf0 ( 172554020)
- 2                 0_1  f1 (6952173416)\nf2 ( 763372250)\nf0 ( 255215080)
- 3               0_0_0                   f0 (1996431150)\nf1 (1960927372)
- 4               0_0_1  f0 (2257519444)\nf1 (2641537994)\nf2 ( 643854770)
+ 0                   0  age (2.8026e+10)\nbmi (3.9340e+08)\nchildren (...
+ 1                 0_0  bmi (9464176344)\nage ( 208820476)\nchildren (...
+ 2                 0_1  age (6354211792)\nbmi (1355619522)\nchildren (...
+ 3               0_0_0  age (1506262790)\nchildren ( 491072120)\nbmi (...
+ 4               0_0_1  children (3.3877e+09)\nage (1.1685e+09)\nbmi (...
  ..                ...                                                ...
- 122     0_0_0_1_1_1_1                                      Leaf (2257.3)
- 123     0_0_1_0_0_1_0                                      Leaf (7315.4)
- 124     0_0_1_0_0_1_1                                       Leaf (860.5)
- 125     0_0_1_0_1_0_0                                      Leaf (1320.6)
- 126     0_0_1_0_1_0_1                                      Leaf (4037.7)
+ 122     0_0_1_0_1_1_1                                      Leaf (3410.2)
+ 123     0_0_1_0_0_0_0                                      Leaf (1061.1)
+ 124     0_0_1_0_0_0_1                                      Leaf (651.16)
+ 125     0_0_0_1_1_1_0                                        Leaf (8167)
+ 126     0_0_0_1_1_1_1                                     Leaf (-2750.2)
  
  [127 rows x 2 columns],
  'edges':             From             To
@@ -433,16 +441,16 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
  3          0_0_0        0_0_0_0
  4          0_0_1        0_0_1_0
  ..           ...            ...
- 121  0_0_1_0_1_1  0_0_1_0_1_1_1
- 122  0_1_0_1_0_1  0_1_0_1_0_1_1
- 123  0_0_0_1_1_1  0_0_0_1_1_1_1
- 124  0_0_1_0_0_1  0_0_1_0_0_1_1
- 125  0_0_1_0_1_0  0_0_1_0_1_0_1
+ 121  0_1_1_1_1_1  0_1_1_1_1_1_1
+ 122  0_0_0_1_0_1  0_0_0_1_0_1_1
+ 123  0_0_1_0_1_1  0_0_1_0_1_1_1
+ 124  0_0_1_0_0_0  0_0_1_0_0_0_1
+ 125  0_0_0_1_1_1  0_0_0_1_1_1_1
  
  [126 rows x 2 columns]}</code></pre>
 </div>
 </div>
-<!-- source 107a84024bb4 -->
+<!-- source 3356fd5bd939 -->
 
 
 </section>

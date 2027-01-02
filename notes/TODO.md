@@ -1,4 +1,4 @@
-# pwf: what is left (20/11/2026, updated 24/12)
+# pwf: what is left (20/11/2026, updated 2/1/2027)
 
 Goal: pwf is a full rwf in Python (same functions, arguments, outputs and numbers; rwf is the original).
 
@@ -20,8 +20,9 @@ The list below is what still differs from rwf, in a suggested order.
   `OPENBLAS_CORETYPE: Haswell`, so CI does not show what a processor with AVX-512 changes: on such a machine,
   run the suite once without it. With `OPENBLAS_CORETYPE=Prescott` (for processors without SSE4.2, which no
   runner is) six tests of `fm = "wls"` fail on Python 3.13: that fit moves with the last bits of the input.
-- The evening round of 24/12 is in your commit 3c9955b, but not its 64 new files, which are only on the work
-  machine: `git add` them there (15 reference CSVs in `tests/reference` and 49 files of the rebuilt `docs/`).
+- The evening round of 24/12 is in your commit 3c9955b, but not its 15 new reference CSVs in `tests/reference`,
+  which are only on the work machine: `git add` them there. Its 49 uncommitted files of `docs/` are older than
+  the rebuild of 2/1/2027 and can block a `git pull`: delete them there before you pull.
 - Suite on 24/12 evening, `~/.virtualenvs/pwf`: 3513 passed, 5 skipped, 2 xfailed, 0 failed (`-n 6 --dist
   loadfile`, 75 s). Under `-W error` 3 fail (warnings pwf gives and R does not; 0d).
 - Suite on 25/12 night after the fourth round, Windows (`venv`, with the 15 references of the work machine
@@ -35,13 +36,13 @@ The list below is what still differs from rwf, in a suggested order.
   definitions and standardized solutions with groups; higher-order factors, `==` rows and R's definitions in
   categorical CFA; psych's `fa()` options; lavaan's statement splitter and single-group edge cases) is in
   your commit 6feb3a1. The rounds are the last sections of `notes/handoff_2026-12-24.md`.
-- `docs/` was rebuilt on 24/12 evening (`make site`; Quarto is not on PATH on this machine:
-  `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`).
-  A full build used to run out of memory: Quarto kept each page's Jupyter kernel alive for 300 s (0.5 to 1
-  GB each); `site/build.py` now renders with `--no-execute-daemon`, and the build stays under 20 GB.
-  The night's changes need another `make site`: the examples of `report_xgboost`, `plot_multiplot`,
-  `simulate_cfa_fit`, `check_heywood` and `report_alpha` run without their workarounds now, the xgboost
-  examples name their features (age, education, ...) as rwf's do, and many docstrings changed.
+- `docs/` was rebuilt on 2/1/2027 on Windows and waits for your commit. Add its 58 new files too, the style
+  files in `docs/site_libs` among them: the pages of 24/12 were committed without theirs, so they would show
+  without any styling.
+- To build the site again: Quarto comes with RStudio and is not on PATH on either machine. Linux:
+  `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`.
+  Windows, in PowerShell: `$env:PATH += ";C:\Program Files\RStudio\resources\app\bin\quarto\bin"`, then
+  `.\venv\Scripts\python.exe site\build.py`. A full build stays under 20 GB.
 - Environment: `~/.virtualenvs/pwf` was rebuilt on 24/12 (Python 3.12, `pip install -e ".[dev,docs,r]"
   pytest-xdist`; it has everything the suite needs). `venv/` lacks pytest-xdist, xgboost and spylls, so 17
   train/test and `stat_word_char` tests fail there for that reason only. The rwf in your R library is older than
@@ -178,10 +179,6 @@ The list below is what still differs from rwf, in a suggested order.
   one text per figure; `get_rdataset("CO2")` gives the Mauna Loa series, not R's CO2, and lavaan's
   HolzingerSwineford1939 is not in Rdatasets (use `articles/data/`); `plot_scatterplot` has no loess line
   (0c), so `GLM_LINEAR_REGRESSION`'s alt texts must describe pwf's plots; `GLM_IRT` needs rpy2 and R's mirt.
-  The articles reach `docs/` with the next `make site`.
-- [ ] The plotnine plots of the reference pages in `docs/` are half as wide as they should be (385 px for 7 in;
-  Quarto gives plotnine half the fig-dpi for a retina image). `site/_prelude.py` writes them at full width
-  since 24/12 night, which takes a `make site` with `--fresh` (the freeze cache keeps the old images).
 
 ## 0. Handoff 21/12 (start here, at home)
 
@@ -340,15 +337,22 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
      where lavaan takes R's chol() (`_rcompat.r_chol`). On singular matrices of 5 or more variables the two
      part in one of six cases, with up to 4 variables in none of 400;
    - the older `cfa_variant_*` references no longer reproduce byte for byte (1.2e-7 relative at most).
-5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. Rebuilt on 24/12 evening from the
-   merged code, every page run (`make site`): all examples run, no page has a Traceback, an error cell or a
-   griffe "Failed to get" warning, and the 16 dataset pages are there. GitHub Pages for `docs/` has to be
+5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. GitHub Pages for `docs/` has to be
    switched on in the repository settings. Open:
+   - `fit_irt`, `plot_irt_onefactor` and `report_irt` need rpy2, which `venv/` on Windows does not have: a build
+     there with `--fresh`, or after a change in `glm_irt.py`, puts errors on their pages. rpy2 3.6.7 works on
+     Windows with R 4.6.2 (tried with `R_HOME` set): `pip install -e ".[docs,r]"`? (decision);
+   - 10 pages show folders of the computer that built the site, user name included: 8 in warnings, and
+     `get_script_directory` and `plot_trees_xgboost` in their results. `site/_prelude.py` could print warnings
+     without the file name (decision);
+   - `make docs` (pdoc) writes into `docs/` too and would overwrite the home page of the site, and the README
+     tells readers to use it: remove that target, keep `make docs-serve` and correct the README? (decision);
    - Quarto never deletes from `docs/`, so files of old builds stay (section 6; decision);
    - 196 docstrings show output without expected-output lines, so `pytest --doctest-modules src/` reports them
      (the site drops expected output; decision);
    - examples without a seed (rwf sets none in `plot_cfa_gg`, `report_cfa`, `simulate_cfa_fit`, `k_fold`) change
-     their pages at every full rebuild (decision);
+     their pages at every full rebuild; so do the factor labels (MR1, MR2, ...) of `compute_factor_reliability`
+     and `compute_item_checks`, because of psych's random starts, as in R (decision);
    - `show_undrawn_plots()` in `site/_prelude.py` also draws a ggplot that an example only assigns
      (`plot_duplicate_y_axis`' p1); R would not print it (decision);
    - rwf's examples use R data sets that pwf does not ship (mtcars, ChickWeight, MASS::Boston, psych::bfi,

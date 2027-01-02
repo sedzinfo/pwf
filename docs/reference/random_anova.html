@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -109,7 +109,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
+
+
 <script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
 
 
 <link rel="stylesheet" href="../styles.css">
@@ -140,6 +143,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -169,6 +188,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#parameters" id="toc-parameters" class="nav-link active" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#raises" id="toc-raises" class="nav-link" data-scroll-target="#raises">Raises</a></li>
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
   </ul>
 </nav>
@@ -195,16 +215,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>random_anova(formula, data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>ANOVA of a balanced design in which every factor is random, with variance components from the expected mean squares, as mixlm::Anova(mixlm::lm(formula, data), type = “III”) gives them for such designs. Python only: it stands in for the mixlm model rwf’s extract_components takes.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>random_anova(formula, data, unrestricted<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Mixed-model ANOVA of factors, random ones written r(factor), with variance components from the expected mean squares and F tests with Satterthwaite’s degrees of freedom, as mixlm::Anova(mixlm::lm(formula, data, unrestricted = unrestricted), type = “III”) gives them. Python only: it stands in for the mixlm model rwf’s extract_components takes.</p>
+<p>The sums of squares are of type III with sum-to-zero contrasts (car::Anova), so they suit unbalanced designs too; with an empty cell, or a nested factor coded by indicators, some coefficients are aliased and they come from model comparisons, as car’s message says, and the table has car’s F values too (column “F values”). A factor without r() is fixed: its variance component is NaN (R’s NA). An interaction that holds a random main effect is random, with mixlm’s warning when it is written without r(). As in mixlm, each error term takes the coefficients of the expected mean squares as equal, which they are only in a balanced design, and the coefficient of an effect’s own component is N / (number of its cells), empty cells counted. So in a nested design whose inner factor has its own labels (persons 1 to 10, five in each group), the outer factor is aliased with the nested term (its sum of squares and Df are 0) and the nested component is as many times too large as there are groups, as in mixlm; labels that repeat in each group (persons 1 to 5) avoid both.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 3%">
-<col style="width: 7%">
-<col style="width: 83%">
-<col style="width: 5%">
+<col style="width: 4%">
+<col style="width: 89%">
+<col style="width: 2%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -218,14 +239,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>formula</td>
 <td>str</td>
-<td>e.g.&nbsp;“response ~ r(time) * r(person) + r(item) * r(person)”; every factor is random and written as r(factor): a factor without r() raises NotImplementedError, as mixlm would take it as fixed.</td>
+<td>e.g.&nbsp;“response ~ r(time) * r(person) + r(item) * r(person)” or “response ~ group / r(person)”, with +, *, / and :.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>data</td>
 <td>pandas.DataFrame</td>
-<td>One row per observation; the design must be balanced (the same number of observations in every cell of every term, else ValueError) and hierarchical.</td>
+<td>One row per observation; rows with missing values in the formula’s variables are dropped. Every variable on the right is a factor; its levels are sorted as R’s factor() sorts them.</td>
 <td><em>required</em></td>
+</tr>
+<tr class="odd">
+<td>unrestricted</td>
+<td>bool</td>
+<td>The unrestricted model (mixlm’s default): the error term of an effect holds every interaction that contains it and a random factor. False gives the restricted model, whose error terms hold only the interactions whose other factors are all random, so a random person crossed with a fixed time is tested against the residuals, not against time:person. Defaults to True.</td>
+<td><code>True</code></td>
 </tr>
 </tbody>
 </table>
@@ -246,14 +273,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>RandomAnova</td>
-<td>anova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value, Pr(&gt;F); F tests use expected-mean-square denominators with Satterthwaite degrees of freedom) and var_comps (Series of variance components, Residuals last).</td>
+<td>anova (DataFrame indexed by term, with Mean Sq, Sum Sq, Df, F value and Pr(&gt;F), and with an aliased model F values before F value, as mixlm orders them), var_comps (Series of variance components, NaN for fixed effects, Residuals last), denom_df (Series of the F tests’ denominator degrees of freedom, 0 for the residuals), restricted and formula.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises" class="level2 doc-section doc-section-raises">
+<h2 class="doc-section doc-section-raises anchored" data-anchor-id="raises">Raises</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 2%">
+<col style="width: 4%">
+<col style="width: 92%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td>ValueError</td>
+<td>The formula has no random factor, a factor has one level, or the model leaves no residual degrees of freedom or no residual variance (car’s messages); mixlm’s “subscript out of bounds” for some formulas that write a factor both with and without r().</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="bd342d22" class="cell" data-execution_count="2">
+<div id="b7a82c59" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)  <span class="co"># as set.seed(1) in R: the data of compute_shrout's example</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> pwf.get_rng()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>design <span class="op">=</span> pd.DataFrame([(t, i, p) <span class="cf">for</span> p <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">11</span>) <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>)</span>
@@ -272,7 +323,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    formula<span class="op">=</span><span class="st">"response ~ r(time) * r(person) + r(item) * r(person) + r(time) * r(item)"</span>,</span>
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>    data<span class="op">=</span>design)</span>
 <span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>model.anova</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>model.var_comps</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>model.var_comps</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># time and item fixed: their components are NaN, and person's error term changes</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>random_anova(formula<span class="op">=</span><span class="st">"response ~ time * r(person) + item * r(person) + time * item"</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>             data<span class="op">=</span>design).var_comps</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
 
@@ -360,8 +414,18 @@ time:item     -0.016323
 Residuals      0.201269
 dtype: float64</code></pre>
 </div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>time                NaN
+person         0.196013
+item                NaN
+time:person    0.165049
+person:item    0.063208
+time:item           NaN
+Residuals      0.201269
+dtype: float64</code></pre>
 </div>
-<!-- source 93bd04df4e20 -->
+</div>
+<!-- source 590c93886350 -->
 
 
 </section>

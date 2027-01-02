@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -304,7 +320,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="08edb8d0" class="cell" data-execution_count="2">
+<div id="75fee00b" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
@@ -365,9 +381,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  4        f2       X5     0.709356   0.616116   0.616117  0.445209   0.445209  1.604961  0.024279    NaN  0.445209
  5        f2       X6     0.709356   0.594928   0.594960  0.423447   0.423447  1.468891  0.025617    NaN  0.423447}</code></pre>
 </div>
-<div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/xlsxwriter/workbook.py:547: UserWarning: Calling close() on already closed file.</code></pre>
-</div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'result_total':   dimension  items  kaiser_criterion  raw_alpha  std_alpha   g6(smc)  average_r       s/n       ase      mean        sd  median_r  boot_ci_2_5%  boot_ci_50%  boot_ci_97_5% alpha_criterion
  0        f1      3                 1   0.724783   0.724639  0.638072   0.467292  2.631599  0.015061  5.024667  0.840164  0.451347      0.724583     0.736348       0.748112      Acceptable
@@ -393,7 +406,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  5        f2       X6     0.709356   0.594928   0.594960  0.423447   0.423447  1.468891  0.025617    NaN  0.423447}</code></pre>
 </div>
 </div>
-<!-- source 598444e6cced -->
+<!-- source 8845c3a7c67a -->
 
 
 </section>

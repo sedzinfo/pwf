@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -213,10 +229,10 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;h2 class="doc-section doc-section-parameters"&gt;Parameters&lt;/h2&gt;
 &lt;table class="caption-top"&gt;
 &lt;colgroup&gt;
-&lt;col style="width: 4%" /&gt;
-&lt;col style="width: 7%" /&gt;
-&lt;col style="width: 84%" /&gt;
 &lt;col style="width: 3%" /&gt;
+&lt;col style="width: 5%" /&gt;
+&lt;col style="width: 88%" /&gt;
+&lt;col style="width: 2%" /&gt;
 &lt;/colgroup&gt;
 &lt;thead&gt;
 &lt;tr class="header"&gt;
@@ -236,7 +252,7 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;tr class="even"&gt;
 &lt;td&gt;validation_data&lt;/td&gt;
 &lt;td&gt;pandas.DataFrame&lt;/td&gt;
-&lt;td&gt;Data with the model’s features and the label column. For a model trained on a matrix without column names, its columns other than label are the predictors, in the training order, and there must be as many as the model has features; without validation_data, such a model’s features are named f0, f1, …, as xgboost names them.&lt;/td&gt;
+&lt;td&gt;Data with the model’s features and the label column. As R’s data.matrix(), a factor (categorical) column becomes its codes, a text column the codes of its sorted levels and a logical column 0 and 1. For a model trained on a matrix without column names, its columns other than label are the predictors, in the training order, and there must be as many as the model has features; without validation_data, such a model’s features are named f0, f1, …, as xgboost names them.&lt;/td&gt;
 &lt;td&gt;&lt;code&gt;None&lt;/code&gt;&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr class="odd"&gt;
@@ -319,8 +335,8 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;/section&gt;
 &lt;section id="examples" class="level2 doc-section doc-section-examples"&gt;
 &lt;h2 class="doc-section doc-section-examples"&gt;Examples&lt;/h2&gt;
-&lt;p&gt;rwf’s example. R’s MASS::Boston is not shipped by pwf, so the regression model uses df_insurance; the files go into a new temporary folder (rwf: R’s temporary folder). report_xgboost does not yet turn a factor of validation_data into its codes, as R’s data.matrix does, so the example does that for education (as k_fold does for training).&lt;/p&gt;
-&lt;div id="34078f2d" class="cell" data-execution_count="2"&gt;
+&lt;p&gt;rwf’s example. R’s MASS::Boston is not shipped by pwf, so the regression model uses df_insurance; the files go into a new temporary folder (rwf: R’s temporary folder).&lt;/p&gt;
+&lt;div id="ad91eaa7" class="cell" data-execution_count="2"&gt;
 &lt;div class="sourceCode" id="cb2"&gt;&lt;pre class="sourceCode python cell-code"&gt;&lt;code class="sourceCode python"&gt;&lt;span id="cb2-1"&gt;&lt;a href="#cb2-1" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;&lt;span class="im"&gt;import&lt;/span&gt; os, shutil, tempfile&lt;/span&gt;
 &lt;span id="cb2-2"&gt;&lt;a href="#cb2-2" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;&lt;span class="im"&gt;import&lt;/span&gt; xgboost&lt;/span&gt;
 &lt;span id="cb2-3"&gt;&lt;a href="#cb2-3" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;folder &lt;span class="op"&gt;=&lt;/span&gt; tempfile.mkdtemp()&lt;/span&gt;
@@ -340,17 +356,16 @@ Report of an xgboost model (port of rwf::report_xgboost): structure of the trees
 &lt;span id="cb2-17"&gt;&lt;a href="#cb2-17" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    {}, fold[&lt;span class="st"&gt;"train"&lt;/span&gt;], num_boost_round&lt;span class="op"&gt;=&lt;/span&gt;&lt;span class="dv"&gt;20&lt;/span&gt;,&lt;/span&gt;
 &lt;span id="cb2-18"&gt;&lt;a href="#cb2-18" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals&lt;span class="op"&gt;=&lt;/span&gt;[(d, name) &lt;span class="cf"&gt;for&lt;/span&gt; name, d &lt;span class="kw"&gt;in&lt;/span&gt; fold[&lt;span class="st"&gt;"watchlist"&lt;/span&gt;].items()],&lt;/span&gt;
 &lt;span id="cb2-19"&gt;&lt;a href="#cb2-19" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;    evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_regression)&lt;/span&gt;
-&lt;span id="cb2-20"&gt;&lt;a href="#cb2-20" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;validation &lt;span class="op"&gt;=&lt;/span&gt; train_test_classification[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;]&lt;/span&gt;
-&lt;span id="cb2-21"&gt;&lt;a href="#cb2-21" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;validation &lt;span class="op"&gt;=&lt;/span&gt; validation.assign(education&lt;span class="op"&gt;=&lt;/span&gt;validation[&lt;span class="st"&gt;"education"&lt;/span&gt;].cat.codes &lt;span class="op"&gt;+&lt;/span&gt; &lt;span class="dv"&gt;1&lt;/span&gt;)&lt;/span&gt;
-&lt;span id="cb2-22"&gt;&lt;a href="#cb2-22" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_classification, validation_data&lt;span class="op"&gt;=&lt;/span&gt;validation,&lt;/span&gt;
-&lt;span id="cb2-23"&gt;&lt;a href="#cb2-23" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_classification[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
-&lt;span id="cb2-24"&gt;&lt;a href="#cb2-24" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Classification"&lt;/span&gt;),&lt;/span&gt;
-&lt;span id="cb2-25"&gt;&lt;a href="#cb2-25" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_classification)&lt;/span&gt;
-&lt;span id="cb2-26"&gt;&lt;a href="#cb2-26" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_regression,&lt;/span&gt;
-&lt;span id="cb2-27"&gt;&lt;a href="#cb2-27" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               validation_data&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;],&lt;/span&gt;
-&lt;span id="cb2-28"&gt;&lt;a href="#cb2-28" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
-&lt;span id="cb2-29"&gt;&lt;a href="#cb2-29" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Regression"&lt;/span&gt;), evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_regression)&lt;/span&gt;
-&lt;span id="cb2-30"&gt;&lt;a href="#cb2-30" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;shutil.rmtree(folder)  &lt;span class="co"&gt;# R removes its temporary folder when the session ends&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;span id="cb2-20"&gt;&lt;a href="#cb2-20" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_classification,&lt;/span&gt;
+&lt;span id="cb2-21"&gt;&lt;a href="#cb2-21" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               validation_data&lt;span class="op"&gt;=&lt;/span&gt;train_test_classification[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-22"&gt;&lt;a href="#cb2-22" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_classification[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-23"&gt;&lt;a href="#cb2-23" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Classification"&lt;/span&gt;),&lt;/span&gt;
+&lt;span id="cb2-24"&gt;&lt;a href="#cb2-24" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_classification)&lt;/span&gt;
+&lt;span id="cb2-25"&gt;&lt;a href="#cb2-25" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;report_xgboost(model&lt;span class="op"&gt;=&lt;/span&gt;xgb_regression,&lt;/span&gt;
+&lt;span id="cb2-26"&gt;&lt;a href="#cb2-26" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               validation_data&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"f"&lt;/span&gt;][&lt;span class="st"&gt;"test"&lt;/span&gt;][&lt;span class="st"&gt;"f1"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-27"&gt;&lt;a href="#cb2-27" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               label&lt;span class="op"&gt;=&lt;/span&gt;train_test_regression[&lt;span class="st"&gt;"outcome"&lt;/span&gt;],&lt;/span&gt;
+&lt;span id="cb2-28"&gt;&lt;a href="#cb2-28" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;               &lt;span class="bu"&gt;file&lt;/span&gt;&lt;span class="op"&gt;=&lt;/span&gt;os.path.join(folder, &lt;span class="st"&gt;"Regression"&lt;/span&gt;), evals_result&lt;span class="op"&gt;=&lt;/span&gt;evals_regression)&lt;/span&gt;
+&lt;span id="cb2-29"&gt;&lt;a href="#cb2-29" aria-hidden="true" tabindex="-1"&gt;&lt;/a&gt;shutil.rmtree(folder)  &lt;span class="co"&gt;# R removes its temporary folder when the session ends&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
 &lt;div class="cell-output cell-output-stdout"&gt;
 &lt;pre&gt;&lt;code&gt;Fold Cases: 1 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
 Fold Cases: 2 Train: 223 Test: 25 Total: 248 Unique Train: 223 Unique Test: 25 
@@ -372,75 +387,75 @@ Fold Cases: 7 Train: 1205 Test: 133 Total: 1338 Unique Train: 1205 Unique Test: 
 Fold Cases: 8 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
 Fold Cases: 9 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
 Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test: 134 
-[0] train-logloss:0.59666   test-logloss:0.56516
-[1] train-logloss:0.56893   test-logloss:0.56182
-[2] train-logloss:0.55208   test-logloss:0.56493
-[3] train-logloss:0.54158   test-logloss:0.57122
-[4] train-logloss:0.53444   test-logloss:0.57691
-[5] train-logloss:0.52962   test-logloss:0.58277
-[6] train-logloss:0.52700   test-logloss:0.58532
-[7] train-logloss:0.52484   test-logloss:0.58613
-[8] train-logloss:0.52339   test-logloss:0.58791
-[9] train-logloss:0.52238   test-logloss:0.58782
-[10]    train-logloss:0.52161   test-logloss:0.58800
-[11]    train-logloss:0.52110   test-logloss:0.58963
-[12]    train-logloss:0.52048   test-logloss:0.59310
-[13]    train-logloss:0.52010   test-logloss:0.59298
-[14]    train-logloss:0.51968   test-logloss:0.59647
-[15]    train-logloss:0.51937   test-logloss:0.59750
-[16]    train-logloss:0.51915   test-logloss:0.59703
-[17]    train-logloss:0.51876   test-logloss:0.60015
-[18]    train-logloss:0.51855   test-logloss:0.60108
-[19]    train-logloss:0.51836   test-logloss:0.60149
-[0] train-rmse:11351.37981  test-rmse:11103.08305
-[1] train-rmse:10713.99356  test-rmse:11100.87199
-[2] train-rmse:10306.97815  test-rmse:11242.55139
-[3] train-rmse:10001.64736  test-rmse:11303.97199
-[4] train-rmse:9714.34756   test-rmse:11431.74962
-[5] train-rmse:9533.43850   test-rmse:11457.08675
-[6] train-rmse:9247.38956   test-rmse:11554.74768
-[7] train-rmse:8994.23686   test-rmse:11619.71852
-[8] train-rmse:8944.79250   test-rmse:11611.25868
-[9] train-rmse:8680.97165   test-rmse:11732.55491
-[10]    train-rmse:8589.19567   test-rmse:11753.87652
-[11]    train-rmse:8374.62831   test-rmse:11786.58055
-[12]    train-rmse:8224.36074   test-rmse:11821.26390
-[13]    train-rmse:8075.86021   test-rmse:11773.17367
-[14]    train-rmse:8022.14052   test-rmse:11833.35032
-[15]    train-rmse:7863.31197   test-rmse:11953.41091
-[16]    train-rmse:7752.75096   test-rmse:12047.86549
-[17]    train-rmse:7574.94426   test-rmse:12142.65104
-[18]    train-rmse:7544.32823   test-rmse:12148.18893
-[19]    train-rmse:7472.57558   test-rmse:12168.20878&lt;/code&gt;&lt;/pre&gt;
+[0] train-logloss:0.58950   test-logloss:0.61056
+[1] train-logloss:0.56122   test-logloss:0.60533
+[2] train-logloss:0.54421   test-logloss:0.60838
+[3] train-logloss:0.53373   test-logloss:0.61507
+[4] train-logloss:0.52718   test-logloss:0.62309
+[5] train-logloss:0.52256   test-logloss:0.62583
+[6] train-logloss:0.51944   test-logloss:0.62980
+[7] train-logloss:0.51733   test-logloss:0.63337
+[8] train-logloss:0.51590   test-logloss:0.63778
+[9] train-logloss:0.51481   test-logloss:0.64034
+[10]    train-logloss:0.51401   test-logloss:0.64132
+[11]    train-logloss:0.51334   test-logloss:0.64443
+[12]    train-logloss:0.51292   test-logloss:0.64707
+[13]    train-logloss:0.51232   test-logloss:0.64902
+[14]    train-logloss:0.51194   test-logloss:0.65189
+[15]    train-logloss:0.51150   test-logloss:0.65309
+[16]    train-logloss:0.51122   test-logloss:0.65517
+[17]    train-logloss:0.51087   test-logloss:0.65580
+[18]    train-logloss:0.51064   test-logloss:0.65745
+[19]    train-logloss:0.51049   test-logloss:0.65864
+[0] train-rmse:11269.97759  test-rmse:12157.33028
+[1] train-rmse:10734.18349  test-rmse:12004.24055
+[2] train-rmse:10365.91493  test-rmse:11984.21681
+[3] train-rmse:10097.35870  test-rmse:12035.36690
+[4] train-rmse:9837.35806   test-rmse:12019.02450
+[5] train-rmse:9557.63757   test-rmse:11985.81501
+[6] train-rmse:9223.55142   test-rmse:11928.45390
+[7] train-rmse:8962.54241   test-rmse:11953.85221
+[8] train-rmse:8847.98769   test-rmse:11945.83559
+[9] train-rmse:8760.68867   test-rmse:11988.16149
+[10]    train-rmse:8648.49621   test-rmse:11933.84745
+[11]    train-rmse:8576.39481   test-rmse:11983.07723
+[12]    train-rmse:8379.43690   test-rmse:11989.95574
+[13]    train-rmse:8169.39736   test-rmse:12060.85050
+[14]    train-rmse:8039.04118   test-rmse:12057.75001
+[15]    train-rmse:7984.14287   test-rmse:12102.68542
+[16]    train-rmse:7960.41558   test-rmse:12095.09813
+[17]    train-rmse:7919.95960   test-rmse:12110.95451
+[18]    train-rmse:7783.48203   test-rmse:12140.31740
+[19]    train-rmse:7659.85979   test-rmse:12163.58584&lt;/code&gt;&lt;/pre&gt;
 &lt;/div&gt;
 &lt;div class="cell-output cell-output-display" data-execution_count="2"&gt;
-&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x78e162d94c80&gt;},
-  'performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x78e148fdc980&gt;,
+&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x264c72378c0&gt;},
+  'performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x00000264D59D7E30&gt;,
    'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-   0   0.073135     0.40               1.00               0.29             0.21             1.00           0.6250
-   1   0.173135     0.48               0.88               0.29             0.37             0.83           0.5925
-   2   0.273135     0.56               0.83               0.31             0.53             0.67           0.5850
-   3   0.373135     0.56               0.83               0.31             0.53             0.67           0.5850
-   4   0.473135     0.64               0.75               0.20             0.79             0.17           0.4775
-   5   0.573135     0.76               0.78               0.50             0.95             0.17           0.6000
-   6   0.673135     0.76               0.78               0.50             0.95             0.17           0.6000
-   7   0.773135     0.76               0.78               0.50             0.95             0.17           0.6000,
-   'cut': array([0.07313523]),
+   0    0.06465     0.40               1.00               0.35             0.12             1.00           0.6175
+   1    0.16465     0.52               0.86               0.39             0.35             0.88           0.6200
+   2    0.26465     0.60               0.77               0.42             0.59             0.62           0.6000
+   3    0.36465     0.60               0.77               0.42             0.59             0.62           0.6000
+   4    0.46465     0.68               0.76               0.50             0.76             0.50           0.6300
+   5    0.56465     0.68               0.71               0.50             0.88             0.25           0.5850
+   6    0.66465     0.68               0.71               0.50             0.88             0.25           0.5850
+   7    0.76465     0.68               0.71               0.50             0.88             0.25           0.5850,
+   'cut': array([0.46465027]),
    'confusion_matrix':          0     1    sum     p
-   0     4.00  0.00   4.00  1.00
-   1    15.00  6.00  21.00  0.29
-   sum  19.00  6.00  25.00  1.00
-   p     0.21  1.00   1.00  0.40},
-  'depth': &lt;plotnine.ggplot.ggplot object at 0x78e15a3866c0&gt;,
-  'cover': &lt;plotnine.ggplot.ggplot object at 0x78e12e99eab0&gt;,
-  'weight': &lt;plotnine.ggplot.ggplot object at 0x78e12e9d3860&gt;,
-  'error': &lt;plotnine.ggplot.ggplot object at 0x78e12e9d2720&gt;,
-  'importance': &lt;plotnine.ggplot.ggplot object at 0x78e12e963ef0&gt;},
+   0    13.00  4.00  17.00  0.76
+   1     4.00  4.00   8.00  0.50
+   sum  17.00  8.00  25.00  1.00
+   p     0.76  0.50   1.00  0.68},
+  'depth': &lt;plotnine.ggplot.ggplot object at 0x00000264C7666550&gt;,
+  'cover': &lt;plotnine.ggplot.ggplot object at 0x00000264D5A2BE70&gt;,
+  'weight': &lt;plotnine.ggplot.ggplot object at 0x00000264C7282810&gt;,
+  'error': &lt;plotnine.ggplot.ggplot object at 0x00000264C770EBD0&gt;,
+  'importance': &lt;plotnine.ggplot.ggplot object at 0x00000264D5A9D0D0&gt;},
  'result': {'validation_metrics':                    Metric      value
   0                       N  25.000000
-  1                     AUC   0.644737
-  2                Log loss   0.601489
-  3  Accuracy (cut-off 0.5)   0.640000,
+  1                     AUC   0.647059
+  2                Log loss   0.658643
+  3  Accuracy (cut-off 0.5)   0.680000,
   'parameters':              Hyperparameter                    value
   0                 objective          binary:logistic
   1              process_type                  default
@@ -459,43 +474,42 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
   14            learning_rate              0.300000012
   15                  max_bin                      256
   16        max_cat_threshold                       64
-  17        max_cat_to_onehot               4294967295
+  17        max_cat_to_onehot                        4
   18           max_delta_step                        0
   19                max_depth                        6
   20               max_leaves                        0
   21         min_child_weight                        1
   22           min_split_loss                        0
   23     monotone_constraints                       ()
-  24   multi_projection_ratio                        1
-  25             refresh_leaf                        1
-  26                reg_alpha                        0
-  27               reg_lambda                        1
-  28          sampling_method                  uniform
-  29         sparse_threshold      0.20000000000000001
-  30                subsample                        1,
+  24             refresh_leaf                        1
+  25                reg_alpha                        0
+  26               reg_lambda                        1
+  27          sampling_method                  uniform
+  28         sparse_threshold      0.20000000000000001
+  29                subsample                        1,
   'model_call':   Parameters  value
   0       Call    NaN,
   'evaluation_log':     iter  train_logloss  test_logloss
-  0      1       0.596662      0.565158
-  1      2       0.568929      0.561825
-  2      3       0.552082      0.564934
-  3      4       0.541576      0.571219
-  4      5       0.534444      0.576910
-  5      6       0.529615      0.582769
-  6      7       0.527004      0.585322
-  7      8       0.524843      0.586127
-  8      9       0.523394      0.587910
-  9     10       0.522385      0.587824
-  10    11       0.521612      0.588000
-  11    12       0.521102      0.589632
-  12    13       0.520482      0.593098
-  13    14       0.520103      0.592980
-  14    15       0.519677      0.596466
-  15    16       0.519366      0.597499
-  16    17       0.519148      0.597035
-  17    18       0.518758      0.600151
-  18    19       0.518551      0.601082
-  19    20       0.518362      0.601489,
+  0      1       0.589498      0.610563
+  1      2       0.561215      0.605327
+  2      3       0.544208      0.608379
+  3      4       0.533725      0.615075
+  4      5       0.527183      0.623085
+  5      6       0.522563      0.625829
+  6      7       0.519444      0.629804
+  7      8       0.517327      0.633375
+  8      9       0.515903      0.637778
+  9     10       0.514814      0.640343
+  10    11       0.514011      0.641318
+  11    12       0.513344      0.644428
+  12    13       0.512918      0.647065
+  13    14       0.512317      0.649015
+  14    15       0.511941      0.651893
+  15    16       0.511501      0.653094
+  16    17       0.511221      0.655174
+  17    18       0.510872      0.655804
+  18    19       0.510645      0.657447
+  19    20       0.510489      0.658643,
   'model_summary':          Statistic            value
   0        Objective  binary:logistic
   1  Boosting rounds               20
@@ -503,32 +517,32 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
   3   Best iteration              NaN
   4       Best score              NaN,
   'importance':        Feature      Gain     Cover  Frequency
-  0  spontaneous  0.577114  0.386971   0.276995
-  1      induced  0.272446  0.270147   0.389671
-  2    education   0.15044  0.342882   0.333333},
- 'observed': array([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0  spontaneous  0.660789  0.377226   0.211712
+  1      induced  0.228134  0.289481   0.405405
+  2    education  0.111077  0.333293   0.382883},
+ 'observed': array([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0]),
- 'predicted': array([0.46199614, 0.07390825, 0.78969634, 0.18329304, 0.47127455,
-        0.47127455, 0.5165828 , 0.5165828 , 0.13826181, 0.3848448 ,
-        0.13826181, 0.13826181, 0.5554372 , 0.3848448 , 0.2647051 ,
-        0.07313523, 0.07313523, 0.07313523, 0.46199614, 0.46199614,
-        0.46199614, 0.07313523, 0.2647051 , 0.18329304, 0.78969634],
+ 'predicted': array([0.1179094 , 0.3789223 , 0.8293352 , 0.8293352 , 0.5008582 ,
+        0.2001736 , 0.5008582 , 0.1694923 , 0.3789223 , 0.1179094 ,
+        0.1179094 , 0.2001736 , 0.16118656, 0.43259504, 0.43861488,
+        0.5614303 , 0.1179094 , 0.1694923 , 0.2001736 , 0.06465027,
+        0.8293352 , 0.2001736 , 0.8293352 , 0.06465027, 0.5008582 ],
        dtype=float32),
  'feature_names': ['education', 'spontaneous', 'induced']}&lt;/code&gt;&lt;/pre&gt;
 &lt;/div&gt;
 &lt;div class="cell-output cell-output-display" data-execution_count="2"&gt;
-&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x78e10413da30&gt;},
-  'depth': &lt;plotnine.ggplot.ggplot object at 0x78e0fb75da00&gt;,
-  'cover': &lt;plotnine.ggplot.ggplot object at 0x78e0f2d49a30&gt;,
-  'weight': &lt;plotnine.ggplot.ggplot object at 0x78e104199130&gt;,
-  'error': &lt;plotnine.ggplot.ggplot object at 0x78e0ea33b3b0&gt;,
-  'importance': &lt;plotnine.ggplot.ggplot object at 0x78e0f2d612b0&gt;},
+&lt;pre&gt;&lt;code&gt;{'plots': {'regression': {'observed_predicted': &lt;seaborn.axisgrid.JointGrid at 0x26505030910&gt;},
+  'depth': &lt;plotnine.ggplot.ggplot object at 0x00000264FF8E3F50&gt;,
+  'cover': &lt;plotnine.ggplot.ggplot object at 0x00000264C72831D0&gt;,
+  'weight': &lt;plotnine.ggplot.ggplot object at 0x00000264D5A9D310&gt;,
+  'error': &lt;plotnine.ggplot.ggplot object at 0x00000264DAB7C7D0&gt;,
+  'importance': &lt;plotnine.ggplot.ggplot object at 0x00000264DAB7EBD0&gt;},
  'result': {'validation_metrics':        Metric         value
   0           N    134.000000
-  1        RMSE  12168.208802
-  2         MAE   9316.980251
-  3  Mean error    -52.795385
-  4   R squared      0.030163,
+  1        RMSE  12163.585821
+  2         MAE   8953.464384
+  3  Mean error   -466.704398
+  4   R squared      0.092663,
   'parameters':              Hyperparameter                    value
   0                 objective         reg:squarederror
   1              process_type                  default
@@ -547,43 +561,42 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
   14            learning_rate              0.300000012
   15                  max_bin                      256
   16        max_cat_threshold                       64
-  17        max_cat_to_onehot               4294967295
+  17        max_cat_to_onehot                        4
   18           max_delta_step                        0
   19                max_depth                        6
   20               max_leaves                        0
   21         min_child_weight                        1
   22           min_split_loss                        0
   23     monotone_constraints                       ()
-  24   multi_projection_ratio                        1
-  25             refresh_leaf                        1
-  26                reg_alpha                        0
-  27               reg_lambda                        1
-  28          sampling_method                  uniform
-  29         sparse_threshold      0.20000000000000001
-  30                subsample                        1,
+  24             refresh_leaf                        1
+  25                reg_alpha                        0
+  26               reg_lambda                        1
+  27          sampling_method                  uniform
+  28         sparse_threshold      0.20000000000000001
+  29                subsample                        1,
   'model_call':   Parameters  value
   0       Call    NaN,
   'evaluation_log':     iter    train_rmse     test_rmse
-  0      1  11351.379814  11103.083049
-  1      2  10713.993564  11100.871994
-  2      3  10306.978149  11242.551393
-  3      4  10001.647365  11303.971989
-  4      5   9714.347559  11431.749617
-  5      6   9533.438496  11457.086748
-  6      7   9247.389562  11554.747681
-  7      8   8994.236857  11619.718515
-  8      9   8944.792500  11611.258681
-  9     10   8680.971651  11732.554906
-  10    11   8589.195670  11753.876517
-  11    12   8374.628313  11786.580549
-  12    13   8224.360743  11821.263896
-  13    14   8075.860214  11773.173673
-  14    15   8022.140519  11833.350324
-  15    16   7863.311970  11953.410912
-  16    17   7752.750956  12047.865490
-  17    18   7574.944264  12142.651037
-  18    19   7544.328232  12148.188931
-  19    20   7472.575581  12168.208779,
+  0      1  11269.977592  12157.330284
+  1      2  10734.183488  12004.240546
+  2      3  10365.914927  11984.216814
+  3      4  10097.358705  12035.366904
+  4      5   9837.358064  12019.024497
+  5      6   9557.637569  11985.815007
+  6      7   9223.551420  11928.453905
+  7      8   8962.542415  11953.852211
+  8      9   8847.987693  11945.835592
+  9     10   8760.688667  11988.161487
+  10    11   8648.496207  11933.847448
+  11    12   8576.394805  11983.077229
+  12    13   8379.436895  11989.955737
+  13    14   8169.397357  12060.850497
+  14    15   8039.041179  12057.750007
+  15    16   7984.142866  12102.685424
+  16    17   7960.415578  12095.098129
+  17    18   7919.959597  12110.954509
+  18    19   7783.482030  12140.317399
+  19    20   7659.859794  12163.585843,
   'model_summary':          Statistic             value
   0        Objective  reg:squarederror
   1  Boosting rounds                20
@@ -591,67 +604,74 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
   3   Best iteration               NaN
   4       Best score               NaN,
   'importance':     Feature      Gain     Cover  Frequency
-  0       bmi  0.479394  0.583529   0.507549
-  1       age  0.420039  0.312637   0.367015
-  2  children  0.100567  0.103834   0.125436},
- 'observed': array([ 3866.8552 , 11090.7178 , 39611.7577 ,  4149.736  , 37701.8768 ,
-        13770.0979 , 39774.2763 , 20630.28351, 14711.7438 ,  5920.1041 ,
-        17663.1442 ,  6799.458  ,  4441.21315, 11073.176  , 15820.699  ,
-         2867.1196 , 18972.495  , 20745.9891 ,  5138.2567 , 40720.55105,
-         5028.1466 ,  8538.28845,  5325.651  , 20984.0936 , 13880.949  ,
-        12333.828  , 19444.2658 ,  4260.744  , 11520.09985, 25992.82104,
-         6746.7425 ,  8444.474  , 10435.06525, 41919.097  ,  4889.9995 ,
-        12404.8791 , 24603.04837,  4751.07   , 13430.265  ,  7639.41745,
-        36085.219  , 18033.9679 , 10736.87075,  8964.06055, 11396.9002 ,
-         8539.671  ,  1621.3402 ,  2134.9015 ,  7345.7266 ,  8968.33   ,
-        12638.195  , 13919.8229 , 28287.89766,  2201.0971 , 36197.699  ,
-        11763.0009 , 11362.755  , 11187.6567 , 13224.05705,  5976.8311 ,
-         7441.501  ,  1633.0444 ,  9283.562  ,  6571.544  , 40182.246  ,
-        20149.3229 , 18806.14547,  1712.227  ,  9800.8882 , 14394.39815,
-        42560.4304 ,  4837.5823 ,  5385.3379 , 12146.971  ,  1263.249  ,
-        16657.71745,  2217.6012 ,  8604.48365, 43254.41795,  3062.50825,
-         6986.697  , 13457.9608 ,  7445.918  ,  1621.8827 ,  8219.2039 ,
-         4402.233  , 18218.16139, 19719.6947 , 19798.05455,  2639.0429 ,
-        14382.70905,  5488.262  ,  6238.298  , 10096.97   , 32108.66282,
-        11534.87265,  9500.57305, 26467.09737,  2322.6218 , 19199.944  ,
-         8410.04685, 14571.8908 ,  3378.91   ,  7986.47525,  6551.7501 ,
-        21677.28345, 37484.4493 , 34672.1472 ,  2396.0959 , 10214.636  ,
-         5836.5204 ,  5979.731  , 12235.8392 , 40941.2854 , 39722.7462 ,
-         6112.35295,  9447.3824 , 13725.47184, 33307.5508 ,  6198.7518 ,
-         2055.3249 ,  5116.5004 , 10806.839  ,  5415.6612 ,  6858.4796 ,
-         6640.54485,  1135.9407 , 15828.82173,  2741.948  , 47403.88   ,
-         5261.46945, 28101.33305, 13143.33665,  9377.9047 ]),
- 'predicted': array([ 4852.7495, 13064.098 ,  6007.3066,  8367.16  , 10195.421 ,
-        23176.982 , 16424.746 , 16987.836 ,  8269.934 ,  9623.264 ,
-         9863.236 ,  8591.481 ,  7022.536 , 14531.333 ,  9526.419 ,
-        11200.92  , 10221.675 ,  8243.521 , 14302.953 , 14047.415 ,
-        13300.498 , 10548.302 ,  9658.959 ,  9708.972 , 22489.36  ,
-        14970.432 ,  8302.851 , 11404.3   , 17781.01  , 18026.764 ,
-         9500.806 , 13229.036 , 13182.239 , 12177.488 , 30783.023 ,
-        27219.27  , 12756.339 , 18597.426 , 14428.4   ,  9414.441 ,
-         7096.2085, 11010.101 , 17776.46  , 17441.639 , 18566.678 ,
-        15464.948 ,  2306.8975, 14230.084 , 22935.645 , 12959.86  ,
-        18255.75  , 28372.176 , 42437.996 ,  5240.8813,  7876.769 ,
-        15333.042 , 14271.564 , 19160.412 , 22133.498 , 18017.205 ,
-        10678.808 , 10237.404 , 10863.438 , 15960.91  , 21401.94  ,
-         8263.334 , 26876.363 , 13245.172 , 36200.996 , 15600.387 ,
-        16378.486 , 10387.795 ,  7731.3833, 17366.107 , 18088.443 ,
-         8175.417 ,  4184.8267, 13459.98  , 10736.818 , 13276.457 ,
-         8527.022 , 21577.574 , 12503.171 ,  7498.7   , 15658.346 ,
-         9990.002 ,  7894.391 ,  4852.7495, 14716.524 , 10097.776 ,
-        14875.395 ,  7597.8315,  8228.408 ,  9979.599 , 12858.5205,
-        13655.162 , 12408.876 , 33630.84  , 14712.994 ,  7971.4253,
-        12238.488 ,  5409.8413,  8022.541 ,  9580.688 , 17708.557 ,
-        12795.69  , 21758.6   ,  8152.67  ,  9131.515 , 14032.208 ,
-        14421.622 , 11542.18  , 16714.967 , 11058.441 , 14656.608 ,
-        25369.527 , 15895.524 ,  7733.791 ,  5524.717 , 10915.477 ,
-         7591.493 ,  9847.462 , 15854.076 ,  8984.203 , 10505.235 ,
-         9413.82  , 11200.098 ,  6924.314 , 18004.24  , 37218.543 ,
-         9500.806 , 20015.121 , 20227.596 , 12918.104 ], dtype=float32),
+  0       bmi  0.473455  0.615022   0.493252
+  1       age  0.414129  0.317304   0.366871
+  2  children  0.112416  0.067674   0.139877},
+ 'observed': array([36837.467   ,  4149.736   ,  2775.19215 ,  3579.8287  ,
+         6389.37785 , 16577.7795  , 21098.55405 , 10226.2842  ,
+        10825.2537  ,  9634.538   , 32734.1863  , 40720.55105 ,
+         7789.635   , 36149.4835  ,  4827.90495 ,  1694.7964  ,
+         5246.047   , 11743.299   ,  6610.1097  ,  5253.524   ,
+        19444.2658  ,  1615.7667  ,  1832.094   , 47305.305   ,
+        44260.7499  , 14590.63205 ,  8124.4084  , 10435.06525 ,
+         3561.8889  , 24393.6224  , 18955.22017 , 13981.85035 ,
+         8334.45755 , 11830.6072  ,  9778.3472  , 27000.98473 ,
+        10736.87075 ,  8083.9198  ,  1621.3402  , 19594.80965 ,
+        46599.1084  ,  7323.734819, 12592.5345  , 11840.77505 ,
+        10381.4787  , 15230.32405 ,  1632.03625 ,  1824.2854  ,
+         9304.7019  ,  2196.4732  , 13470.86    , 22218.1149  ,
+        48675.5177  ,  6067.12675 , 10231.4999  ,  3847.674   ,
+         2494.022   ,  9058.7303  , 17626.23951 , 11842.442   ,
+        15359.1045  ,  6753.038   ,  3736.4647  , 14410.9321  ,
+        10579.711   ,  4058.71245 , 42560.4304  , 40003.33225 ,
+         3943.5954  , 12485.8009  , 40103.89    ,  4766.022   ,
+         9541.69555 ,  5375.038   , 10264.4421  ,  8310.83915 ,
+         3070.8087  , 17748.5062  ,  5662.225   , 55135.40209 ,
+         6402.29135 , 27533.9129  ,  1875.344   , 40974.1649  ,
+         7151.092   , 12269.68865 ,  4391.652   ,  8457.818   ,
+         8891.1395  ,  2117.33885 ,  4564.19145 , 12032.326   ,
+         7160.094   , 47462.894   ,  9500.57305 ,  7518.02535 ,
+         7804.1605  ,  4915.05985 ,  7418.522   ,  1972.95    ,
+        12124.9924  , 16450.8947  ,  6877.9801  ,  4137.5227  ,
+        33475.81715 , 14394.5579  , 12096.6512  ,  8551.347   ,
+        11884.04858 , 11353.2276  ,  8988.15875 , 14358.36437 ,
+         3693.428   ,  6338.0756  ,  2203.73595 ,  7727.2532  ,
+         5124.1887  , 37465.34375 , 13126.67745 ,  5327.40025 ,
+        33307.5508  ,  6198.7518  ,  9964.06    ,  6985.50695 ,
+        15828.82173 , 26926.5144  , 47403.88    ,  8534.6718  ,
+         7133.9025  ,  1515.3449  , 11931.12525 , 21472.4788  ,
+         9377.9047  ,  2205.9808  ]),
+ 'predicted': array([10797.915 , 10839.389 ,  5953.509 , 21436.633 ,  9192.954 ,
+         8301.038 , 13287.304 , 15889.394 , 19790.166 , 14010.637 ,
+        10704.272 , 13435.35  , 11699.419 ,  3083.5068, 12622.548 ,
+         4388.8257, 12036.598 , 14840.02  , 15804.571 , 11732.827 ,
+         8078.4775,  7571.2246,  3333.6604, 20016.824 , 19742.326 ,
+        17439.395 , 11371.164 , 15757.024 ,  7427.649 , 14648.939 ,
+         6699.245 , 21920.281 , 12114.175 , 13968.608 , 17792.988 ,
+        19307.258 , 16975.477 ,  8510.091 ,  4599.812 ,  9094.183 ,
+        13946.531 ,  6964.1543,  8283.883 , 15532.0625, 17599.979 ,
+        18169.328 ,  4456.732 , 10226.386 , 14076.202 ,  4245.7456,
+        14293.231 , 12616.81  , 18869.81  , 14319.869 , 14206.545 ,
+         7353.7583, 11777.004 , 13096.255 ,  7196.6284, 14834.502 ,
+         8217.435 , 12647.013 ,  5292.0327, 16880.21  , 11146.677 ,
+        15772.424 , 29938.213 , 17285.09  , 10395.589 , 36240.324 ,
+        14378.052 ,  9623.608 , 25911.645 , 17281.396 , 13774.589 ,
+        18357.848 ,  5292.0327,  4559.955 ,  9117.461 , 19562.098 ,
+        10323.24  , 15076.505 ,  7184.059 , 10240.116 , 10068.725 ,
+        20536.646 , 11267.34  , 22951.393 , 10458.007 ,  3693.1873,
+         7995.591 , 15698.659 , 18446.896 , 19339.715 , 13464.433 ,
+        12374.346 , 11790.4   ,  6048.113 , 17061.203 ,  5292.0327,
+        14840.02  ,  5040.809 , 10039.627 ,  9070.111 ,  6823.6606,
+        27256.232 , 12736.907 , 14539.467 ,  6553.6553, 16366.746 ,
+        11456.717 , 20979.93  , 21402.87  ,  9341.087 ,  7281.586 ,
+        29449.828 , 20032.064 , 16351.487 , 11206.141 , 20233.855 ,
+         4929.085 , 13167.021 , 11563.032 , 11763.489 ,  7955.9756,
+        25269.232 , 33390.176 , 20131.238 ,  8858.517 ,  5381.8945,
+        13782.413 , 12130.084 ,  9236.551 , 13207.533 ], dtype=float32),
  'feature_names': ['age', 'bmi', 'children']}&lt;/code&gt;&lt;/pre&gt;
 &lt;/div&gt;
 &lt;/div&gt;
-&lt;!-- source e44024411e86 --&gt;
+&lt;!-- source 35d4d18bbe63 --&gt;
 &lt;div id="quarto-navigation-envelope" class="hidden"&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1zaWRlYmFyLXRpdGxl"&gt;pwf&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXItdGl0bGU="&gt;pwf&lt;/span&gt;&lt;/p&gt;
@@ -659,6 +679,12 @@ Fold Cases: 10 Train: 1204 Test: 134 Total: 1338 Unique Train: 1204 Unique Test:
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L2luZGV4Lmh0bWw="&gt;/index.html&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6UmVmZXJlbmNl"&gt;Reference&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L3JlZmVyZW5jZS9pbmRleC5odG1s"&gt;/reference/index.html&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6QXJ0aWNsZXM="&gt;Articles&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6QWxsIGFydGljbGVz"&gt;All articles&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L2FydGljbGVzL2luZGV4Lmh0bWw="&gt;/articles/index.html&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6LS0t"&gt;—&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6SGllcmFyY2hpY2FsIGxpbmVhciByZWdyZXNzaW9u"&gt;Hierarchical linear regression&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6L2FydGljbGVzL0dMTV9ITFIuaHRtbA=="&gt;/articles/GLM_HLR.html&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6cndm"&gt;rwf&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9zZWR6aW5mby5naXRodWIuaW8vcndmLw=="&gt;https://sedzinfo.github.io/rwf/&lt;/span&gt;&lt;/p&gt;
 &lt;p&gt;&lt;span class="hidden quarto-markdown-envelope-contents" data-render-id="cXVhcnRvLWludC1uYXZiYXI6aHR0cHM6Ly9naXRodWIuY29tL3NlZHppbmZvL3B3Zg=="&gt;https://github.com/sedzinfo/pwf&lt;/span&gt;&lt;/p&gt;

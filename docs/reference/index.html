@@ -45,7 +45,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -102,6 +102,22 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link active" href="../reference/index.html" aria-current="page"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -449,7 +465,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../reference/plot_multiplot.html#pwf.functions_plot.plot_multiplot">plot_multiplot</a></td>
-<td>Arrange multiple plots (plotnine ggplot objects and/or matplotlib Figures) in a grid layout, paginated if there are more plots than fit in one layout (port of rwf::plot_multiplot).</td>
+<td>Arrange multiple plots (plotnine ggplot objects, matplotlib Figures and/or seaborn grids such as plot_scatterplot’s JointGrids) in a grid layout, paginated if there are more plots than fit in one layout (port of rwf::plot_multiplot).</td>
 </tr>
 <tr class="odd">
 <td><a href="../reference/plot_normality_diagnostics.html#pwf.explore_assumptions.plot_normality_diagnostics">plot_normality_diagnostics</a></td>
@@ -797,7 +813,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/extract_components.html#pwf.glm_reliability.extract_components">extract_components</a></td>
-<td>Variance components of a random-effects model and their percentage of the total absolute variance, with a bar chart (port of rwf::extract_components).</td>
+<td>Variance components of a mixed model and their percentage of the total absolute variance, with a bar chart (port of rwf::extract_components).</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/extract_tirt_params.html#pwf.glm_irt_t.extract_tirt_params">extract_tirt_params</a></td>
@@ -1087,7 +1103,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/simulate_data.html#pwf._sem.simulate_data">simulate_data</a></td>
-<td>Normal data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed) with lavaan’s defaults.</td>
+<td>Data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed, ov.var, skewness, kurtosis, empirical, ordered.center, mass) with lavaan’s defaults.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/set_seed.html#pwf._r_random.set_seed">set_seed</a></td>
@@ -1219,7 +1235,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../reference/random_anova.html#pwf.glm_reliability.random_anova">random_anova</a></td>
-<td>ANOVA of a balanced design in which every factor is random, with variance components from the expected mean squares, as mixlm::Anova(mixlm::lm(formula, data), type = “III”) gives them for such designs.</td>
+<td>Mixed-model ANOVA of factors, random ones written r(factor), with variance components from the expected mean squares and F tests with Satterthwaite’s degrees of freedom, as mixlm::Anova(mixlm::lm(formula, data, unrestricted = unrestricted), type = “III”) gives them.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/random_string.html#pwf.functions_generic.random_string">random_string</a></td>

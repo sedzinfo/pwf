@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -249,7 +265,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>dict</td>
-<td>r_squared, fit_indices (lavaan’s fitMeasures), parameters (parameterEstimates with standardized values and R squared), modification_indices, sample_covariance (columns X1, X2, … in the order of the observed variables), unstandardized_estimates and standardized_estimates (dicts of model matrices), group (empty: one group), predict (data and factor scores, only for the cases used, with the items named X1, X2, … and the rows numbered 1 to n) and call, as in rwf. Unlike rwf, the diagrams are not drawn on the screen (rwf prints them to the open device); they are in the PDF and in plot_cfa().</td>
+<td>r_squared, fit_indices (lavaan’s fitMeasures), parameters (parameterEstimates with standardized values and R squared), modification_indices, sample_covariance (columns X1, X2, … in the order of the observed variables), unstandardized_estimates and standardized_estimates (dicts of model matrices), group (empty: one group), predict (data and factor scores, only for the cases used, with the items named X1, X2, … and the rows numbered 1 to n) and call, as in rwf. Of a multi-group fit (cfa(…, group=…)) as rwf’s: r_squared has a column r_squared.<group> per group, the estimates are dicts by group, sample_covariance has the groups side by side (X1, …, X1.1, …), group has a row per group (GROUP_COLUMN, GROUPS, NGROUPS, OBSERVATIONS, ORIGINAL_OBSERVATIONS, TOTAL), and predict the data columns V1, V2, … and the factor scores, the groups one after another; the diagrams draw every group’s edges at the same places, as rwf’s. Unlike rwf, the diagrams are not drawn on the screen (rwf prints them to the open device); they are in the PDF and in plot_cfa().</group></td>
 </tr>
 </tbody>
 </table>
@@ -257,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example; its file goes into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="3ed58c95" class="cell" data-execution_count="2">
+<div id="fdb405f2" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf._sem <span class="im">import</span> cfa, simulate_data</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.functions_generate_data <span class="im">import</span> generate_missing</span>
@@ -279,87 +295,87 @@ Skipping spring_parameters_with_equality_constraints: what = "eq" needs a model 
 SUMMARY
 ####################
 Estimator: ML    Observations: 100    Free parameters: 15
-Chi-square: 2.018    df: 5    p: 0.8466
-CFI: 1.000    TLI: 1.028    RMSEA: 0.000 [0.000, 0.078]    SRMR: 0.015
+Chi-square: 7.622    df: 5    p: 0.1783
+CFI: 0.985    TLI: 0.970    RMSEA: 0.072 [0.000, 0.169]    SRMR: 0.027
 ####################
 R_SQUARED
 ####################
        r_squared
-ITEM1   0.648770
-ITEM2   0.511284
-ITEM3   0.466559
-ITEM4   0.655508
-ITEM5   0.683618
+ITEM1   0.514024
+ITEM2   0.572937
+ITEM3   0.642383
+ITEM4   0.538440
+ITEM5   0.473859
 ####################
 FIT INDICES
 ####################
                    fit
 npar         15.000000
-fmin          0.010091
-chisq         2.018148
+fmin          0.038109
+chisq         7.621830
 df            5.000000
-pvalue        0.846628
+pvalue        0.178346
 ...                ...
-gfi_lisrel    0.990812
-agfi_lisrel   0.963249
-pgfi          0.247703
-mfi           1.015021
-ecvi          0.320181
+gfi_lisrel    0.973245
+agfi_lisrel   0.892980
+pgfi          0.243311
+mfi           0.986976
+ecvi          0.376218
 
 [62 rows x 1 columns]
 ####################
 PARAMETERS
 ####################
        lhs  op     rhs  exo       est        se         z        pvalue  ci.lower  ci.upper    std.lv   std.all
-1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.264475  0.805463
-2   LATENT  =~   ITEM2    0  0.928235  0.129510  7.167268  7.650933e-13  0.674400  1.182071  1.173730  0.715041
-3   LATENT  =~   ITEM3    0  0.824183  0.122445  6.731064  1.684263e-11  0.584196  1.064171  1.042159  0.683051
-4   LATENT  =~   ITEM4    0  0.943540  0.113384  8.321614  8.677351e-17  0.721311  1.165769  1.193083  0.809634
-5   LATENT  =~   ITEM5    0  1.039268  0.120842  8.600212  7.956868e-18  0.802422  1.276115  1.314128  0.826812
-6    ITEM1  ~~   ITEM1    0  0.865607  0.171021  5.061420  4.161463e-07  0.530413  1.200801  0.865607  0.351230
-7    ITEM2  ~~   ITEM2    0  1.316832  0.225209  5.847150  5.000674e-09  0.875430  1.758234  1.316832  0.488716
-8    ITEM3  ~~   ITEM3    0  1.241792  0.204991  6.057785  1.380084e-09  0.840017  1.643567  1.241792  0.533441
-9    ITEM4  ~~   ITEM4    0  0.748070  0.146430  5.108707  3.243712e-07  0.461072  1.035069  0.748070  0.344492
-10   ITEM5  ~~   ITEM5    0  0.799233  0.166232  4.807949  1.524869e-06  0.473425  1.125041  0.799233  0.316382
-11  LATENT  ~~  LATENT    0  1.598896  0.348353  4.589871  4.435202e-06  0.916137  2.281656  1.000000  1.000000
-12   ITEM1  ~1            0 -0.235557  0.158843 -1.482953  1.380869e-01 -0.546884  0.075770 -0.235557 -0.150048
-13   ITEM2  ~1            0 -0.083837  0.166537 -0.503416  6.146720e-01 -0.410244  0.242569 -0.083837 -0.051074
-14   ITEM3  ~1            0 -0.250072  0.155061 -1.612732  1.068028e-01 -0.553987  0.053842 -0.250072 -0.163902
-15   ITEM4  ~1            0 -0.050235  0.149121 -0.336872  7.362134e-01 -0.342507  0.242037 -0.050235 -0.034090
-16   ITEM5  ~1            0 -0.195451  0.160686 -1.216358  2.238486e-01 -0.510389  0.119487 -0.195451 -0.122972
+1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.087417  0.716955
+2   LATENT  =~   ITEM2    0  1.168544  0.179600  6.506384  7.698109e-11  0.816535  1.520552  1.270694  0.756926
+3   LATENT  =~   ITEM3    0  1.030396  0.152805  6.743185  1.549518e-11  0.730902  1.329889  1.120470  0.801488
+4   LATENT  =~   ITEM4    0  1.012612  0.166671  6.075501  1.236013e-09  0.685942  1.339281  1.101131  0.733785
+5   LATENT  =~   ITEM5    0  0.929389  0.152532  6.093086  1.107543e-09  0.630432  1.228346  1.010633  0.688374
+6    ITEM1  ~~   ITEM1    0  1.117953  0.200857  5.565905  2.607950e-08  0.724280  1.511627  1.117953  0.485976
+7    ITEM2  ~~   ITEM2    0  1.203559  0.234774  5.126455  2.952487e-07  0.743410  1.663708  1.203559  0.427063
+8    ITEM3  ~~   ITEM3    0  0.698914  0.151514  4.612859  3.971678e-06  0.401952  0.995877  0.698914  0.357617
+9    ITEM4  ~~   ITEM4    0  1.039368  0.191153  5.437359  5.407613e-08  0.664715  1.414021  1.039368  0.461560
+10   ITEM5  ~~   ITEM5    0  1.134070  0.194709  5.824425  5.730940e-09  0.752446  1.515693  1.134070  0.526141
+11  LATENT  ~~  LATENT    0  1.182476  0.313784  3.768435  1.642744e-04  0.567470  1.797482  1.000000  1.000000
+12   ITEM1  ~1            0  0.024406  0.154007  0.158476  8.740818e-01 -0.277442  0.326255  0.024406  0.016092
+13   ITEM2  ~1            0  0.221364  0.170211  1.300526  1.934207e-01 -0.112244  0.554973  0.221364  0.131862
+14   ITEM3  ~1            0  0.051315  0.141688  0.362166  7.172283e-01 -0.226389  0.329018  0.051315  0.036706
+15   ITEM4  ~1            0  0.082329  0.152319  0.540501  5.888515e-01 -0.216212  0.380869  0.082329  0.054863
+16   ITEM5  ~1            0  0.084214  0.149172  0.564540  5.723867e-01 -0.208159  0.376586  0.084214  0.057361
 17  LATENT  ~1            0  0.000000  0.000000       NaN           NaN  0.000000  0.000000  0.000000  0.000000
-18   ITEM1  r2   ITEM1    0  0.648770       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-19   ITEM2  r2   ITEM2    0  0.511284       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-20   ITEM3  r2   ITEM3    0  0.466559       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-21   ITEM4  r2   ITEM4    0  0.655508       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-22   ITEM5  r2   ITEM5    0  0.683618       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+18   ITEM1  r2   ITEM1    0  0.514024       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+19   ITEM2  r2   ITEM2    0  0.572937       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+20   ITEM3  r2   ITEM3    0  0.642383       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+21   ITEM4  r2   ITEM4    0  0.538440       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+22   ITEM5  r2   ITEM5    0  0.473859       NaN       NaN           NaN       NaN       NaN       NaN       NaN
 ####################
 UNSTANDARDIZED PARAMETERS
 ####################
 lambda:
          LATENT
 ITEM1  1.000000
-ITEM2  0.928235
-ITEM3  0.824183
-ITEM4  0.943540
-ITEM5  1.039268
+ITEM2  1.168544
+ITEM3  1.030396
+ITEM4  1.012612
+ITEM5  0.929389
 theta:
-          ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
-ITEM1  0.865607  0.000000  0.000000  0.00000  0.000000
-ITEM2  0.000000  1.316832  0.000000  0.00000  0.000000
-ITEM3  0.000000  0.000000  1.241792  0.00000  0.000000
-ITEM4  0.000000  0.000000  0.000000  0.74807  0.000000
-ITEM5  0.000000  0.000000  0.000000  0.00000  0.799233
+          ITEM1     ITEM2     ITEM3     ITEM4    ITEM5
+ITEM1  1.117953  0.000000  0.000000  0.000000  0.00000
+ITEM2  0.000000  1.203559  0.000000  0.000000  0.00000
+ITEM3  0.000000  0.000000  0.698914  0.000000  0.00000
+ITEM4  0.000000  0.000000  0.000000  1.039368  0.00000
+ITEM5  0.000000  0.000000  0.000000  0.000000  1.13407
 psi:
           LATENT
-LATENT  1.598896
+LATENT  1.182476
 nu:
        intercept
-ITEM1  -0.235557
-ITEM2  -0.083837
-ITEM3  -0.250072
-ITEM4  -0.050235
-ITEM5  -0.195451
+ITEM1   0.024406
+ITEM2   0.221364
+ITEM3   0.051315
+ITEM4   0.082329
+ITEM5   0.084214
 alpha:
         intercept
 LATENT        0.0
@@ -368,28 +384,28 @@ STANDARDIZED PARAMETERS
 ####################
 lambda:
          LATENT
-ITEM1  0.805463
-ITEM2  0.715041
-ITEM3  0.683051
-ITEM4  0.809634
-ITEM5  0.826812
+ITEM1  0.716955
+ITEM2  0.756926
+ITEM3  0.801488
+ITEM4  0.733785
+ITEM5  0.688374
 theta:
-         ITEM1     ITEM2     ITEM3     ITEM4     ITEM5
-ITEM1  0.35123  0.000000  0.000000  0.000000  0.000000
-ITEM2  0.00000  0.488716  0.000000  0.000000  0.000000
-ITEM3  0.00000  0.000000  0.533441  0.000000  0.000000
-ITEM4  0.00000  0.000000  0.000000  0.344492  0.000000
-ITEM5  0.00000  0.000000  0.000000  0.000000  0.316382
+          ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
+ITEM1  0.485976  0.000000  0.000000  0.00000  0.000000
+ITEM2  0.000000  0.427063  0.000000  0.00000  0.000000
+ITEM3  0.000000  0.000000  0.357617  0.00000  0.000000
+ITEM4  0.000000  0.000000  0.000000  0.46156  0.000000
+ITEM5  0.000000  0.000000  0.000000  0.00000  0.526141
 psi:
         LATENT
 LATENT     1.0
 nu:
        intercept
-ITEM1  -0.150048
-ITEM2  -0.051074
-ITEM3  -0.163902
-ITEM4  -0.034090
-ITEM5  -0.122972
+ITEM1   0.016092
+ITEM2   0.131862
+ITEM3   0.036706
+ITEM4   0.054863
+ITEM5   0.057361
 alpha:
         intercept
 LATENT        0.0
@@ -397,11 +413,11 @@ LATENT        0.0
 SAMPLE COVARIANCE
 ####################
          X1        X2        X3        X4        X5
-0  2.505225  1.522082  1.282477  1.553300  1.646729
-1  1.522082  2.657849  1.203512  1.300127  1.455448
-2  1.282477  1.203512  2.303921  1.175314  1.349672
-3  1.553300  1.300127  1.175314  2.161521  1.527649
-4  1.646729  1.455448  1.349672  1.527649  2.494086
+0  2.300506  1.230011  1.202853  0.877837  1.067179
+1  1.230011  2.640113  0.981593  1.223647  1.187168
+2  1.202853  0.981593  1.889612  1.223467  1.038918
+3  0.877837  1.223647  1.223467  2.179113  1.073888
+4  1.067179  1.187168  1.038918  1.073888  2.165251
 ####################
 CALL
 ####################
@@ -413,139 +429,139 @@ auto.efa=TRUE)</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'r_squared':        r_squared
- ITEM1   0.648770
- ITEM2   0.511284
- ITEM3   0.466559
- ITEM4   0.655508
- ITEM5   0.683618,
+ ITEM1   0.514024
+ ITEM2   0.572937
+ ITEM3   0.642383
+ ITEM4   0.538440
+ ITEM5   0.473859,
  'fit_indices':                    fit
  npar         15.000000
- fmin          0.010091
- chisq         2.018148
+ fmin          0.038109
+ chisq         7.621830
  df            5.000000
- pvalue        0.846628
+ pvalue        0.178346
  ...                ...
- gfi_lisrel    0.990812
- agfi_lisrel   0.963249
- pgfi          0.247703
- mfi           1.015021
- ecvi          0.320181
+ gfi_lisrel    0.973245
+ agfi_lisrel   0.892980
+ pgfi          0.243311
+ mfi           0.986976
+ ecvi          0.376218
  
  [62 rows x 1 columns],
  'parameters':        lhs  op     rhs  exo       est        se         z        pvalue  ci.lower  ci.upper    std.lv   std.all
- 1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.264475  0.805463
- 2   LATENT  =~   ITEM2    0  0.928235  0.129510  7.167268  7.650933e-13  0.674400  1.182071  1.173730  0.715041
- 3   LATENT  =~   ITEM3    0  0.824183  0.122445  6.731064  1.684263e-11  0.584196  1.064171  1.042159  0.683051
- 4   LATENT  =~   ITEM4    0  0.943540  0.113384  8.321614  8.677351e-17  0.721311  1.165769  1.193083  0.809634
- 5   LATENT  =~   ITEM5    0  1.039268  0.120842  8.600212  7.956868e-18  0.802422  1.276115  1.314128  0.826812
- 6    ITEM1  ~~   ITEM1    0  0.865607  0.171021  5.061420  4.161463e-07  0.530413  1.200801  0.865607  0.351230
- 7    ITEM2  ~~   ITEM2    0  1.316832  0.225209  5.847150  5.000674e-09  0.875430  1.758234  1.316832  0.488716
- 8    ITEM3  ~~   ITEM3    0  1.241792  0.204991  6.057785  1.380084e-09  0.840017  1.643567  1.241792  0.533441
- 9    ITEM4  ~~   ITEM4    0  0.748070  0.146430  5.108707  3.243712e-07  0.461072  1.035069  0.748070  0.344492
- 10   ITEM5  ~~   ITEM5    0  0.799233  0.166232  4.807949  1.524869e-06  0.473425  1.125041  0.799233  0.316382
- 11  LATENT  ~~  LATENT    0  1.598896  0.348353  4.589871  4.435202e-06  0.916137  2.281656  1.000000  1.000000
- 12   ITEM1  ~1            0 -0.235557  0.158843 -1.482953  1.380869e-01 -0.546884  0.075770 -0.235557 -0.150048
- 13   ITEM2  ~1            0 -0.083837  0.166537 -0.503416  6.146720e-01 -0.410244  0.242569 -0.083837 -0.051074
- 14   ITEM3  ~1            0 -0.250072  0.155061 -1.612732  1.068028e-01 -0.553987  0.053842 -0.250072 -0.163902
- 15   ITEM4  ~1            0 -0.050235  0.149121 -0.336872  7.362134e-01 -0.342507  0.242037 -0.050235 -0.034090
- 16   ITEM5  ~1            0 -0.195451  0.160686 -1.216358  2.238486e-01 -0.510389  0.119487 -0.195451 -0.122972
+ 1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.087417  0.716955
+ 2   LATENT  =~   ITEM2    0  1.168544  0.179600  6.506384  7.698109e-11  0.816535  1.520552  1.270694  0.756926
+ 3   LATENT  =~   ITEM3    0  1.030396  0.152805  6.743185  1.549518e-11  0.730902  1.329889  1.120470  0.801488
+ 4   LATENT  =~   ITEM4    0  1.012612  0.166671  6.075501  1.236013e-09  0.685942  1.339281  1.101131  0.733785
+ 5   LATENT  =~   ITEM5    0  0.929389  0.152532  6.093086  1.107543e-09  0.630432  1.228346  1.010633  0.688374
+ 6    ITEM1  ~~   ITEM1    0  1.117953  0.200857  5.565905  2.607950e-08  0.724280  1.511627  1.117953  0.485976
+ 7    ITEM2  ~~   ITEM2    0  1.203559  0.234774  5.126455  2.952487e-07  0.743410  1.663708  1.203559  0.427063
+ 8    ITEM3  ~~   ITEM3    0  0.698914  0.151514  4.612859  3.971678e-06  0.401952  0.995877  0.698914  0.357617
+ 9    ITEM4  ~~   ITEM4    0  1.039368  0.191153  5.437359  5.407613e-08  0.664715  1.414021  1.039368  0.461560
+ 10   ITEM5  ~~   ITEM5    0  1.134070  0.194709  5.824425  5.730940e-09  0.752446  1.515693  1.134070  0.526141
+ 11  LATENT  ~~  LATENT    0  1.182476  0.313784  3.768435  1.642744e-04  0.567470  1.797482  1.000000  1.000000
+ 12   ITEM1  ~1            0  0.024406  0.154007  0.158476  8.740818e-01 -0.277442  0.326255  0.024406  0.016092
+ 13   ITEM2  ~1            0  0.221364  0.170211  1.300526  1.934207e-01 -0.112244  0.554973  0.221364  0.131862
+ 14   ITEM3  ~1            0  0.051315  0.141688  0.362166  7.172283e-01 -0.226389  0.329018  0.051315  0.036706
+ 15   ITEM4  ~1            0  0.082329  0.152319  0.540501  5.888515e-01 -0.216212  0.380869  0.082329  0.054863
+ 16   ITEM5  ~1            0  0.084214  0.149172  0.564540  5.723867e-01 -0.208159  0.376586  0.084214  0.057361
  17  LATENT  ~1            0  0.000000  0.000000       NaN           NaN  0.000000  0.000000  0.000000  0.000000
- 18   ITEM1  r2   ITEM1    0  0.648770       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 19   ITEM2  r2   ITEM2    0  0.511284       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 20   ITEM3  r2   ITEM3    0  0.466559       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 21   ITEM4  r2   ITEM4    0  0.655508       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 22   ITEM5  r2   ITEM5    0  0.683618       NaN       NaN           NaN       NaN       NaN       NaN       NaN,
+ 18   ITEM1  r2   ITEM1    0  0.514024       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 19   ITEM2  r2   ITEM2    0  0.572937       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 20   ITEM3  r2   ITEM3    0  0.642383       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 21   ITEM4  r2   ITEM4    0  0.538440       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 22   ITEM5  r2   ITEM5    0  0.473859       NaN       NaN           NaN       NaN       NaN       NaN       NaN,
  'modification_indices':        lhs  op     rhs            mi           epc      sepc.all  delta       ncp     power decision
- 24   ITEM2  ~~   ITEM5  1.487230e+00 -1.903746e-01 -1.855697e-01    0.1  0.410356  0.098176      (i)
- 18   ITEM1  ~~   ITEM2  3.805687e-01  9.531658e-02  8.927769e-02    0.1  0.418886  0.099198      (i)
- 26   ITEM3  ~~   ITEM5  3.440963e-01  8.573597e-02  8.606014e-02    0.1  0.468116  0.105113      (i)
- 19   ITEM1  ~~   ITEM3  3.229962e-01 -8.253643e-02 -7.960877e-02    0.1  0.474139  0.105838      (i)
- 23   ITEM2  ~~   ITEM4  1.751605e-01  6.064299e-02  6.110041e-02    0.1  0.476294  0.106097      (i)
- 20   ITEM1  ~~   ITEM4  1.717370e-01 -5.790946e-02 -7.196443e-02    0.1  0.512112  0.110416      (i)
- 21   ITEM1  ~~   ITEM5  1.156826e-01  5.188013e-02  6.237406e-02    0.1  0.429800  0.100507      (i)
- 22   ITEM2  ~~   ITEM3  7.500664e-02  4.412813e-02  3.450849e-02    0.1  0.385184  0.095163      (i)
- 25   ITEM3  ~~   ITEM4  7.008358e-02 -3.602787e-02 -3.738032e-02    0.1  0.539932  0.113779      (i)
- 27   ITEM4  ~~   ITEM5  6.804362e-02  3.746009e-02  4.844634e-02    0.1  0.484897  0.107134      (i)
- 8    ITEM3  ~~   ITEM3  2.696377e-14  3.303368e-08  5.334415e-01    0.1  0.247097  0.078755      (i)
- 9    ITEM4  ~~   ITEM4  7.696312e-15  1.227167e-08  3.444922e-01    0.1  0.511064  0.110290      (i)
- 11  LATENT  ~~  LATENT  5.237993e-15  1.858860e-08  1.000000e+00    0.1  0.151590  0.067540      (i)
- 10   ITEM5  ~~   ITEM5  3.634448e-15 -9.381489e-09 -3.163817e-01    0.1  0.412948  0.098486      (i)
- 2   LATENT  =~   ITEM2  1.404645e-15  3.935768e-09  3.031815e-09    0.1  0.906792  0.158592      (i)
- 3   LATENT  =~   ITEM3  7.544086e-16  2.774097e-09  2.299063e-09    0.1  0.980310  0.167647      (i)
- 5   LATENT  =~   ITEM5  6.316794e-16  2.198669e-09  1.749199e-09    0.1  1.306703  0.207964      (i)
- 13   ITEM2  ~1          1.563420e-16 -1.573552e-09 -9.586146e-10    0.1  0.631413  0.124877      (i)
- 12   ITEM1  ~1          1.550024e-16 -1.343743e-09 -8.559564e-10    0.1  0.858432  0.152645      (i)
- 16   ITEM5  ~1          1.523700e-16 -1.311967e-09 -8.254524e-10    0.1  0.885225  0.155939      (i)
- 7    ITEM2  ~~   ITEM2  1.348167e-16 -2.534398e-09 -4.887157e-01    0.1  0.209891  0.074372      (i)
- 15   ITEM4  ~1          1.182398e-16 -1.095582e-09 -7.434696e-10    0.1  0.985086  0.168236      (i)
- 4   LATENT  =~   ITEM4  9.982452e-17  8.314760e-10  7.134743e-10    0.1  1.443902  0.224909      (i)
- 14   ITEM3  ~1          8.994986e-17 -1.145818e-09 -7.509906e-10    0.1  0.685124  0.131421      (i)
- 6    ITEM1  ~~   ITEM1  2.318568e-17  7.729439e-10  3.512297e-01    0.1  0.388082  0.095509      (i),
+ 22   ITEM2  ~~   ITEM3  4.923893e+00 -3.585873e-01 -3.909751e-01    0.1  0.382930  0.094893  **(m)**
+ 20   ITEM1  ~~   ITEM4  4.729414e+00 -3.332076e-01 -3.091139e-01    0.1  0.425968  0.100048  **(m)**
+ 25   ITEM3  ~~   ITEM4  2.367539e+00  2.193708e-01  2.573843e-01    0.1  0.491971  0.107986      (i)
+ 18   ITEM1  ~~   ITEM2  2.045071e+00  2.449635e-01  2.111815e-01    0.1  0.340805  0.089867      (i)
+ 23   ITEM2  ~~   ITEM4  5.241253e-01  1.224701e-01  1.094993e-01    0.1  0.349442  0.090896      (i)
+ 19   ITEM1  ~~   ITEM3  4.509191e-01  9.627994e-02  1.089211e-01    0.1  0.486437  0.107319      (i)
+ 27   ITEM4  ~~   ITEM5  9.593398e-02 -4.625009e-02 -4.259985e-02    0.1  0.448484  0.102751      (i)
+ 24   ITEM2  ~~   ITEM5  6.893289e-02  4.368079e-02  3.738840e-02    0.1  0.361281  0.092308      (i)
+ 26   ITEM3  ~~   ITEM5  4.157629e-03  8.908237e-03  1.000599e-02    0.1  0.523917  0.111842      (i)
+ 21   ITEM1  ~~   ITEM5  1.158556e-03 -5.158662e-03 -4.581476e-03    0.1  0.435354  0.101174      (i)
+ 6    ITEM1  ~~   ITEM1  2.716217e-15 -9.969031e-09 -4.859760e-01    0.1  0.273312  0.081853      (i)
+ 3   LATENT  =~   ITEM3  2.234777e-15 -4.538133e-09 -3.529964e-09    0.1  1.085125  0.180581      (i)
+ 9    ITEM4  ~~   ITEM4  1.286268e-15  6.496607e-09  4.615602e-01    0.1  0.304760  0.085581      (i)
+ 7    ITEM2  ~~   ITEM2  1.226649e-15 -7.580307e-09 -4.270632e-01    0.1  0.213475  0.074793      (i)
+ 5   LATENT  =~   ITEM5  1.110569e-15 -3.830510e-09 -2.837160e-09    0.1  0.756889  0.140191      (i)
+ 4   LATENT  =~   ITEM4  1.059123e-15  3.645201e-09  2.641479e-09    0.1  0.797083  0.145115      (i)
+ 11  LATENT  ~~  LATENT  2.390391e-16  3.026392e-09  1.000000e+00    0.1  0.260987  0.080395      (i)
+ 13   ITEM2  ~1          1.884534e-16 -1.720674e-09 -1.024970e-09    0.1  0.636512  0.125498      (i)
+ 16   ITEM5  ~1          7.934907e-17 -1.043267e-09 -7.106022e-10    0.1  0.729039  0.136784      (i)
+ 15   ITEM4  ~1          6.293901e-17 -9.096067e-10 -6.061542e-10    0.1  0.760699  0.140657      (i)
+ 12   ITEM1  ~1          5.843880e-17 -9.006185e-10 -5.937949e-10    0.1  0.720476  0.135737      (i)
+ 10   ITEM5  ~~   ITEM5  3.999109e-17  1.195492e-09  5.261407e-01    0.1  0.279814  0.082623      (i)
+ 2   LATENT  =~   ITEM2  2.102921e-17  5.597655e-10  3.625889e-10    0.1  0.671136  0.129715      (i)
+ 14   ITEM3  ~1          1.105331e-17 -3.305620e-10 -2.364558e-10    0.1  1.011548  0.171499      (i)
+ 8    ITEM3  ~~   ITEM3  4.110501e-18 -2.761638e-10 -3.576168e-01    0.1  0.538966  0.113662      (i),
  'sample_covariance':          X1        X2        X3        X4        X5
- 0  2.505225  1.522082  1.282477  1.553300  1.646729
- 1  1.522082  2.657849  1.203512  1.300127  1.455448
- 2  1.282477  1.203512  2.303921  1.175314  1.349672
- 3  1.553300  1.300127  1.175314  2.161521  1.527649
- 4  1.646729  1.455448  1.349672  1.527649  2.494086,
+ 0  2.300506  1.230011  1.202853  0.877837  1.067179
+ 1  1.230011  2.640113  0.981593  1.223647  1.187168
+ 2  1.202853  0.981593  1.889612  1.223467  1.038918
+ 3  0.877837  1.223647  1.223467  2.179113  1.073888
+ 4  1.067179  1.187168  1.038918  1.073888  2.165251,
  'unstandardized_estimates': {'lambda':          LATENT
   ITEM1  1.000000
-  ITEM2  0.928235
-  ITEM3  0.824183
-  ITEM4  0.943540
-  ITEM5  1.039268,
-  'theta':           ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
-  ITEM1  0.865607  0.000000  0.000000  0.00000  0.000000
-  ITEM2  0.000000  1.316832  0.000000  0.00000  0.000000
-  ITEM3  0.000000  0.000000  1.241792  0.00000  0.000000
-  ITEM4  0.000000  0.000000  0.000000  0.74807  0.000000
-  ITEM5  0.000000  0.000000  0.000000  0.00000  0.799233,
+  ITEM2  1.168544
+  ITEM3  1.030396
+  ITEM4  1.012612
+  ITEM5  0.929389,
+  'theta':           ITEM1     ITEM2     ITEM3     ITEM4    ITEM5
+  ITEM1  1.117953  0.000000  0.000000  0.000000  0.00000
+  ITEM2  0.000000  1.203559  0.000000  0.000000  0.00000
+  ITEM3  0.000000  0.000000  0.698914  0.000000  0.00000
+  ITEM4  0.000000  0.000000  0.000000  1.039368  0.00000
+  ITEM5  0.000000  0.000000  0.000000  0.000000  1.13407,
   'psi':           LATENT
-  LATENT  1.598896,
+  LATENT  1.182476,
   'nu':        intercept
-  ITEM1  -0.235557
-  ITEM2  -0.083837
-  ITEM3  -0.250072
-  ITEM4  -0.050235
-  ITEM5  -0.195451,
+  ITEM1   0.024406
+  ITEM2   0.221364
+  ITEM3   0.051315
+  ITEM4   0.082329
+  ITEM5   0.084214,
   'alpha':         intercept
   LATENT        0.0},
  'standardized_estimates': {'lambda':          LATENT
-  ITEM1  0.805463
-  ITEM2  0.715041
-  ITEM3  0.683051
-  ITEM4  0.809634
-  ITEM5  0.826812,
-  'theta':          ITEM1     ITEM2     ITEM3     ITEM4     ITEM5
-  ITEM1  0.35123  0.000000  0.000000  0.000000  0.000000
-  ITEM2  0.00000  0.488716  0.000000  0.000000  0.000000
-  ITEM3  0.00000  0.000000  0.533441  0.000000  0.000000
-  ITEM4  0.00000  0.000000  0.000000  0.344492  0.000000
-  ITEM5  0.00000  0.000000  0.000000  0.000000  0.316382,
+  ITEM1  0.716955
+  ITEM2  0.756926
+  ITEM3  0.801488
+  ITEM4  0.733785
+  ITEM5  0.688374,
+  'theta':           ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
+  ITEM1  0.485976  0.000000  0.000000  0.00000  0.000000
+  ITEM2  0.000000  0.427063  0.000000  0.00000  0.000000
+  ITEM3  0.000000  0.000000  0.357617  0.00000  0.000000
+  ITEM4  0.000000  0.000000  0.000000  0.46156  0.000000
+  ITEM5  0.000000  0.000000  0.000000  0.00000  0.526141,
   'psi':         LATENT
   LATENT     1.0,
   'nu':        intercept
-  ITEM1  -0.150048
-  ITEM2  -0.051074
-  ITEM3  -0.163902
-  ITEM4  -0.034090
-  ITEM5  -0.122972,
+  ITEM1   0.016092
+  ITEM2   0.131862
+  ITEM3   0.036706
+  ITEM4   0.054863
+  ITEM5   0.057361,
   'alpha':         intercept
   LATENT        0.0},
  'group': Empty DataFrame
  Columns: []
  Index: [],
  'predict':           X1        X2        X3        X4        X5    LATENT
- 0   0.680760  0.892516  1.453419 -0.651064 -0.429663  0.328606
- 1  -4.514737 -0.745041 -2.191053 -2.370647 -1.819395 -2.124791
- 2  -0.867500  0.931495 -0.600708 -0.203698 -1.813897 -0.460785
- 3   0.053060 -0.913403 -1.882901 -0.201456  0.220812 -0.178240
- 4  -4.456047 -0.810360 -2.291308 -3.254546       NaN -2.584848
+ 0  -0.569839 -1.489937 -2.527996 -2.385583 -1.397357 -1.565325
+ 1   0.045556  1.478881  1.475141  1.618766  0.105882  0.790232
+ 2        NaN  1.861608       NaN  1.342487       NaN  0.950609
+ 3  -0.070839  2.606358  0.439649  0.798962  2.022993  0.828714
+ 4  -1.467873 -0.846129 -2.809124 -0.766616 -2.232089 -1.516393
  ..       ...       ...       ...       ...       ...       ...
- 95 -1.778017 -2.180992 -1.213252 -1.557471 -3.448398 -1.815965
- 96  1.841493  0.895988  1.317191  2.062442       NaN  1.628705
- 97 -1.955692 -0.014282 -0.768166 -0.255592  0.373707 -0.326053
- 98  1.019951  0.021421  0.746039  2.885207  3.896769  2.029415
- 99  1.421120 -0.077363  2.093720  2.599398  1.364830  1.601323
+ 95  1.883451  1.169063  3.034719  0.967513  1.231769  1.430190
+ 96  0.664881 -0.680203 -1.791933  0.336577 -2.117401 -0.745108
+ 97 -0.772836 -0.089297  1.493070       NaN  0.504947  0.282341
+ 98  0.486970  0.262734  0.213568  1.213741 -0.254548  0.247118
+ 99 -0.007881  1.649389 -1.283632  0.440278  0.065179 -0.045157
  
  [100 rows x 6 columns],
  'call':                                                 call
@@ -563,87 +579,87 @@ Skipping spring_parameters_with_equality_constraints: what = "eq" needs a model 
 SUMMARY
 ####################
 Estimator: ML    Observations: 100    Free parameters: 15
-Chi-square: 2.018    df: 5    p: 0.8466
-CFI: 1.000    TLI: 1.028    RMSEA: 0.000 [0.000, 0.078]    SRMR: 0.015
+Chi-square: 7.622    df: 5    p: 0.1783
+CFI: 0.985    TLI: 0.970    RMSEA: 0.072 [0.000, 0.169]    SRMR: 0.027
 ####################
 R_SQUARED
 ####################
        r_squared
-ITEM1   0.648770
-ITEM2   0.511284
-ITEM3   0.466559
-ITEM4   0.655508
-ITEM5   0.683618
+ITEM1   0.514024
+ITEM2   0.572937
+ITEM3   0.642383
+ITEM4   0.538440
+ITEM5   0.473859
 ####################
 FIT INDICES
 ####################
                    fit
 npar         15.000000
-fmin          0.010091
-chisq         2.018148
+fmin          0.038109
+chisq         7.621830
 df            5.000000
-pvalue        0.846628
+pvalue        0.178346
 ...                ...
-gfi_lisrel    0.990812
-agfi_lisrel   0.963249
-pgfi          0.247703
-mfi           1.015021
-ecvi          0.320181
+gfi_lisrel    0.973245
+agfi_lisrel   0.892980
+pgfi          0.243311
+mfi           0.986976
+ecvi          0.376218
 
 [62 rows x 1 columns]
 ####################
 PARAMETERS
 ####################
        lhs  op     rhs  exo       est        se         z        pvalue  ci.lower  ci.upper    std.lv   std.all
-1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.264475  0.805463
-2   LATENT  =~   ITEM2    0  0.928235  0.129510  7.167268  7.650933e-13  0.674400  1.182071  1.173730  0.715041
-3   LATENT  =~   ITEM3    0  0.824183  0.122445  6.731064  1.684263e-11  0.584196  1.064171  1.042159  0.683051
-4   LATENT  =~   ITEM4    0  0.943540  0.113384  8.321614  8.677351e-17  0.721311  1.165769  1.193083  0.809634
-5   LATENT  =~   ITEM5    0  1.039268  0.120842  8.600212  7.956868e-18  0.802422  1.276115  1.314128  0.826812
-6    ITEM1  ~~   ITEM1    0  0.865607  0.171021  5.061420  4.161463e-07  0.530413  1.200801  0.865607  0.351230
-7    ITEM2  ~~   ITEM2    0  1.316832  0.225209  5.847150  5.000674e-09  0.875430  1.758234  1.316832  0.488716
-8    ITEM3  ~~   ITEM3    0  1.241792  0.204991  6.057785  1.380084e-09  0.840017  1.643567  1.241792  0.533441
-9    ITEM4  ~~   ITEM4    0  0.748070  0.146430  5.108707  3.243712e-07  0.461072  1.035069  0.748070  0.344492
-10   ITEM5  ~~   ITEM5    0  0.799233  0.166232  4.807949  1.524869e-06  0.473425  1.125041  0.799233  0.316382
-11  LATENT  ~~  LATENT    0  1.598896  0.348353  4.589871  4.435202e-06  0.916137  2.281656  1.000000  1.000000
-12   ITEM1  ~1            0 -0.235557  0.158843 -1.482953  1.380869e-01 -0.546884  0.075770 -0.235557 -0.150048
-13   ITEM2  ~1            0 -0.083837  0.166537 -0.503416  6.146720e-01 -0.410244  0.242569 -0.083837 -0.051074
-14   ITEM3  ~1            0 -0.250072  0.155061 -1.612732  1.068028e-01 -0.553987  0.053842 -0.250072 -0.163902
-15   ITEM4  ~1            0 -0.050235  0.149121 -0.336872  7.362134e-01 -0.342507  0.242037 -0.050235 -0.034090
-16   ITEM5  ~1            0 -0.195451  0.160686 -1.216358  2.238486e-01 -0.510389  0.119487 -0.195451 -0.122972
+1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.087417  0.716955
+2   LATENT  =~   ITEM2    0  1.168544  0.179600  6.506384  7.698109e-11  0.816535  1.520552  1.270694  0.756926
+3   LATENT  =~   ITEM3    0  1.030396  0.152805  6.743185  1.549518e-11  0.730902  1.329889  1.120470  0.801488
+4   LATENT  =~   ITEM4    0  1.012612  0.166671  6.075501  1.236013e-09  0.685942  1.339281  1.101131  0.733785
+5   LATENT  =~   ITEM5    0  0.929389  0.152532  6.093086  1.107543e-09  0.630432  1.228346  1.010633  0.688374
+6    ITEM1  ~~   ITEM1    0  1.117953  0.200857  5.565905  2.607950e-08  0.724280  1.511627  1.117953  0.485976
+7    ITEM2  ~~   ITEM2    0  1.203559  0.234774  5.126455  2.952487e-07  0.743410  1.663708  1.203559  0.427063
+8    ITEM3  ~~   ITEM3    0  0.698914  0.151514  4.612859  3.971678e-06  0.401952  0.995877  0.698914  0.357617
+9    ITEM4  ~~   ITEM4    0  1.039368  0.191153  5.437359  5.407613e-08  0.664715  1.414021  1.039368  0.461560
+10   ITEM5  ~~   ITEM5    0  1.134070  0.194709  5.824425  5.730940e-09  0.752446  1.515693  1.134070  0.526141
+11  LATENT  ~~  LATENT    0  1.182476  0.313784  3.768435  1.642744e-04  0.567470  1.797482  1.000000  1.000000
+12   ITEM1  ~1            0  0.024406  0.154007  0.158476  8.740818e-01 -0.277442  0.326255  0.024406  0.016092
+13   ITEM2  ~1            0  0.221364  0.170211  1.300526  1.934207e-01 -0.112244  0.554973  0.221364  0.131862
+14   ITEM3  ~1            0  0.051315  0.141688  0.362166  7.172283e-01 -0.226389  0.329018  0.051315  0.036706
+15   ITEM4  ~1            0  0.082329  0.152319  0.540501  5.888515e-01 -0.216212  0.380869  0.082329  0.054863
+16   ITEM5  ~1            0  0.084214  0.149172  0.564540  5.723867e-01 -0.208159  0.376586  0.084214  0.057361
 17  LATENT  ~1            0  0.000000  0.000000       NaN           NaN  0.000000  0.000000  0.000000  0.000000
-18   ITEM1  r2   ITEM1    0  0.648770       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-19   ITEM2  r2   ITEM2    0  0.511284       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-20   ITEM3  r2   ITEM3    0  0.466559       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-21   ITEM4  r2   ITEM4    0  0.655508       NaN       NaN           NaN       NaN       NaN       NaN       NaN
-22   ITEM5  r2   ITEM5    0  0.683618       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+18   ITEM1  r2   ITEM1    0  0.514024       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+19   ITEM2  r2   ITEM2    0  0.572937       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+20   ITEM3  r2   ITEM3    0  0.642383       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+21   ITEM4  r2   ITEM4    0  0.538440       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+22   ITEM5  r2   ITEM5    0  0.473859       NaN       NaN           NaN       NaN       NaN       NaN       NaN
 ####################
 UNSTANDARDIZED PARAMETERS
 ####################
 lambda:
          LATENT
 ITEM1  1.000000
-ITEM2  0.928235
-ITEM3  0.824183
-ITEM4  0.943540
-ITEM5  1.039268
+ITEM2  1.168544
+ITEM3  1.030396
+ITEM4  1.012612
+ITEM5  0.929389
 theta:
-          ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
-ITEM1  0.865607  0.000000  0.000000  0.00000  0.000000
-ITEM2  0.000000  1.316832  0.000000  0.00000  0.000000
-ITEM3  0.000000  0.000000  1.241792  0.00000  0.000000
-ITEM4  0.000000  0.000000  0.000000  0.74807  0.000000
-ITEM5  0.000000  0.000000  0.000000  0.00000  0.799233
+          ITEM1     ITEM2     ITEM3     ITEM4    ITEM5
+ITEM1  1.117953  0.000000  0.000000  0.000000  0.00000
+ITEM2  0.000000  1.203559  0.000000  0.000000  0.00000
+ITEM3  0.000000  0.000000  0.698914  0.000000  0.00000
+ITEM4  0.000000  0.000000  0.000000  1.039368  0.00000
+ITEM5  0.000000  0.000000  0.000000  0.000000  1.13407
 psi:
           LATENT
-LATENT  1.598896
+LATENT  1.182476
 nu:
        intercept
-ITEM1  -0.235557
-ITEM2  -0.083837
-ITEM3  -0.250072
-ITEM4  -0.050235
-ITEM5  -0.195451
+ITEM1   0.024406
+ITEM2   0.221364
+ITEM3   0.051315
+ITEM4   0.082329
+ITEM5   0.084214
 alpha:
         intercept
 LATENT        0.0
@@ -652,28 +668,28 @@ STANDARDIZED PARAMETERS
 ####################
 lambda:
          LATENT
-ITEM1  0.805463
-ITEM2  0.715041
-ITEM3  0.683051
-ITEM4  0.809634
-ITEM5  0.826812
+ITEM1  0.716955
+ITEM2  0.756926
+ITEM3  0.801488
+ITEM4  0.733785
+ITEM5  0.688374
 theta:
-         ITEM1     ITEM2     ITEM3     ITEM4     ITEM5
-ITEM1  0.35123  0.000000  0.000000  0.000000  0.000000
-ITEM2  0.00000  0.488716  0.000000  0.000000  0.000000
-ITEM3  0.00000  0.000000  0.533441  0.000000  0.000000
-ITEM4  0.00000  0.000000  0.000000  0.344492  0.000000
-ITEM5  0.00000  0.000000  0.000000  0.000000  0.316382
+          ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
+ITEM1  0.485976  0.000000  0.000000  0.00000  0.000000
+ITEM2  0.000000  0.427063  0.000000  0.00000  0.000000
+ITEM3  0.000000  0.000000  0.357617  0.00000  0.000000
+ITEM4  0.000000  0.000000  0.000000  0.46156  0.000000
+ITEM5  0.000000  0.000000  0.000000  0.00000  0.526141
 psi:
         LATENT
 LATENT     1.0
 nu:
        intercept
-ITEM1  -0.150048
-ITEM2  -0.051074
-ITEM3  -0.163902
-ITEM4  -0.034090
-ITEM5  -0.122972
+ITEM1   0.016092
+ITEM2   0.131862
+ITEM3   0.036706
+ITEM4   0.054863
+ITEM5   0.057361
 alpha:
         intercept
 LATENT        0.0
@@ -681,11 +697,11 @@ LATENT        0.0
 SAMPLE COVARIANCE
 ####################
          X1        X2        X3        X4        X5
-0  2.505225  1.522082  1.282477  1.553300  1.646729
-1  1.522082  2.657849  1.203512  1.300127  1.455448
-2  1.282477  1.203512  2.303921  1.175314  1.349672
-3  1.553300  1.300127  1.175314  2.161521  1.527649
-4  1.646729  1.455448  1.349672  1.527649  2.494086
+0  2.300506  1.230011  1.202853  0.877837  1.067179
+1  1.230011  2.640113  0.981593  1.223647  1.187168
+2  1.202853  0.981593  1.889612  1.223467  1.038918
+3  0.877837  1.223647  1.223467  2.179113  1.073888
+4  1.067179  1.187168  1.038918  1.073888  2.165251
 ####################
 CALL
 ####################
@@ -697,139 +713,139 @@ auto.efa=TRUE)</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'r_squared':        r_squared
- ITEM1   0.648770
- ITEM2   0.511284
- ITEM3   0.466559
- ITEM4   0.655508
- ITEM5   0.683618,
+ ITEM1   0.514024
+ ITEM2   0.572937
+ ITEM3   0.642383
+ ITEM4   0.538440
+ ITEM5   0.473859,
  'fit_indices':                    fit
  npar         15.000000
- fmin          0.010091
- chisq         2.018148
+ fmin          0.038109
+ chisq         7.621830
  df            5.000000
- pvalue        0.846628
+ pvalue        0.178346
  ...                ...
- gfi_lisrel    0.990812
- agfi_lisrel   0.963249
- pgfi          0.247703
- mfi           1.015021
- ecvi          0.320181
+ gfi_lisrel    0.973245
+ agfi_lisrel   0.892980
+ pgfi          0.243311
+ mfi           0.986976
+ ecvi          0.376218
  
  [62 rows x 1 columns],
  'parameters':        lhs  op     rhs  exo       est        se         z        pvalue  ci.lower  ci.upper    std.lv   std.all
- 1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.264475  0.805463
- 2   LATENT  =~   ITEM2    0  0.928235  0.129510  7.167268  7.650933e-13  0.674400  1.182071  1.173730  0.715041
- 3   LATENT  =~   ITEM3    0  0.824183  0.122445  6.731064  1.684263e-11  0.584196  1.064171  1.042159  0.683051
- 4   LATENT  =~   ITEM4    0  0.943540  0.113384  8.321614  8.677351e-17  0.721311  1.165769  1.193083  0.809634
- 5   LATENT  =~   ITEM5    0  1.039268  0.120842  8.600212  7.956868e-18  0.802422  1.276115  1.314128  0.826812
- 6    ITEM1  ~~   ITEM1    0  0.865607  0.171021  5.061420  4.161463e-07  0.530413  1.200801  0.865607  0.351230
- 7    ITEM2  ~~   ITEM2    0  1.316832  0.225209  5.847150  5.000674e-09  0.875430  1.758234  1.316832  0.488716
- 8    ITEM3  ~~   ITEM3    0  1.241792  0.204991  6.057785  1.380084e-09  0.840017  1.643567  1.241792  0.533441
- 9    ITEM4  ~~   ITEM4    0  0.748070  0.146430  5.108707  3.243712e-07  0.461072  1.035069  0.748070  0.344492
- 10   ITEM5  ~~   ITEM5    0  0.799233  0.166232  4.807949  1.524869e-06  0.473425  1.125041  0.799233  0.316382
- 11  LATENT  ~~  LATENT    0  1.598896  0.348353  4.589871  4.435202e-06  0.916137  2.281656  1.000000  1.000000
- 12   ITEM1  ~1            0 -0.235557  0.158843 -1.482953  1.380869e-01 -0.546884  0.075770 -0.235557 -0.150048
- 13   ITEM2  ~1            0 -0.083837  0.166537 -0.503416  6.146720e-01 -0.410244  0.242569 -0.083837 -0.051074
- 14   ITEM3  ~1            0 -0.250072  0.155061 -1.612732  1.068028e-01 -0.553987  0.053842 -0.250072 -0.163902
- 15   ITEM4  ~1            0 -0.050235  0.149121 -0.336872  7.362134e-01 -0.342507  0.242037 -0.050235 -0.034090
- 16   ITEM5  ~1            0 -0.195451  0.160686 -1.216358  2.238486e-01 -0.510389  0.119487 -0.195451 -0.122972
+ 1   LATENT  =~   ITEM1    0  1.000000  0.000000       NaN           NaN  1.000000  1.000000  1.087417  0.716955
+ 2   LATENT  =~   ITEM2    0  1.168544  0.179600  6.506384  7.698109e-11  0.816535  1.520552  1.270694  0.756926
+ 3   LATENT  =~   ITEM3    0  1.030396  0.152805  6.743185  1.549518e-11  0.730902  1.329889  1.120470  0.801488
+ 4   LATENT  =~   ITEM4    0  1.012612  0.166671  6.075501  1.236013e-09  0.685942  1.339281  1.101131  0.733785
+ 5   LATENT  =~   ITEM5    0  0.929389  0.152532  6.093086  1.107543e-09  0.630432  1.228346  1.010633  0.688374
+ 6    ITEM1  ~~   ITEM1    0  1.117953  0.200857  5.565905  2.607950e-08  0.724280  1.511627  1.117953  0.485976
+ 7    ITEM2  ~~   ITEM2    0  1.203559  0.234774  5.126455  2.952487e-07  0.743410  1.663708  1.203559  0.427063
+ 8    ITEM3  ~~   ITEM3    0  0.698914  0.151514  4.612859  3.971678e-06  0.401952  0.995877  0.698914  0.357617
+ 9    ITEM4  ~~   ITEM4    0  1.039368  0.191153  5.437359  5.407613e-08  0.664715  1.414021  1.039368  0.461560
+ 10   ITEM5  ~~   ITEM5    0  1.134070  0.194709  5.824425  5.730940e-09  0.752446  1.515693  1.134070  0.526141
+ 11  LATENT  ~~  LATENT    0  1.182476  0.313784  3.768435  1.642744e-04  0.567470  1.797482  1.000000  1.000000
+ 12   ITEM1  ~1            0  0.024406  0.154007  0.158476  8.740818e-01 -0.277442  0.326255  0.024406  0.016092
+ 13   ITEM2  ~1            0  0.221364  0.170211  1.300526  1.934207e-01 -0.112244  0.554973  0.221364  0.131862
+ 14   ITEM3  ~1            0  0.051315  0.141688  0.362166  7.172283e-01 -0.226389  0.329018  0.051315  0.036706
+ 15   ITEM4  ~1            0  0.082329  0.152319  0.540501  5.888515e-01 -0.216212  0.380869  0.082329  0.054863
+ 16   ITEM5  ~1            0  0.084214  0.149172  0.564540  5.723867e-01 -0.208159  0.376586  0.084214  0.057361
  17  LATENT  ~1            0  0.000000  0.000000       NaN           NaN  0.000000  0.000000  0.000000  0.000000
- 18   ITEM1  r2   ITEM1    0  0.648770       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 19   ITEM2  r2   ITEM2    0  0.511284       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 20   ITEM3  r2   ITEM3    0  0.466559       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 21   ITEM4  r2   ITEM4    0  0.655508       NaN       NaN           NaN       NaN       NaN       NaN       NaN
- 22   ITEM5  r2   ITEM5    0  0.683618       NaN       NaN           NaN       NaN       NaN       NaN       NaN,
+ 18   ITEM1  r2   ITEM1    0  0.514024       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 19   ITEM2  r2   ITEM2    0  0.572937       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 20   ITEM3  r2   ITEM3    0  0.642383       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 21   ITEM4  r2   ITEM4    0  0.538440       NaN       NaN           NaN       NaN       NaN       NaN       NaN
+ 22   ITEM5  r2   ITEM5    0  0.473859       NaN       NaN           NaN       NaN       NaN       NaN       NaN,
  'modification_indices':        lhs  op     rhs            mi           epc      sepc.all  delta       ncp     power decision
- 24   ITEM2  ~~   ITEM5  1.487230e+00 -1.903746e-01 -1.855697e-01    0.1  0.410356  0.098176      (i)
- 18   ITEM1  ~~   ITEM2  3.805687e-01  9.531658e-02  8.927769e-02    0.1  0.418886  0.099198      (i)
- 26   ITEM3  ~~   ITEM5  3.440963e-01  8.573597e-02  8.606014e-02    0.1  0.468116  0.105113      (i)
- 19   ITEM1  ~~   ITEM3  3.229962e-01 -8.253643e-02 -7.960877e-02    0.1  0.474139  0.105838      (i)
- 23   ITEM2  ~~   ITEM4  1.751605e-01  6.064299e-02  6.110041e-02    0.1  0.476294  0.106097      (i)
- 20   ITEM1  ~~   ITEM4  1.717370e-01 -5.790946e-02 -7.196443e-02    0.1  0.512112  0.110416      (i)
- 21   ITEM1  ~~   ITEM5  1.156826e-01  5.188013e-02  6.237406e-02    0.1  0.429800  0.100507      (i)
- 22   ITEM2  ~~   ITEM3  7.500664e-02  4.412813e-02  3.450849e-02    0.1  0.385184  0.095163      (i)
- 25   ITEM3  ~~   ITEM4  7.008358e-02 -3.602787e-02 -3.738032e-02    0.1  0.539932  0.113779      (i)
- 27   ITEM4  ~~   ITEM5  6.804362e-02  3.746009e-02  4.844634e-02    0.1  0.484897  0.107134      (i)
- 8    ITEM3  ~~   ITEM3  2.696377e-14  3.303368e-08  5.334415e-01    0.1  0.247097  0.078755      (i)
- 9    ITEM4  ~~   ITEM4  7.696312e-15  1.227167e-08  3.444922e-01    0.1  0.511064  0.110290      (i)
- 11  LATENT  ~~  LATENT  5.237993e-15  1.858860e-08  1.000000e+00    0.1  0.151590  0.067540      (i)
- 10   ITEM5  ~~   ITEM5  3.634448e-15 -9.381489e-09 -3.163817e-01    0.1  0.412948  0.098486      (i)
- 2   LATENT  =~   ITEM2  1.404645e-15  3.935768e-09  3.031815e-09    0.1  0.906792  0.158592      (i)
- 3   LATENT  =~   ITEM3  7.544086e-16  2.774097e-09  2.299063e-09    0.1  0.980310  0.167647      (i)
- 5   LATENT  =~   ITEM5  6.316794e-16  2.198669e-09  1.749199e-09    0.1  1.306703  0.207964      (i)
- 13   ITEM2  ~1          1.563420e-16 -1.573552e-09 -9.586146e-10    0.1  0.631413  0.124877      (i)
- 12   ITEM1  ~1          1.550024e-16 -1.343743e-09 -8.559564e-10    0.1  0.858432  0.152645      (i)
- 16   ITEM5  ~1          1.523700e-16 -1.311967e-09 -8.254524e-10    0.1  0.885225  0.155939      (i)
- 7    ITEM2  ~~   ITEM2  1.348167e-16 -2.534398e-09 -4.887157e-01    0.1  0.209891  0.074372      (i)
- 15   ITEM4  ~1          1.182398e-16 -1.095582e-09 -7.434696e-10    0.1  0.985086  0.168236      (i)
- 4   LATENT  =~   ITEM4  9.982452e-17  8.314760e-10  7.134743e-10    0.1  1.443902  0.224909      (i)
- 14   ITEM3  ~1          8.994986e-17 -1.145818e-09 -7.509906e-10    0.1  0.685124  0.131421      (i)
- 6    ITEM1  ~~   ITEM1  2.318568e-17  7.729439e-10  3.512297e-01    0.1  0.388082  0.095509      (i),
+ 22   ITEM2  ~~   ITEM3  4.923893e+00 -3.585873e-01 -3.909751e-01    0.1  0.382930  0.094893  **(m)**
+ 20   ITEM1  ~~   ITEM4  4.729414e+00 -3.332076e-01 -3.091139e-01    0.1  0.425968  0.100048  **(m)**
+ 25   ITEM3  ~~   ITEM4  2.367539e+00  2.193708e-01  2.573843e-01    0.1  0.491971  0.107986      (i)
+ 18   ITEM1  ~~   ITEM2  2.045071e+00  2.449635e-01  2.111815e-01    0.1  0.340805  0.089867      (i)
+ 23   ITEM2  ~~   ITEM4  5.241253e-01  1.224701e-01  1.094993e-01    0.1  0.349442  0.090896      (i)
+ 19   ITEM1  ~~   ITEM3  4.509191e-01  9.627994e-02  1.089211e-01    0.1  0.486437  0.107319      (i)
+ 27   ITEM4  ~~   ITEM5  9.593398e-02 -4.625009e-02 -4.259985e-02    0.1  0.448484  0.102751      (i)
+ 24   ITEM2  ~~   ITEM5  6.893289e-02  4.368079e-02  3.738840e-02    0.1  0.361281  0.092308      (i)
+ 26   ITEM3  ~~   ITEM5  4.157629e-03  8.908237e-03  1.000599e-02    0.1  0.523917  0.111842      (i)
+ 21   ITEM1  ~~   ITEM5  1.158556e-03 -5.158662e-03 -4.581476e-03    0.1  0.435354  0.101174      (i)
+ 6    ITEM1  ~~   ITEM1  2.716217e-15 -9.969031e-09 -4.859760e-01    0.1  0.273312  0.081853      (i)
+ 3   LATENT  =~   ITEM3  2.234777e-15 -4.538133e-09 -3.529964e-09    0.1  1.085125  0.180581      (i)
+ 9    ITEM4  ~~   ITEM4  1.286268e-15  6.496607e-09  4.615602e-01    0.1  0.304760  0.085581      (i)
+ 7    ITEM2  ~~   ITEM2  1.226649e-15 -7.580307e-09 -4.270632e-01    0.1  0.213475  0.074793      (i)
+ 5   LATENT  =~   ITEM5  1.110569e-15 -3.830510e-09 -2.837160e-09    0.1  0.756889  0.140191      (i)
+ 4   LATENT  =~   ITEM4  1.059123e-15  3.645201e-09  2.641479e-09    0.1  0.797083  0.145115      (i)
+ 11  LATENT  ~~  LATENT  2.390391e-16  3.026392e-09  1.000000e+00    0.1  0.260987  0.080395      (i)
+ 13   ITEM2  ~1          1.884534e-16 -1.720674e-09 -1.024970e-09    0.1  0.636512  0.125498      (i)
+ 16   ITEM5  ~1          7.934907e-17 -1.043267e-09 -7.106022e-10    0.1  0.729039  0.136784      (i)
+ 15   ITEM4  ~1          6.293901e-17 -9.096067e-10 -6.061542e-10    0.1  0.760699  0.140657      (i)
+ 12   ITEM1  ~1          5.843880e-17 -9.006185e-10 -5.937949e-10    0.1  0.720476  0.135737      (i)
+ 10   ITEM5  ~~   ITEM5  3.999109e-17  1.195492e-09  5.261407e-01    0.1  0.279814  0.082623      (i)
+ 2   LATENT  =~   ITEM2  2.102921e-17  5.597655e-10  3.625889e-10    0.1  0.671136  0.129715      (i)
+ 14   ITEM3  ~1          1.105331e-17 -3.305620e-10 -2.364558e-10    0.1  1.011548  0.171499      (i)
+ 8    ITEM3  ~~   ITEM3  4.110501e-18 -2.761638e-10 -3.576168e-01    0.1  0.538966  0.113662      (i),
  'sample_covariance':          X1        X2        X3        X4        X5
- 0  2.505225  1.522082  1.282477  1.553300  1.646729
- 1  1.522082  2.657849  1.203512  1.300127  1.455448
- 2  1.282477  1.203512  2.303921  1.175314  1.349672
- 3  1.553300  1.300127  1.175314  2.161521  1.527649
- 4  1.646729  1.455448  1.349672  1.527649  2.494086,
+ 0  2.300506  1.230011  1.202853  0.877837  1.067179
+ 1  1.230011  2.640113  0.981593  1.223647  1.187168
+ 2  1.202853  0.981593  1.889612  1.223467  1.038918
+ 3  0.877837  1.223647  1.223467  2.179113  1.073888
+ 4  1.067179  1.187168  1.038918  1.073888  2.165251,
  'unstandardized_estimates': {'lambda':          LATENT
   ITEM1  1.000000
-  ITEM2  0.928235
-  ITEM3  0.824183
-  ITEM4  0.943540
-  ITEM5  1.039268,
-  'theta':           ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
-  ITEM1  0.865607  0.000000  0.000000  0.00000  0.000000
-  ITEM2  0.000000  1.316832  0.000000  0.00000  0.000000
-  ITEM3  0.000000  0.000000  1.241792  0.00000  0.000000
-  ITEM4  0.000000  0.000000  0.000000  0.74807  0.000000
-  ITEM5  0.000000  0.000000  0.000000  0.00000  0.799233,
+  ITEM2  1.168544
+  ITEM3  1.030396
+  ITEM4  1.012612
+  ITEM5  0.929389,
+  'theta':           ITEM1     ITEM2     ITEM3     ITEM4    ITEM5
+  ITEM1  1.117953  0.000000  0.000000  0.000000  0.00000
+  ITEM2  0.000000  1.203559  0.000000  0.000000  0.00000
+  ITEM3  0.000000  0.000000  0.698914  0.000000  0.00000
+  ITEM4  0.000000  0.000000  0.000000  1.039368  0.00000
+  ITEM5  0.000000  0.000000  0.000000  0.000000  1.13407,
   'psi':           LATENT
-  LATENT  1.598896,
+  LATENT  1.182476,
   'nu':        intercept
-  ITEM1  -0.235557
-  ITEM2  -0.083837
-  ITEM3  -0.250072
-  ITEM4  -0.050235
-  ITEM5  -0.195451,
+  ITEM1   0.024406
+  ITEM2   0.221364
+  ITEM3   0.051315
+  ITEM4   0.082329
+  ITEM5   0.084214,
   'alpha':         intercept
   LATENT        0.0},
  'standardized_estimates': {'lambda':          LATENT
-  ITEM1  0.805463
-  ITEM2  0.715041
-  ITEM3  0.683051
-  ITEM4  0.809634
-  ITEM5  0.826812,
-  'theta':          ITEM1     ITEM2     ITEM3     ITEM4     ITEM5
-  ITEM1  0.35123  0.000000  0.000000  0.000000  0.000000
-  ITEM2  0.00000  0.488716  0.000000  0.000000  0.000000
-  ITEM3  0.00000  0.000000  0.533441  0.000000  0.000000
-  ITEM4  0.00000  0.000000  0.000000  0.344492  0.000000
-  ITEM5  0.00000  0.000000  0.000000  0.000000  0.316382,
+  ITEM1  0.716955
+  ITEM2  0.756926
+  ITEM3  0.801488
+  ITEM4  0.733785
+  ITEM5  0.688374,
+  'theta':           ITEM1     ITEM2     ITEM3    ITEM4     ITEM5
+  ITEM1  0.485976  0.000000  0.000000  0.00000  0.000000
+  ITEM2  0.000000  0.427063  0.000000  0.00000  0.000000
+  ITEM3  0.000000  0.000000  0.357617  0.00000  0.000000
+  ITEM4  0.000000  0.000000  0.000000  0.46156  0.000000
+  ITEM5  0.000000  0.000000  0.000000  0.00000  0.526141,
   'psi':         LATENT
   LATENT     1.0,
   'nu':        intercept
-  ITEM1  -0.150048
-  ITEM2  -0.051074
-  ITEM3  -0.163902
-  ITEM4  -0.034090
-  ITEM5  -0.122972,
+  ITEM1   0.016092
+  ITEM2   0.131862
+  ITEM3   0.036706
+  ITEM4   0.054863
+  ITEM5   0.057361,
   'alpha':         intercept
   LATENT        0.0},
  'group': Empty DataFrame
  Columns: []
  Index: [],
  'predict':           X1        X2        X3        X4        X5    LATENT
- 0   0.680760  0.892516  1.453419 -0.651064 -0.429663  0.328606
- 1  -4.514737 -0.745041 -2.191053 -2.370647 -1.819395 -2.124791
- 2  -0.867500  0.931495 -0.600708 -0.203698 -1.813897 -0.460785
- 3   0.053060 -0.913403 -1.882901 -0.201456  0.220812 -0.178240
- 4  -4.456047 -0.810360 -2.291308 -3.254546       NaN -2.584848
+ 0  -0.569839 -1.489937 -2.527996 -2.385583 -1.397357 -1.565325
+ 1   0.045556  1.478881  1.475141  1.618766  0.105882  0.790232
+ 2        NaN  1.861608       NaN  1.342487       NaN  0.950609
+ 3  -0.070839  2.606358  0.439649  0.798962  2.022993  0.828714
+ 4  -1.467873 -0.846129 -2.809124 -0.766616 -2.232089 -1.516393
  ..       ...       ...       ...       ...       ...       ...
- 95 -1.778017 -2.180992 -1.213252 -1.557471 -3.448398 -1.815965
- 96  1.841493  0.895988  1.317191  2.062442       NaN  1.628705
- 97 -1.955692 -0.014282 -0.768166 -0.255592  0.373707 -0.326053
- 98  1.019951  0.021421  0.746039  2.885207  3.896769  2.029415
- 99  1.421120 -0.077363  2.093720  2.599398  1.364830  1.601323
+ 95  1.883451  1.169063  3.034719  0.967513  1.231769  1.430190
+ 96  0.664881 -0.680203 -1.791933  0.336577 -2.117401 -0.745108
+ 97 -0.772836 -0.089297  1.493070       NaN  0.504947  0.282341
+ 98  0.486970  0.262734  0.213568  1.213741 -0.254548  0.247118
+ 99 -0.007881  1.649389 -1.283632  0.440278  0.065179 -0.045157
  
  [100 rows x 6 columns],
  'call':                                                 call
@@ -840,7 +856,7 @@ auto.efa=TRUE)</code></pre>
  4                                     auto.efa=TRUE)}</code></pre>
 </div>
 </div>
-<!-- source 5072e18e37df -->
+<!-- source 01f85c589104 -->
 
 
 </section>

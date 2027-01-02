@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -257,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example writes its reports into R’s temporary folder; this one into a new temporary folder.</p>
-<div id="1fd67fac" class="cell" data-execution_count="2">
+<div id="4dba8e7c" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rpy2.robjects <span class="im">as</span> ro</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rpy2.robjects.packages <span class="im">import</span> importr</span>
@@ -597,8 +613,8 @@ R callback write-console: Sample size after row-wise response data removal: 5000
  7   means       NaN       NaN       NaN        NaN  NaN  NaN  0.0       NaN       NaN       NaN
  8   means       NaN       NaN       NaN        NaN  NaN  NaN  0.0       NaN       NaN       NaN
  9     cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  1.000000  0.818948  0.483097
- 10    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.818948  1.000000  0.382960
- 11    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.483097  0.382960  1.000000,
+ 10    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.818948  1.000000  0.382961
+ 11    cov       NaN       NaN       NaN        NaN  NaN  NaN  NaN  0.483097  0.382961  1.000000,
  'model_options':                        Options
  method                      EM
  draws                     5000
@@ -655,11 +671,11 @@ R callback write-console: Sample size after row-wise response data removal: 5000
  'model_call': 'NULL',
  'q3_matrix':            V1        V2        V3        V4   V5       min       max
  V1        NaN       NaN       NaN       NaN  NaN       NaN       NaN
- V2   0.099219       NaN       NaN       NaN  NaN  0.099219  0.099219
+ V2   0.099218       NaN       NaN       NaN  NaN  0.099218  0.099218
  V3   0.132316  0.294864       NaN       NaN  NaN  0.132316  0.294864
  V4   0.104379  0.231567  0.339067       NaN  NaN  0.104379  0.339067
  V5   0.049965  0.112242  0.161859  0.118691  NaN  0.049965  0.161859
- min  0.049965  0.112242  0.161859  0.118691  inf  0.049965  0.099219
+ min  0.049965  0.112242  0.161859  0.118691  inf  0.049965  0.099218
  max  0.132316  0.294864  0.339067  0.118691 -inf  0.132316  0.339067,
  'exp_residuals':     V1  V2  V3  V4  V5   freq           exp   std.res
  1    0   0   0   0   0    305    295.247836  0.567555
@@ -702,7 +718,7 @@ R callback write-console: Sample size after row-wise response data removal: 5000
  'm2_fit': 'Error : Statistic cannot be calculated (too few degrees of freedom)\n'}</code></pre>
 </div>
 </div>
-<!-- source 77c7142bd503 -->
+<!-- source 448c6ff23504 -->
 
 
 </section>

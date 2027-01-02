@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="./reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="./articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="./articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -224,7 +240,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="install-pwf" class="level3">
 <h3 class="anchored" data-anchor-id="install-pwf">3. Install pwf</h3>
-<p>pwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: <strong>Terminal &gt; New Terminal</strong>). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python:</p>
+<p>pwf is a Python package, so it is not on R-universe, and it is not on PyPI yet. Install it with pip, in a terminal (in Positron: <strong>Terminal &gt; New Terminal</strong>). A virtual environment keeps pwf and the packages it needs apart from the rest of your Python. On macOS and Linux, write <code>python3</code> instead of <code>python</code> in the first command:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> venv .venv</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv\Scripts\activate</span>          <span class="co"># Windows</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> .venv/bin/activate       <span class="co"># macOS and Linux</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -496,9 +512,9 @@ tests/reference/make_reference.R   regenerates them (needs R with rwf, lavaan, p
 </section>
 <section id="documentation" class="level2">
 <h2 class="anchored" data-anchor-id="documentation">Documentation</h2>
-<p>This site is the help pages: one page per function, with its examples run when the site is built.</p>
+<p>This site is the help pages, one page per function with its examples run when the site is built, and the articles (the Articles menu).</p>
 <p>The docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them as a website with <a href="https://pdoc.dev">pdoc</a>: <code>make docs</code> (writes docs/) or <code>make docs-serve</code>.</p>
-<p>The help pages, one per function with its examples run, are at <a href="https://sedzinfo.github.io/pwf/" class="uri">https://sedzinfo.github.io/pwf/</a> (built with <code>make site</code>; see <a href="https://github.com/sedzinfo/pwf/blob/main/site/README.md">site/README.md</a>).</p>
+<p>The help pages, one per function with its examples run, and the articles, rwf’s articles with pwf’s code, are at <a href="https://sedzinfo.github.io/pwf/" class="uri">https://sedzinfo.github.io/pwf/</a> (built with <code>make site</code>; see <a href="https://github.com/sedzinfo/pwf/blob/main/site/README.md">site/README.md</a>).</p>
 </section>
 <section id="acknowledgments" class="level2">
 <h2 class="anchored" data-anchor-id="acknowledgments">Acknowledgments</h2>

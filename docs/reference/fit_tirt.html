@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -257,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>thurstonianIRT’s triplets and the lavaan syntax that make_lavaan_code writes for rwf’s blocks (the example of rwf::extract_tirt_params), as pwf ships them:</p>
-<div id="0e3af3e5" class="cell" data-execution_count="2">
+<div id="920d8727" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.datasets <span class="im">import</span> data_path, load_dataset</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>triplets <span class="op">=</span> load_dataset(<span class="st">"tirt_triplets"</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> data_path(<span class="st">"tirt_lavaan_model.txt"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
@@ -277,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  i5i6    0.000000  1.239824 -0.923411
  i8i9    0.000000  1.005582  0.998087
  i11i12  0.000000 -0.595315 -1.231357,
- 'theta_diag': i1i2      2.432480
+ 'theta_diag': i1i2      2.432481
  i1i3      2.077698
  i4i5      2.344491
  i4i6      1.957751
@@ -322,7 +338,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  trait3  0.083454  0.393703  1.000000}</code></pre>
 </div>
 </div>
-<!-- source 60f4c21211f3 -->
+<!-- source ce0221cc4e70 -->
 
 
 </section>

@@ -1,0 +1,16 @@
+---
+title: "Articles"
+description: "Articles on pwf's reports: what each one computes, with worked examples whose output is made when the site is built."
+listing:
+  contents:
+    - "*.qmd"
+  type: table
+  fields: [title, description]
+  sort: filename
+  sort-ui: false
+  filter-ui: false
+  table-hover: true
+---
+
+Each article is the Python version of an [rwf article](https://sedzinfo.github.io/rwf/articles/), with the
+same data and the same steps, run with pwf.

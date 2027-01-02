@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -302,7 +318,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="b5daa887" class="cell" data-execution_count="2">
+<div id="b2059817" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>plot_oneway(df<span class="op">=</span>df_insurance, dv<span class="op">=</span>[<span class="dv">3</span>, <span class="dv">7</span>], iv<span class="op">=</span>[<span class="dv">2</span>, <span class="dv">5</span>, <span class="dv">6</span>])</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>plot_oneway(df<span class="op">=</span>df_insurance, dv<span class="op">=</span>[<span class="dv">7</span>], iv<span class="op">=</span>[<span class="dv">5</span>], <span class="bu">type</span><span class="op">=</span><span class="st">"ci"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
@@ -345,12 +361,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  13     NaN    NaN  northwest        NaN  12417.575374   325  11072.276928  614.179418  1208.283014
  14     NaN    NaN  southeast        NaN  14735.411438   364  13971.098589  732.284540  1440.052663
  15     NaN    NaN  southwest        NaN  12346.937377   325  11557.179101  641.076951  1261.198874,
- 'plots': {'sex_bmi': &lt;plotnine.ggplot.ggplot object at 0x7c4eb72c8d40&gt;,
-  'smoker_bmi': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f20ce0&gt;,
-  'region_bmi': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f35cd0&gt;,
-  'sex_charges': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f354c0&gt;,
-  'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f47ce0&gt;,
-  'region_charges': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f47b00&gt;}}</code></pre>
+ 'plots': {'sex_bmi': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4F4F650&gt;,
+  'smoker_bmi': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFB1D0&gt;,
+  'region_bmi': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFBAD0&gt;,
+  'sex_charges': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFBC50&gt;,
+  'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFB710&gt;,
+  'region_charges': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFB650&gt;}}</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'plot_data': {'smoker_charges':   smoker     N       charges            sd          se           ci
@@ -359,10 +375,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'plot_data_df':   smoker       charges     N            sd          se           ci
  0     no   8434.268298  1064   5993.781819  183.751171   360.556210
  1    yes  32050.231832   274  11541.547176  697.250364  1372.670949,
- 'plots': {'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x7c4da6f7f140&gt;}}</code></pre>
+ 'plots': {'smoker_charges': &lt;plotnine.ggplot.ggplot object at 0x0000019CD4EFB590&gt;}}</code></pre>
 </div>
 </div>
-<!-- source 6ce2824d899b -->
+<!-- source 5ffda04a443d -->
 
 
 </section>

@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -199,17 +215,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    model_type<span class="op">=</span><span class="st">'sem'</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    return_type<span class="op">=</span><span class="st">'data.frame'</span>,</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Normal data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed) with lavaan’s defaults. Every parameter the syntax gives no value is 1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept, so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are written. Observed variables, indicators too, may be regressed on each other and on latent variables, and may covary with any variable. The columns are lavaan’s: indicators, outcomes, predictors. The draws are R’s (lav_mvrnorm on rnorm), from pwf’s session generator: after pwf.set_seed(s) the data equal those of set.seed(s); simulateData(…) in R. With seed given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal simulateData(…, seed = seed) and the generator is left in R’s state.</p>
-<p>Not supported (lavaan’s skewness, kurtosis, ov.var, standardized, empirical, mass, ordered variables with thresholds, multilevel models and return.fit): a TypeError, or NotImplementedError for the syntax.</p>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    ov_var<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    skewness<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    kurtosis<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    empirical<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    standardized<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    ordered_center<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    mass<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Data from a model with fixed values: R’s lavaan::simulateData(model, model.type, return.type, sample.nobs, orthogonal, seed, ov.var, skewness, kurtosis, empirical, ordered.center, mass) with lavaan’s defaults. A start value is a value too, as lavaan’s ustart (start(0.8)<em>x2 and 0.6</em>start(0.8)*x2 are 0.8). Every parameter the syntax gives no value is 1 for a loading or a variance, 0 for a regression (lavaan warns) and 0 for a covariance or an intercept, so F =~ x1 + x2 + x3 has loadings 1 and latent variables are uncorrelated unless covariances are written. Observed variables, indicators too, may be regressed on each other and on latent variables, and may covary with any variable. The columns are lavaan’s: indicators, outcomes, predictors. The draws are R’s (lav_mvrnorm on rnorm), from pwf’s session generator: after pwf.set_seed(s) the data equal those of set.seed(s); simulateData(…) in R. With seed given the generator is seeded first, as lavaan does with set.seed(seed), so the data equal simulateData(…, seed = seed) and the generator is left in R’s state.</p>
+<p>Threshold lines (“x1 | -0.5<em>t1 + 0.5</em>t2”) make a variable ordered, as in lavaan: its residual variance makes its variance 1 (the delta parameterization), its mean is 0, and its normal draws, centered on their mean (ordered_center), are cut at the sorted thresholds into 1, 2, …, K + 1. skewness and kurtosis draw nonnormal data with the method of Vale and Maurelli (1983), as lavaan’s lav_data_valemaurelli1983 (see _fleishman: lavaan’s nlminb stops within about 1e-9 of the Fleishman coefficients, so these data agree with R’s to about 1e-8, not to the last bit). standardized and ov_var change the population moments (see _simulate_population).</p>
+<p>Several groups (a list sample_nobs) have the same moments unless a modifier c(v1, v2, …) gives each group its own value, of any parameter, threshold or start value (“F =~ x1 + c(0.8, 0.5)*x2”; see _group_syntax and, for standardized, the lavaan bug in _simulate_groups).</p>
+<p>With mass the draws are MASS::mvrnorm’s (_mass_mvrnorm): they equal R’s only with the LAPACK R uses, which decides the signs of the eigenvectors.</p>
+<p>Not supported: multilevel models and return.fit (a TypeError or NotImplementedError).</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 4%">
 <col style="width: 6%">
-<col style="width: 83%">
-<col style="width: 5%">
+<col style="width: 84%">
+<col style="width: 4%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -229,7 +255,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>sample_nobs</td>
 <td>int or list of int</td>
-<td>Number of rows, R’s sample.nobs. A list gives one group per number (rows stacked, a column “group” of 1, 2, …), all with the same moments, as lavaan does with a model that has no group-specific values. Defaults to 500.</td>
+<td>Number of rows, R’s sample.nobs. A list gives one group per number (rows stacked, a column “group” of 1, 2, …), with the same moments unless the model’s c(…) modifiers give the groups their own values. Defaults to 500.</td>
 <td><code>500</code></td>
 </tr>
 <tr class="odd">
@@ -253,8 +279,50 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>return_type</td>
 <td>str</td>
-<td>“data.frame” (a DataFrame), “matrix” (a DataFrame of the same values, R’s matrix with column names; a list of them with several groups, as R’s list) or “cov” (the sample covariance matrix, divisor n - 1, of each group). Defaults to “data.frame”.</td>
+<td>“data.frame” (a DataFrame), “matrix” (a numpy array, as R’s matrix without column names; a list of them with several groups, as R’s list) or “cov” (the sample covariance matrix, divisor n - 1, of each group, a numpy array without names as R’s). Defaults to “data.frame”.</td>
 <td><code>'data.frame'</code></td>
+</tr>
+<tr class="odd">
+<td>ov_var</td>
+<td>array - like</td>
+<td>R’s ov.var: the variances of the observed variables, one per column in the order of the columns (of a longer one the first values, as lavaan). The values of the model are then read in the standardized metric and rescaled as lavaan’s lav_unstandardize_ov (see _simulate_population). Defaults to None.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>skewness</td>
+<td>float or array - like</td>
+<td>R’s skewness, one value or one per column. Defaults to None (0).</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>kurtosis</td>
+<td>float or array - like</td>
+<td>R’s kurtosis (excess kurtosis), one value or one per column. Defaults to None (0).</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>empirical</td>
+<td>bool</td>
+<td>R’s empirical: the sample covariance matrix (divisor n) and means of each group are exactly the model’s. Not with nonzero skewness or kurtosis. Defaults to False.</td>
+<td><code>False</code></td>
+</tr>
+<tr class="odd">
+<td>standardized</td>
+<td>bool</td>
+<td>R’s standardized: unspecified loadings are 0.7 and the residual variances make the variance of every indicator and outcome 1. Defaults to False.</td>
+<td><code>False</code></td>
+</tr>
+<tr class="even">
+<td>ordered_center</td>
+<td>bool</td>
+<td>R’s ordered.center: center the normal draws of an ordered variable on their mean before cutting them at the thresholds. Defaults to True.</td>
+<td><code>True</code></td>
+</tr>
+<tr class="odd">
+<td>mass</td>
+<td>bool</td>
+<td>R’s mass: draw with MASS::mvrnorm instead of lavaan’s lav_mvrnorm, also the normals of skewness and kurtosis. Defaults to False.</td>
+<td><code>False</code></td>
 </tr>
 </tbody>
 </table>
@@ -275,27 +343,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td>pandas.DataFrame or list: One column per observed variable (and group), or the covariance matrix; a list of them (one per group) for “matrix” and “cov” with several groups.</td>
+<td>pandas.DataFrame, numpy.ndarray or list: One column per observed variable (and group), or the matrix or the covariance matrix; a list of them (one per group) for “matrix” and “cov” with several groups.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="c4bbce38" class="cell" data-execution_count="2">
+<div id="3166da17" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pwf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>pwf.set_seed(<span class="dv">1</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.5*x2 + 1.5*x3"</span>, sample_nobs<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="bu">list</span>(data.columns), data.shape</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>simulate_data(<span class="st">"y ~ 0.5*x"</span>, sample_nobs<span class="op">=</span><span class="dv">5</span>, seed<span class="op">=</span><span class="dv">1</span>).columns.tolist()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>simulate_data(<span class="st">"y ~ 0.5*x"</span>, sample_nobs<span class="op">=</span><span class="dv">5</span>, seed<span class="op">=</span><span class="dv">1</span>).columns.tolist()</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.8*x2"</span>, sample_nobs<span class="op">=</span><span class="dv">50</span>, seed<span class="op">=</span><span class="dv">1</span>, empirical<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>np.<span class="bu">round</span>(data.cov().to_numpy() <span class="op">*</span> <span class="dv">49</span> <span class="op">/</span> <span class="dv">50</span>, <span class="dv">12</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.8*x2"</span>, sample_nobs<span class="op">=</span><span class="dv">50</span>, seed<span class="op">=</span><span class="dv">1</span>, skewness<span class="op">=</span><span class="dv">1</span>, kurtosis<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.8*x2; x1 | -0.5*t1 + 0.5*t2"</span>, sample_nobs<span class="op">=</span><span class="dv">50</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(data[<span class="st">"x1"</span>].unique().tolist())</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> simulate_data(<span class="st">"F =~ 1*x1 + 0.8*x2"</span>, sample_nobs<span class="op">=</span><span class="dv">50</span>, seed<span class="op">=</span><span class="dv">1</span>, ov_var<span class="op">=</span>[<span class="dv">4</span>, <span class="dv">9</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>(['x1', 'x2', 'x3'], (200, 3))</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>['y', 'x']</code></pre>
 </div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>array([[2.  , 0.8 ],
+       [0.8 , 1.64]])</code></pre>
 </div>
-<!-- source 002b0efec021 -->
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>[1.0, 2.0, 3.0]</code></pre>
+</div>
+</div>
+<!-- source 30904e0f06b5 -->
 
 
 </section>

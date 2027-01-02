@@ -191,13 +191,17 @@ def write_home():
 
 
 def is_frozen(page):
-    """True when Quarto's freeze cache holds the results of this exact page (it keys them by the md5 of the .qmd)."""
+    """
+    True when Quarto's freeze cache holds the results of this exact page: it keys them by the md5 of the .qmd
+    with LF line ends, also on Windows, where quartodoc writes the page with CRLF.
+    """
     import hashlib
     import json
 
     stored = SITE / "_freeze" / page.parent.name / page.stem / "execute-results" / "html.json"
+    text = page.read_bytes().replace(b"\r\n", b"\n")
     try:
-        return json.loads(stored.read_text())["hash"] == hashlib.md5(page.read_bytes()).hexdigest()
+        return json.loads(stored.read_text(encoding="utf-8"))["hash"] == hashlib.md5(text).hexdigest()
     except (OSError, KeyError, ValueError):
         return False
 

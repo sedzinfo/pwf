@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -209,10 +225,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 9%">
-<col style="width: 17%">
-<col style="width: 66%">
+<col style="width: 3%">
 <col style="width: 6%">
+<col style="width: 87%">
+<col style="width: 2%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -226,7 +242,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>model</td>
 <td>statsmodels GLMResultsWrapper</td>
-<td>GLM fitted with statsmodels.formula.api.glm(…).fit() (binomial, poisson, gaussian, Gamma or inverse Gaussian family).</td>
+<td>GLM fitted with statsmodels.formula.api.glm(…).fit() (binomial, poisson, gaussian, Gamma or inverse Gaussian family). R’s quasibinomial, quasipoisson and quasi (identity link and constant variance by default) are a Binomial, Poisson or Gaussian fit with fit(scale=“X2”): as in R, their AIC is NA. A gaussian or quasi model whose response R’s glm() cannot start from (such as a log link and a response of 0) stops with glm()’s error.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -291,8 +307,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<p>rwf’s example, without its two models of R’s quasi family (identity link, constant variance): a statsmodels Gaussian fit is the same model, but report_logistic reads it as R’s gaussian family (its name and AIC), not as quasi. R’s quasibinomial and quasipoisson are a Binomial and a Poisson fit with scale=“X2”. The reports with a file go into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="2cb7cf86" class="cell" data-execution_count="2">
+<p>rwf’s example. R’s quasi family (identity link, constant variance) is a Gaussian fit with scale=“X2”, and R’s quasibinomial and quasipoisson a Binomial and a Poisson fit with scale=“X2”. The reports with a file go into a new temporary folder (rwf: R’s temporary folder).</p>
+<div id="9f657e3c" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
@@ -303,31 +319,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor0 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Binomial())</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor1 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Gaussian())</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor4 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Poisson())</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor6 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Binomial(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor7 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Poisson(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>modelcontinuouspredictor0 <span class="op">=</span> glm(<span class="st">"case ~ stratum"</span>, families.Binomial())</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>modeltwopredictors0 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Binomial())</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>modeltwopredictors1 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Gaussian())</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>modeltwopredictors4 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Poisson())</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>modeltwopredictors6 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Binomial(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>modeltwopredictors7 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Poisson(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor0)</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor1)</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor4)</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor6)</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor7)</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcontinuouspredictor0)</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modeltwopredictors0)</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor0,</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_categorical_predictor"</span>),</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>                validation_data<span class="op">=</span>df_infert)</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcontinuouspredictor0,</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_continuous_predictor"</span>),</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor5 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Gaussian(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor6 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Binomial(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>modelcategoricalpredictor7 <span class="op">=</span> glm(<span class="st">"case ~ education"</span>, families.Poisson(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>modelcontinuouspredictor0 <span class="op">=</span> glm(<span class="st">"case ~ stratum"</span>, families.Binomial())</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>modeltwopredictors0 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Binomial())</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>modeltwopredictors1 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Gaussian())</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>modeltwopredictors4 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Poisson())</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>modeltwopredictors5 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Gaussian(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>modeltwopredictors6 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Binomial(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>modeltwopredictors7 <span class="op">=</span> glm(<span class="st">"case ~ education + stratum"</span>, families.Poisson(), scale<span class="op">=</span><span class="st">"X2"</span>)</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor0)</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor1)</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor4)</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor5)</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor6)</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor7)</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcontinuouspredictor0)</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modeltwopredictors0)</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcategoricalpredictor0,</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_categorical_predictor"</span>),</span>
 <span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>                validation_data<span class="op">=</span>df_infert)</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modeltwopredictors0,</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_two_predictors"</span>),</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>                validation_data<span class="op">=</span>df_infert.iloc[:<span class="dv">10</span>])</span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(folder)  <span class="co"># R removes its temporary folder when the session ends</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modelcontinuouspredictor0,</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_continuous_predictor"</span>),</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>                validation_data<span class="op">=</span>df_infert)</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>report_logistic(model<span class="op">=</span>modeltwopredictors0,</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>                <span class="bu">file</span><span class="op">=</span>os.path.join(folder, <span class="st">"logistic_two_predictors"</span>),</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>                validation_data<span class="op">=</span>df_infert.iloc[:<span class="dv">10</span>])</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(folder)  <span class="co"># R removes its temporary folder when the session ends</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
 Model Summary
@@ -339,15 +358,15 @@ Model:                            GLM   Df Residuals:                      245
 Model Family:                Binomial   Df Model:                            2
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:35   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:37   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
-education[T.6-11yrs]  2.133e-15      0.642   3.32e-15      1.000      -1.259       1.259
+education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
 education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
 ========================================================================================
 ####################
@@ -359,15 +378,15 @@ Summary
 Confusion Matrix
 ####################
           0      1     sum     p
-0     80.00  40.00  120.00  0.67
-1     85.00  43.00  128.00  0.34
+0      8.00   4.00   12.00  0.67
+1    157.00  79.00  236.00  0.33
 sum  165.00  83.00  248.00  1.00
-p      0.48   0.52    1.00  0.50
+p      0.05   0.95    1.00  0.35
 ####################
 Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
+0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -397,18 +416,18 @@ Outlier Descriptives
 ##########
                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
-1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
 4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
-7    standardized_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
-8         student_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
-9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
-10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
-11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
-12                   dffits  248 -9.161131e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+7    standardized_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+8         student_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+12                   dffits  248 -9.247083e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
            Q0.25          Q0.5         Q0.75          Q0.9  
@@ -421,9 +440,9 @@ Outlier Descriptives
 6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
 7  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
 8  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
-9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
-10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
-11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
 12 -6.665276e-02 -6.509217e-02  1.301843e-01  1.315965e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -434,7 +453,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -446,15 +465,15 @@ Call
  Model Family:                Binomial   Df Model:                            2
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:35   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:36   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
- education[T.6-11yrs]  2.133e-15      0.642   3.32e-15      1.000      -1.259       1.259
+ education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
  education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
  ========================================================================================
  """,
@@ -466,7 +485,7 @@ Call
  0     0.002289   2  0.998856  0.000007  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       z value  Pr(&gt;|z|)  Odds Ratio
  (Intercept)      -6.931472e-01    0.612372 -1.131905e+00  0.257674    0.500000
- education6-11yrs -4.058642e-15    0.642262 -6.319299e-15  1.000000    1.000000
+ education6-11yrs  1.420151e-15    0.642262  2.211173e-15  1.000000    1.000000
  education12+ yrs  1.290340e-02    0.643139  2.006316e-02  0.983993    1.012987,
  'logistic_output':           AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  322.168821          245      247  316.168821     316.171111  1.000000e-08  1.000000e-11        3     3     25          4  glm.fit       True     False  False,
@@ -475,42 +494,42 @@ Call
  1                1             0-5yrs  0.222222            1.0          -0.693147 -0.043441  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
  2                1             0-5yrs  0.222222            1.0          -0.693147  0.020063  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
  3                1             0-5yrs  0.222222            1.0          -0.693147  1.010437  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
- 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.420143           1.420143        3.501237e-17   
+ 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.420143           1.420143       -1.411608e-16   
  ..             ...                ...       ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
+ 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  1              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  2              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  3              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
- 4               2.521008e-02            -1.756864e-17  0.130184   0.008333  
+ 4               2.521008e-02             8.591684e-17  0.130184   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 244            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 245            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 246            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 247            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
+ 243            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 244            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 245            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 246            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 247            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
- 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+ 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+ 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
  4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
- 7    standardized_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
- 8         student_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
- 9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
- 10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
- 11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
- 12                   dffits  248 -9.161131e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+ 7    standardized_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+ 8         student_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+ 9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+ 10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+ 11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+ 12                   dffits  248 -9.247083e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
             Q0.25          Q0.5         Q0.75          Q0.9  
@@ -523,9 +542,9 @@ Call
  6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
  7  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
  8  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
- 9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
- 10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
- 11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+ 9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+ 10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+ 11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
  12 -6.665276e-02 -6.509217e-02  1.301843e-01  1.315965e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -534,19 +553,19 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=binomial,dat...,
  'cmatrix':           0      1     sum     p
- 0     80.00  40.00  120.00  0.67
- 1     85.00  43.00  128.00  0.34
+ 0      8.00   4.00   12.00  0.67
+ 1    157.00  79.00  236.00  0.33
  sum  165.00  83.00  248.00  1.00
- p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728edc3c7aa0&gt;,
+ p      0.05   0.95    1.00  0.35,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03DA425D0&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
+  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0     80.00  40.00  120.00  0.67
-  1     85.00  43.00  128.00  0.34
+  0      8.00   4.00   12.00  0.67
+  1    157.00  79.00  236.00  0.33
   sum  165.00  83.00  248.00  1.00
-  p      0.48   0.52    1.00  0.50}}</code></pre>
+  p      0.05   0.95    1.00  0.35}}</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -559,15 +578,15 @@ Model:                            GLM   Df Residuals:                      245
 Model Family:                Gaussian   Df Model:                            2
 Link Function:               Identity   Scale:                         0.22539
 Method:                          IRLS   Log-Likelihood:                -165.64
-Date:                Thu, 24 Dec 2026   Deviance:                       55.221
-Time:                        16:50:36   Pearson chi2:                     55.2
+Date:                Sat, 02 Jan 2027   Deviance:                       55.221
+Time:                        14:51:37   Pearson chi2:                     55.2
 No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
-education[T.6-11yrs] -2.663e-16      0.144  -1.85e-15      1.000      -0.282       0.282
+education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
 education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
 ========================================================================================
 ####################
@@ -579,15 +598,15 @@ Summary
 Confusion Matrix
 ####################
           0      1     sum     p
-0      8.00   4.00   12.00  0.67
-1    157.00  79.00  236.00  0.33
+0     80.00  40.00  120.00  0.67
+1     85.00  43.00  128.00  0.34
 sum  165.00  83.00  248.00  1.00
-p      0.05   0.95    1.00  0.35
+p      0.48   0.52    1.00  0.50
 ####################
 Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
+0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -619,15 +638,15 @@ Outlier Descriptives
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
 1                   weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
 4                   effects  248 -5.730025e-02  0.576833 -3.323415e-01 -7.520480e-02  7.390871e-02 -5.270505  0.667658  5.938164 -2.508565  24.663133  0.036629  1.000000e+00 -3.821923e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.719055e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
-7    standardized_residuals  248 -3.438110e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -3.438110e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
+7    standardized_residuals  248 -5.157165e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
 8         student_residuals  248  1.438856e-03  1.003176 -7.043340e-01 -8.276966e-02  9.173610e-03 -0.732642  1.470144  2.202786  0.696573  -1.520483  0.063702  2.117571e+00 -7.105215e-01   
-9        dfbeta.(Intercept)  248  1.007259e-18  0.009446 -1.126608e-18 -1.171873e-19  1.939007e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  1.954524e-18 -1.634603e-18   
-10  dfbeta.education6-11yrs  248 -1.650785e-18  0.009841 -3.156577e-18 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
-11  dfbeta.education12+ yrs  248 -1.622806e-18  0.009856  4.717935e-19 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
+9        dfbeta.(Intercept)  248  6.155470e-19  0.009446 -8.827506e-18 -1.707242e-18  8.005319e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  3.165569e-17 -1.422702e-17   
+10  dfbeta.education6-11yrs  248 -2.993797e-18  0.009841  1.041259e-17 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
+11  dfbeta.education12+ yrs  248 -3.917118e-19  0.009856  8.133669e-18 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
 12                   dffits  248  1.493960e-04  0.113650 -6.456619e-02 -7.664336e-03  2.506011e-03 -0.220900  0.443265  0.664165  1.076239   1.808058  0.007217  1.957845e-01 -6.625648e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
@@ -641,9 +660,9 @@ Outlier Descriptives
 6  -3.362069e-01 -3.333333e-01  6.637931e-01  6.666667e-01  
 7  -7.112406e-01 -7.050595e-01  1.404244e+00  1.410119e+00  
 8  -7.105215e-01 -7.043340e-01  1.407049e+00  1.412984e+00  
-9  -1.126608e-18 -1.126608e-18  8.279156e-19  2.253216e-18  
-10 -2.801120e-03 -3.156577e-18  6.232216e-18  5.602241e-03  
-11 -2.923538e-03  4.717935e-19  4.717935e-19  5.772114e-03  
+9  -1.422702e-17 -8.827506e-18  1.742867e-17  2.845404e-17  
+10 -2.801120e-03  1.041259e-17  1.041259e-17  5.602241e-03  
+11 -2.923538e-03  8.133669e-18  8.133669e-18  5.772114e-03  
 12 -6.625648e-02 -6.456619e-02  1.295280e-01  1.312080e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -654,7 +673,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -666,15 +685,15 @@ Call
  Model Family:                Gaussian   Df Model:                            2
  Link Function:               Identity   Scale:                         0.22539
  Method:                          IRLS   Log-Likelihood:                -165.64
- Date:                Thu, 24 Dec 2026   Deviance:                       55.221
- Time:                        16:50:35   Pearson chi2:                     55.2
+ Date:                Sat, 02 Jan 2027   Deviance:                       55.221
+ Time:                        14:51:37   Pearson chi2:                     55.2
  No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
- education[T.6-11yrs] -2.663e-16      0.144  -1.85e-15      1.000      -0.282       0.282
+ education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
  education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
  ========================================================================================
  """,
@@ -686,7 +705,7 @@ Call
  0      0.00051   2  0.999745  0.000009  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       t value  Pr(&gt;|t|)  Odds Ratio
  (Intercept)       3.333333e-01    0.137050  2.432200e+00  0.015725    1.395612
- education6-11yrs  2.019091e-16    0.143739  1.404689e-15  1.000000    1.000000
+ education6-11yrs -1.289485e-15    0.143739 -8.970993e-15  1.000000    1.000000
  education12+ yrs  2.873563e-03    0.143965  1.996022e-02  0.984091    1.002878,
  'logistic_output':           AIC  df.residual  df.null   deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  339.277513          245      247  55.221264      55.221774  1.000000e-08  1.000000e-11        3     3     25          2  glm.fit       True     False  False,
@@ -695,41 +714,41 @@ Call
  1                1             0-5yrs      1.0            1.0           0.333333 -0.020495  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
  2                1             0-5yrs      1.0            1.0           0.333333  0.009476  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
  3                1             0-5yrs      1.0            1.0           0.333333  0.476260  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
- 4                1            6-11yrs      1.0            1.0           0.333333  0.667658  0.333333   0.666667                1.410119           1.412984        2.253216e-18   
+ 4                1            6-11yrs      1.0            1.0           0.333333  0.667658  0.333333   0.666667                1.410119           1.412984        2.845404e-17   
  ..             ...                ...      ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522        1.812341e-19   
- 244              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522        1.812341e-19   
- 245              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522        1.812341e-19   
- 246              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522        1.812341e-19   
- 247              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522        1.812341e-19   
+ 243              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 244              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 245              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 246              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 247              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
  1              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
  2              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
  3              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
- 4               5.602241e-03            -9.435870e-19  0.129528   0.008333  
+ 4               5.602241e-03            -1.626734e-17  0.129528   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -2.509896e-18            -2.923538e-03 -0.066256   0.008621  
- 244            -2.509896e-18            -2.923538e-03 -0.066256   0.008621  
- 245            -2.509896e-18            -2.923538e-03 -0.066256   0.008621  
- 246            -2.509896e-18            -2.923538e-03 -0.066256   0.008621  
- 247            -2.509896e-18            -2.923538e-03 -0.066256   0.008621  
+ 243             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 244             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 245             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 246             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 247             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
  1                   weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
  4                   effects  248 -5.730025e-02  0.576833 -3.323415e-01 -7.520480e-02  7.390871e-02 -5.270505  0.667658  5.938164 -2.508565  24.663133  0.036629  1.000000e+00 -3.821923e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.719055e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
- 7    standardized_residuals  248 -3.438110e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -3.438110e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
+ 7    standardized_residuals  248 -5.157165e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
  8         student_residuals  248  1.438856e-03  1.003176 -7.043340e-01 -8.276966e-02  9.173610e-03 -0.732642  1.470144  2.202786  0.696573  -1.520483  0.063702  2.117571e+00 -7.105215e-01   
- 9        dfbeta.(Intercept)  248  1.007259e-18  0.009446 -1.126608e-18 -1.171873e-19  1.939007e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  1.954524e-18 -1.634603e-18   
- 10  dfbeta.education6-11yrs  248 -1.650785e-18  0.009841 -3.156577e-18 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
- 11  dfbeta.education12+ yrs  248 -1.622806e-18  0.009856  4.717935e-19 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
+ 9        dfbeta.(Intercept)  248  6.155470e-19  0.009446 -8.827506e-18 -1.707242e-18  8.005319e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  3.165569e-17 -1.422702e-17   
+ 10  dfbeta.education6-11yrs  248 -2.993797e-18  0.009841  1.041259e-17 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
+ 11  dfbeta.education12+ yrs  248 -3.917118e-19  0.009856  8.133669e-18 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
  12                   dffits  248  1.493960e-04  0.113650 -6.456619e-02 -7.664336e-03  2.506011e-03 -0.220900  0.443265  0.664165  1.076239   1.808058  0.007217  1.957845e-01 -6.625648e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
@@ -743,9 +762,9 @@ Call
  6  -3.362069e-01 -3.333333e-01  6.637931e-01  6.666667e-01  
  7  -7.112406e-01 -7.050595e-01  1.404244e+00  1.410119e+00  
  8  -7.105215e-01 -7.043340e-01  1.407049e+00  1.412984e+00  
- 9  -1.126608e-18 -1.126608e-18  8.279156e-19  2.253216e-18  
- 10 -2.801120e-03 -3.156577e-18  6.232216e-18  5.602241e-03  
- 11 -2.923538e-03  4.717935e-19  4.717935e-19  5.772114e-03  
+ 9  -1.422702e-17 -8.827506e-18  1.742867e-17  2.845404e-17  
+ 10 -2.801120e-03  1.041259e-17  1.041259e-17  5.602241e-03  
+ 11 -2.923538e-03  8.133669e-18  8.133669e-18  5.772114e-03  
  12 -6.625648e-02 -6.456619e-02  1.295280e-01  1.312080e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -754,19 +773,19 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=gaussian,dat...,
  'cmatrix':           0      1     sum     p
- 0      8.00   4.00   12.00  0.67
- 1    157.00  79.00  236.00  0.33
+ 0     80.00  40.00  120.00  0.67
+ 1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
- p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e96589190&gt;,
+ p      0.48   0.52    1.00  0.50,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03DC2E150&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
+  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0      8.00   4.00   12.00  0.67
-  1    157.00  79.00  236.00  0.33
+  0     80.00  40.00  120.00  0.67
+  1     85.00  43.00  128.00  0.34
   sum  165.00  83.00  248.00  1.00
-  p      0.05   0.95    1.00  0.35}}</code></pre>
+  p      0.48   0.52    1.00  0.50}}</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -779,15 +798,15 @@ Model:                            GLM   Df Residuals:                      245
 Model Family:                 Poisson   Df Model:                            2
 Link Function:                    Log   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -173.85
-Date:                Thu, 24 Dec 2026   Deviance:                       181.70
-Time:                        16:50:36   Pearson chi2:                     165.
+Date:                Sat, 02 Jan 2027   Deviance:                       181.70
+Time:                        14:51:38   Pearson chi2:                     165.
 No. Iterations:                     5   Pseudo R-squ. (CS):          6.141e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -1.0986      0.500     -2.197      0.028      -2.079      -0.119
-education[T.6-11yrs]  3.529e-15      0.524   6.73e-15      1.000      -1.028       1.028
+education[T.6-11yrs] -1.076e-15      0.524  -2.05e-15      1.000      -1.028       1.028
 education[T.12+ yrs]     0.0086      0.525      0.016      0.987      -1.020       1.038
 ========================================================================================
 ####################
@@ -799,15 +818,15 @@ Summary
 Confusion Matrix
 ####################
           0      1     sum     p
-0      8.00   4.00   12.00  0.67
-1    157.00  79.00  236.00  0.33
+0     80.00  40.00  120.00  0.67
+1     85.00  43.00  128.00  0.34
 sum  165.00  83.00  248.00  1.00
-p      0.05   0.95    1.00  0.35
+p      0.48   0.52    1.00  0.50
 ####################
 Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
+0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -837,18 +856,18 @@ Outlier Descriptives
 ##########
                    variable    n          mean        sd        median       trimmed           mad       min       max      range      skew   kurtosis        se           IQR          Q0.1  \
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000   1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
-1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  2.304423e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
+1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  6.254863e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000   0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.962830e-15 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
+3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.238583e-14 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
 4                   effects  248 -2.218660e-02  1.034464 -5.754100e-01 -1.213365e-01  1.248446e-01 -0.906896  9.972343  10.879239  3.917787  32.688671  0.065689  1.724590e+00 -6.596165e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  9.876100e-16  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.293544e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
-7    standardized_residuals  248 -7.529639e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
-8         student_residuals  248 -7.529639e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
-9        dfbeta.(Intercept)  248 -5.884248e-12  0.028338  1.026411e-17  9.550928e-19  9.218186e-18 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  3.700990e-17 -3.254077e-17   
-10  dfbeta.education6-11yrs  248  4.450301e-13  0.029524 -1.648169e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
-11  dfbeta.education12+ yrs  248  8.272865e-13  0.029549 -6.965179e-18 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
-12                   dffits  248 -7.775184e-11  0.093228 -5.314890e-02 -6.377437e-03  1.715051e-03 -0.181823  0.363646   0.545469  1.075051   1.817861  0.005920  1.606035e-01 -5.430568e-02   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  7.407075e-15  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -1.293546e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
+7    standardized_residuals  248 -7.529647e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
+8         student_residuals  248 -7.529647e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
+9        dfbeta.(Intercept)  248 -5.884257e-12  0.028338 -1.203890e-17 -5.189276e-18  4.626462e-17 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  6.701308e-17 -4.324396e-17   
+10  dfbeta.education6-11yrs  248  4.450314e-13  0.029524  1.945715e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
+11  dfbeta.education12+ yrs  248  8.272876e-13  0.029549  2.863318e-17 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
+12                   dffits  248 -7.775191e-11  0.093228 -5.314890e-02 -6.377437e-03  1.715051e-03 -0.181823  0.363646   0.545469  1.075051   1.817861  0.005920  1.606035e-01 -5.430568e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333   0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
            Q0.25          Q0.5         Q0.75          Q0.9  
@@ -861,9 +880,9 @@ Outlier Descriptives
 6  -1.000000e+00 -1.000000e+00  1.974359e+00  2.000000e+00  
 7  -5.823491e-01 -5.797710e-01  1.149766e+00  1.159542e+00  
 8  -5.823491e-01 -5.797710e-01  1.149766e+00  1.159542e+00  
-9  -2.052822e-17  1.026411e-17  1.648169e-17  1.648169e-17  
-10 -8.403361e-03 -1.648169e-17  3.254077e-17  1.680672e-02  
-11 -8.695652e-03 -6.965179e-18  1.393036e-17  1.716834e-02  
+9  -4.324396e-17 -1.203890e-17  2.376912e-17  8.648793e-17  
+10 -8.403361e-03  1.945715e-17  1.945715e-17  1.680672e-02  
+11 -8.695652e-03  2.863318e-17  2.863318e-17  1.716834e-02  
 12 -5.430568e-02 -5.314890e-02  1.062978e-01  1.072189e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -874,7 +893,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -886,15 +905,15 @@ Call
  Model Family:                 Poisson   Df Model:                            2
  Link Function:                    Log   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -173.85
- Date:                Thu, 24 Dec 2026   Deviance:                       181.70
- Time:                        16:50:36   Pearson chi2:                     165.
+ Date:                Sat, 02 Jan 2027   Deviance:                       181.70
+ Time:                        14:51:37   Pearson chi2:                     165.
  No. Iterations:                     5   Pseudo R-squ. (CS):          6.141e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -1.0986      0.500     -2.197      0.028      -2.079      -0.119
- education[T.6-11yrs]  3.529e-15      0.524   6.73e-15      1.000      -1.028       1.028
+ education[T.6-11yrs] -1.076e-15      0.524  -2.05e-15      1.000      -1.028       1.028
  education[T.12+ yrs]     0.0086      0.525      0.016      0.987      -1.020       1.038
  ========================================================================================
  """,
@@ -906,7 +925,7 @@ Call
  0     0.001523   2  0.999239  0.000008  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       z value  Pr(&gt;|z|)  Odds Ratio
  (Intercept)      -1.098612e+00    0.499987 -2.197281e+00  0.028000    0.333333
- education6-11yrs  2.074494e-15    0.524391  3.956007e-15  1.000000    1.000000
+ education6-11yrs -1.512810e-14    0.524391 -2.884891e-14  1.000000    1.000000
  education12+ yrs  8.583744e-03    0.525002  1.634993e-02  0.986955    1.008621,
  'logistic_output':           AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  353.700108          245      247  181.700108     181.701631  1.000000e-08  1.000000e-11        3     3     25          5  glm.fit       True     False  False,
@@ -915,42 +934,42 @@ Call
  1                1             0-5yrs  0.333351            1.0          -1.098612 -0.035441  0.333333        2.0                1.206045           1.206045        1.818182e-01   
  2                1             0-5yrs  0.333351            1.0          -1.098612  0.016350  0.333333        2.0                1.206045           1.206045        1.818182e-01   
  3                1             0-5yrs  0.333351            1.0          -1.098612  0.825110  0.333333        2.0                1.206045           1.206045        1.818182e-01   
- 4                1            6-11yrs  0.333351            1.0          -1.098612  1.156596  0.333333        2.0                1.159542           1.159542       -2.052822e-17   
+ 4                1            6-11yrs  0.333351            1.0          -1.098612  1.156596  0.333333        2.0                1.159542           1.159542        8.648793e-17   
  ..             ...                ...       ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349        1.841420e-17   
- 244              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349        1.841420e-17   
- 245              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349        1.841420e-17   
- 246              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349        1.841420e-17   
- 247              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349        1.841420e-17   
+ 243              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349       -1.203890e-17   
+ 244              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349       -1.203890e-17   
+ 245              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349       -1.203890e-17   
+ 246              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349       -1.203890e-17   
+ 247              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.582349          -0.582349       -1.203890e-17   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -1.818182e-01            -1.818182e-01  0.363646   0.083333  
  1              -1.818182e-01            -1.818182e-01  0.363646   0.083333  
  2              -1.818182e-01            -1.818182e-01  0.363646   0.083333  
  3              -1.818182e-01            -1.818182e-01  0.363646   0.083333  
- 4               1.680672e-02             1.393036e-17  0.106298   0.008333  
+ 4               1.680672e-02            -5.726637e-17  0.106298   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -1.841420e-17            -8.695652e-03 -0.054306   0.008621  
- 244            -1.841420e-17            -8.695652e-03 -0.054306   0.008621  
- 245            -1.841420e-17            -8.695652e-03 -0.054306   0.008621  
- 246            -1.841420e-17            -8.695652e-03 -0.054306   0.008621  
- 247            -1.841420e-17            -8.695652e-03 -0.054306   0.008621  
+ 243             1.945715e-17            -8.695652e-03 -0.054306   0.008621  
+ 244             1.945715e-17            -8.695652e-03 -0.054306   0.008621  
+ 245             1.945715e-17            -8.695652e-03 -0.054306   0.008621  
+ 246             1.945715e-17            -8.695652e-03 -0.054306   0.008621  
+ 247             1.945715e-17            -8.695652e-03 -0.054306   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max      range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000   1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
- 1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  2.304423e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
+ 1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  6.254863e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000   0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.962830e-15 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
+ 3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.238583e-14 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
  4                   effects  248 -2.218660e-02  1.034464 -5.754100e-01 -1.213365e-01  1.248446e-01 -0.906896  9.972343  10.879239  3.917787  32.688671  0.065689  1.724590e+00 -6.596165e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  9.876100e-16  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.293544e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
- 7    standardized_residuals  248 -7.529639e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
- 8         student_residuals  248 -7.529639e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
- 9        dfbeta.(Intercept)  248 -5.884248e-12  0.028338  1.026411e-17  9.550928e-19  9.218186e-18 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  3.700990e-17 -3.254077e-17   
- 10  dfbeta.education6-11yrs  248  4.450301e-13  0.029524 -1.648169e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
- 11  dfbeta.education12+ yrs  248  8.272865e-13  0.029549 -6.965179e-18 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
- 12                   dffits  248 -7.775184e-11  0.093228 -5.314890e-02 -6.377437e-03  1.715051e-03 -0.181823  0.363646   0.545469  1.075051   1.817861  0.005920  1.606035e-01 -5.430568e-02   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  7.407075e-15  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -1.293546e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
+ 7    standardized_residuals  248 -7.529647e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
+ 8         student_residuals  248 -7.529647e-10  0.822431 -5.797710e-01 -6.936628e-02  3.822188e-03 -0.603023  1.206045   1.809068  0.696621  -1.520364  0.052224  1.732115e+00 -5.823491e-01   
+ 9        dfbeta.(Intercept)  248 -5.884257e-12  0.028338 -1.203890e-17 -5.189276e-18  4.626462e-17 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  6.701308e-17 -4.324396e-17   
+ 10  dfbeta.education6-11yrs  248  4.450314e-13  0.029524  1.945715e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
+ 11  dfbeta.education12+ yrs  248  8.272876e-13  0.029549  2.863318e-17 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
+ 12                   dffits  248 -7.775191e-11  0.093228 -5.314890e-02 -6.377437e-03  1.715051e-03 -0.181823  0.363646   0.545469  1.075051   1.817861  0.005920  1.606035e-01 -5.430568e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333   0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
             Q0.25          Q0.5         Q0.75          Q0.9  
@@ -963,9 +982,9 @@ Call
  6  -1.000000e+00 -1.000000e+00  1.974359e+00  2.000000e+00  
  7  -5.823491e-01 -5.797710e-01  1.149766e+00  1.159542e+00  
  8  -5.823491e-01 -5.797710e-01  1.149766e+00  1.159542e+00  
- 9  -2.052822e-17  1.026411e-17  1.648169e-17  1.648169e-17  
- 10 -8.403361e-03 -1.648169e-17  3.254077e-17  1.680672e-02  
- 11 -8.695652e-03 -6.965179e-18  1.393036e-17  1.716834e-02  
+ 9  -4.324396e-17 -1.203890e-17  2.376912e-17  8.648793e-17  
+ 10 -8.403361e-03  1.945715e-17  1.945715e-17  1.680672e-02  
+ 11 -8.695652e-03  2.863318e-17  2.863318e-17  1.716834e-02  
  12 -5.430568e-02 -5.314890e-02  1.062978e-01  1.072189e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -974,19 +993,19 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=poisson,data...,
  'cmatrix':           0      1     sum     p
- 0      8.00   4.00   12.00  0.67
- 1    157.00  79.00  236.00  0.33
+ 0     80.00  40.00  120.00  0.67
+ 1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
- p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728eca779460&gt;,
+ p      0.48   0.52    1.00  0.50,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03E5F1A90&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
+  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0      8.00   4.00   12.00  0.67
-  1    157.00  79.00  236.00  0.33
+  0     80.00  40.00  120.00  0.67
+  1     85.00  43.00  128.00  0.34
   sum  165.00  83.00  248.00  1.00
-  p      0.05   0.95    1.00  0.35}}</code></pre>
+  p      0.48   0.52    1.00  0.50}}</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -996,25 +1015,25 @@ Model Summary
 ==============================================================================
 Dep. Variable:                   case   No. Observations:                  248
 Model:                            GLM   Df Residuals:                      245
-Model Family:                Binomial   Df Model:                            2
-Link Function:                  Logit   Scale:                          1.0122
-Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:37   Pearson chi2:                     248.
-No. Iterations:                     6   Pseudo R-squ. (CS):          9.231e-06
+Model Family:                Gaussian   Df Model:                            2
+Link Function:               Identity   Scale:                         0.22539
+Method:                          IRLS   Log-Likelihood:                -165.64
+Date:                Sat, 02 Jan 2027   Deviance:                       55.221
+Time:                        14:51:39   Pearson chi2:                     55.2
+No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
-Intercept               -0.6931      0.616     -1.125      0.261      -1.901       0.514
-education[T.6-11yrs] -1.107e-15      0.646  -1.71e-15      1.000      -1.266       1.266
-education[T.12+ yrs]     0.0129      0.647      0.020      0.984      -1.255       1.281
+Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
+education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
 ========================================================================================
 ####################
 Summary
 ####################
-   AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
-0  NaN          245      247  316.168821     316.171111  1.000000e-08  1.000000e-11        3     3     25          4  glm.fit       True     False  False
+   AIC  df.residual  df.null   deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
+0  NaN          245      247  55.221264      55.221774  1.000000e-08  1.000000e-11        3     3     25          2  glm.fit       True     False  False
 ####################
 Confusion Matrix
 ####################
@@ -1028,6 +1047,226 @@ Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
 0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
+####################
+Confusion Matrix Best Cut
+####################
+[0.33333333]
+####################
+Pseudo R^2
+####################
+                                                Test  Statistic                                         Notes
+0  McFadden R^2 (likelihood ratio R^2: 1 - devian...   0.000009                                              
+1                                  Cox and Snell R^2   0.000002  Cox and Snell R^2 never reaches maximum of 1
+2                                     Nagelkerke R^2   0.000010                                              
+####################
+X^2
+####################
+   Chi.Squared  df         p        R2                                               Note
+0      0.00051   2  0.999745  0.000009  Likelihood-ratio chi-square test of the model ...
+####################
+Variance Inflation Factor
+####################
+Empty DataFrame
+Columns: []
+Index: []
+####################
+Outlier Descriptives
+####################
+['Problematic values for standardized residuals &gt; +- 1.96', 'dfbeta: the change in each coefficient when the case is left out, in the units of the coefficient; the cut-off of 1 is for the standardized DFBETAS, which this table does not have', 'Problematic values for Hat values (leverage) 2 or 3 times the average p/n where p=number of coefficients (the intercept included) n=number of participants']
+##########
+                   variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
+0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
+1                   weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
+2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
+3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+4                   effects  248 -5.730025e-02  0.576833 -3.323415e-01 -7.520480e-02  7.390871e-02 -5.270505  0.667658  5.938164 -2.508565  24.663133  0.036629  1.000000e+00 -3.821923e-01   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -3.438110e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
+7    standardized_residuals  248 -5.157165e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
+8         student_residuals  248  1.438856e-03  1.003176 -7.043340e-01 -8.276966e-02  9.173610e-03 -0.732642  1.470144  2.202786  0.696573  -1.520483  0.063702  2.117571e+00 -7.105215e-01   
+9        dfbeta.(Intercept)  248  6.155470e-19  0.009446 -8.827506e-18 -1.707242e-18  8.005319e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  3.165569e-17 -1.422702e-17   
+10  dfbeta.education6-11yrs  248 -2.993797e-18  0.009841  1.041259e-17 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
+11  dfbeta.education12+ yrs  248 -3.917118e-19  0.009856  8.133669e-18 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
+12                   dffits  248  1.493960e-04  0.113650 -6.456619e-02 -7.664336e-03  2.506011e-03 -0.220900  0.443265  0.664165  1.076239   1.808058  0.007217  1.957845e-01 -6.625648e-02   
+13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
+
+           Q0.25          Q0.5         Q0.75          Q0.9  
+0   0.000000e+00  0.000000e+00  1.000000e+00  1.000000e+00  
+1   1.000000e+00  1.000000e+00  1.000000e+00  1.000000e+00  
+2   1.000000e+00  1.000000e+00  1.000000e+00  1.000000e+00  
+3   3.333333e-01  3.333333e-01  3.362069e-01  3.362069e-01  
+4  -3.821923e-01 -3.323415e-01  6.178077e-01  6.676585e-01  
+5   3.333333e-01  3.333333e-01  3.362069e-01  3.362069e-01  
+6  -3.362069e-01 -3.333333e-01  6.637931e-01  6.666667e-01  
+7  -7.112406e-01 -7.050595e-01  1.404244e+00  1.410119e+00  
+8  -7.105215e-01 -7.043340e-01  1.407049e+00  1.412984e+00  
+9  -1.422702e-17 -8.827506e-18  1.742867e-17  2.845404e-17  
+10 -2.801120e-03  1.041259e-17  1.041259e-17  5.602241e-03  
+11 -2.923538e-03  8.133669e-18  8.133669e-18  5.772114e-03  
+12 -6.625648e-02 -6.456619e-02  1.295280e-01  1.312080e-01  
+13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
+####################
+Call
+####################
+                                                call
+0  glm(formula=case~education,family=quasi,data=d...
+</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="2">
+<pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
+ """
+                  Generalized Linear Model Regression Results                  
+ ==============================================================================
+ Dep. Variable:                   case   No. Observations:                  248
+ Model:                            GLM   Df Residuals:                      245
+ Model Family:                Gaussian   Df Model:                            2
+ Link Function:               Identity   Scale:                         0.22539
+ Method:                          IRLS   Log-Likelihood:                -165.64
+ Date:                Sat, 02 Jan 2027   Deviance:                       55.221
+ Time:                        14:51:38   Pearson chi2:                     55.2
+ No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
+ Covariance Type:            nonrobust                                         
+ ========================================================================================
+                            coef    std err          z      P&gt;|z|      [0.025      0.975]
+ ----------------------------------------------------------------------------------------
+ Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
+ education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+ education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
+ ========================================================================================
+ """,
+ 'result_R2_logistic':                                                 Test  Statistic                                         Notes
+ 0  McFadden R^2 (likelihood ratio R^2: 1 - devian...   0.000009                                              
+ 1                                  Cox and Snell R^2   0.000002  Cox and Snell R^2 never reaches maximum of 1
+ 2                                     Nagelkerke R^2   0.000010                                              ,
+ 'result_X2_logistic':    Chi.Squared  df         p        R2                                               Note
+ 0      0.00051   2  0.999745  0.000009  Likelihood-ratio chi-square test of the model ...,
+ 'coefficients':                       Estimate  Std. Error       t value  Pr(&gt;|t|)  Odds Ratio
+ (Intercept)       3.333333e-01    0.137050  2.432200e+00  0.015725    1.395612
+ education6-11yrs -1.289485e-15    0.143739 -8.970993e-15  1.000000    1.000000
+ education12+ yrs  2.873563e-03    0.143965  1.996022e-02  0.984091    1.002878,
+ 'logistic_output':    AIC  df.residual  df.null   deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
+ 0  NaN          245      247  55.221264      55.221774  1.000000e-08  1.000000e-11        3     3     25          2  glm.fit       True     False  False,
+ 'scores':      variable.case variable.education  weights  prior_weights  linear_predictors   effects    fitted  residuals  standardized_residuals  student_residuals  dfbeta.(Intercept)  \
+ 0                1             0-5yrs      1.0            1.0           0.333333 -5.270505  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
+ 1                1             0-5yrs      1.0            1.0           0.333333 -0.020495  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
+ 2                1             0-5yrs      1.0            1.0           0.333333  0.009476  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
+ 3                1             0-5yrs      1.0            1.0           0.333333  0.476260  0.333333   0.666667                1.466672           1.470144        6.060606e-02   
+ 4                1            6-11yrs      1.0            1.0           0.333333  0.667658  0.333333   0.666667                1.410119           1.412984        2.845404e-17   
+ ..             ...                ...      ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
+ 243              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 244              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 245              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 246              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 247              0            12+ yrs      1.0            1.0           0.336207 -0.382192  0.336207  -0.336207               -0.711241          -0.710522       -8.827506e-18   
+ 
+      dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
+ 0              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
+ 1              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
+ 2              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
+ 3              -6.060606e-02            -6.060606e-02  0.443265   0.083333  
+ 4               5.602241e-03            -1.626734e-17  0.129528   0.008333  
+ ..                       ...                      ...       ...        ...  
+ 243             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 244             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 245             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 246             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 247             1.041259e-17            -2.923538e-03 -0.066256   0.008621  
+ 
+ [248 rows x 15 columns],
+ 'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
+ 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
+ 1                   weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
+ 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
+ 3         linear_predictors  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 4                   effects  248 -5.730025e-02  0.576833 -3.323415e-01 -7.520480e-02  7.390871e-02 -5.270505  0.667658  5.938164 -2.508565  24.663133  0.036629  1.000000e+00 -3.821923e-01   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.892919e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -3.438110e-16  0.472830 -3.333333e-01 -3.965517e-02  4.260345e-03 -0.336207  0.666667  1.002874  0.696458  -1.520990  0.030025  1.000000e+00 -3.362069e-01   
+ 7    standardized_residuals  248 -5.157165e-16  1.002161 -7.050595e-01 -8.411265e-02  9.164180e-03 -0.733336  1.466672  2.200007  0.696569  -1.520494  0.063637  2.115485e+00 -7.112406e-01   
+ 8         student_residuals  248  1.438856e-03  1.003176 -7.043340e-01 -8.276966e-02  9.173610e-03 -0.732642  1.470144  2.202786  0.696573  -1.520483  0.063702  2.117571e+00 -7.105215e-01   
+ 9        dfbeta.(Intercept)  248  6.155470e-19  0.009446 -8.827506e-18 -1.707242e-18  8.005319e-18 -0.030303  0.060606  0.090909  3.195127  27.750504  0.000600  3.165569e-17 -1.422702e-17   
+ 10  dfbeta.education6-11yrs  248 -2.993797e-18  0.009841  1.041259e-17 -1.680672e-04  4.152941e-03 -0.060606  0.030303  0.090909 -2.803057  23.118775  0.000625  2.801120e-03 -2.801120e-03   
+ 11  dfbeta.education12+ yrs  248 -3.917118e-19  0.009856  8.133669e-18 -1.694153e-04  4.334438e-03 -0.060606  0.030303  0.090909 -2.788764  22.959039  0.000626  2.923538e-03 -2.923538e-03   
+ 12                   dffits  248  1.493960e-04  0.113650 -6.456619e-02 -7.664336e-03  2.506011e-03 -0.220900  0.443265  0.664165  1.076239   1.808058  0.007217  1.957845e-01 -6.625648e-02   
+ 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
+ 
+            Q0.25          Q0.5         Q0.75          Q0.9  
+ 0   0.000000e+00  0.000000e+00  1.000000e+00  1.000000e+00  
+ 1   1.000000e+00  1.000000e+00  1.000000e+00  1.000000e+00  
+ 2   1.000000e+00  1.000000e+00  1.000000e+00  1.000000e+00  
+ 3   3.333333e-01  3.333333e-01  3.362069e-01  3.362069e-01  
+ 4  -3.821923e-01 -3.323415e-01  6.178077e-01  6.676585e-01  
+ 5   3.333333e-01  3.333333e-01  3.362069e-01  3.362069e-01  
+ 6  -3.362069e-01 -3.333333e-01  6.637931e-01  6.666667e-01  
+ 7  -7.112406e-01 -7.050595e-01  1.404244e+00  1.410119e+00  
+ 8  -7.105215e-01 -7.043340e-01  1.407049e+00  1.412984e+00  
+ 9  -1.422702e-17 -8.827506e-18  1.742867e-17  2.845404e-17  
+ 10 -2.801120e-03  1.041259e-17  1.041259e-17  5.602241e-03  
+ 11 -2.923538e-03  8.133669e-18  8.133669e-18  5.772114e-03  
+ 12 -6.625648e-02 -6.456619e-02  1.295280e-01  1.312080e-01  
+ 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
+ 'VIF': Empty DataFrame
+ Columns: []
+ Index: [],
+ 'model_call':                                                 call
+ 0  glm(formula=case~education,family=quasi,data=d...,
+ 'cmatrix':           0      1     sum     p
+ 0     80.00  40.00  120.00  0.67
+ 1     85.00  43.00  128.00  0.34
+ sum  165.00  83.00  248.00  1.00
+ p      0.48   0.52    1.00  0.50,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03EB931D0&gt;,
+  'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
+  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
+  'cut': array([0.33333333]),
+  'confusion_matrix':           0      1     sum     p
+  0     80.00  40.00  120.00  0.67
+  1     85.00  43.00  128.00  0.34
+  sum  165.00  83.00  248.00  1.00
+  p      0.48   0.52    1.00  0.50}}</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>####################
+Model Summary
+####################
+                 Generalized Linear Model Regression Results                  
+==============================================================================
+Dep. Variable:                   case   No. Observations:                  248
+Model:                            GLM   Df Residuals:                      245
+Model Family:                Binomial   Df Model:                            2
+Link Function:                  Logit   Scale:                          1.0122
+Method:                          IRLS   Log-Likelihood:                -158.08
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:40   Pearson chi2:                     248.
+No. Iterations:                     6   Pseudo R-squ. (CS):          9.231e-06
+Covariance Type:            nonrobust                                         
+========================================================================================
+                           coef    std err          z      P&gt;|z|      [0.025      0.975]
+----------------------------------------------------------------------------------------
+Intercept               -0.6931      0.616     -1.125      0.261      -1.901       0.514
+education[T.6-11yrs] -2.873e-15      0.646  -4.45e-15      1.000      -1.266       1.266
+education[T.12+ yrs]     0.0129      0.647      0.020      0.984      -1.255       1.281
+========================================================================================
+####################
+Summary
+####################
+   AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
+0  NaN          245      247  316.168821     316.171111  1.000000e-08  1.000000e-11        3     3     25          4  glm.fit       True     False  False
+####################
+Confusion Matrix
+####################
+          0      1     sum     p
+0      8.00   4.00   12.00  0.67
+1    157.00  79.00  236.00  0.33
+sum  165.00  83.00  248.00  1.00
+p      0.05   0.95    1.00  0.35
+####################
+Confusion Matrix Performance
+####################
+   cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
+0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -1057,17 +1296,17 @@ Outlier Descriptives
 ##########
                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
-1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
 4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
-7    standardized_residuals  248 -8.784371e-14  1.002164 -7.057636e-01 -8.431795e-02  6.925278e-03 -0.734068  1.468136  2.202205  0.696594  -1.520436  0.063637  2.113088e+00 -7.104347e-01   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+7    standardized_residuals  248 -8.772911e-14  1.002164 -7.057636e-01 -8.431795e-02  6.925278e-03 -0.734068  1.468136  2.202205  0.696594  -1.520436  0.063637  2.113088e+00 -7.104347e-01   
 8         student_residuals  248  1.438924e-03  1.003179 -7.050389e-01 -8.297669e-02  6.932401e-03 -0.733376  1.471625  2.205000  0.696598  -1.520424  0.063702  2.115157e+00 -7.097147e-01   
-9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
-10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
-11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
 12                   dffits  248  1.494482e-04  0.113687 -6.463082e-02 -7.655391e-03  2.298667e-03 -0.221121  0.443712  0.664833  1.077287   1.818448  0.007219  1.958397e-01 -6.618125e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
@@ -1081,9 +1320,9 @@ Outlier Descriptives
 6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
 7  -7.104347e-01 -7.057636e-01  1.402653e+00  1.411527e+00  
 8  -7.097147e-01 -7.050389e-01  1.405442e+00  1.414407e+00  
-9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
-10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
-11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
 12 -6.618125e-02 -6.463082e-02  1.296585e-01  1.310582e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -1094,7 +1333,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1106,15 +1345,15 @@ Call
  Model Family:                Binomial   Df Model:                            2
  Link Function:                  Logit   Scale:                          1.0122
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:37   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:39   Pearson chi2:                     248.
  No. Iterations:                     6   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.616     -1.125      0.261      -1.901       0.514
- education[T.6-11yrs] -1.107e-15      0.646  -1.71e-15      1.000      -1.266       1.266
+ education[T.6-11yrs] -2.873e-15      0.646  -4.45e-15      1.000      -1.266       1.266
  education[T.12+ yrs]     0.0129      0.647      0.020      0.984      -1.255       1.281
  ========================================================================================
  """,
@@ -1126,7 +1365,7 @@ Call
  0     0.002289   2  0.998856  0.000007  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       t value  Pr(&gt;|t|)  Odds Ratio
  (Intercept)      -6.931472e-01    0.616110 -1.125038e+00  0.261674    0.500000
- education6-11yrs -4.058642e-15    0.646182 -6.280960e-15  1.000000    1.000000
+ education6-11yrs  1.420151e-15    0.646182  2.197758e-15  1.000000    1.000000
  education12+ yrs  1.290340e-02    0.647065  1.994144e-02  0.984106    1.012987,
  'logistic_output':    AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  NaN          245      247  316.168821     316.171111  1.000000e-08  1.000000e-11        3     3     25          4  glm.fit       True     False  False,
@@ -1135,41 +1374,41 @@ Call
  1                1             0-5yrs  0.222222            1.0          -0.693147 -0.043441  0.333333   3.000000                1.468136           1.471625        2.727273e-01   
  2                1             0-5yrs  0.222222            1.0          -0.693147  0.020063  0.333333   3.000000                1.468136           1.471625        2.727273e-01   
  3                1             0-5yrs  0.222222            1.0          -0.693147  1.010437  0.333333   3.000000                1.468136           1.471625        2.727273e-01   
- 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.411527           1.414407        3.501237e-17   
+ 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.411527           1.414407       -1.411608e-16   
  ..             ...                ...       ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        3.320237e-18   
- 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        3.320237e-18   
- 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        3.320237e-18   
- 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        3.320237e-18   
- 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        3.320237e-18   
+ 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        8.604365e-17   
+ 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        8.604365e-17   
+ 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        8.604365e-17   
+ 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        8.604365e-17   
+ 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.710435          -0.709715        8.604365e-17   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -2.727273e-01            -2.727273e-01  0.443712   0.083333  
  1              -2.727273e-01            -2.727273e-01  0.443712   0.083333  
  2              -2.727273e-01            -2.727273e-01  0.443712   0.083333  
  3              -2.727273e-01            -2.727273e-01  0.443712   0.083333  
- 4               2.521008e-02            -1.756864e-17  0.129658   0.008333  
+ 4               2.521008e-02             8.591684e-17  0.129658   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -9.187462e-18            -1.309994e-02 -0.066181   0.008621  
- 244            -9.187462e-18            -1.309994e-02 -0.066181   0.008621  
- 245            -9.187462e-18            -1.309994e-02 -0.066181   0.008621  
- 246            -9.187462e-18            -1.309994e-02 -0.066181   0.008621  
- 247            -9.187462e-18            -1.309994e-02 -0.066181   0.008621  
+ 243            -1.106587e-16            -1.309994e-02 -0.066181   0.008621  
+ 244            -1.106587e-16            -1.309994e-02 -0.066181   0.008621  
+ 245            -1.106587e-16            -1.309994e-02 -0.066181   0.008621  
+ 246            -1.106587e-16            -1.309994e-02 -0.066181   0.008621  
+ 247            -1.106587e-16            -1.309994e-02 -0.066181   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
- 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+ 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+ 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
  4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
- 7    standardized_residuals  248 -8.784371e-14  1.002164 -7.057636e-01 -8.431795e-02  6.925278e-03 -0.734068  1.468136  2.202205  0.696594  -1.520436  0.063637  2.113088e+00 -7.104347e-01   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+ 7    standardized_residuals  248 -8.772911e-14  1.002164 -7.057636e-01 -8.431795e-02  6.925278e-03 -0.734068  1.468136  2.202205  0.696594  -1.520436  0.063637  2.113088e+00 -7.104347e-01   
  8         student_residuals  248  1.438924e-03  1.003179 -7.050389e-01 -8.297669e-02  6.932401e-03 -0.733376  1.471625  2.205000  0.696598  -1.520424  0.063702  2.115157e+00 -7.097147e-01   
- 9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
- 10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
- 11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+ 9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+ 10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+ 11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
  12                   dffits  248  1.494482e-04  0.113687 -6.463082e-02 -7.655391e-03  2.298667e-03 -0.221121  0.443712  0.664833  1.077287   1.818448  0.007219  1.958397e-01 -6.618125e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
@@ -1183,9 +1422,9 @@ Call
  6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
  7  -7.104347e-01 -7.057636e-01  1.402653e+00  1.411527e+00  
  8  -7.097147e-01 -7.050389e-01  1.405442e+00  1.414407e+00  
- 9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
- 10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
- 11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+ 9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+ 10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+ 11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
  12 -6.618125e-02 -6.463082e-02  1.296585e-01  1.310582e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -1194,19 +1433,19 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=quasibinomia...,
  'cmatrix':           0      1     sum     p
- 0     80.00  40.00  120.00  0.67
- 1     85.00  43.00  128.00  0.34
+ 0      8.00   4.00   12.00  0.67
+ 1    157.00  79.00  236.00  0.33
  sum  165.00  83.00  248.00  1.00
- p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1c183530&gt;,
+ p      0.05   0.95    1.00  0.35,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03EBC5C10&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
+  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0     80.00  40.00  120.00  0.67
-  1     85.00  43.00  128.00  0.34
+  0      8.00   4.00   12.00  0.67
+  1    157.00  79.00  236.00  0.33
   sum  165.00  83.00  248.00  1.00
-  p      0.48   0.52    1.00  0.50}}</code></pre>
+  p      0.05   0.95    1.00  0.35}}</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -1219,15 +1458,15 @@ Model:                            GLM   Df Residuals:                      245
 Model Family:                 Poisson   Df Model:                            2
 Link Function:                    Log   Scale:                         0.67347
 Method:                          IRLS   Log-Likelihood:                -258.14
-Date:                Thu, 24 Dec 2026   Deviance:                       181.70
-Time:                        16:50:38   Pearson chi2:                     165.
+Date:                Sat, 02 Jan 2027   Deviance:                       181.70
+Time:                        14:51:41   Pearson chi2:                     165.
 No. Iterations:                     7   Pseudo R-squ. (CS):          9.119e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -1.0986      0.410     -2.677      0.007      -1.903      -0.294
-education[T.6-11yrs] -9.115e-16      0.430  -2.12e-15      1.000      -0.843       0.843
+education[T.6-11yrs] -3.753e-15      0.430  -8.72e-15      1.000      -0.843       0.843
 education[T.12+ yrs]     0.0086      0.431      0.020      0.984      -0.836       0.853
 ========================================================================================
 ####################
@@ -1239,15 +1478,15 @@ Summary
 Confusion Matrix
 ####################
           0      1     sum     p
-0      8.00   4.00   12.00  0.67
-1    157.00  79.00  236.00  0.33
+0     80.00  40.00  120.00  0.67
+1     85.00  43.00  128.00  0.34
 sum  165.00  83.00  248.00  1.00
-p      0.05   0.95    1.00  0.35
+p      0.48   0.52    1.00  0.50
 ####################
 Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
+0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -1277,17 +1516,17 @@ Outlier Descriptives
 ##########
                    variable    n          mean        sd        median       trimmed           mad       min       max      range      skew   kurtosis        se           IQR          Q0.1  \
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000   1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
-1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  2.304423e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
+1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  6.254863e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000   0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.962830e-15 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
+3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.238583e-14 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
 4                   effects  248 -2.218660e-02  1.034464 -5.754100e-01 -1.213365e-01  1.248446e-01 -0.906896  9.972343  10.879239  3.917787  32.688671  0.065689  1.724590e+00 -6.596165e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  9.876100e-16  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.293544e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
-7    standardized_residuals  248 -9.174960e-10  1.002143 -7.064583e-01 -8.452369e-02  4.657384e-03 -0.734791  1.469581   2.204372  0.696621  -1.520364  0.063636  2.110604e+00 -7.095997e-01   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  7.407075e-15  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -1.293546e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
+7    standardized_residuals  248 -9.174971e-10  1.002143 -7.064583e-01 -8.452369e-02  4.657384e-03 -0.734791  1.469581   2.204372  0.696621  -1.520364  0.063636  2.110604e+00 -7.095997e-01   
 8         student_residuals  248  1.438961e-03  1.003158 -7.057343e-01 -8.318420e-02  4.662170e-03 -0.734099  1.473087   2.207186  0.696625  -1.520351  0.063701  2.112656e+00 -7.088789e-01   
-9        dfbeta.(Intercept)  248 -5.884248e-12  0.028338  1.026411e-17  9.550928e-19  9.218186e-18 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  3.700990e-17 -3.254077e-17   
-10  dfbeta.education6-11yrs  248  4.450301e-13  0.029524 -1.648169e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
-11  dfbeta.education12+ yrs  248  8.272865e-13  0.029549 -6.965179e-18 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
+9        dfbeta.(Intercept)  248 -5.884257e-12  0.028338 -1.203890e-17 -5.189276e-18  4.626462e-17 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  6.701308e-17 -4.324396e-17   
+10  dfbeta.education6-11yrs  248  4.450314e-13  0.029524  1.945715e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
+11  dfbeta.education12+ yrs  248  8.272876e-13  0.029549  2.863318e-17 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
 12                   dffits  248  1.495016e-04  0.113725 -6.469623e-02 -7.646318e-03  2.088561e-03 -0.221345  0.444164   0.665509  1.078350   1.828984  0.007222  1.958954e-01 -6.610495e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333   0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
@@ -1301,9 +1540,9 @@ Outlier Descriptives
 6  -1.000000e+00 -1.000000e+00  1.974359e+00  2.000000e+00  
 7  -7.095997e-01 -7.064583e-01  1.401004e+00  1.412917e+00  
 8  -7.088789e-01 -7.057343e-01  1.403777e+00  1.415811e+00  
-9  -2.052822e-17  1.026411e-17  1.648169e-17  1.648169e-17  
-10 -8.403361e-03 -1.648169e-17  3.254077e-17  1.680672e-02  
-11 -8.695652e-03 -6.965179e-18  1.393036e-17  1.716834e-02  
+9  -4.324396e-17 -1.203890e-17  2.376912e-17  8.648793e-17  
+10 -8.403361e-03  1.945715e-17  1.945715e-17  1.680672e-02  
+11 -8.695652e-03  2.863318e-17  2.863318e-17  1.716834e-02  
 12 -6.610495e-02 -6.469623e-02  1.297905e-01  1.309062e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -1314,7 +1553,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1326,15 +1565,15 @@ Call
  Model Family:                 Poisson   Df Model:                            2
  Link Function:                    Log   Scale:                         0.67347
  Method:                          IRLS   Log-Likelihood:                -258.14
- Date:                Thu, 24 Dec 2026   Deviance:                       181.70
- Time:                        16:50:37   Pearson chi2:                     165.
+ Date:                Sat, 02 Jan 2027   Deviance:                       181.70
+ Time:                        14:51:40   Pearson chi2:                     165.
  No. Iterations:                     7   Pseudo R-squ. (CS):          9.119e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -1.0986      0.410     -2.677      0.007      -1.903      -0.294
- education[T.6-11yrs] -9.115e-16      0.430  -2.12e-15      1.000      -0.843       0.843
+ education[T.6-11yrs] -3.753e-15      0.430  -8.72e-15      1.000      -0.843       0.843
  education[T.12+ yrs]     0.0086      0.431      0.020      0.984      -0.836       0.853
  ========================================================================================
  """,
@@ -1346,7 +1585,7 @@ Call
  0     0.001523   2  0.999239  0.000008  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       t value  Pr(&gt;|t|)  Odds Ratio
  (Intercept)      -1.098612e+00    0.410326 -2.677415e+00  0.007921    0.333333
- education6-11yrs  2.074494e-15    0.430353  4.820444e-15  1.000000    1.000000
+ education6-11yrs -1.512810e-14    0.430353 -3.515276e-14  1.000000    1.000000
  education12+ yrs  8.583744e-03    0.430855  1.992260e-02  0.984121    1.008621,
  'logistic_output':    AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  NaN          245      247  181.700108     181.701631  1.000000e-08  1.000000e-11        3     3     25          5  glm.fit       True     False  False,
@@ -1355,41 +1594,41 @@ Call
  1                1             0-5yrs  0.333351            1.0          -1.098612 -0.035441  0.333333        2.0                1.469581           1.473087        1.818182e-01   
  2                1             0-5yrs  0.333351            1.0          -1.098612  0.016350  0.333333        2.0                1.469581           1.473087        1.818182e-01   
  3                1             0-5yrs  0.333351            1.0          -1.098612  0.825110  0.333333        2.0                1.469581           1.473087        1.818182e-01   
- 4                1            6-11yrs  0.333351            1.0          -1.098612  1.156596  0.333333        2.0                1.412917           1.415811       -2.052822e-17   
+ 4                1            6-11yrs  0.333351            1.0          -1.098612  1.156596  0.333333        2.0                1.412917           1.415811        8.648793e-17   
  ..             ...                ...       ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879        1.841420e-17   
- 244              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879        1.841420e-17   
- 245              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879        1.841420e-17   
- 246              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879        1.841420e-17   
- 247              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879        1.841420e-17   
+ 243              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879       -1.203890e-17   
+ 244              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879       -1.203890e-17   
+ 245              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879       -1.203890e-17   
+ 246              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879       -1.203890e-17   
+ 247              0            12+ yrs  0.336224            1.0          -1.090029 -0.659617  0.336207       -1.0               -0.709600          -0.708879       -1.203890e-17   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -1.818182e-01            -1.818182e-01  0.444164   0.083333  
  1              -1.818182e-01            -1.818182e-01  0.444164   0.083333  
  2              -1.818182e-01            -1.818182e-01  0.444164   0.083333  
  3              -1.818182e-01            -1.818182e-01  0.444164   0.083333  
- 4               1.680672e-02             1.393036e-17  0.129790   0.008333  
+ 4               1.680672e-02            -5.726637e-17  0.129790   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -1.841420e-17            -8.695652e-03 -0.066105   0.008621  
- 244            -1.841420e-17            -8.695652e-03 -0.066105   0.008621  
- 245            -1.841420e-17            -8.695652e-03 -0.066105   0.008621  
- 246            -1.841420e-17            -8.695652e-03 -0.066105   0.008621  
- 247            -1.841420e-17            -8.695652e-03 -0.066105   0.008621  
+ 243             1.945715e-17            -8.695652e-03 -0.066105   0.008621  
+ 244             1.945715e-17            -8.695652e-03 -0.066105   0.008621  
+ 245             1.945715e-17            -8.695652e-03 -0.066105   0.008621  
+ 246             1.945715e-17            -8.695652e-03 -0.066105   0.008621  
+ 247             1.945715e-17            -8.695652e-03 -0.066105   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max      range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000   1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
- 1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  2.304423e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
+ 1                   weights  248  3.346944e-01  0.001436  3.333506e-01  3.346722e-01  6.254863e-15  0.333351  0.336224   0.002873  0.128520  -1.991464  0.000091  2.873087e-03  3.333506e-01   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000   0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.962830e-15 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
+ 3         linear_predictors  248 -1.094597e+00  0.004292 -1.098612e+00 -1.094664e+00  2.238583e-14 -1.098612 -1.090029   0.008584  0.128520  -1.991464  0.000273  8.583744e-03 -1.098612e+00   
  4                   effects  248 -2.218660e-02  1.034464 -5.754100e-01 -1.213365e-01  1.248446e-01 -0.906896  9.972343  10.879239  3.917787  32.688671  0.065689  1.724590e+00 -6.596165e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  9.876100e-16  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.293544e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
- 7    standardized_residuals  248 -9.174960e-10  1.002143 -7.064583e-01 -8.452369e-02  4.657384e-03 -0.734791  1.469581   2.204372  0.696621  -1.520364  0.063636  2.110604e+00 -7.095997e-01   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  7.407075e-15  0.333333  0.336207   0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -1.293546e-09  1.412818 -1.000000e+00 -1.200000e-01  0.000000e+00 -1.000000  2.000000   3.000000  0.696554  -1.520773  0.089714  2.974359e+00 -1.000000e+00   
+ 7    standardized_residuals  248 -9.174971e-10  1.002143 -7.064583e-01 -8.452369e-02  4.657384e-03 -0.734791  1.469581   2.204372  0.696621  -1.520364  0.063636  2.110604e+00 -7.095997e-01   
  8         student_residuals  248  1.438961e-03  1.003158 -7.057343e-01 -8.318420e-02  4.662170e-03 -0.734099  1.473087   2.207186  0.696625  -1.520351  0.063701  2.112656e+00 -7.088789e-01   
- 9        dfbeta.(Intercept)  248 -5.884248e-12  0.028338  1.026411e-17  9.550928e-19  9.218186e-18 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  3.700990e-17 -3.254077e-17   
- 10  dfbeta.education6-11yrs  248  4.450301e-13  0.029524 -1.648169e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
- 11  dfbeta.education12+ yrs  248  8.272865e-13  0.029549 -6.965179e-18 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
+ 9        dfbeta.(Intercept)  248 -5.884257e-12  0.028338 -1.203890e-17 -5.189276e-18  4.626462e-17 -0.090909  0.181818   0.272727  3.195127  27.750504  0.001799  6.701308e-17 -4.324396e-17   
+ 10  dfbeta.education6-11yrs  248  4.450314e-13  0.029524  1.945715e-17 -5.042017e-04  1.245882e-02 -0.181818  0.090909   0.272727 -2.803057  23.118775  0.001875  8.403361e-03 -8.403361e-03   
+ 11  dfbeta.education12+ yrs  248  8.272876e-13  0.029549  2.863318e-17 -5.039019e-04  1.289217e-02 -0.181818  0.090909   0.272727 -2.795180  23.030570  0.001876  8.695652e-03 -8.695652e-03   
  12                   dffits  248  1.495016e-04  0.113725 -6.469623e-02 -7.646318e-03  2.088561e-03 -0.221345  0.444164   0.665509  1.078350   1.828984  0.007222  1.958954e-01 -6.610495e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333   0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
@@ -1403,9 +1642,9 @@ Call
  6  -1.000000e+00 -1.000000e+00  1.974359e+00  2.000000e+00  
  7  -7.095997e-01 -7.064583e-01  1.401004e+00  1.412917e+00  
  8  -7.088789e-01 -7.057343e-01  1.403777e+00  1.415811e+00  
- 9  -2.052822e-17  1.026411e-17  1.648169e-17  1.648169e-17  
- 10 -8.403361e-03 -1.648169e-17  3.254077e-17  1.680672e-02  
- 11 -8.695652e-03 -6.965179e-18  1.393036e-17  1.716834e-02  
+ 9  -4.324396e-17 -1.203890e-17  2.376912e-17  8.648793e-17  
+ 10 -8.403361e-03  1.945715e-17  1.945715e-17  1.680672e-02  
+ 11 -8.695652e-03  2.863318e-17  2.863318e-17  1.716834e-02  
  12 -6.610495e-02 -6.469623e-02  1.297905e-01  1.309062e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -1414,19 +1653,19 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=quasipoisson...,
  'cmatrix':           0      1     sum     p
- 0      8.00   4.00   12.00  0.67
- 1    157.00  79.00  236.00  0.33
+ 0     80.00  40.00  120.00  0.67
+ 1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
- p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e29c783b0&gt;,
+ p      0.48   0.52    1.00  0.50,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C0453C8890&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
+  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0      8.00   4.00   12.00  0.67
-  1    157.00  79.00  236.00  0.33
+  0     80.00  40.00  120.00  0.67
+  1     85.00  43.00  128.00  0.34
   sum  165.00  83.00  248.00  1.00
-  p      0.05   0.95    1.00  0.35}}</code></pre>
+  p      0.48   0.52    1.00  0.50}}</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -1439,8 +1678,8 @@ Model:                            GLM   Df Residuals:                      246
 Model Family:                Binomial   Df Model:                            1
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:39   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:42   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
 Covariance Type:            nonrobust                                         
 ==============================================================================
@@ -1533,7 +1772,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1545,8 +1784,8 @@ Call
  Model Family:                Binomial   Df Model:                            1
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:38   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:41   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
  Covariance Type:            nonrobust                                         
  ==============================================================================
@@ -1635,7 +1874,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1b9d4ce0&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C045874350&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331597     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33159739]),
@@ -1656,8 +1895,8 @@ Model:                            GLM   Df Residuals:                      244
 Model Family:                Binomial   Df Model:                            3
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:39   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:43   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
@@ -1757,7 +1996,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1769,8 +2008,8 @@ Call
  Model Family:                Binomial   Df Model:                            3
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:39   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:42   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
@@ -1868,7 +2107,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1b5cbc50&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C045D6F290&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331206     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33120608]),
@@ -1879,7 +2118,7 @@ Call
   p      0.01   0.99    1.00  0.34}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -1892,15 +2131,15 @@ Model:                            GLM   Df Residuals:                      245
 Model Family:                Binomial   Df Model:                            2
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:41   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:45   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
-education[T.6-11yrs]  2.133e-15      0.642   3.32e-15      1.000      -1.259       1.259
+education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
 education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
 ========================================================================================
 ####################
@@ -1950,18 +2189,18 @@ Outlier Descriptives
 ##########
                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
 0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
-1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
 2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
-3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
 4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
-5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
-6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
-7    standardized_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
-8         student_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
-9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
-10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
-11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
-12                   dffits  248 -9.161131e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
+5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+7    standardized_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+8         student_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+12                   dffits  248 -9.247083e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
 13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
 
            Q0.25          Q0.5         Q0.75          Q0.9  
@@ -1974,9 +2213,9 @@ Outlier Descriptives
 6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
 7  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
 8  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
-9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
-10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
-11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
 12 -6.665276e-02 -6.509217e-02  1.301843e-01  1.315965e-01  
 13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  
 ####################
@@ -1996,15 +2235,15 @@ Call
  Model Family:                Binomial   Df Model:                            2
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:39   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:43   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
- education[T.6-11yrs]  2.133e-15      0.642   3.32e-15      1.000      -1.259       1.259
+ education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
  education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
  ========================================================================================
  """,
@@ -2016,7 +2255,7 @@ Call
  0     0.002289   2  0.998856  0.000007  Likelihood-ratio chi-square test of the model ...,
  'coefficients':                       Estimate  Std. Error       z value  Pr(&gt;|z|)  Odds Ratio
  (Intercept)      -6.931472e-01    0.612372 -1.131905e+00  0.257674    0.500000
- education6-11yrs -4.058642e-15    0.642262 -6.319299e-15  1.000000    1.000000
+ education6-11yrs  1.420151e-15    0.642262  2.211173e-15  1.000000    1.000000
  education12+ yrs  1.290340e-02    0.643139  2.006316e-02  0.983993    1.012987,
  'logistic_output':           AIC  df.residual  df.null    deviance  null.deviance       epsilon           tol  qr.rank  rank  maxit  iteration   method  converged  boundary  trace
  0  322.168821          245      247  316.168821     316.171111  1.000000e-08  1.000000e-11        3     3     25          4  glm.fit       True     False  False,
@@ -2025,42 +2264,42 @@ Call
  1                1             0-5yrs  0.222222            1.0          -0.693147 -0.043441  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
  2                1             0-5yrs  0.222222            1.0          -0.693147  0.020063  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
  3                1             0-5yrs  0.222222            1.0          -0.693147  1.010437  0.333333   3.000000                1.477098           1.477098        2.727273e-01   
- 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.420143           1.420143        3.501237e-17   
+ 4                1            6-11yrs  0.222222            1.0          -0.693147  1.416444  0.333333   3.000000                1.420143           1.420143       -1.411608e-16   
  ..             ...                ...       ...            ...                ...       ...       ...        ...                     ...                ...                 ...   
- 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
- 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        3.320237e-18   
+ 243              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 244              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 245              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 246              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
+ 247              0            12+ yrs  0.223172            1.0          -0.680244 -0.809325  0.336207  -1.506494               -0.714771          -0.714771        8.604365e-17   
  
       dfbeta.education6-11yrs  dfbeta.education12+ yrs    dffits  hatvalues  
  0              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  1              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  2              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
  3              -2.727273e-01            -2.727273e-01  0.445362   0.083333  
- 4               2.521008e-02            -1.756864e-17  0.130184   0.008333  
+ 4               2.521008e-02             8.591684e-17  0.130184   0.008333  
  ..                       ...                      ...       ...        ...  
- 243            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 244            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 245            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 246            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
- 247            -9.187462e-18            -1.309994e-02 -0.066653   0.008621  
+ 243            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 244            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 245            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 246            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
+ 247            -1.106587e-16            -1.309994e-02 -0.066653   0.008621  
  
  [248 rows x 15 columns],
  'score_descriptives':                    variable    n          mean        sd        median       trimmed           mad       min       max     range      skew   kurtosis        se           IQR          Q0.1  \
  0             variable.case  248  3.346774e-01  0.472832  0.000000e+00  2.950000e-01  0.000000e+00  0.000000  1.000000  1.000000  0.696467  -1.521018  0.030025  1.000000e+00  0.000000e+00   
- 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  6.995571e-16  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
+ 1                   weights  248  2.226665e-01  0.000475  2.222223e-01  2.226591e-01  8.230083e-17  0.222222  0.223172  0.000950  0.128520  -1.991464  0.000030  9.495893e-04  2.222223e-01   
  2             prior_weights  248  1.000000e+00  0.000000  1.000000e+00  1.000000e+00  0.000000e+00  1.000000  1.000000  0.000000       NaN        NaN  0.000000  0.000000e+00  1.000000e+00   
- 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  6.090262e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
+ 3         linear_predictors  248 -6.871117e-01  0.006451 -6.931472e-01 -6.872116e-01  2.139822e-15 -0.693147 -0.680244  0.012903  0.128520  -1.991464  0.000410  1.290340e-02 -6.931472e-01   
  4                   effects  248 -5.585842e-02  1.051890 -7.048764e-01 -1.485036e-01  1.548553e-01 -1.110883  5.105896  6.216779  1.042891   0.566244  0.066795  2.116802e+00 -8.093249e-01   
- 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  1.399114e-15  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
- 6                 residuals  248 -1.857725e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
- 7    standardized_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
- 8         student_residuals  248 -8.835943e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
- 9        dfbeta.(Intercept)  248 -8.922075e-16  0.042507 -2.488659e-18 -1.897431e-18  2.226498e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.241969e-17 -1.750618e-17   
- 10  dfbeta.education6-11yrs  248  6.726250e-17  0.044285 -3.378566e-18 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
- 11  dfbeta.education12+ yrs  248  2.126435e-16  0.044339  8.784319e-18 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
- 12                   dffits  248 -9.161131e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
+ 5                    fitted  248  3.346774e-01  0.001437  3.333333e-01  3.346552e-01  3.292033e-16  0.333333  0.336207  0.002874  0.128520  -1.991464  0.000091  2.873563e-03  3.333333e-01   
+ 6                 residuals  248 -1.858871e-13  2.123494 -1.500000e+00 -1.792208e-01  9.627273e-03 -1.506494  3.000000  4.506494  0.696501  -1.520909  0.134842  4.480852e+00 -1.506494e+00   
+ 7    standardized_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+ 8         student_residuals  248 -8.864594e-14  1.008282 -7.100716e-01 -8.483263e-02  6.967550e-03 -0.738549  1.477098  2.215647  0.696594  -1.520436  0.064026  2.125986e+00 -7.147712e-01   
+ 9        dfbeta.(Intercept)  248 -9.213060e-16  0.042507  7.058042e-17  4.986119e-18  2.292578e-17 -0.136364  0.272727  0.409091  3.195127  27.750504  0.002699  2.272045e-16 -1.698810e-16   
+ 10  dfbeta.education6-11yrs  248  1.033000e-16  0.044285 -1.106587e-16 -7.563025e-04  1.868824e-02 -0.272727  0.136364  0.409091 -2.803057  23.118775  0.002812  1.260504e-02 -1.260504e-02   
+ 11  dfbeta.education12+ yrs  248  2.327887e-16  0.044339 -4.295842e-17 -7.591249e-04  1.942198e-02 -0.272727  0.136364  0.409091 -2.791963  22.994688  0.002816  1.309994e-02 -1.309994e-02   
+ 12                   dffits  248 -9.247083e-15  0.114256 -6.509217e-02 -7.827427e-03  2.313739e-03 -0.222681  0.445362  0.668043  1.074011   1.807449  0.007255  1.968371e-01 -6.665276e-02   
  13                hatvalues  248  1.209677e-02  0.016096  8.620690e-03  8.482759e-03  4.260345e-04  0.008333  0.083333  0.075000  4.183256  15.564068  0.001022  2.873563e-04  8.333333e-03   
  
             Q0.25          Q0.5         Q0.75          Q0.9  
@@ -2073,9 +2312,9 @@ Call
  6  -1.506494e+00 -1.500000e+00  2.974359e+00  3.000000e+00  
  7  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
  8  -7.147712e-01 -7.100716e-01  1.411215e+00  1.420143e+00  
- 9  -1.750618e-17 -2.488659e-18  4.913506e-18  3.501237e-17  
- 10 -1.260504e-02 -3.378566e-18  6.670502e-18  2.521008e-02  
- 11 -1.309994e-02  8.784319e-18  8.784319e-18  2.586399e-02  
+ 9  -1.411608e-16  7.058042e-17  8.604365e-17  8.604365e-17  
+ 10 -1.260504e-02 -1.106587e-16  2.184800e-16  2.521008e-02  
+ 11 -1.309994e-02 -4.295842e-17  8.591684e-17  2.586399e-02  
  12 -6.665276e-02 -6.509217e-02  1.301843e-01  1.315965e-01  
  13  8.333333e-03  8.620690e-03  8.620690e-03  8.620690e-03  ,
  'VIF': Empty DataFrame
@@ -2088,7 +2327,7 @@ Call
  1    157.00  79.00  236.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1b09a3c0&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C046368A10&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
   'cut': array([0.33333333]),
@@ -2099,7 +2338,7 @@ Call
   p      0.05   0.95    1.00  0.35}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -2112,8 +2351,8 @@ Model:                            GLM   Df Residuals:                      246
 Model Family:                Binomial   Df Model:                            1
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:42   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:47   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
 Covariance Type:            nonrobust                                         
 ==============================================================================
@@ -2215,8 +2454,8 @@ Call
  Model Family:                Binomial   Df Model:                            1
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:41   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:45   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
  Covariance Type:            nonrobust                                         
  ==============================================================================
@@ -2305,7 +2544,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1b7d3500&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C044FF7890&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331597     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33159739]),
@@ -2316,7 +2555,7 @@ Call
   p      0.01   0.99    1.00  0.34}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/home/dimitrios/.virtualenvs/pwf/lib/python3.12/site-packages/plotnine/geoms/geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -2329,8 +2568,8 @@ Model:                            GLM   Df Residuals:                      244
 Model Family:                Binomial   Df Model:                            3
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
-Date:                Thu, 24 Dec 2026   Deviance:                       316.17
-Time:                        16:50:43   Pearson chi2:                     248.
+Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+Time:                        14:51:49   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
@@ -2439,8 +2678,8 @@ Call
  Model Family:                Binomial   Df Model:                            3
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
- Date:                Thu, 24 Dec 2026   Deviance:                       316.17
- Time:                        16:50:42   Pearson chi2:                     248.
+ Date:                Sat, 02 Jan 2027   Deviance:                       316.17
+ Time:                        14:51:47   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
@@ -2538,7 +2777,7 @@ Call
  1    0.00   9.00   9.00  1.00
  sum  0.00  10.00  10.00  1.00
  p    0.00   0.90   1.00  0.90,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x728e1a76dfa0&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C047DC5910&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331206      0.9                0.0                1.0              0.0              0.9            0.475,
   'cut': array([0.33120608]),
@@ -2549,7 +2788,7 @@ Call
   p    0.00   0.90   1.00  0.90}}</code></pre>
 </div>
 </div>
-<!-- source b21584fe0744 -->
+<!-- source 8b659d35e5e9 -->
 
 
 </section>

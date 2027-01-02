@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-bf27225e3a48a9273f3daa8f8e829971.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-9c658165f5d9bf435aba335bcb83c09f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7bb31cd2f4999533cab70d7f7b501715.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -137,6 +137,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <a class="nav-link" href="../reference/index.html"> 
 <span class="menu-text">Reference</span></a>
   </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-articles" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Articles</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-articles">    
+        <li>
+    <a class="dropdown-item" href="../articles/index.html">
+ <span class="dropdown-text">All articles</span></a>
+  </li>  
+        <li><hr class="dropdown-divider"></li>
+        <li>
+    <a class="dropdown-item" href="../articles/GLM_HLR.html">
+ <span class="dropdown-text">Hierarchical linear regression</span></a>
+  </li>  
+    </ul>
+  </li>
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
@@ -244,14 +260,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="8049e132" class="cell" data-execution_count="2">
+<div id="73c197a9" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>remove_user_packages()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>remove_user_packages(confirm<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>/tmp/ipykernel_2384623/2136614482.py:1: UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).</code></pre>
+<pre><code>C:\Users\dzach\AppData\Local\Temp\ipykernel_71756\2136614482.py:1: UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Would remove 187 packages (not actually uninstalling):
+<pre><code>Would remove 184 packages (not actually uninstalling):
   annotated-types
   anyio
   argon2-cffi
@@ -273,14 +289,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   colorama
   comm
   contourpy
-  cryptography
   cycler
   debugpy
   defusedxml
   docutils
   et_xmlfile
-  execnet
   executing
+  factor_analyzer
   fastjsonschema
   fonttools
   formulaic
@@ -306,7 +321,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   jaraco.context
   jaraco.functools
   jedi
-  jeepney
   Jinja2
   joblib
   json5
@@ -339,6 +353,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   mistune
   mizani
   more-itertools
+  mpmath
   mypy_extensions
   narwhals
   nbclient
@@ -350,18 +365,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   nltk
   notebook
   notebook_shim
+  numdifftools
   numpy
-  nvidia-nccl-cu13
   openpyxl
   packaging
   pandas
+  pandas-flavor
   pandocfilters
   parso
   pathspec
   patsy
   pdoc
-  pexpect
   pillow
+  pingouin
   pip
   platformdirs
   plotnine
@@ -370,7 +386,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   prometheus_client
   prompt_toolkit
   psutil
-  ptyprocess
   pure_eval
   pwf
   pycparser
@@ -381,10 +396,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   pyparsing
   pyproject_hooks
   pytest
-  pytest-xdist
   python-dateutil
   python-json-logger
   pytokens
+  pywin32-ctypes
+  pywinpty
   PyYAML
   pyzmq
   quartodoc
@@ -393,27 +409,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   regex
   requests
   requests-toolbelt
+  researchpy
   rfc3339-validator
   rfc3986
   rfc3986-validator
   rfc3987-syntax
   rich
   rpds-py
-  rpy2
-  rpy2-rinterface
-  rpy2-robjects
   scikit-learn
   scipy
   seaborn
-  SecretStorage
+  semopy
   Send2Trash
-  setuptools
   six
   soupsieve
   sphobjinv
   spylls
   stack-data
   statsmodels
+  sympy
   tabulate
   terminado
   threadpoolctl
@@ -426,16 +440,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   typing_extensions
   typing-inspection
   tzdata
-  tzlocal
   uri-template
   urllib3
   watchdog
   wcwidth
   webcolors
   websocket-client
-  wheel
   widgetsnbextension
   wrapt
+  xarray
   xgboost
   xlsxwriter
   zipp</code></pre>
@@ -462,14 +475,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'colorama',
  'comm',
  'contourpy',
- 'cryptography',
  'cycler',
  'debugpy',
  'defusedxml',
  'docutils',
  'et_xmlfile',
- 'execnet',
  'executing',
+ 'factor_analyzer',
  'fastjsonschema',
  'fonttools',
  'formulaic',
@@ -495,7 +507,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'jaraco.context',
  'jaraco.functools',
  'jedi',
- 'jeepney',
  'Jinja2',
  'joblib',
  'json5',
@@ -528,6 +539,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'mistune',
  'mizani',
  'more-itertools',
+ 'mpmath',
  'mypy_extensions',
  'narwhals',
  'nbclient',
@@ -539,18 +551,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'nltk',
  'notebook',
  'notebook_shim',
+ 'numdifftools',
  'numpy',
- 'nvidia-nccl-cu13',
  'openpyxl',
  'packaging',
  'pandas',
+ 'pandas-flavor',
  'pandocfilters',
  'parso',
  'pathspec',
  'patsy',
  'pdoc',
- 'pexpect',
  'pillow',
+ 'pingouin',
  'pip',
  'platformdirs',
  'plotnine',
@@ -559,7 +572,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'prometheus_client',
  'prompt_toolkit',
  'psutil',
- 'ptyprocess',
  'pure_eval',
  'pwf',
  'pycparser',
@@ -570,10 +582,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'pyparsing',
  'pyproject_hooks',
  'pytest',
- 'pytest-xdist',
  'python-dateutil',
  'python-json-logger',
  'pytokens',
+ 'pywin32-ctypes',
+ 'pywinpty',
  'PyYAML',
  'pyzmq',
  'quartodoc',
@@ -582,27 +595,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'regex',
  'requests',
  'requests-toolbelt',
+ 'researchpy',
  'rfc3339-validator',
  'rfc3986',
  'rfc3986-validator',
  'rfc3987-syntax',
  'rich',
  'rpds-py',
- 'rpy2',
- 'rpy2-rinterface',
- 'rpy2-robjects',
  'scikit-learn',
  'scipy',
  'seaborn',
- 'SecretStorage',
+ 'semopy',
  'Send2Trash',
- 'setuptools',
  'six',
  'soupsieve',
  'sphobjinv',
  'spylls',
  'stack-data',
  'statsmodels',
+ 'sympy',
  'tabulate',
  'terminado',
  'threadpoolctl',
@@ -615,22 +626,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'typing_extensions',
  'typing-inspection',
  'tzdata',
- 'tzlocal',
  'uri-template',
  'urllib3',
  'watchdog',
  'wcwidth',
  'webcolors',
  'websocket-client',
- 'wheel',
  'widgetsnbextension',
  'wrapt',
+ 'xarray',
  'xgboost',
  'xlsxwriter',
  'zipp']</code></pre>
 </div>
 </div>
-<!-- source 9ad326dd19ae -->
+<!-- source bf79effb075a -->
 
 
 </section>
