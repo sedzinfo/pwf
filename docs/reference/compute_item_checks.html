@@ -273,38 +273,38 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example uses the 25 items of psych::bfi, which pwf does not ship; this one uses the same kind of items from df_ocean (A1-A5, C1-C5, E1-E5, N1-N5 and O1-O5, in bfi’s order).</p>
-<div id="2b29eb6a" class="cell" data-execution_count="2">
+<div id="50939da2" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> df_ocean[[<span class="ss">f"</span><span class="sc">{</span>s<span class="sc">}{</span>i<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> s <span class="kw">in</span> <span class="st">"ACENO"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">6</span>)]]</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fa(items, nfactors<span class="op">=</span><span class="dv">5</span>, rotate<span class="op">=</span><span class="st">"oblimin"</span>, fm<span class="op">=</span><span class="st">"minres"</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>compute_item_checks(model<span class="op">=</span>model)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>compute_item_checks(model<span class="op">=</span>model, cut<span class="op">=</span><span class="fl">0.4</span>, residual_cut<span class="op">=</span><span class="fl">0.1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'items':    primary_factor  primary_loading secondary_factor  secondary_loading  salient_loadings  cross_loading  no_salient_loading  communality  heywood  largest_residual largest_residual_with
- A1            MR5         0.463393              MR1          -0.102910                 1          False               False     0.226210    False          0.052106                    E4
- A2            MR5        -0.450643              MR4           0.330951                 2           True               False     0.401258    False          0.046663                    N2
- A3            MR5         0.444272              MR2          -0.226206                 1          False               False     0.277994    False          0.045159                    C4
- A4            MR5        -0.713510              MR3           0.091149                 1          False               False     0.523703    False          0.051123                    O3
- A5            MR5         0.677076              MR4          -0.081110                 1          False               False     0.492735    False          0.026631                    E3
- C1            MR2         0.602701              MR1           0.118845                 1          False               False     0.371622    False          0.046064                    C3
- C2            MR2        -0.555820              MR1           0.094939                 1          False               False     0.307940    False          0.066433                    C4
- C3            MR2         0.392885              MR1           0.252996                 1          False               False     0.215386    False          0.055106                    N2
- C4            MR2        -0.583831              MR3           0.200207                 1          False               False     0.446161    False          0.066433                    C2
- C5            MR2         0.632812              MR1          -0.090406                 1          False               False     0.406397    False          0.037785                    N4
- E1            MR4         0.686204              MR5           0.087683                 1          False               False     0.445986    False         -0.030636                    E4
- E2            MR4        -0.694436              MR2           0.080265                 1          False               False     0.467689    False          0.074958                    E4
- E3            MR4         0.646392              MR3          -0.172927                 1          False               False     0.595859    False          0.052138                    N2
- E4            MR4        -0.673380              MR3           0.075988                 1          False               False     0.467889    False          0.080420                    N2
- E5            MR4         0.750098              MR5          -0.061243                 1          False               False     0.603987    False         -0.024295                    E1
- N1            MR3         0.757564              MR1          -0.044738                 1          False               False     0.596193    False         -0.035478                    N2
- N2            MR3        -0.541179              MR4           0.079458                 1          False               False     0.315662    False          0.080420                    E4
- N3            MR3         0.727811              MR5          -0.090998                 1          False               False     0.536896    False          0.050825                    C3
- N4            MR3        -0.298000              MR4           0.127628                 0          False                True     0.145301    False          0.073432                    N2
- N5            MR3         0.430263              MR1          -0.139768                 1          False               False     0.268390    False          0.050564                    O5
- O1            MR1         0.526227              MR5           0.060273                 1          False               False     0.276815    False          0.061779                    O4
- O2            MR1        -0.663634              MR3           0.134863                 1          False               False     0.477419    False          0.132773                    O4
- O3            MR1         0.448173              MR3           0.143514                 1          False               False     0.214201    False          0.092335                    O5
- O4            MR1        -0.572587              MR5           0.130593                 1          False               False     0.358421    False          0.132773                    O2
- O5            MR1         0.472669              MR4           0.214126                 1          False               False     0.310170    False          0.092335                    O3,
+ A1            MR5         0.463392              MR3          -0.102911                 1          False               False     0.226210    False          0.052106                    E4
+ A2            MR5        -0.450641              MR1           0.330954                 2           True               False     0.401258    False          0.046663                    N2
+ A3            MR5         0.444271              MR2          -0.226207                 1          False               False     0.277994    False          0.045159                    C4
+ A4            MR5        -0.713508              MR4           0.091148                 1          False               False     0.523703    False          0.051123                    O3
+ A5            MR5         0.677074              MR1          -0.081115                 1          False               False     0.492735    False          0.026631                    E3
+ C1            MR2         0.602704              MR3           0.118840                 1          False               False     0.371622    False          0.046064                    C3
+ C2            MR2        -0.555820              MR3           0.094943                 1          False               False     0.307940    False          0.066433                    C4
+ C3            MR2         0.392888              MR3           0.252993                 1          False               False     0.215386    False          0.055106                    N2
+ C4            MR2        -0.583833              MR4           0.200205                 1          False               False     0.446161    False          0.066433                    C2
+ C5            MR2         0.632813              MR3          -0.090411                 1          False               False     0.406397    False          0.037785                    N4
+ E1            MR1         0.686204              MR5           0.087684                 1          False               False     0.445986    False         -0.030636                    E4
+ E2            MR1        -0.694437              MR2           0.080264                 1          False               False     0.467689    False          0.074958                    E4
+ E3            MR1         0.646393              MR4          -0.172926                 1          False               False     0.595859    False          0.052138                    N2
+ E4            MR1        -0.673380              MR4           0.075988                 1          False               False     0.467889    False          0.080420                    N2
+ E5            MR1         0.750098              MR5          -0.061241                 1          False               False     0.603987    False         -0.024295                    E1
+ N1            MR4         0.757563              MR3          -0.044739                 1          False               False     0.596193    False         -0.035478                    N2
+ N2            MR4        -0.541179              MR1           0.079459                 1          False               False     0.315662    False          0.080420                    E4
+ N3            MR4         0.727810              MR5          -0.090997                 1          False               False     0.536896    False          0.050825                    C3
+ N4            MR4        -0.298000              MR1           0.127628                 0          False                True     0.145301    False          0.073432                    N2
+ N5            MR4         0.430263              MR3          -0.139768                 1          False               False     0.268390    False          0.050564                    O5
+ O1            MR3         0.526227              MR5           0.060274                 1          False               False     0.276815    False          0.061779                    O4
+ O2            MR3        -0.663635              MR4           0.134863                 1          False               False     0.477419    False          0.132773                    O4
+ O3            MR3         0.448174              MR4           0.143514                 1          False               False     0.214201    False          0.092335                    O5
+ O4            MR3        -0.572588              MR5           0.130592                 1          False               False     0.358421    False          0.132773                    O2
+ O5            MR3         0.472668              MR1           0.214123                 1          False               False     0.310170    False          0.092335                    O3,
  'residual_pairs':    item_1 item_2  observed  reproduced  residual
  0      O2     O4  0.535912    0.403139  0.132773
  1      O3     O5  0.297670    0.205335  0.092335
@@ -332,37 +332,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'items':    primary_factor  primary_loading secondary_factor  secondary_loading  salient_loadings  cross_loading  no_salient_loading  communality  heywood  largest_residual largest_residual_with
- A1            MR5         0.463393              MR1          -0.102910                 1          False               False     0.226210    False          0.052106                    E4
- A2            MR5        -0.450643              MR4           0.330951                 1          False               False     0.401258    False          0.046663                    N2
- A3            MR5         0.444272              MR2          -0.226206                 1          False               False     0.277994    False          0.045159                    C4
- A4            MR5        -0.713510              MR3           0.091149                 1          False               False     0.523703    False          0.051123                    O3
- A5            MR5         0.677076              MR4          -0.081110                 1          False               False     0.492735    False          0.026631                    E3
- C1            MR2         0.602701              MR1           0.118845                 1          False               False     0.371622    False          0.046064                    C3
- C2            MR2        -0.555820              MR1           0.094939                 1          False               False     0.307940    False          0.066433                    C4
- C3            MR2         0.392885              MR1           0.252996                 0          False                True     0.215386    False          0.055106                    N2
- C4            MR2        -0.583831              MR3           0.200207                 1          False               False     0.446161    False          0.066433                    C2
- C5            MR2         0.632812              MR1          -0.090406                 1          False               False     0.406397    False          0.037785                    N4
- E1            MR4         0.686204              MR5           0.087683                 1          False               False     0.445986    False         -0.030636                    E4
- E2            MR4        -0.694436              MR2           0.080265                 1          False               False     0.467689    False          0.074958                    E4
- E3            MR4         0.646392              MR3          -0.172927                 1          False               False     0.595859    False          0.052138                    N2
- E4            MR4        -0.673380              MR3           0.075988                 1          False               False     0.467889    False          0.080420                    N2
- E5            MR4         0.750098              MR5          -0.061243                 1          False               False     0.603987    False         -0.024295                    E1
- N1            MR3         0.757564              MR1          -0.044738                 1          False               False     0.596193    False         -0.035478                    N2
- N2            MR3        -0.541179              MR4           0.079458                 1          False               False     0.315662    False          0.080420                    E4
- N3            MR3         0.727811              MR5          -0.090998                 1          False               False     0.536896    False          0.050825                    C3
- N4            MR3        -0.298000              MR4           0.127628                 0          False                True     0.145301    False          0.073432                    N2
- N5            MR3         0.430263              MR1          -0.139768                 1          False               False     0.268390    False          0.050564                    O5
- O1            MR1         0.526227              MR5           0.060273                 1          False               False     0.276815    False          0.061779                    O4
- O2            MR1        -0.663634              MR3           0.134863                 1          False               False     0.477419    False          0.132773                    O4
- O3            MR1         0.448173              MR3           0.143514                 1          False               False     0.214201    False          0.092335                    O5
- O4            MR1        -0.572587              MR5           0.130593                 1          False               False     0.358421    False          0.132773                    O2
- O5            MR1         0.472669              MR4           0.214126                 1          False               False     0.310170    False          0.092335                    O3,
+ A1            MR5         0.463392              MR3          -0.102911                 1          False               False     0.226210    False          0.052106                    E4
+ A2            MR5        -0.450641              MR1           0.330954                 1          False               False     0.401258    False          0.046663                    N2
+ A3            MR5         0.444271              MR2          -0.226207                 1          False               False     0.277994    False          0.045159                    C4
+ A4            MR5        -0.713508              MR4           0.091148                 1          False               False     0.523703    False          0.051123                    O3
+ A5            MR5         0.677074              MR1          -0.081115                 1          False               False     0.492735    False          0.026631                    E3
+ C1            MR2         0.602704              MR3           0.118840                 1          False               False     0.371622    False          0.046064                    C3
+ C2            MR2        -0.555820              MR3           0.094943                 1          False               False     0.307940    False          0.066433                    C4
+ C3            MR2         0.392888              MR3           0.252993                 0          False                True     0.215386    False          0.055106                    N2
+ C4            MR2        -0.583833              MR4           0.200205                 1          False               False     0.446161    False          0.066433                    C2
+ C5            MR2         0.632813              MR3          -0.090411                 1          False               False     0.406397    False          0.037785                    N4
+ E1            MR1         0.686204              MR5           0.087684                 1          False               False     0.445986    False         -0.030636                    E4
+ E2            MR1        -0.694437              MR2           0.080264                 1          False               False     0.467689    False          0.074958                    E4
+ E3            MR1         0.646393              MR4          -0.172926                 1          False               False     0.595859    False          0.052138                    N2
+ E4            MR1        -0.673380              MR4           0.075988                 1          False               False     0.467889    False          0.080420                    N2
+ E5            MR1         0.750098              MR5          -0.061241                 1          False               False     0.603987    False         -0.024295                    E1
+ N1            MR4         0.757563              MR3          -0.044739                 1          False               False     0.596193    False         -0.035478                    N2
+ N2            MR4        -0.541179              MR1           0.079459                 1          False               False     0.315662    False          0.080420                    E4
+ N3            MR4         0.727810              MR5          -0.090997                 1          False               False     0.536896    False          0.050825                    C3
+ N4            MR4        -0.298000              MR1           0.127628                 0          False                True     0.145301    False          0.073432                    N2
+ N5            MR4         0.430263              MR3          -0.139768                 1          False               False     0.268390    False          0.050564                    O5
+ O1            MR3         0.526227              MR5           0.060274                 1          False               False     0.276815    False          0.061779                    O4
+ O2            MR3        -0.663635              MR4           0.134863                 1          False               False     0.477419    False          0.132773                    O4
+ O3            MR3         0.448174              MR4           0.143514                 1          False               False     0.214201    False          0.092335                    O5
+ O4            MR3        -0.572588              MR5           0.130592                 1          False               False     0.358421    False          0.132773                    O2
+ O5            MR3         0.472668              MR1           0.214123                 1          False               False     0.310170    False          0.092335                    O3,
  'residual_pairs':   item_1 item_2  observed  reproduced  residual
  0     O2     O4  0.535912    0.403139  0.132773,
  'cut': 0.4}</code></pre>
 </div>
 </div>
-<!-- source 37aa6a8a70f4 -->
+<!-- source ec617047943d -->
 
 
 </section>

@@ -166,8 +166,9 @@ hunspell package from CRAN.
 
 ## Documentation
 
-The docstrings (description, Parameters, Returns, Examples) are the reference documentation; build them
-as a website with [pdoc](https://pdoc.dev): `make docs` (writes docs/) or `make docs-serve`.
+The docstrings (description, Parameters, Returns, Examples) are the reference documentation. To read them in the
+browser while you edit them, run `make docs-serve` (or `python -m pdoc pwf`): [pdoc](https://pdoc.dev) shows them
+without writing any files.
 
 The help pages, one per function with its examples run, and the articles, rwf's articles with pwf's code, are at <https://sedzinfo.github.io/pwf/> (built with `make site`; see [site/README.md](site/README.md)).
 

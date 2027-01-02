@@ -342,11 +342,8 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
    - `fit_irt`, `plot_irt_onefactor` and `report_irt` need rpy2, which `venv/` on Windows does not have: a build
      there with `--fresh`, or after a change in `glm_irt.py`, puts errors on their pages. rpy2 3.6.7 works on
      Windows with R 4.6.2 (tried with `R_HOME` set): `pip install -e ".[docs,r]"`? (decision);
-   - 10 pages show folders of the computer that built the site, user name included: 8 in warnings, and
-     `get_script_directory` and `plot_trees_xgboost` in their results. `site/_prelude.py` could print warnings
-     without the file name (decision);
-   - `make docs` (pdoc) writes into `docs/` too and would overwrite the home page of the site, and the README
-     tells readers to use it: remove that target, keep `make docs-serve` and correct the README? (decision);
+   - the pages of `get_script_directory` and `plot_trees_xgboost` show the temporary folder of the computer that
+     built the site in their results, user name included (decision);
    - Quarto never deletes from `docs/`, so files of old builds stay (section 6; decision);
    - 196 docstrings show output without expected-output lines, so `pytest --doctest-modules src/` reports them
      (the site drops expected output; decision);

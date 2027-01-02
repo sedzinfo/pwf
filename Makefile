@@ -1,9 +1,6 @@
-.PHONY: docs docs-serve test reference site
+.PHONY: docs-serve test reference site
 
 RSCRIPT ?= Rscript
-
-docs:
-	python -m pdoc pwf -o docs
 
 docs-serve:
 	python -m pdoc pwf

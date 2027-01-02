@@ -51,7 +51,9 @@ the build: its page shows the error where the output would be.
      as in a doctest and in rwf's examples, not only the last one of a cell;
    - numpy, pandas and matplotlib are imported, rwf's datasets exist as `df_insurance`, ... and every public
      pwf function is in scope, as the examples (written like rwf's `@examples`) assume;
-   - a plotnine plot that the example creates but does not print is drawn.
+   - a plotnine plot that the example creates but does not print is drawn;
+   - a warning shows its type and text, without the file it comes from, which would put a folder of the
+     computer that builds the site on the page.
 4. **Dataset pages**: `build.py` also writes one page per dataset, as rwf's site has (`reference/df_insurance.qmd`,
    ...), from `DATASET_DOCS` in `src/pwf/datasets.py` (rwf's help pages of its datasets) through
    `describe_dataset()`, with an example that loads the data, and lists them under "Datasets" in the
@@ -100,11 +102,6 @@ a listing of their titles and descriptions, link them: a new article needs a lin
 | `site/articles/` | yes | the articles (`.qmd`), their options and their set-up cell |
 | `site/reference/`, `site/index.md`, `site/_sidebar.yml`, `site/objects.json` | no | generated from the docstrings and README.md at every build |
 | `site/_freeze/`, `site/.quarto/` | no | Quarto's caches, large and rebuilt on demand |
-
-## Note on `make docs`
-
-The older Makefile target `make docs` (pdoc) also writes into `docs/`. The two sites must not share the
-folder: run only `make site` for the GitHub Pages site.
 
 ## Failing examples and missing examples
 
