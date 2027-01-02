@@ -356,7 +356,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example; the files go into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="6a58b7ed" class="cell" data-execution_count="2">
+<div id="cf375750" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> itertools, os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf <span class="im">import</span> set_seed</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.functions_generate_data <span class="im">import</span> generate_correlation_matrix</span>
@@ -401,22 +401,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                            within<span class="op">=</span><span class="st">"W1"</span>, diff<span class="op">=</span><span class="st">"W2"</span>)</span>
 <span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(folder)  <span class="co"># R removes its temporary folder when the session ends</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1799: UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1799: UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:882: UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1807: UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
-C:\Users\dzach\Documents\GitHub\pwf\src\pwf\glm_one_way_anova.py:1539: UserWarning: Collapsing "W2" to a difference score ("E"-"D") prior to computing statistics.</code></pre>
+<pre><code>UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
+UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
+UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
+UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Implementation of ANCOVA in this version of ez is experimental and not yet fully validated. Also, note that ANCOVA is intended purely as a tool to increase statistical power; ANCOVA can not eliminate confounds in the data. Specifically, covariates should: (1) be uncorrelated with other predictors and (2) should have effects on the DV that are independent of other predictors. Failure to meet these conditions may dramatically increase the rate of false-positives.
+UserWarning: Covariate"DV3" is numeric and will therefore be fit to a linear effect.
+UserWarning: Covariate"DV4" is numeric and will therefore be fit to a linear effect.
+UserWarning: Collapsing data to cell means first using variables supplied to "within_full", then collapsing the resulting means to means for the cells supplied to "within".
+UserWarning: Collapsing "W2" to a difference score ("E"-"D") prior to computing statistics.</code></pre>
 </div>
 </div>
-<!-- source 62d9c317aec8 -->
+<!-- source 8c71d524d51d -->
 
 
 </section>

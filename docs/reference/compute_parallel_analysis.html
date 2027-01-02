@@ -274,7 +274,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example uses R’s mtcars, which pwf does not ship; this one uses ten items of df_ocean (E1-E5 and N1-N5).</p>
-<div id="a1a7e64a" class="cell" data-execution_count="2">
+<div id="6a0b98c7" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> df_ocean[[<span class="ss">f"</span><span class="sc">{</span>s<span class="sc">}{</span>i<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> s <span class="kw">in</span> <span class="st">"EN"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">6</span>)]]</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fa(items, nfactors<span class="op">=</span><span class="dv">2</span>, rotate<span class="op">=</span><span class="st">"oblimin"</span>, fm<span class="op">=</span><span class="st">"minres"</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf <span class="im">import</span> set_seed</span>
@@ -297,7 +297,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'fm': 'minres'}</code></pre>
 </div>
 </div>
-<!-- source 54da73f651de -->
+<!-- source f47fc2fb4311 -->
 
 
 </section>

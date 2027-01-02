@@ -64,14 +64,6 @@ pd.set_option("display.width", 200)
 plt.rcParams["figure.dpi"] = 100
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-
-def _format_warning(message, category, filename, lineno, line=None):
-    """A warning as its type and text: Python adds the file, a folder of the computer that builds the site."""
-    return f"{category.__name__}: {message}\n"
-
-
-warnings.formatwarning = _format_warning
-
 for _name in DATASETS + EXTRA_DATASETS:
     globals()["df_" + _name] = load_dataset(_name)
 from pwf.datasets import load_dataset, list_datasets, data_path
@@ -135,3 +127,11 @@ try:
 except ImportError:  # without plotnine there is nothing to draw
     def show_undrawn_plots():
         pass
+
+
+def _format_warning(message, category, filename, lineno, line=None):
+    """A warning as its type and text: Python adds the file, a folder of the computer that builds the site."""
+    return f"{category.__name__}: {message}\n"
+
+
+warnings.formatwarning = _format_warning  # at the end, because importing plotnine sets its own

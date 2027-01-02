@@ -308,7 +308,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
 <p>rwf’s example. R’s quasi family (identity link, constant variance) is a Gaussian fit with scale=“X2”, and R’s quasibinomial and quasipoisson a Binomial and a Poisson fit with scale=“X2”. The reports with a file go into a new temporary folder (rwf: R’s temporary folder).</p>
-<div id="9f657e3c" class="cell" data-execution_count="2">
+<div id="df6744e9" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, shutil, tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
@@ -359,14 +359,14 @@ Model Family:                Binomial   Df Model:                            2
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:37   Pearson chi2:                     248.
+Time:                        16:34:37   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
-education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
+education[T.6-11yrs] -1.634e-15      0.642  -2.54e-15      1.000      -1.259       1.259
 education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
 ========================================================================================
 ####################
@@ -453,7 +453,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -466,14 +466,14 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:36   Pearson chi2:                     248.
+ Time:                        16:34:36   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
- education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
+ education[T.6-11yrs] -1.634e-15      0.642  -2.54e-15      1.000      -1.259       1.259
  education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
  ========================================================================================
  """,
@@ -557,7 +557,7 @@ Call
  1    157.00  79.00  236.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03DA425D0&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021671C90DD0&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
   'cut': array([0.33333333]),
@@ -566,6 +566,9 @@ Call
   1    157.00  79.00  236.00  0.33
   sum  165.00  83.00  248.00  1.00
   p      0.05   0.95    1.00  0.35}}</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -579,14 +582,14 @@ Model Family:                Gaussian   Df Model:                            2
 Link Function:               Identity   Scale:                         0.22539
 Method:                          IRLS   Log-Likelihood:                -165.64
 Date:                Sat, 02 Jan 2027   Deviance:                       55.221
-Time:                        14:51:37   Pearson chi2:                     55.2
+Time:                        16:34:37   Pearson chi2:                     55.2
 No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
-education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+education[T.6-11yrs]  3.286e-16      0.144   2.29e-15      1.000      -0.282       0.282
 education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
 ========================================================================================
 ####################
@@ -672,9 +675,6 @@ Call
 0  glm(formula=case~education,family=gaussian,dat...
 </code></pre>
 </div>
-<div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
-</div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
  """
@@ -686,14 +686,14 @@ Call
  Link Function:               Identity   Scale:                         0.22539
  Method:                          IRLS   Log-Likelihood:                -165.64
  Date:                Sat, 02 Jan 2027   Deviance:                       55.221
- Time:                        14:51:37   Pearson chi2:                     55.2
+ Time:                        16:34:37   Pearson chi2:                     55.2
  No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
- education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+ education[T.6-11yrs]  3.286e-16      0.144   2.29e-15      1.000      -0.282       0.282
  education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
  ========================================================================================
  """,
@@ -777,7 +777,7 @@ Call
  1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
  p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03DC2E150&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021672217410&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
@@ -799,14 +799,14 @@ Model Family:                 Poisson   Df Model:                            2
 Link Function:                    Log   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -173.85
 Date:                Sat, 02 Jan 2027   Deviance:                       181.70
-Time:                        14:51:38   Pearson chi2:                     165.
+Time:                        16:34:38   Pearson chi2:                     165.
 No. Iterations:                     5   Pseudo R-squ. (CS):          6.141e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -1.0986      0.500     -2.197      0.028      -2.079      -0.119
-education[T.6-11yrs] -1.076e-15      0.524  -2.05e-15      1.000      -1.028       1.028
+education[T.6-11yrs]  2.933e-15      0.524   5.59e-15      1.000      -1.028       1.028
 education[T.12+ yrs]     0.0086      0.525      0.016      0.987      -1.020       1.038
 ========================================================================================
 ####################
@@ -893,7 +893,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -906,14 +906,14 @@ Call
  Link Function:                    Log   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -173.85
  Date:                Sat, 02 Jan 2027   Deviance:                       181.70
- Time:                        14:51:37   Pearson chi2:                     165.
+ Time:                        16:34:38   Pearson chi2:                     165.
  No. Iterations:                     5   Pseudo R-squ. (CS):          6.141e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -1.0986      0.500     -2.197      0.028      -2.079      -0.119
- education[T.6-11yrs] -1.076e-15      0.524  -2.05e-15      1.000      -1.028       1.028
+ education[T.6-11yrs]  2.933e-15      0.524   5.59e-15      1.000      -1.028       1.028
  education[T.12+ yrs]     0.0086      0.525      0.016      0.987      -1.020       1.038
  ========================================================================================
  """,
@@ -997,7 +997,7 @@ Call
  1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
  p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03E5F1A90&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021683FA4590&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
@@ -1019,14 +1019,14 @@ Model Family:                Gaussian   Df Model:                            2
 Link Function:               Identity   Scale:                         0.22539
 Method:                          IRLS   Log-Likelihood:                -165.64
 Date:                Sat, 02 Jan 2027   Deviance:                       55.221
-Time:                        14:51:39   Pearson chi2:                     55.2
+Time:                        16:34:39   Pearson chi2:                     55.2
 No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
-education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+education[T.6-11yrs]  3.286e-16      0.144   2.29e-15      1.000      -0.282       0.282
 education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
 ========================================================================================
 ####################
@@ -1113,7 +1113,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1126,14 +1126,14 @@ Call
  Link Function:               Identity   Scale:                         0.22539
  Method:                          IRLS   Log-Likelihood:                -165.64
  Date:                Sat, 02 Jan 2027   Deviance:                       55.221
- Time:                        14:51:38   Pearson chi2:                     55.2
+ Time:                        16:34:38   Pearson chi2:                     55.2
  No. Iterations:                     3   Pseudo R-squ. (CS):          8.288e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept                0.3333      0.137      2.432      0.015       0.065       0.602
- education[T.6-11yrs] -2.253e-16      0.144  -1.57e-15      1.000      -0.282       0.282
+ education[T.6-11yrs]  3.286e-16      0.144   2.29e-15      1.000      -0.282       0.282
  education[T.12+ yrs]     0.0029      0.144      0.020      0.984      -0.279       0.285
  ========================================================================================
  """,
@@ -1217,7 +1217,7 @@ Call
  1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
  p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03EB931D0&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021684480890&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
@@ -1239,14 +1239,14 @@ Model Family:                Binomial   Df Model:                            2
 Link Function:                  Logit   Scale:                          1.0122
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:40   Pearson chi2:                     248.
+Time:                        16:34:40   Pearson chi2:                     248.
 No. Iterations:                     6   Pseudo R-squ. (CS):          9.231e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -0.6931      0.616     -1.125      0.261      -1.901       0.514
-education[T.6-11yrs] -2.873e-15      0.646  -4.45e-15      1.000      -1.266       1.266
+education[T.6-11yrs]  -2.53e-15      0.646  -3.91e-15      1.000      -1.266       1.266
 education[T.12+ yrs]     0.0129      0.647      0.020      0.984      -1.255       1.281
 ========================================================================================
 ####################
@@ -1333,7 +1333,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1346,14 +1346,14 @@ Call
  Link Function:                  Logit   Scale:                          1.0122
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:39   Pearson chi2:                     248.
+ Time:                        16:34:40   Pearson chi2:                     248.
  No. Iterations:                     6   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.616     -1.125      0.261      -1.901       0.514
- education[T.6-11yrs] -2.873e-15      0.646  -4.45e-15      1.000      -1.266       1.266
+ education[T.6-11yrs]  -2.53e-15      0.646  -3.91e-15      1.000      -1.266       1.266
  education[T.12+ yrs]     0.0129      0.647      0.020      0.984      -1.255       1.281
  ========================================================================================
  """,
@@ -1437,7 +1437,7 @@ Call
  1    157.00  79.00  236.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C03EBC5C10&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x00000216847B6210&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
   'cut': array([0.33333333]),
@@ -1459,14 +1459,14 @@ Model Family:                 Poisson   Df Model:                            2
 Link Function:                    Log   Scale:                         0.67347
 Method:                          IRLS   Log-Likelihood:                -258.14
 Date:                Sat, 02 Jan 2027   Deviance:                       181.70
-Time:                        14:51:41   Pearson chi2:                     165.
+Time:                        16:34:41   Pearson chi2:                     165.
 No. Iterations:                     7   Pseudo R-squ. (CS):          9.119e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -1.0986      0.410     -2.677      0.007      -1.903      -0.294
-education[T.6-11yrs] -3.753e-15      0.430  -8.72e-15      1.000      -0.843       0.843
+education[T.6-11yrs] -1.132e-15      0.430  -2.63e-15      1.000      -0.843       0.843
 education[T.12+ yrs]     0.0086      0.431      0.020      0.984      -0.836       0.853
 ========================================================================================
 ####################
@@ -1553,7 +1553,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1566,14 +1566,14 @@ Call
  Link Function:                    Log   Scale:                         0.67347
  Method:                          IRLS   Log-Likelihood:                -258.14
  Date:                Sat, 02 Jan 2027   Deviance:                       181.70
- Time:                        14:51:40   Pearson chi2:                     165.
+ Time:                        16:34:40   Pearson chi2:                     165.
  No. Iterations:                     7   Pseudo R-squ. (CS):          9.119e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -1.0986      0.410     -2.677      0.007      -1.903      -0.294
- education[T.6-11yrs] -3.753e-15      0.430  -8.72e-15      1.000      -0.843       0.843
+ education[T.6-11yrs] -1.132e-15      0.430  -2.63e-15      1.000      -0.843       0.843
  education[T.12+ yrs]     0.0086      0.431      0.020      0.984      -0.836       0.853
  ========================================================================================
  """,
@@ -1657,7 +1657,7 @@ Call
  1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
  p      0.48   0.52    1.00  0.50,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C0453C8890&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021684ADC950&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
@@ -1679,7 +1679,7 @@ Model Family:                Binomial   Df Model:                            1
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:42   Pearson chi2:                     248.
+Time:                        16:34:42   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
 Covariance Type:            nonrobust                                         
 ==============================================================================
@@ -1772,7 +1772,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -1785,7 +1785,7 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:41   Pearson chi2:                     248.
+ Time:                        16:34:41   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
  Covariance Type:            nonrobust                                         
  ==============================================================================
@@ -1874,7 +1874,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C045874350&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000002168526E450&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331597     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33159739]),
@@ -1896,7 +1896,7 @@ Model Family:                Binomial   Df Model:                            3
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:43   Pearson chi2:                     248.
+Time:                        16:34:43   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
@@ -1996,7 +1996,7 @@ Call
 </code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>{'model_summary': &lt;class 'statsmodels.iolib.summary.Summary'&gt;
@@ -2009,7 +2009,7 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:42   Pearson chi2:                     248.
+ Time:                        16:34:42   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
@@ -2107,7 +2107,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C045D6F290&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021685888710&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331206     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33120608]),
@@ -2118,7 +2118,7 @@ Call
   p      0.01   0.99    1.00  0.34}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -2132,14 +2132,14 @@ Model Family:                Binomial   Df Model:                            2
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:45   Pearson chi2:                     248.
+Time:                        16:34:45   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
 Covariance Type:            nonrobust                                         
 ========================================================================================
                            coef    std err          z      P&gt;|z|      [0.025      0.975]
 ----------------------------------------------------------------------------------------
 Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
-education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
+education[T.6-11yrs] -1.634e-15      0.642  -2.54e-15      1.000      -1.259       1.259
 education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
 ========================================================================================
 ####################
@@ -2151,15 +2151,15 @@ Summary
 Confusion Matrix
 ####################
           0      1     sum     p
-0      8.00   4.00   12.00  0.67
-1    157.00  79.00  236.00  0.33
+0     80.00  40.00  120.00  0.67
+1     85.00  43.00  128.00  0.34
 sum  165.00  83.00  248.00  1.00
-p      0.05   0.95    1.00  0.35
+p      0.48   0.52    1.00  0.50
 ####################
 Confusion Matrix Performance
 ####################
    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5
+0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025
 ####################
 Confusion Matrix Best Cut
 ####################
@@ -2236,14 +2236,14 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:43   Pearson chi2:                     248.
+ Time:                        16:34:43   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          9.231e-06
  Covariance Type:            nonrobust                                         
  ========================================================================================
                             coef    std err          z      P&gt;|z|      [0.025      0.975]
  ----------------------------------------------------------------------------------------
  Intercept               -0.6931      0.612     -1.132      0.258      -1.893       0.507
- education[T.6-11yrs]  3.293e-15      0.642   5.13e-15      1.000      -1.259       1.259
+ education[T.6-11yrs] -1.634e-15      0.642  -2.54e-15      1.000      -1.259       1.259
  education[T.12+ yrs]     0.0129      0.643      0.020      0.984      -1.248       1.273
  ========================================================================================
  """,
@@ -2323,22 +2323,22 @@ Call
  'model_call':                                                 call
  0  glm(formula=case~education,family=binomial,dat...,
  'cmatrix':           0      1     sum     p
- 0      8.00   4.00   12.00  0.67
- 1    157.00  79.00  236.00  0.33
+ 0     80.00  40.00  120.00  0.67
+ 1     85.00  43.00  128.00  0.34
  sum  165.00  83.00  248.00  1.00
- p      0.05   0.95    1.00  0.35,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C046368A10&gt;,
+ p      0.48   0.52    1.00  0.50,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021685475190&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
-  0   0.333333     0.35               0.67               0.33             0.05             0.95              0.5,
+  0   0.333333      0.5               0.67               0.34             0.48             0.52           0.5025,
   'cut': array([0.33333333]),
   'confusion_matrix':           0      1     sum     p
-  0      8.00   4.00   12.00  0.67
-  1    157.00  79.00  236.00  0.33
+  0     80.00  40.00  120.00  0.67
+  1     85.00  43.00  128.00  0.34
   sum  165.00  83.00  248.00  1.00
-  p      0.05   0.95    1.00  0.35}}</code></pre>
+  p      0.48   0.52    1.00  0.50}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -2352,7 +2352,7 @@ Model Family:                Binomial   Df Model:                            1
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:47   Pearson chi2:                     248.
+Time:                        16:34:47   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
 Covariance Type:            nonrobust                                         
 ==============================================================================
@@ -2455,7 +2455,7 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:45   Pearson chi2:                     248.
+ Time:                        16:34:45   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.464e-05
  Covariance Type:            nonrobust                                         
  ==============================================================================
@@ -2544,7 +2544,7 @@ Call
  1    163.00  82.00  245.00  0.33
  sum  165.00  83.00  248.00  1.00
  p      0.01   0.99    1.00  0.34,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C044FF7890&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x00000216860FC290&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331597     0.34               0.67               0.33             0.01             0.99              0.5,
   'cut': array([0.33159739]),
@@ -2555,7 +2555,7 @@ Call
   p      0.01   0.99    1.00  0.34}}</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\venv\Lib\site-packages\plotnine\geoms\geom_path.py:112: PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
+<pre><code>PlotnineWarning: geom_path: Each group consist of only one observation. Do you need to adjust the group aesthetic?</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>####################
@@ -2569,7 +2569,7 @@ Model Family:                Binomial   Df Model:                            3
 Link Function:                  Logit   Scale:                          1.0000
 Method:                          IRLS   Log-Likelihood:                -158.08
 Date:                Sat, 02 Jan 2027   Deviance:                       316.17
-Time:                        14:51:49   Pearson chi2:                     248.
+Time:                        16:34:49   Pearson chi2:                     248.
 No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
 Covariance Type:            nonrobust                                         
 ========================================================================================
@@ -2679,7 +2679,7 @@ Call
  Link Function:                  Logit   Scale:                          1.0000
  Method:                          IRLS   Log-Likelihood:                -158.08
  Date:                Sat, 02 Jan 2027   Deviance:                       316.17
- Time:                        14:51:47   Pearson chi2:                     248.
+ Time:                        16:34:47   Pearson chi2:                     248.
  No. Iterations:                     4   Pseudo R-squ. (CS):          1.589e-05
  Covariance Type:            nonrobust                                         
  ========================================================================================
@@ -2777,7 +2777,7 @@ Call
  1    0.00   9.00   9.00  1.00
  sum  0.00  10.00  10.00  1.00
  p    0.00   0.90   1.00  0.90,
- 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x000001C047DC5910&gt;,
+ 'confusion_performance': {'plot_performance': &lt;plotnine.ggplot.ggplot object at 0x0000021687825610&gt;,
   'cut_performance':    cut_point  Overall  Column_Observed.1  Column_Observed.2  Row_Predicted.1  Row_Predicted.2  Mean_proportion
   0   0.331206      0.9                0.0                1.0              0.0              0.9            0.475,
   'cut': array([0.33120608]),
@@ -2788,7 +2788,7 @@ Call
   p    0.00   0.90   1.00  0.90}}</code></pre>
 </div>
 </div>
-<!-- source 8b659d35e5e9 -->
+<!-- source 3aaea5af2439 -->
 
 
 </section>

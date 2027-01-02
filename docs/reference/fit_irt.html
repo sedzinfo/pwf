@@ -274,7 +274,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="30851d2f" class="cell" data-execution_count="2">
+<div id="99d65e11" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rpy2.robjects <span class="im">as</span> ro</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rpy2.robjects.packages <span class="im">import</span> importr</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>psych <span class="op">=</span> importr(<span class="st">"psych"</span>)</span>
@@ -283,21 +283,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np, pandas <span class="im">as</span> pd</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> pd.DataFrame(np.array(sim.rx2(<span class="st">"items"</span>)), columns<span class="op">=</span>[<span class="ss">f"V</span><span class="sc">{</span>i<span class="op">+</span><span class="dv">1</span><span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">5</span>)])</span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> fit_irt(items, n_factors<span class="op">=</span><span class="dv">1</span>, empiricalhist<span class="op">=</span><span class="va">True</span>, calcNull<span class="op">=</span><span class="va">True</span>, verbose<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-error">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
-<span class="ansi-red-fg">ModuleNotFoundError</span>                       Traceback (most recent call last)
-<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[2]</span><span class="ansi-green-fg">, line 1</span>
-<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">1</span> <span style="font-weight:bold;color:rgb(0,135,0)">import</span> rpy2.robjects <span style="font-weight:bold;color:rgb(0,135,0)">as</span> ro
-<span class="ansi-green-fg">      2</span> <span style="font-weight:bold;color:rgb(0,135,0)">from</span> rpy2.robjects.packages <span style="font-weight:bold;color:rgb(0,135,0)">import</span> importr
-<span class="ansi-green-fg">      3</span> psych = importr(<span class="ansi-yellow-fg">"psych"</span>)
-<span class="ansi-green-fg">      4</span> ro.r(<span class="ansi-yellow-fg">"set.seed(12345)"</span>)
-
-<span class="ansi-red-fg">ModuleNotFoundError</span>: No module named 'rpy2'</pre>
 </div>
-</div>
-</div>
-<!-- source 366598ff0bd2 -->
+<!-- source 603c907cda16 -->
 
 
 </section>

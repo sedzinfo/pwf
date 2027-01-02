@@ -347,7 +347,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="d8da2b5e" class="cell" data-execution_count="2">
+<div id="74e576cc" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pwf.datasets <span class="im">import</span> load_dataset</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>df_ocean <span class="op">=</span> load_dataset(<span class="st">"ocean"</span>)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> sem(<span class="st">"E =~ E1 + E2 + E3; N =~ N1 + N2 + N3"</span>, df_ocean)</span>
@@ -684,16 +684,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\_sem.py:538: UserWarning: some cases are empty and will be ignored: 19065.</code></pre>
+<pre><code>UserWarning: some cases are empty and will be ignored: 19065.</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>&lt;pwf._sem.SEMFit at 0x23612209bd0&gt;</code></pre>
+<pre><code>&lt;pwf._sem.SEMFit at 0x22256770f50&gt;</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\Documents\GitHub\pwf\src\pwf\_sem.py:1544: UserWarning: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eigenvalue (= 1.046091e-18) is close to zero. This may be a symptom that the model is not identified.</code></pre>
+<pre><code>UserWarning: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eigenvalue (= 1.046091e-18) is close to zero. This may be a symptom that the model is not identified.</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>&lt;pwf._sem.SEMFit at 0x23612209e50&gt;</code></pre>
+<pre><code>&lt;pwf._sem.SEMFit at 0x222567711d0&gt;</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>npar             37.000000
@@ -990,7 +990,7 @@ Length: 77, dtype: float64</code></pre>
 </div>
 </div>
 </div>
-<!-- source 1c45382f4ea5 -->
+<!-- source f18f4017b660 -->
 
 
 </section>

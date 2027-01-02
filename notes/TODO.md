@@ -36,9 +36,8 @@ The list below is what still differs from rwf, in a suggested order.
   definitions and standardized solutions with groups; higher-order factors, `==` rows and R's definitions in
   categorical CFA; psych's `fa()` options; lavaan's statement splitter and single-group edge cases) is in
   your commit 6feb3a1. The rounds are the last sections of `notes/handoff_2026-12-24.md`.
-- `docs/` was rebuilt on 2/1/2027 on Windows and waits for your commit. Add its 58 new files too, the style
-  files in `docs/site_libs` among them: the pages of 24/12 were committed without theirs, so they would show
-  without any styling.
+- Commit the finished build of `docs/` of 2/1/2027 together with `site/_prelude.py`. Your commit 29df0cd was made
+  while that build ran: its `fit_irt` page has an error and 10 of its pages show folders of the computer.
 - To build the site again: Quarto comes with RStudio and is not on PATH on either machine. Linux:
   `PATH=/usr/lib/rstudio/resources/app/bin/quarto/bin:$PATH make site PYTHON=~/.virtualenvs/pwf/bin/python`.
   Windows, in PowerShell: `$env:PATH += ";C:\Program Files\RStudio\resources\app\bin\quarto\bin"`, then
@@ -340,8 +339,8 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
 5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. GitHub Pages for `docs/` has to be
    switched on in the repository settings. Open:
    - `fit_irt`, `plot_irt_onefactor` and `report_irt` need rpy2, which `venv/` on Windows does not have: a build
-     there with `--fresh`, or after a change in `glm_irt.py`, puts errors on their pages. rpy2 3.6.7 works on
-     Windows with R 4.6.2 (tried with `R_HOME` set): `pip install -e ".[docs,r]"`? (decision);
+     there with `--fresh`, or after a change in `glm_irt.py` or `site/_prelude.py`, puts errors on their pages.
+     rpy2 3.6.7 works on Windows with R 4.6.2 (tried with `R_HOME` set): `pip install -e ".[docs,r]"`? (decision);
    - the pages of `get_script_directory` and `plot_trees_xgboost` show the temporary folder of the computer that
      built the site in their results, user name included (decision);
    - Quarto never deletes from `docs/`, so files of old builds stay (section 6; decision);

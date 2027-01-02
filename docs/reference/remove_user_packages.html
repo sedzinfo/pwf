@@ -260,14 +260,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="examples" class="level2 doc-section doc-section-examples">
 <h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
-<div id="73c197a9" class="cell" data-execution_count="2">
+<div id="7a696e1f" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>remove_user_packages()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>remove_user_packages(confirm<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>C:\Users\dzach\AppData\Local\Temp\ipykernel_71756\2136614482.py:1: UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).</code></pre>
+<pre><code>UserWarning: remove_user_packages() would uninstall every third-party package in this environment. Call with confirm=True to see what would be removed (this still does not uninstall anything — that step is intentionally not automated).</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Would remove 184 packages (not actually uninstalling):
+<pre><code>Would remove 188 packages (not actually uninstalling):
   annotated-types
   anyio
   argon2-cffi
@@ -416,6 +416,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   rfc3987-syntax
   rich
   rpds-py
+  rpy2
+  rpy2-rinterface
+  rpy2-robjects
   scikit-learn
   scipy
   seaborn
@@ -440,6 +443,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   typing_extensions
   typing-inspection
   tzdata
+  tzlocal
   uri-template
   urllib3
   watchdog
@@ -602,6 +606,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'rfc3987-syntax',
  'rich',
  'rpds-py',
+ 'rpy2',
+ 'rpy2-rinterface',
+ 'rpy2-robjects',
  'scikit-learn',
  'scipy',
  'seaborn',
@@ -626,6 +633,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'typing_extensions',
  'typing-inspection',
  'tzdata',
+ 'tzlocal',
  'uri-template',
  'urllib3',
  'watchdog',
@@ -640,7 +648,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  'zipp']</code></pre>
 </div>
 </div>
-<!-- source bf79effb075a -->
+<!-- source 0500e8b5270a -->
 
 
 </section>
