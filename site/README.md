@@ -10,9 +10,13 @@ and the articles: rwf's articles with pwf's code (see Articles below). The build
 ## Build it
 
 ```bash
-pip install -e ".[docs]"      # quartodoc, jupyter, ... (Quarto itself is installed from quarto.org)
+pip install -e ".[docs,r]"    # quartodoc, jupyter, rpy2, ... (Quarto itself is installed from quarto.org)
 make site                     # runs: python site/build.py
 ```
+
+The `r` extra is rpy2. The examples of `fit_irt`, `plot_irt_onefactor` and `report_irt` use it to run R, so
+they also need [R](https://cran.r-project.org/) with the mirt and psych packages:
+`install.packages(c("mirt", "psych"))`. Without them, those three pages show an error.
 
 `make site` uses the Python of the environment it is run from, and so do the examples. Options of
 `python site/build.py`:

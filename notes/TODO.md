@@ -336,8 +336,12 @@ findings, and "STOPPED" where an agent was cut off mid-run, so its edits may be 
    - the older `cfa_variant_*` references no longer reproduce byte for byte (1.2e-7 relative at most).
 5. Help site: quartodoc + Quarto sources in `site/`, built into `docs/`. GitHub Pages for `docs/` has to be
    switched on in the repository settings. Open:
-   - `site/README.md` says to install `.[docs]`, but the pages of `fit_irt`, `plot_irt_onefactor` and `report_irt`
-     also need the `r` extra, R, mirt and psych: without them these pages show errors. Say `.[docs,r]` there?
+   - `site/README.md` says to install `.[docs,r]`, but xgboost and spylls are only in the `full` extra. In a new
+     environment the build leaves out `plot_trees_xgboost` and `report_xgboost`, and the pages of `k_fold`,
+     `k_sample` and `stat_word_char` show errors. Put `pwf[full]` into the `docs` extra of `pyproject.toml`, as
+     `dev` has it? (decision);
+   - `stat_word_char`'s page also needs an en_US hunspell dictionary, such as the one in R's hunspell package, and
+     `site/README.md` does not say so;
    - the pages of `get_script_directory` and `plot_trees_xgboost` show the temporary folder of the computer that
      built the site in their results, user name included (decision);
    - Quarto never deletes from `docs/`, so files of old builds stay (section 6; decision);
